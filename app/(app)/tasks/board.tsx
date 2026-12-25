@@ -108,8 +108,10 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
     dragged,
     onStart: setDragged,
     onOver: (to) => {
-      // This fires many times a second, so only a new position causes a render.
-      if (dropTarget?.status !== to.status || dropTarget.afterId !== to.afterId) setDropTarget(to);
+      // This fires many times a second. Returning the same object skips the render.
+      setDropTarget((current) =>
+        current?.status === to.status && current.afterId === to.afterId ? current : to,
+      );
     },
     onLeave: () => setDropTarget(null),
     onDrop: (to) => {
@@ -262,9 +264,13 @@ function Column({
         event.preventDefault();
         drag.onOver(targetAt(event.clientY));
       }}
-      onDragLeave={(event) => {
-        // Also fires when the pointer moves onto a card inside this column.
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) drag.onLeave();
+      onDragLeave={({ currentTarget, clientX, clientY }) => {
+        // This also fires when the pointer moves onto a card inside the column. Browsers don't
+        // reliably say where the pointer went, so compare its position instead.
+        const { left, right, top, bottom } = currentTarget.getBoundingClientRect();
+        const isInside =
+          clientX > left && clientX < right && clientY > top && clientY < bottom;
+        if (!isInside) drag.onLeave();
       }}
       onDrop={(event) => {
         if (!drag.dragged) return;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,6 +83,44 @@ describe("moving", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain("The board changed.");
     await waitFor(() => expect(column("To-Do")).toEqual(["A", "B"]));
+  });
+});
+
+describe("dragging", () => {
+  const card = (id: string) =>
+    screen.getByRole("heading", { level: 3, name: id }).closest<HTMLElement>("li")!;
+
+  /** jsdom has no layout, so every card measures 0 and any point below that is the end. */
+  function dragOnto(id: string, status: string) {
+    const target = document.getElementById(`column-${status}`)!.closest("section")!;
+    const dataTransfer = { setData: () => {}, effectAllowed: "" };
+    fireEvent.dragStart(card(id), { dataTransfer });
+    for (const type of ["dragOver", "drop"] as const) {
+      const event = createEvent[type](target, { dataTransfer });
+      Object.defineProperty(event, "clientY", { value: 500 });
+      fireEvent(target, event);
+    }
+    fireEvent.dragEnd(card(id), { dataTransfer });
+  }
+
+  it("moves a card to the column it is dropped on", () => {
+    mocked.moveTaskAction.mockResolvedValue(ok);
+    render(<Board tasks={tasks} tags={[]} />);
+
+    dragOnto("A", "in_progress");
+
+    expect(mocked.moveTaskAction).toHaveBeenCalledExactlyOnceWith("A", {
+      status: "in_progress",
+      afterId: "C",
+    });
+  });
+
+  it("saves nothing when a card is dropped where it was", () => {
+    render(<Board tasks={tasks} tags={[]} />);
+
+    dragOnto("B", "todo");
+
+    expect(mocked.moveTaskAction).not.toHaveBeenCalled();
   });
 });
 
