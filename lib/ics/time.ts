@@ -70,10 +70,15 @@ export class TimeZones {
 
   /**
    * Like `isSkipped`, for counting occurrences during an import. Each check is slow, and a
-   * hostile file could ask for millions, so after the limit every time is assumed to exist.
+   * hostile file could ask for millions. After the limit the event is reported as unsupported,
+   * because a guess could end its series on the wrong day.
    */
   isSkippedWithinBudget(wallTime: WallTime, timeZone: string): boolean {
-    return this.skipChecksLeft-- > 0 && this.isSkipped(wallTime, timeZone);
+    // UTC never skips a time, and all-UTC files are common.
+    if (timeZone === "UTC") return false;
+    if (this.skipChecksLeft === 0) throw new IcsEventError("unsupported_recurrence");
+    this.skipChecksLeft--;
+    return this.isSkipped(wallTime, timeZone);
   }
 
   private lookUp(tzid: string): string | null {
