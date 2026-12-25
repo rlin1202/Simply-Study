@@ -32,10 +32,3 @@
 
 - **One source for colors:** components name a role (`bg-card`), and `.dark` changes what the role resolves to. No component needs a `dark:` color of its own.
 - **No theme flash:** next-themes sets the class with an inline script before the first paint. That makes `<html>` differ from the server's HTML, hence `suppressHydrationWarning` there and nowhere else.
-
-## 2026-12-25: Focus timer logic
-
-- **No tick counter:** `lib/focus` works out all times from saved timestamps and a `now` argument, so there is no drift and tests need no fake clock.
-- **Late completion:** a planned phase counts for its planned length only, and the next phase starts when the student returns.
-- **12-hour rule:** it counts from the last pause or the running phase's planned end, not from `started_at`. `phase_started_at` is not the last activity, because resuming moves it to before the resume. The unfinished phase never counts, even if its planned time has passed.
-- **For the query layer:** read the session with `FOR UPDATE`, run `abandonIfStale` first, and save in the same transaction. Do not compare `phase_started_at` for equality, because Postgres stores microseconds and `Date` only milliseconds.
