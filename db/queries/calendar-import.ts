@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
@@ -82,6 +83,14 @@ export async function updateCalendar(
     // Really deleted, unlike in `deleteEvent`: if the school adds one back, it should show up.
     // Its task stays, and the foreign key clears the link.
     if (removedIds.length > 0) {
+      // Deleting a series also deletes its changed occurrences. Unlink them first, because the
+      // file can still have one. Those that it no longer has are in the list themselves.
+      await tx
+        .update(calendarEvents)
+        .set({ masterEventId: null })
+        .where(
+          and(eq(calendarEvents.userId, userId), inArray(calendarEvents.masterEventId, removedIds)),
+        );
       await tx
         .delete(calendarEvents)
         .where(and(eq(calendarEvents.userId, userId), inArray(calendarEvents.id, removedIds)));
@@ -151,50 +160,44 @@ async function readImportedEvents(
 // Postgres accepts at most 65,535 parameters in one statement, and a row needs under 20.
 const ROWS_PER_INSERT = 1_000;
 
-/** Saves series first, so that their changed occurrences can point to them. */
 async function saveEvents(tx: Transaction, userId: string, calendarId: string, events: IcsEvent[]) {
-  const occurrences = events.filter((event) => event.recurrenceId !== "");
   await upsertEvents(
     tx,
-    events
-      .filter((event) => event.recurrenceId === "")
-      .map((event) => toRow(userId, calendarId, event, null)),
+    events.map((event) => toRow(userId, calendarId, event)),
   );
-  if (occurrences.length === 0) return;
+  await linkOccurrences(tx, userId, calendarId);
+}
 
-  // The series may be from an earlier upload, so look it up instead of using what was just saved.
-  const series = await tx
-    .select({ id: calendarEvents.id, icsUid: calendarEvents.icsUid })
-    .from(calendarEvents)
+/**
+ * Points every changed occurrence to its series, in one statement. It covers the whole calendar,
+ * because a file can bring the series of an occurrence that was saved earlier without one.
+ */
+async function linkOccurrences(tx: Transaction, userId: string, calendarId: string) {
+  const series = alias(calendarEvents, "series");
+  await tx
+    .update(calendarEvents)
+    .set({ masterEventId: sql`${series.id}` })
+    .from(series)
     .where(
       and(
         eq(calendarEvents.userId, userId),
         eq(calendarEvents.calendarSourceId, calendarId),
-        eq(calendarEvents.recurrenceId, ""),
-        inArray(calendarEvents.icsUid, [...new Set(occurrences.map((event) => event.icsUid))]),
+        ne(calendarEvents.recurrenceId, ""),
+        eq(series.userId, userId),
+        eq(series.calendarSourceId, calendarId),
+        eq(series.recurrenceId, ""),
+        eq(series.icsUid, calendarEvents.icsUid),
+        sql`${calendarEvents.masterEventId} IS DISTINCT FROM ${series.id}`,
       ),
     );
-  const seriesIds = new Map(series.map(({ id, icsUid }) => [icsUid, id]));
-  await upsertEvents(
-    tx,
-    occurrences.map((event) =>
-      toRow(userId, calendarId, event, seriesIds.get(event.icsUid) ?? null),
-    ),
-  );
 }
 
 type NewEvent = typeof calendarEvents.$inferInsert;
 
-/** Lists every column, so extra fields on the event can never reach the database. */
-const toRow = (
-  userId: string,
-  calendarSourceId: string,
-  event: IcsEvent,
-  masterEventId: string | null,
-): NewEvent => ({
+/** Lists the columns, so extra fields on the event can never reach the database. */
+const toRow = (userId: string, calendarSourceId: string, event: IcsEvent): NewEvent => ({
   userId,
   calendarSourceId,
-  masterEventId,
   icsUid: event.icsUid,
   recurrenceId: event.recurrenceId,
   title: event.title,
@@ -231,7 +234,6 @@ async function upsertEvents(tx: Transaction, rows: NewEvent[]) {
         ],
         targetWhere: isNotNull(calendarEvents.icsUid),
         set: {
-          masterEventId: sql`excluded.master_event_id`,
           title: sql`excluded.title`,
           description: sql`excluded.description`,
           url: sql`excluded.url`,

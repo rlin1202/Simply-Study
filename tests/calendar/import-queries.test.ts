@@ -127,6 +127,23 @@ describe("updating a calendar", () => {
     expect(await idOf(calendarId, "essay")).toBe(id);
   });
 
+  it("keeps an occurrence that is still in the file when its series is not", async () => {
+    const occurrence = moved("20250310T140000Z");
+    const calendarId = await upload(userA, lecture, occurrence);
+    await reupload(userA, calendarId, [occurrence]);
+    expect(await shown(calendarId)).toEqual(["lecture 2025-03-12"]);
+  });
+
+  it("links an occurrence that was saved before its series", async () => {
+    const occurrence = moved("20250310T140000Z");
+    const calendarId = await upload(userA, occurrence);
+    await reupload(userA, calendarId, [lecture, occurrence]);
+    const rows = await rowsOf(calendarId);
+    expect(rows.find((row) => row.recurrenceId)!.masterEventId).toBe(
+      await idOf(calendarId, "lecture"),
+    );
+  });
+
   it("links a new occurrence to a series from an earlier upload", async () => {
     const calendarId = await upload(userA, lecture);
     await reupload(userA, calendarId, [lecture, moved("20250310T140000Z")]);
