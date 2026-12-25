@@ -73,7 +73,7 @@ export function TaskForm({
       title,
       descriptionMd,
       priority,
-      ...formToDue(due),
+      ...formToDue(due, task),
       tagIds,
       // An empty row is one the student started and left, not a mistake to report.
       checklist: checklist
