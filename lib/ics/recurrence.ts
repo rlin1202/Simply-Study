@@ -20,8 +20,8 @@ const numbers =
     });
 
 // What each part may contain. BYHOUR, BYMINUTE and BYSECOND are left out on purpose: like
-// FREQ=SECONDLY, they would let a tiny file describe millions of occurrences. Only `withStartTime` adds
-// them, with one value each.
+// FREQ=SECONDLY, they would let a tiny file describe millions of occurrences. Only `withStartTime`
+// adds them, with one value each.
 const RULE_PARTS: Record<string, (value: string) => boolean> = {
   FREQ: (value) => /^[A-Z]+$/.test(value),
   INTERVAL: (value) => /^0*[1-9]\d{0,3}$/.test(value),
@@ -69,6 +69,7 @@ export const occurrenceKey = (moment: IcsMoment): string =>
 export function readRule(
   value: string,
   start: IcsMoment,
+  durationDays: number,
   zones: TimeZones,
 ): { rrule: string; rruleUntilAt: Date | null } {
   const rrule = value.trim().toUpperCase().replace(/;$/, "");
@@ -92,7 +93,7 @@ export function readRule(
     throw new IcsEventError("unsupported_recurrence");
   }
   const timeZone = start.isDate ? "UTC" : start.timeZone;
-  const storedRule = withStartTime(rrule, start, zones);
+  const storedRule = withDurationDays(withStartTime(rrule, start, zones), durationDays);
   const until = parts.get("UNTIL");
   if (until === undefined) {
     return { rrule: storedRule, rruleUntilAt: lastCountedInstant(rrule, start, zones) };
@@ -117,6 +118,14 @@ function withStartTime(rrule: string, start: IcsMoment, zones: TimeZones): strin
   const [hour, minute, second] = [time.getUTCHours(), time.getUTCMinutes(), time.getUTCSeconds()];
   return `${rrule};BYHOUR=${hour};BYMINUTE=${minute};BYSECOND=${second}`;
 }
+
+/**
+ * DURATION:P1D ends at the same clock time on the next day, while DURATION:PT24H and DTEND last
+ * exactly 24 hours, also when the clock changes. The stored start and end look the same for all
+ * three, so the rule says how many days follow the calendar. Files can't set this part.
+ */
+const withDurationDays = (rrule: string, days: number): string =>
+  days > 0 ? `${rrule};X-DURATION-DAYS=${days}` : rrule;
 
 /** COUNT is turned into an end once, on import, so showing a month doesn't count again. */
 function lastCountedInstant(rrule: string, start: IcsMoment, zones: TimeZones): Date | null {

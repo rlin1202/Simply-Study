@@ -43,11 +43,18 @@ describe("timed series", () => {
       "2025-03-09T16:00:00.000Z",
       "2025-03-16T16:00:00.000Z",
     ]);
-    // Hours are exact: this one takes 20 of them, whatever the clock says.
-    expect(ends("DURATION:PT20H")).toEqual([
-      "2025-03-02T13:00:00.000Z",
-      "2025-03-09T13:00:00.000Z",
-      "2025-03-16T12:00:00.000Z",
+    // Hours are exact, whatever the clock says, and so is the time between DTSTART and DTEND.
+    const exactDay = [
+      "2025-03-02T17:00:00.000Z",
+      "2025-03-09T17:00:00.000Z",
+      "2025-03-16T16:00:00.000Z",
+    ];
+    expect(ends("DURATION:PT24H")).toEqual(exactDay);
+    expect(ends("DTEND;TZID=America/New_York:20250302T120000")).toEqual(exactDay);
+    expect(ends("DURATION:P1DT2H")).toEqual([
+      "2025-03-02T19:00:00.000Z",
+      "2025-03-09T18:00:00.000Z",
+      "2025-03-16T18:00:00.000Z",
     ]);
   });
 
@@ -73,6 +80,10 @@ describe("timed series", () => {
       "2012-01-05T19:00:00.000Z",
       "2012-01-12T19:00:00.000Z",
     ]);
+    // It has no end, so every occurrence ends when it starts.
+    for (const { timing } of list([start, "RRULE:FREQ=WEEKLY;COUNT=3"], "2011-12-25", "2012-01-31")) {
+      expect(timing.endsAt).toEqual(timing.startsAt);
+    }
     const daily = keys([start, "RRULE:FREQ=DAILY"], "2011-12-25", "2012-01-02");
     expect(new Set(daily).size).toBe(daily.length);
   });
