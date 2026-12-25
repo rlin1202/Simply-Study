@@ -32,11 +32,3 @@
 
 - **One source for colors:** components name a role (`bg-card`), and `.dark` changes what the role resolves to. No component needs a `dark:` color of its own.
 - **No theme flash:** next-themes sets the class with an inline script before the first paint. That makes `<html>` differ from the server's HTML, hence `suppressHydrationWarning` there and nowhere else.
-
-## 2026-12-25: `.ics` parser
-
-- **Two levels of failure:** a cut-off or broken file is refused, because its missing events would look like deletions on a re-upload. A broken event is skipped and reported, and its UID goes in `unreadableUids` so a re-upload keeps the old copy.
-- **Unfold before decoding:** `.ics` lines are folded by byte count, which can split a UTF-8 character.
-- **Wall time to instant:** the offset depends on the instant you are looking for. Try the offsets from a day before and a day after, and check which one is consistent.
-- **Rules are data to distrust:** `FREQ=SECONDLY` or `INTERVAL=0` is a few bytes that could keep a later expansion running forever, so the parser refuses them.
-- **Not supported:** `RDATE`, `RANGE=THISANDFUTURE` and custom `VTIMEZONE` rules. Each is reported, never guessed.
