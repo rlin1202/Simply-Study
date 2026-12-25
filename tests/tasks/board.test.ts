@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BoardTask, TaskStatus } from "@/db/queries/tasks";
-import { applyChange, neighbourMoves } from "@/lib/tasks/board";
+import { applyChange, dropAfter, neighbourMoves } from "@/lib/tasks/board";
 
 const task = (id: string, status: TaskStatus = "todo"): BoardTask => ({
   id,
@@ -59,5 +59,23 @@ describe("neighbourMoves", () => {
   it("offers nothing past either end", () => {
     expect(after("a", "up")).toBeNull();
     expect(after("c", "down")).toBeNull();
+  });
+});
+
+describe("dropAfter", () => {
+  const cards = [
+    { id: "a", top: 0, height: 100 },
+    { id: "b", top: 110, height: 40 },
+  ];
+
+  it("switches sides at the middle of each card", () => {
+    expect(dropAfter(cards, 49)).toBeNull();
+    expect(dropAfter(cards, 51)).toBe("a");
+    expect(dropAfter(cards, 129)).toBe("a");
+    expect(dropAfter(cards, 131)).toBe("b");
+  });
+
+  it("uses the top of an empty column", () => {
+    expect(dropAfter([], 300)).toBeNull();
   });
 });

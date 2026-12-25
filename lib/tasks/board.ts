@@ -40,3 +40,14 @@ export function neighbourMoves(column: BoardTask[], id: string): { up: Move | nu
     down: at === column.length - 1 ? null : { status, afterId: column[at + 1].id },
   };
 }
+
+/**
+ * Where a card dropped at height `y` goes: below the last card whose middle is above that point,
+ * or at the top when there is none. O(n) in the cards of one column.
+ */
+export function dropAfter(
+  cards: { id: string; top: number; height: number }[],
+  y: number,
+): string | null {
+  return cards.findLast(({ top, height }) => top + height / 2 < y)?.id ?? null;
+}

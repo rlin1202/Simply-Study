@@ -12,7 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BoardTask, Tag, TaskStatus } from "@/db/queries/tasks";
-import { applyChange, COLUMNS, neighbourMoves, type BoardChange } from "@/lib/tasks/board";
+import { applyChange, COLUMNS, dropAfter, neighbourMoves, type BoardChange } from "@/lib/tasks/board";
 import type { Move } from "@/lib/tasks/input";
 
 import {
@@ -38,6 +38,8 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
   const [dialog, setDialog] = useState<{ taskId: string | null } | null>(null);
   const [deleting, setDeleting] = useState<BoardTask | null>(null);
   const [openColumn, setOpenColumn] = useState<TaskStatus>("todo");
+  const [dragged, setDragged] = useState<BoardTask | null>(null);
+  const [dropTarget, setDropTarget] = useState<Move | null>(null);
   const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
 
   const columnTasks = (status: TaskStatus) => tasks.filter((task) => task.status === status);
@@ -111,6 +113,29 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
     });
   }
 
+  const drag: ColumnDrag = {
+    dragged,
+    onStart: setDragged,
+    onOver: (to) => {
+      // This fires many times a second. Returning the same object skips the render.
+      setDropTarget((current) =>
+        current?.status === to.status && current.afterId === to.afterId ? current : to,
+      );
+    },
+    onLeave: () => setDropTarget(null),
+    onDrop: (to) => {
+      if (!dragged) return;
+      const column = columnTasks(to.status);
+      const at = column.findIndex(({ id }) => id === dragged.id);
+      // Dropping a card where it already is should not write to the database.
+      if (at === -1 || (column[at - 1]?.id ?? null) !== to.afterId) move(dragged, to);
+    },
+    onEnd: () => {
+      setDragged(null);
+      setDropTarget(null);
+    },
+  };
+
   const newTaskButton = (
     <Button onClick={() => setDialog({ taskId: null })}>
       <PlusIcon aria-hidden />
@@ -157,10 +182,12 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
                 className="min-w-0 data-[state=inactive]:max-md:hidden"
               >
                 <Column
-                  id={`column-${status}`}
+                  status={status}
                   label={label}
                   tasks={columnTasks(status)}
                   actions={actions}
+                  drag={drag}
+                  dropAfterId={dropTarget?.status === status ? dropTarget.afterId : undefined}
                 />
               </TabsContent>
             ))}
@@ -195,20 +222,75 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
 
 const tabId = (status: TaskStatus) => `tab-${status}`;
 
+interface ColumnDrag {
+  dragged: BoardTask | null;
+  onStart: (task: BoardTask) => void;
+  onOver: (to: Move) => void;
+  onLeave: () => void;
+  onDrop: (to: Move) => void;
+  onEnd: () => void;
+}
+
 function Column({
-  id,
+  status,
   label,
   tasks,
   actions,
+  drag,
+  dropAfterId,
 }: {
-  id: string;
+  status: TaskStatus;
   label: string;
   tasks: BoardTask[];
   actions: CardActions;
+  /** Dragging is an extra for a mouse. Every move is also in the card's menu. */
+  drag: ColumnDrag;
+  /** The card that a drop would go below, null for the top, undefined when not over this column. */
+  dropAfterId: string | null | undefined;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  const headingId = `column-${status}`;
+
+  function targetAt(y: number): Move {
+    const items = Array.from(list.current?.children ?? []) as HTMLElement[];
+    const cards = items
+      // Its own place does not count, or a card could be dropped below itself.
+      .filter((item) => item.dataset.taskId !== drag.dragged?.id)
+      .map((item) => {
+        const { top, height } = item.getBoundingClientRect();
+        return { id: item.dataset.taskId!, top, height };
+      });
+    return { status, afterId: dropAfter(cards, y) };
+  }
+
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="flex items-baseline gap-2 text-lg font-semibold">
+    <section
+      aria-labelledby={headingId}
+      className="flex min-h-40 flex-col gap-3"
+      onDragOver={(event) => {
+        // Files and text dragged in from elsewhere are not cards.
+        if (!drag.dragged) return;
+        event.preventDefault();
+        drag.onOver(targetAt(event.clientY));
+      }}
+      onDragLeave={({ currentTarget, clientX, clientY }) => {
+        // This also fires when the pointer moves onto a card inside the column. Browsers don't
+        // reliably say where the pointer went, so compare its position instead.
+        const { left, right, top, bottom } = currentTarget.getBoundingClientRect();
+        const isInside =
+          clientX > left && clientX < right && clientY > top && clientY < bottom;
+        if (!isInside) drag.onLeave();
+      }}
+      onDrop={(event) => {
+        if (!drag.dragged) return;
+        event.preventDefault();
+        drag.onDrop(targetAt(event.clientY));
+        // The card may be drawn anew in its new column before the browser sends "dragend", and
+        // then nothing receives it. So the drag ends here too.
+        drag.onEnd();
+      }}
+    >
+      <h2 id={headingId} className="flex items-baseline gap-2 text-lg font-semibold">
         {label}
         <span className="text-xs font-medium text-muted-foreground tabular-nums">
           {tasks.length}
@@ -216,18 +298,45 @@ function Column({
         </span>
       </h2>
       {tasks.length === 0 ? (
-        <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-          Nothing here
+        <p
+          className={cn(
+            "rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground",
+            dropAfterId !== undefined && "border-primary",
+          )}
+        >
+          {dropAfterId === undefined ? "Nothing here" : "Drop here"}
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {tasks.map((task) => (
-            <li key={task.id}>
+        <ul ref={list} className="flex flex-col gap-3">
+          {tasks.map((task, index) => (
+            <li
+              key={task.id}
+              data-task-id={task.id}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = "move";
+                // Firefox starts a drag only when there is data.
+                event.dataTransfer.setData("text/plain", task.title);
+                drag.onStart(task);
+              }}
+              onDragEnd={drag.onEnd}
+              className={cn(
+                "relative md:cursor-grab",
+                drag.dragged?.id === task.id && "opacity-50",
+              )}
+            >
+              {index === 0 && dropAfterId === null && <DropLine className="-top-2" />}
               <TaskCard task={task} moves={neighbourMoves(tasks, task.id)} actions={actions} />
+              {dropAfterId === task.id && <DropLine className="-bottom-2" />}
             </li>
           ))}
         </ul>
       )}
     </section>
   );
+}
+
+/** Drawn over the gap between cards, so nothing shifts while dragging. */
+function DropLine({ className }: { className: string }) {
+  return <div aria-hidden className={cn("absolute inset-x-0 h-1 rounded-sm bg-primary", className)} />;
 }
