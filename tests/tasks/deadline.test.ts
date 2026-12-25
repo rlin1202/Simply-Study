@@ -55,4 +55,14 @@ describe("the form's due date", () => {
     const { dueAt } = formToDue(form);
     expect(dueToForm({ dueDate: null, dueAt: new Date(dueAt!) })).toEqual(form);
   });
+
+  it("does not shift a deadline that the student left alone", () => {
+    // 1:30 AM happens twice on this day. This is the second one, with seconds.
+    const saved = { dueDate: null, dueAt: new Date("2026-11-01T06:30:15.000Z") };
+    const form = dueToForm(saved);
+
+    expect(formToDue(form, saved).dueAt).toBe("2026-11-01T06:30:15.000Z");
+    expect(formToDue({ ...form, time: "09:00" }, saved).dueAt).toBe("2026-11-01T14:00:00.000Z");
+    expect(formToDue({ day: null, time: "" }, saved)).toEqual({ dueDate: null, dueAt: null });
+  });
 });
