@@ -45,7 +45,7 @@ export function MonthGrid({
     <div
       role="grid"
       aria-labelledby={labelledBy}
-      className="flex min-h-80 flex-col overflow-hidden rounded-md border border-border md:min-h-[540px]"
+      className="flex min-h-80 flex-col overflow-hidden rounded-md border border-input md:min-h-[540px]"
     >
       <div role="row" className="grid grid-cols-7 bg-secondary text-secondary-foreground">
         {weeks[0].map((day) => (
@@ -110,7 +110,7 @@ function DayCell({
         onSelect(next);
       }}
       className={cn(
-        "flex min-h-12 min-w-0 cursor-default flex-col gap-1 border-t border-border p-1 not-first:border-l hover:bg-accent md:min-h-20",
+        "flex min-h-12 min-w-0 cursor-default flex-col gap-1 border-t border-input p-1 not-first:border-l hover:bg-accent md:min-h-20",
         insetFocusRing,
         isOutside && "bg-muted text-muted-foreground",
         isSelected && "bg-accent text-accent-foreground",
