@@ -112,9 +112,12 @@ function agedOutCheck(
   now: Date,
 ): (event: ExistingIcsEvent) => boolean {
   const uidsInFile = new Set(inFile.map((event) => event.icsUid));
-  const seriesByUid = new Map(
-    existing.filter((event) => event.recurrenceId === "").map((event) => [event.icsUid, event]),
-  );
+  // A series and its changed occurrences are kept or removed together, so use the latest end:
+  // an occurrence can be moved to after its series ends.
+  const lastEnds = new Map<string, number>();
+  for (const event of existing) {
+    lastEnds.set(event.icsUid, Math.max(lastEnds.get(event.icsUid) ?? -Infinity, endOf(event)));
+  }
 
   // A series often began long before the window, so only single events show where it starts.
   let windowStart = now.getTime();
@@ -123,13 +126,9 @@ function agedOutCheck(
   }
 
   return (event) => {
-    if (event.recurrenceId) {
-      // The series is still there without this change, so the change was undone.
-      if (uidsInFile.has(event.icsUid)) return false;
-      // Otherwise the occurrence shares the fate of its series.
-      event = seriesByUid.get(event.icsUid) ?? event;
-    }
-    return endOf(event) < windowStart;
+    // The series is still there without this changed occurrence, so the change was undone.
+    if (event.recurrenceId && uidsInFile.has(event.icsUid)) return false;
+    return (lastEnds.get(event.icsUid) ?? Infinity) < windowStart;
   };
 }
 

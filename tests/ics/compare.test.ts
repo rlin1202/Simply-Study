@@ -35,8 +35,8 @@ const one = (uid: string, date: string, ...rest: string[]) =>
   vevent(`UID:${uid}`, `DTSTART:${date}`, ...rest);
 const weekly = (uid: string, ...rest: string[]) =>
   one(uid, "20250106T140000Z", "RRULE:FREQ=WEEKLY", ...rest);
-const moved = (uid: string, occurrence: string) =>
-  vevent(`UID:${uid}`, `RECURRENCE-ID:${occurrence}`, "DTSTART:20250320T150000Z");
+const moved = (uid: string, occurrence: string, to = "20250320T150000Z") =>
+  vevent(`UID:${uid}`, `RECURRENCE-ID:${occurrence}`, `DTSTART:${to}`);
 
 describe("matching", () => {
   it("adds, changes, removes and leaves events alone", () => {
@@ -160,12 +160,19 @@ describe("events missing from the file", () => {
     const existing = imported(
       finished,
       weekly("ongoing"),
-      moved("finished", "20240908T140000Z"),
+      moved("finished", "20240908T140000Z", "20240909T140000Z"),
       moved("ongoing", "20250113T140000Z"),
     );
     expect(compare(existing)).toEqual({
       removed: ["ongoing", "ongoing"],
       kept: ["finished", "finished"],
     });
+  });
+
+  it("removes a finished series that had an occurrence moved into the future", () => {
+    const finished = one("1", "20240901T140000Z", "RRULE:FREQ=WEEKLY;UNTIL=20241215");
+    // moved() puts it on March 20, after NOW.
+    const existing = imported(finished, moved("1", "20240908T140000Z"));
+    expect(compare(existing)).toEqual({ removed: ["1", "1"] });
   });
 });
