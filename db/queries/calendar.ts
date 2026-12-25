@@ -10,7 +10,7 @@ import { dueFromEvent } from "@/lib/ics/linked-task";
 import { truncate } from "@/lib/ics/text";
 import { TimeZones } from "@/lib/ics/time";
 import type { EventTiming } from "@/lib/ics/types";
-import { LIMITS } from "@/lib/tasks/input";
+import { LIMITS } from "@/lib/tasks/limits";
 
 import { insertTask, type Task } from "./tasks";
 
