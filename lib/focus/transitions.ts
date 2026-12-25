@@ -96,16 +96,21 @@ export function endSession(session: FocusSession, now: Date) {
  * Applies the 12-hour rule: returns the columns to save, or null if the session is not stale.
  * Run it on a saved session before any other transition.
  *
- * The 12 hours count from the last pause or phase start, not from `started_at`, so a long day of
- * real studying is never cut off. The unfinished phase is dropped even if its planned time has
- * passed, because nobody was there to complete it. Totals are left out, so they stay as saved.
+ * The 12 hours count from when the timer last ran: the pause, or the planned end of a running
+ * phase. `phaseStartedAt` alone would be too early, because resuming moves it to before the
+ * resume. A resume happens before the planned end, so it always gets its full 12 hours. Without a
+ * planned length (flowtime, v2) the phase start is all the row has; an exact time needs a column.
+ *
+ * The unfinished phase is dropped even if its planned time has passed, because nobody was there
+ * to complete it. Totals are left out, so they stay as saved.
  */
 export function abandonIfStale(session: FocusSession, now: Date) {
   const { phaseStartedAt } = requireActivePhase(session);
-  const lastActiveAt = session.pausedAt ?? phaseStartedAt;
-  if (msBetween(lastActiveAt, now) < ABANDON_AFTER_MS) {
+  const { plannedMs } = getPhaseTiming(session, now);
+  const lastRanAt = session.pausedAt ?? new Date(phaseStartedAt.getTime() + (plannedMs ?? 0));
+  if (msBetween(lastRanAt, now) < ABANDON_AFTER_MS) {
     return null;
   }
-  // End when the activity stopped, not whenever the cleanup happened to run.
-  return { status: "abandoned", endedAt: lastActiveAt, ...NO_ACTIVE_PHASE } as const;
+  // End when the timer stopped, not whenever the cleanup happened to run.
+  return { status: "abandoned", endedAt: lastRanAt, ...NO_ACTIVE_PHASE } as const;
 }

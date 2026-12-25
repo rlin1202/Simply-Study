@@ -32,5 +32,5 @@
 
 - **No tick counter:** `lib/focus` works out all times from saved timestamps and a `now` argument, so there is no drift and tests need no fake clock.
 - **Late completion:** a planned phase counts for its planned length only, and the next phase starts when the student returns.
-- **12-hour rule:** it counts from the last pause or phase start, not from `started_at`. The unfinished phase never counts, even if its planned time has passed.
+- **12-hour rule:** it counts from the last pause or the running phase's planned end, not from `started_at`. `phase_started_at` is not the last activity, because resuming moves it to before the resume. The unfinished phase never counts, even if its planned time has passed.
 - **For the query layer:** read the session with `FOR UPDATE`, run `abandonIfStale` first, and save in the same transaction. Do not compare `phase_started_at` for equality, because Postgres stores microseconds and `Date` only milliseconds.

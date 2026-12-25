@@ -125,14 +125,15 @@ describe("endSession", () => {
 
 describe("abandonIfStale", () => {
   it.each([
-    { name: "running", session: newSession(), lastActive: 0 },
-    { name: "paused", session: pausedAt(10), lastActive: 10 },
-  ])("abandons a $name session at 12 hours, not before", ({ session, lastActive }) => {
-    const limit = lastActive + 12 * HOUR;
+    { name: "running", session: newSession(), lastRan: 25 },
+    { name: "paused", session: pausedAt(10), lastRan: 10 },
+    { name: "flowtime", session: newSession({ plannedWorkMinutes: null }), lastRan: 0 },
+  ])("abandons a $name session 12 hours after its timer last ran", ({ session, lastRan }) => {
+    const limit = lastRan + 12 * HOUR;
     expect(abandonIfStale(session, at(limit, -1))).toBeNull();
     expect(abandonIfStale(session, at(limit))).toEqual({
       status: "abandoned",
-      endedAt: at(lastActive),
+      endedAt: at(lastRan),
       currentPhase: null,
       phaseStartedAt: null,
       pausedAt: null,
@@ -149,9 +150,10 @@ describe("abandonIfStale", () => {
     });
   });
 
-  it("restarts the 12 hours when a long pause ends", () => {
-    const session = pausedAt(10);
-    const resumed = { ...session, ...resumeSession(session, at(11 * HOUR)) };
-    expect(abandonIfStale(resumed, at(13 * HOUR))).toBeNull();
+  it("gives a resumed session its full 12 hours, and ends it after the resume", () => {
+    const paused = pausedAt(89, { plannedWorkMinutes: 90 });
+    const resumed = { ...paused, ...resumeSession(paused, at(90)) };
+    expect(abandonIfStale(resumed, at(90 + 12 * HOUR))).toBeNull();
+    expect(abandonIfStale(resumed, at(91 + 12 * HOUR))).toMatchObject({ endedAt: at(91) });
   });
 });
