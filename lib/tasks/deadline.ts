@@ -55,8 +55,22 @@ export function dueToForm(task: Pick<Dated, "dueDate" | "dueAt"> | null): DueFor
   return { day: task?.dueDate ?? null, time: "" };
 }
 
-/** A day alone stays a day. With a time it becomes one moment, in the browser's timezone. */
-export function formToDue({ day, time }: DueForm): { dueDate: string | null; dueAt: string | null } {
+/**
+ * A day alone stays a day. With a time it becomes one moment, in the browser's timezone.
+ *
+ * `saved` is the deadline the form was opened with. If the student left it alone, it is returned
+ * as it was, because the form cannot show all of it: it has no seconds, and when clocks go back,
+ * 1:30 happens twice.
+ */
+export function formToDue(
+  form: DueForm,
+  saved: Pick<Dated, "dueDate" | "dueAt"> | null = null,
+): { dueDate: string | null; dueAt: string | null } {
+  const { day, time } = form;
+  const before = dueToForm(saved);
+  if (saved && day === before.day && time === before.time) {
+    return { dueDate: saved.dueDate, dueAt: saved.dueAt?.toISOString() ?? null };
+  }
   if (day === null || time === "") return { dueDate: day, dueAt: null };
   const date = fromLocalDay(day);
   const [hours, minutes] = time.split(":").map(Number);
