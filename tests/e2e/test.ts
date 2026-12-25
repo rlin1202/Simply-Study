@@ -1,0 +1,76 @@
+import { createHmac, randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
+import { test as base, expect, type Page } from "@playwright/test";
+import { Pool } from "pg";
+
+import { AUTH_SECRET, BASE_URL } from "./env";
+
+/** These tests write to the database, so refuse anything but a local one. */
+function localDatabaseUrl(): string {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.");
+  const { hostname } = new URL(url);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(hostname)) {
+    throw new Error(`Refusing to run browser tests against "${hostname}".`);
+  }
+  return url;
+}
+
+/** The cookie Better Auth would set: the session token and its signature. */
+function sessionCookie(token: string) {
+  const signature = createHmac("sha256", AUTH_SECRET).update(token).digest("base64");
+  return {
+    name: "better-auth.session_token",
+    value: encodeURIComponent(`${token}.${signature}`),
+    url: BASE_URL,
+    httpOnly: true,
+    sameSite: "Lax" as const,
+  };
+}
+
+/**
+ * `userPage` is signed in as a new user, who is deleted afterwards with all their rows. Google
+ * and GitHub cannot be used in a test, so the session is written straight to the database.
+ */
+export const test = base.extend<{ userPage: Page }, { pool: Pool }>({
+  pool: [
+    async ({}, provide) => {
+      const pool = new Pool({ connectionString: localDatabaseUrl(), max: 2 });
+      await provide(pool);
+      await pool.end();
+    },
+    { scope: "worker" },
+  ],
+  userPage: async ({ page, pool }, provide) => {
+    const id = `e2e-${randomUUID()}`;
+    const token = randomUUID();
+    await pool.query(
+      `INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, 'Test User', $2, true)`,
+      [id, `${id}@example.test`],
+    );
+    await pool.query(
+      `INSERT INTO session (id, user_id, token, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')`,
+      [randomUUID(), id, token],
+    );
+    await page.context().addCookies([sessionCookie(token)]);
+    await provide(page);
+    await pool.query(`DELETE FROM "user" WHERE id = $1`, [id]);
+  },
+});
+
+/** Fails on any WCAG A or AA problem that axe can detect. It cannot detect all of them. */
+export async function expectAccessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations.map(({ id, nodes }) => ({ id, where: nodes.map((n) => n.target) }))).toEqual([]);
+}
+
+export async function expectNoSidewaysScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+}
+
+export { expect };
