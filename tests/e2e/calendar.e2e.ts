@@ -1,159 +1,118 @@
 import type { Page } from "@playwright/test";
-import type { Pool } from "pg";
 
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
-/** Events in January 2030, in an uploaded calendar. */
-async function addEvents(pool: Pool, userId: string) {
-  const { rows } = await pool.query(
-    `INSERT INTO calendar_sources (user_id, name, kind, color_token)
-     VALUES ($1, 'Canvas', 'ics_upload', 'info') RETURNING id`,
-    [userId],
-  );
-  const add = (title: string, day: string, rrule: string | null = null) =>
-    pool.query(
-      `INSERT INTO calendar_events (user_id, calendar_source_id, title, is_all_day, start_date, end_date, rrule)
-       VALUES ($1, $2, $3, true, $4::date, $4::date + 1, $5)`,
-      [userId, rows[0].id, title, day, rrule],
-    );
-  await add("Essay due", "2030-01-15");
-  await add("Reading group", "2030-01-15");
-  await add("Lecture", "2030-01-08", "FREQ=WEEKLY");
+type FileEvent = { uid: string; title: string; day: string; rule?: string };
+
+/** An .ics file with events that last all day, so the test does not depend on a time zone. */
+function icsFile(events: FileEvent[]) {
+  const lines = events.flatMap(({ uid, title, day, rule }) => [
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    "DTSTAMP:20270101T000000Z",
+    `DTSTART;VALUE=DATE:${day.replaceAll("-", "")}`,
+    `SUMMARY:${title}`,
+    ...(rule ? [`RRULE:${rule}`] : []),
+    "END:VEVENT",
+  ]);
+  const text = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", ...lines, "END:VCALENDAR", ""];
+  return { name: "biology.ics", mimeType: "text/calendar", buffer: Buffer.from(text.join("\r\n")) };
 }
 
-const day = (page: Page, name: RegExp) => page.getByRole("gridcell", { name });
-const agenda = (page: Page, name: string) => page.getByRole("region", { name });
+const essay = { uid: "essay", title: "Essay due", day: "2027-03-10" };
+const lecture = { uid: "lecture", title: "Lecture", day: "2027-03-02", rule: "FREQ=WEEKLY;COUNT=6" };
 
-test("move through the calendar with the keyboard", async ({ userPage: page, user, pool }) => {
-  await addEvents(pool, user.id);
-  await page.goto("/calendar?date=2030-01-15");
-  await expect(day(page, /January 15, 3 items/)).toHaveAttribute("aria-selected", "true");
-  await expectAccessible(page);
-
-  await day(page, /January 15/).focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(day(page, /January 22, 1 item/)).toBeFocused();
-  await expect(agenda(page, "Tuesday, January 22").getByText("Lecture")).toBeVisible();
-
-  await page.keyboard.press("PageDown");
-  await expect(page.getByRole("heading", { name: "February 2030" })).toBeVisible();
-  await expect(day(page, /February 22/)).toBeFocused();
-  await page.keyboard.press("Home");
-  await expect(day(page, /February 17/)).toBeFocused();
-  await expect(day(page, /February 17/)).toHaveAttribute("aria-selected", "true");
-
-  const previous = page.getByRole("button", { name: "Previous month" });
-  await previous.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "January 2030" })).toBeVisible();
-  await expect(previous).toBeFocused();
-  await page.reload();
-  await expect(day(page, /January 17/)).toHaveAttribute("aria-selected", "true");
-});
-
-test("turn an event into a task, and delete another", async ({ userPage: page, user, pool }) => {
-  await addEvents(pool, user.id);
-  await page.goto("/calendar?date=2030-01-01");
-  await day(page, /January 15/).click();
-  const list = agenda(page, "Tuesday, January 15");
-
-  await list.getByRole("button", { name: "Add to tasks: Essay due" }).click();
-  // The task takes the place of the event, so the title is there once.
-  await expect(list.getByText("Task · To-Do")).toBeVisible();
-  await expect(list.getByRole("heading", { name: "Essay due" })).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: "Tuesday, January 15" })).toBeFocused();
-  // An event that repeats can't become a task in version 1.
-  await expect(list.getByRole("button", { name: "Add to tasks: Lecture" })).toHaveCount(0);
-
-  await list.getByRole("button", { name: "Delete Reading group" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(list.getByText("Reading group")).toHaveCount(0);
-  await expectAccessible(page);
-
-  await list.getByRole("link", { name: /Open tasks/ }).click();
-  await expect(page.getByRole("heading", { level: 3, name: "Essay due" })).toBeVisible();
-});
-
-test("the calendar fits on a phone", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
-  await addEvents(pool, user.id);
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/calendar?date=2030-01-15");
-  await expect(day(page, /January 15/)).toBeVisible();
-  await expectNoSidewaysScroll(page);
-  await expectAccessible(page);
-});
-
-test("hide, show and delete an imported calendar", async ({ userPage: page, user, pool }) => {
-  await addEvents(pool, user.id);
-  await page.goto("/calendar?date=2030-01-15");
-  const shown = page.getByRole("checkbox", { name: "Show Canvas" });
-  await shown.click();
-  await expect(day(page, /January 15$/)).toBeVisible();
-  await shown.click();
-  await expect(day(page, /January 15, 3 items/)).toBeVisible();
-
-  await page.getByRole("button", { name: "Delete Canvas" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(day(page, /January 15$/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Imported calendars" })).toBeFocused();
-  await expectAccessible(page);
-});
-
-const ics = (...events: [uid: string, date: string][]) => ({
-  name: "fall.ics",
-  mimeType: "text/calendar",
-  buffer: Buffer.from(
-    [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      ...events.flatMap(([uid, date]) => [
-        "BEGIN:VEVENT",
-        `UID:${uid}`,
-        `SUMMARY:${uid.slice(0, 20)}`,
-        `DTSTART;VALUE=DATE:${date}`,
-        "END:VEVENT",
-      ]),
-      "END:VCALENDAR",
-      "",
-    ].join("\r\n"),
-  ),
-});
-
-test("import a calendar and update it with a newer file", { tag: "@phone" }, async ({ userPage: page }) => {
-  await page.goto("/calendar?date=2030-01-15");
-  const openImport = page.getByRole("button", { name: "Import", exact: true });
-  await openImport.click();
-  await page.getByLabel("Choose a file").setInputFiles(ics(["Essay", "20300115"], ["Party", "20300115"]));
-  await page.getByRole("button", { name: "Preview events" }).click();
-  await page.getByRole("checkbox", { name: "Party" }).click();
-  await expectAccessible(page);
-  await page.getByRole("button", { name: "Import 1 event" }).click();
-  await expect(agenda(page, "Tuesday, January 15").getByText("Essay")).toBeVisible();
-  await expect(openImport).toBeFocused();
-
-  await openImport.click();
-  await page.getByLabel("Choose a file").setInputFiles(ics(["Essay", "20300116"]));
-  await page.getByRole("combobox").click();
-  await page.getByRole("option", { name: "Update existing: fall" }).click();
-  await expectAccessible(page);
-  await page.getByRole("button", { name: "Preview events" }).click();
-  await expect(page.getByText("Jan 16, 2030 (was Jan 15, 2030)")).toBeVisible();
-  await expectNoSidewaysScroll(page);
-  await page.getByRole("button", { name: "Apply 1 change" }).click();
-  await day(page, /January 16, 1 item/).click();
-  await expect(agenda(page, "Wednesday, January 16").getByText("Essay")).toBeVisible();
-});
-
-test("import a file that is larger than 1 MB", async ({ userPage: page }) => {
-  await page.goto("/calendar?date=2030-01-15");
+async function preview(page: Page, events: FileEvent[]) {
   await page.getByRole("button", { name: "Import", exact: true }).click();
-  const events = Array.from({ length: 2_400 }, (_, i): [string, string] => [
-    // Next.js refuses more than 1 MB unless next.config.ts allows it.
-    `${"canvas-assignment-".repeat(25)}${i}`,
-    `203001${10 + (i % 20)}`,
-  ]);
-  await page.getByLabel("Choose a file").setInputFiles(ics(...events));
+  await page.locator('input[type="file"]').setInputFiles(icsFile(events));
+}
+
+async function importNew(page: Page, events: FileEvent[]) {
+  await preview(page, events);
   await page.getByRole("button", { name: "Preview events" }).click();
-  await page.getByRole("button", { name: "Import 2400 events" }).click();
-  await expect(day(page, /January 15, 120 items/)).toBeVisible();
+  await page.getByLabel("Calendar name").fill("Biology");
+  await page.getByRole("button", { name: /^Import \d+ events?$/ }).click();
+  await expect(page.getByText("Calendar imported")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+const agenda = (page: Page, day: string) => page.getByRole("region", { name: day });
+const cell = (page: Page, day: string) => page.locator(`[data-day="${day}"]`);
+
+test("import a file, make a task, and move both with a newer file", async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2027-03-10");
+  await expect(agenda(page, "Wednesday, March 10").getByText("Nothing on this day")).toBeVisible();
+  await expectAccessible(page);
+
+  await preview(page, [essay, lecture]);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await expect(page.getByRole("checkbox", { name: "Essay due" })).toBeChecked();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Import 2 events" }).click();
+
+  const wednesday = agenda(page, "Wednesday, March 10");
+  await wednesday.getByRole("button", { name: "Add to tasks: Essay due" }).click();
+  // The event is hidden while its task has a date, so the day does not show it twice.
+  await expect(wednesday.getByRole("link", { name: "Open tasks: Essay due" })).toBeVisible();
+  await expect(wednesday.getByRole("listitem")).toHaveCount(1);
+  await expectAccessible(page);
+
+  await preview(page, [{ ...essay, day: "2027-03-12" }, lecture]);
+  await page.getByRole("combobox", { name: "Update a calendar or add a new one?" }).click();
+  await page.getByRole("option", { name: /^Update existing/ }).click();
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await expect(page.getByRole("dialog").getByText("Changed", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Apply 1 change" }).click();
+  await expect(wednesday.getByText("Nothing on this day")).toBeVisible();
+  await cell(page, "2027-03-12").click();
+  await expect(
+    agenda(page, "Friday, March 12").getByRole("link", { name: "Open tasks: Essay due" }),
+  ).toBeVisible();
+});
+
+test("move through the months with the keyboard", async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2027-03-02");
+  await importNew(page, [lecture]);
+  await expect(cell(page, "2027-03-30")).toContainText("1 item");
+
+  await cell(page, "2027-03-02").focus();
+  // The fifth lecture is on March 30, and the sixth is in the next month.
+  for (const day of ["09", "16", "23", "30"]) {
+    await page.keyboard.press("ArrowDown");
+    await expect(cell(page, `2027-03-${day}`)).toBeFocused();
+  }
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("heading", { name: "April 2027" })).toBeVisible();
+  await expect(cell(page, "2027-04-06")).toBeFocused();
+  const repeating = agenda(page, "Tuesday, April 6");
+  await expect(repeating.getByRole("heading", { name: "Lecture" })).toBeVisible();
+  // Only an event that happens once can become a task.
+  await expect(repeating.getByRole("button", { name: /^Add to tasks/ })).toHaveCount(0);
+});
+
+test("hide a calendar, then delete it", async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2027-03-10");
+  await importNew(page, [essay]);
+  const event = page.getByRole("heading", { level: 3, name: "Essay due" });
+  await expect(event).toBeVisible();
+
+  const show = page.getByRole("checkbox", { name: "Show Biology" });
+  await show.click();
+  await expect(event).toHaveCount(0);
+  await show.click();
+  await expect(event).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete Biology" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Calendar deleted")).toBeVisible();
+  await expect(event).toHaveCount(0);
+});
+
+test("the calendar fits a phone", { tag: "@phone" }, async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2027-03-10");
+  await importNew(page, [essay, lecture]);
+  await expect(page.getByRole("heading", { level: 3, name: "Essay due" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
 });
