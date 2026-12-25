@@ -1,0 +1,282 @@
+import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+
+import { db } from "@/db";
+import { lockForUser, type Transaction } from "@/db/locks";
+import { tags, tasks, taskSubtasks, taskTags } from "@/db/schema";
+import { keyBetween } from "@/lib/tasks/position";
+
+export type Task = typeof tasks.$inferSelect;
+export type TaskStatus = Task["status"];
+export type Tag = Omit<typeof tags.$inferSelect, "userId">;
+export type ChecklistItem = Pick<typeof taskSubtasks.$inferSelect, "title" | "isCompleted">;
+
+/** What a board card shows. The description is left out, because it can be long. */
+export type BoardTask = Pick<Task, "id" | "title" | "status" | "priority" | "dueDate" | "dueAt"> & {
+  tags: Tag[];
+  checklistDone: number;
+  checklistTotal: number;
+};
+
+export type TaskDetails = Pick<
+  Task,
+  "id" | "title" | "descriptionMd" | "status" | "priority" | "dueDate" | "dueAt"
+> & { tagIds: string[]; checklist: ChecklistItem[] };
+
+export type TaskInput = Pick<Task, "title" | "descriptionMd" | "priority" | "dueDate" | "dueAt"> & {
+  tagIds: string[];
+  checklist: ChecklistItem[];
+};
+
+// Keys are compared by character code, as in lib/tasks/position. The database's own collation
+// may ignore case, which would put cards in a different order.
+const position = sql<string>`${tasks.position} COLLATE "C"`;
+const checklistPosition = sql`${taskSubtasks.position} COLLATE "C"`;
+const tagColumns = { id: tags.id, name: tags.name, colorToken: tags.colorToken };
+
+/**
+ * The user's unarchived tasks in board order.
+ *
+ * Two queries, whatever the number of tasks, instead of one more for each card. Matching tags to
+ * tasks through a Map is O(tasks + tags).
+ */
+export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
+  const checklist = db
+    .select({
+      taskId: taskSubtasks.taskId,
+      total: sql<number>`count(*)::int`.as("total"),
+      done: sql<number>`(count(*) FILTER (WHERE ${taskSubtasks.isCompleted}))::int`.as("done"),
+    })
+    .from(taskSubtasks)
+    .where(eq(taskSubtasks.userId, userId))
+    .groupBy(taskSubtasks.taskId)
+    .as("checklist");
+
+  const [rows, links] = await Promise.all([
+    db
+      .select({
+        id: tasks.id,
+        title: tasks.title,
+        status: tasks.status,
+        priority: tasks.priority,
+        dueDate: tasks.dueDate,
+        dueAt: tasks.dueAt,
+        checklistDone: sql<number>`coalesce(${checklist.done}, 0)`,
+        checklistTotal: sql<number>`coalesce(${checklist.total}, 0)`,
+      })
+      .from(tasks)
+      .leftJoin(checklist, eq(checklist.taskId, tasks.id))
+      .where(and(eq(tasks.userId, userId), isNull(tasks.archivedAt)))
+      .orderBy(position, asc(tasks.id)),
+    db
+      .select({ taskId: taskTags.taskId, ...tagColumns })
+      .from(taskTags)
+      .innerJoin(tags, and(eq(tags.userId, taskTags.userId), eq(tags.id, taskTags.tagId)))
+      .where(eq(taskTags.userId, userId))
+      .orderBy(asc(tags.name)),
+  ]);
+
+  const tagsByTask = new Map<string, Tag[]>();
+  for (const { taskId, ...tag } of links) {
+    const list = tagsByTask.get(taskId);
+    if (list) list.push(tag);
+    else tagsByTask.set(taskId, [tag]);
+  }
+  return rows.map((row) => ({ ...row, tags: tagsByTask.get(row.id) ?? [] }));
+}
+
+/** Everything the edit form needs, or null if the user has no such task. */
+export async function getTaskDetails(userId: string, taskId: string): Promise<TaskDetails | null> {
+  const [task] = await db
+    .select({
+      id: tasks.id,
+      title: tasks.title,
+      descriptionMd: tasks.descriptionMd,
+      status: tasks.status,
+      priority: tasks.priority,
+      dueDate: tasks.dueDate,
+      dueAt: tasks.dueAt,
+    })
+    .from(tasks)
+    .where(ownTask(userId, taskId));
+  if (!task) return null;
+
+  const [links, checklist] = await Promise.all([
+    db
+      .select({ tagId: taskTags.tagId })
+      .from(taskTags)
+      .where(and(eq(taskTags.userId, userId), eq(taskTags.taskId, taskId))),
+    db
+      .select({ title: taskSubtasks.title, isCompleted: taskSubtasks.isCompleted })
+      .from(taskSubtasks)
+      .where(and(eq(taskSubtasks.userId, userId), eq(taskSubtasks.taskId, taskId)))
+      .orderBy(checklistPosition, asc(taskSubtasks.id)),
+  ]);
+  return { ...task, tagIds: links.map((link) => link.tagId), checklist };
+}
+
+/** Adds a task at the top of To-Do and returns its id. */
+export async function createTask(userId: string, input: TaskInput): Promise<string> {
+  const { tagIds, checklist, ...fields } = input;
+  return db.transaction(async (tx) => {
+    await lockForUser(tx, "tasks", userId);
+    const first = await nextPosition(tx, userId, "todo", null);
+    const [{ id }] = await tx
+      .insert(tasks)
+      .values({ ...fields, userId, status: "todo", position: keyBetween(null, first) })
+      .returning({ id: tasks.id });
+    await replaceTags(tx, userId, id, tagIds);
+    await replaceChecklist(tx, userId, id, checklist);
+    return id;
+  });
+}
+
+/** Saves the edit form. Returns false if the user has no such task. */
+export async function updateTask(
+  userId: string,
+  taskId: string,
+  input: TaskInput,
+): Promise<boolean> {
+  const { tagIds, checklist, ...fields } = input;
+  return db.transaction(async (tx) => {
+    // The update locks the row, so two saves of one task cannot mix their tags or checklists.
+    const updated = await tx.update(tasks).set(fields).where(ownTask(userId, taskId));
+    if (updated.rowCount === 0) return false;
+    await replaceTags(tx, userId, taskId, tagIds);
+    await replaceChecklist(tx, userId, taskId, checklist);
+    return true;
+  });
+}
+
+/**
+ * Moves a task into `status`, directly below the task `afterId`, or to the top when it is null.
+ * Returns false if either task is no longer there, which means the browser's board is out of date.
+ *
+ * Only this task's row is written. The lock stops two moves from choosing the same key, and the
+ * neighbour search includes archived tasks, so keys stay unique if one of those comes back.
+ */
+export async function moveTask(
+  userId: string,
+  taskId: string,
+  target: { status: TaskStatus; afterId: string | null },
+): Promise<boolean> {
+  const { status, afterId } = target;
+  if (afterId === taskId) return false;
+
+  return db.transaction(async (tx) => {
+    await lockForUser(tx, "tasks", userId);
+
+    const [task] = await tx
+      .select({ completedAt: tasks.completedAt })
+      .from(tasks)
+      .where(and(ownTask(userId, taskId), isNull(tasks.archivedAt)));
+    if (!task) return false;
+
+    let above: string | null = null;
+    if (afterId !== null) {
+      const [anchor] = await tx
+        .select({ position: tasks.position })
+        .from(tasks)
+        .where(and(ownTask(userId, afterId), eq(tasks.status, status), isNull(tasks.archivedAt)));
+      if (!anchor) return false;
+      above = anchor.position;
+    }
+    const below = await nextPosition(tx, userId, status, above, taskId);
+
+    await tx
+      .update(tasks)
+      .set({
+        status,
+        position: keyBetween(above, below),
+        // Reordering inside Complete keeps the original time.
+        completedAt: status === "done" ? (task.completedAt ?? new Date()) : null,
+      })
+      .where(ownTask(userId, taskId));
+    return true;
+  });
+}
+
+/** Hides a task from the board. Returns false if the user has no such task. */
+export async function archiveTask(userId: string, taskId: string): Promise<boolean> {
+  const result = await db
+    .update(tasks)
+    .set({ archivedAt: new Date() })
+    .where(and(ownTask(userId, taskId), isNull(tasks.archivedAt)));
+  return result.rowCount === 1;
+}
+
+/** Puts an archived task back where it was. Returns false if there is none. */
+export async function unarchiveTask(userId: string, taskId: string): Promise<boolean> {
+  const result = await db
+    .update(tasks)
+    .set({ archivedAt: null })
+    .where(and(ownTask(userId, taskId), sql`${tasks.archivedAt} IS NOT NULL`));
+  return result.rowCount === 1;
+}
+
+/** Deletes a task with its checklist and tag links. Returns false if the user has no such task. */
+export async function deleteTask(userId: string, taskId: string): Promise<boolean> {
+  const result = await db.delete(tasks).where(ownTask(userId, taskId));
+  return result.rowCount === 1;
+}
+
+const ownTask = (userId: string, taskId: string) =>
+  and(eq(tasks.userId, userId), eq(tasks.id, taskId));
+
+/** The first key below `above` in a column, or the first of all when `above` is null. */
+async function nextPosition(
+  tx: Transaction,
+  userId: string,
+  status: TaskStatus,
+  above: string | null,
+  ignoreTaskId?: string,
+): Promise<string | null> {
+  const [next] = await tx
+    .select({ position: tasks.position })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.userId, userId),
+        eq(tasks.status, status),
+        above === null ? undefined : gt(position, above),
+        ignoreTaskId === undefined ? undefined : ne(tasks.id, ignoreTaskId),
+      ),
+    )
+    .orderBy(position)
+    .limit(1);
+  return next?.position ?? null;
+}
+
+async function replaceTags(tx: Transaction, userId: string, taskId: string, tagIds: string[]) {
+  await tx
+    .delete(taskTags)
+    .where(and(eq(taskTags.userId, userId), eq(taskTags.taskId, taskId)));
+  if (tagIds.length === 0) return;
+
+  // Looking the tags up first drops any that were deleted meanwhile or belong to someone else.
+  const owned = await tx
+    .select({ tagId: tags.id })
+    .from(tags)
+    .where(and(eq(tags.userId, userId), inArray(tags.id, tagIds)));
+  if (owned.length === 0) return;
+  await tx.insert(taskTags).values(owned.map(({ tagId }) => ({ userId, taskId, tagId })));
+}
+
+/** Nothing refers to a checklist row, so replacing all of them is simpler than comparing. */
+async function replaceChecklist(
+  tx: Transaction,
+  userId: string,
+  taskId: string,
+  items: ChecklistItem[],
+) {
+  await tx
+    .delete(taskSubtasks)
+    .where(and(eq(taskSubtasks.userId, userId), eq(taskSubtasks.taskId, taskId)));
+  if (items.length === 0) return;
+
+  let last: string | null = null;
+  const rows = items.map(({ title, isCompleted }) => {
+    last = keyBetween(last, null);
+    return { userId, taskId, title, isCompleted, position: last };
+  });
+  await tx.insert(taskSubtasks).values(rows);
+}
