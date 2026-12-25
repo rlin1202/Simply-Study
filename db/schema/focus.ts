@@ -33,9 +33,10 @@ export const focusSessions = pgTable(
     // On resume, move this forward by `now() - paused_at` so paused time is not counted.
     phaseStartedAt: instant("phase_started_at"),
     pausedAt: instant("paused_at"),
-    // NULL when the mode has no planned length, such as flowtime.
-    plannedWorkMinutes: integer("planned_work_minutes"),
-    plannedBreakMinutes: integer("planned_break_minutes"),
+    // Defaults and ranges come from the Focus screen in the design spec. Set both to NULL
+    // explicitly for a mode with no planned length, such as flowtime.
+    plannedWorkMinutes: integer("planned_work_minutes").default(25),
+    plannedBreakMinutes: integer("planned_break_minutes").default(5),
     // Time from completed phases only.
     actualWorkSeconds: integer("actual_work_seconds").notNull().default(0),
     actualBreakSeconds: integer("actual_break_seconds").notNull().default(0),
@@ -63,6 +64,14 @@ export const focusSessions = pgTable(
     check("focus_sessions_mode_check", isOneOf(t.mode, FOCUS_MODES)),
     check("focus_sessions_status_check", isOneOf(t.status, FOCUS_STATUSES)),
     check("focus_sessions_current_phase_check", isOneOf(t.currentPhase, FOCUS_PHASES)),
+    check(
+      "focus_sessions_planned_work_minutes_check",
+      sql`${t.plannedWorkMinutes} BETWEEN 5 AND 90`,
+    ),
+    check(
+      "focus_sessions_planned_break_minutes_check",
+      sql`${t.plannedBreakMinutes} BETWEEN 1 AND 30`,
+    ),
     check(
       "focus_sessions_paused_at_check",
       sql`(${t.status} = 'paused') = (${t.pausedAt} IS NOT NULL)`,

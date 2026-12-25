@@ -476,6 +476,42 @@ describe("focus session state", () => {
   });
 });
 
+describe("planned focus intervals", () => {
+  const work = "planned_work_minutes";
+  const rest = "planned_break_minutes";
+
+  it("defaults to 25 minutes of work and 5 of break", async () => {
+    await expect(insert("focus_sessions", newFocusSession(userA))).resolves.toMatchObject({
+      [work]: 25,
+      [rest]: 5,
+    });
+  });
+
+  it.each([
+    { name: "the shortest plan", plan: { [work]: 5, [rest]: 1 } },
+    { name: "the longest plan", plan: { [work]: 90, [rest]: 30 } },
+    { name: "no plan", plan: { [work]: null, [rest]: null } },
+  ])("accepts $name", async ({ plan }) => {
+    await expect(insert("focus_sessions", newFocusSession(userA, plan))).resolves.toMatchObject(
+      plan,
+    );
+  });
+
+  it.each([
+    { column: work, minutes: 4 },
+    { column: work, minutes: 91 },
+    { column: rest, minutes: 0 },
+    { column: rest, minutes: 31 },
+  ])("rejects $column = $minutes", async ({ column, minutes }) => {
+    await expect(
+      insert("focus_sessions", newFocusSession(userA, { [column]: minutes })),
+    ).rejects.toMatchObject({
+      code: PG.checkViolation,
+      constraint: `focus_sessions_${column}_check`,
+    });
+  });
+});
+
 describe("concurrent journal numbering", () => {
   async function appendEntry(client: PoolClient, userId: string): Promise<number> {
     // The lock is its own statement. Under READ COMMITTED each statement gets a new snapshot when

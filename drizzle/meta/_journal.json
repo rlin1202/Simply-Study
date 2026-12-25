@@ -15,6 +15,13 @@
       "when": 1798229793116,
       "tag": "0001_rls_and_scoped_set_null",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798230521055,
+      "tag": "0002_focus_planned_intervals",
+      "breakpoints": true
     }
   ]
 }
