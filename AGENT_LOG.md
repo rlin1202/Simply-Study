@@ -27,3 +27,8 @@
 - **Fail closed:** a status belongs to one commit, so an unreviewed push has none and stays blocked. Unknown states fail.
 - **Trusted code:** `issue_comment` workflows run from `main`, so a pull request cannot change the script that judges it. It also means the status starts one pull request after the workflow is merged.
 - **Violation test:** Codex caught 10 of 10 planted rule violations that `verify` passed, with no false alarms.
+
+## 2026-12-25: Design tokens and themes
+
+- **One source for colors:** components name a role (`bg-card`), and `.dark` changes what the role resolves to. No component needs a `dark:` color of its own.
+- **No theme flash:** next-themes sets the class with an inline script before the first paint. That makes `<html>` differ from the server's HTML, hence `suppressHydrationWarning` there and nowhere else.
