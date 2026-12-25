@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as actions from "@/app/(app)/calendar/actions";
+import { UploadDialog } from "@/app/(app)/calendar/upload-dialog";
+import type { UploadedCalendar } from "@/db/queries/calendar-import";
+import type { PreviewRow, UploadPreview } from "@/lib/calendar/upload-preview";
+
+// The actions have their own tests against the database. Here only the dialog is under test.
+vi.mock("@/app/(app)/calendar/actions", () => ({
+  previewUploadAction: vi.fn(),
+  importUploadAction: vi.fn(),
+}));
+
+const mocked = vi.mocked(actions);
+const canvas: UploadedCalendar = { id: "canvas", name: "Canvas", colorToken: "info", isVisible: true };
+const row = (icsUid: string, kind: PreviewRow["kind"] = "new"): PreviewRow => ({
+  icsUid,
+  kind,
+  title: icsUid,
+  when: "Mar 14, 2025",
+  previousWhen: null,
+  repeats: false,
+});
+
+beforeAll(() => {
+  // Radix measures elements, which jsdom does not support.
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = () => {};
+  Element.prototype.hasPointerCapture = () => false;
+});
+beforeEach(() => vi.resetAllMocks());
+afterEach(cleanup);
+
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+const box = (name: string) => screen.getByRole("checkbox", { name });
+const file = new File(["BEGIN:VCALENDAR"], "fall.ics", { type: "text/calendar" });
+
+async function open(calendars: UploadedCalendar[] = []) {
+  render(<UploadDialog calendars={calendars} />);
+  const user = userEvent.setup();
+  await user.click(button("Import"));
+  return user;
+}
+async function preview(rows: PreviewRow[], extra: Partial<UploadPreview> = {}) {
+  mocked.previewUploadAction.mockResolvedValue({
+    ok: true,
+    data: { name: "Fall", rows, problems: [], ...extra },
+  });
+  const user = await open();
+  await user.upload(screen.getByLabelText("Choose a file"), file);
+  await user.click(button("Preview events"));
+  await screen.findByRole("region", { name: "Events in the file" }).catch(() => {});
+  return user;
+}
+const sent = () => Object.fromEntries(mocked.importUploadAction.mock.calls[0][0] as FormData);
+
+describe("choosing a file", () => {
+  it("asks for a file, and shows why one was refused", async () => {
+    mocked.previewUploadAction.mockResolvedValue({ ok: false, error: "This file is cut off." });
+    const user = await open();
+    await user.click(button("Preview events"));
+    expect(screen.getByRole("alert").textContent).toContain("Choose an .ics file");
+    expect(mocked.previewUploadAction).not.toHaveBeenCalled();
+
+    await user.upload(screen.getByLabelText("Choose a file"), file);
+    await user.click(button("Preview events"));
+    expect((await screen.findByRole("alert")).textContent).toContain("cut off");
+  });
+
+  it("asks whether to update a calendar only if there is one", async () => {
+    await open();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    cleanup();
+
+    mocked.previewUploadAction.mockResolvedValue({
+      ok: true,
+      data: { name: "Fall", rows: [row("essay")], problems: [] },
+    });
+    const user = await open([canvas]);
+    await user.upload(screen.getByLabelText("Choose a file"), file);
+    await user.click(button("Preview events"));
+    expect(screen.getByRole("alert").textContent).toContain("Choose where");
+
+    await user.click(screen.getByRole("combobox"));
+    await user.click(screen.getByRole("option", { name: "Update existing: Canvas" }));
+    await user.click(button("Preview events"));
+    await screen.findByText("essay");
+    expect((mocked.previewUploadAction.mock.calls[0][0] as FormData).get("calendarId")).toBe("canvas");
+    // An update keeps the calendar's name.
+    expect(screen.queryByLabelText("Calendar name")).toBeNull();
+  });
+});
+
+describe("choosing events", () => {
+  it("sends the ticked events, and what to bring back apart from the rest", async () => {
+    mocked.importUploadAction.mockResolvedValue({ ok: true, data: undefined });
+    const user = await preview([row("essay"), row("quiz"), row("party", "deleted"), row("trip", "deleted")]);
+    expect(box("party").getAttribute("aria-checked")).toBe("false");
+
+    await user.click(box("quiz"));
+    expect(box("Select all").getAttribute("aria-checked")).toBe("mixed");
+    await user.click(box("party"));
+    await user.click(button("Import 2 events"));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent()).toMatchObject({ name: "Fall", calendarId: "", update: '["essay"]', restore: '["party"]' });
+  });
+
+  it("ticks and unticks everything except deleted events", async () => {
+    const user = await preview([row("essay"), row("quiz"), row("party", "deleted")]);
+    await user.click(box("Select all"));
+    expect(button("Import 0 events").disabled).toBe(true);
+    await user.click(box("Select all"));
+    expect(button("Import 2 events").disabled).toBe(false);
+    expect(box("party").getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("keeps the choice when saving fails", async () => {
+    mocked.importUploadAction.mockRejectedValue(new Error("offline"));
+    const user = await preview([row("essay"), row("quiz")]);
+    await user.click(box("quiz"));
+    await user.click(button("Import 1 event"));
+    expect((await screen.findByRole("alert")).textContent).toContain("couldn't be saved");
+    expect(box("quiz").getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("asks before it throws the choice away", async () => {
+    const user = await preview([row("essay")]);
+    await user.keyboard("{Escape}");
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Keep choosing" }));
+    expect(box("essay")).toBeDefined();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Choose what to import"));
+
+    await user.keyboard("{Escape}");
+    await user.click(button("Discard"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mocked.importUploadAction).not.toHaveBeenCalled();
+  });
+
+  it("says so when nothing changed, and lists events that can't be read", async () => {
+    const user = await preview([], { problems: [{ title: "Lab", message: "Its date can't be read." }] });
+    expect(await screen.findByText(/already matches/)).toBeDefined();
+    expect(screen.getByText("Lab: Its date can't be read.")).toBeDefined();
+    await user.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});

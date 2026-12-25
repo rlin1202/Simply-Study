@@ -56,6 +56,7 @@ function show(events: CalendarEvent[] = [], extra: Partial<React.ComponentProps<
       events={events}
       entries={events.map(({ id }) => entry(id))}
       tasks={[]}
+      calendars={[]}
       {...extra}
     />,
   );
