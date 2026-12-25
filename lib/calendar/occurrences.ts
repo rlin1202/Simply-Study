@@ -2,7 +2,7 @@ import { TimeZones } from "@/lib/ics/time";
 import type { EventTiming, IcsEvent } from "@/lib/ics/types";
 
 import { dayOfWallTime, toDate, toDayNumber, toWallTime } from "./days";
-import { compileRule } from "./repeat-rule";
+import { compileRule, timeOfDayIn } from "./repeat-rule";
 
 export type Series = EventTiming & Pick<IcsEvent, "rruleUntilAt" | "exdates"> & { rrule: string };
 
@@ -68,7 +68,7 @@ export function listOccurrences(
   const { timezone } = series;
   const startWallTime = zones.toWallTime(series.startsAt, timezone);
   const startDay = dayOfWallTime(startWallTime);
-  const timeOfDay = startWallTime - toWallTime(startDay);
+  const timeOfDay = timeOfDayIn(series.rrule) ?? startWallTime - toWallTime(startDay);
   const duration = series.endsAt.getTime() - series.startsAt.getTime();
   const isOccurrence = compileRule(series.rrule, startDay);
 
