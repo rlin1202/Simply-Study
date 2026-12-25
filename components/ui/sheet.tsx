@@ -5,7 +5,8 @@ import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "./button";
+import { fadeMotion, modalOverlay } from "./styles";
 
 const Sheet = SheetPrimitive.Root;
 const SheetTrigger = SheetPrimitive.Trigger;
@@ -30,10 +31,7 @@ function SheetContent({
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
-        className={cn(
-          "fixed inset-0 z-50 bg-background/80 motion-safe:data-open:fade-in-0 motion-safe:data-closed:fade-out-0",
-          motionClasses,
-        )}
+        className={cn(modalOverlay, fadeMotion)}
       />
       <SheetPrimitive.Content
         data-slot="sheet-content"
