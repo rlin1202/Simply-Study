@@ -146,6 +146,35 @@ describe("when a save fails", () => {
     expect(calls).toHaveLength(2);
   });
 
+  it("remembers a lost answer through more failed tries", async () => {
+    const { saver, calls } = setup();
+    saver.start();
+    for (const [i, draft] of ["a", "ab", "abc"].entries()) {
+      saver.change(draft);
+      await pause();
+      if (i < 2) await calls[i].fail();
+    }
+
+    // The first save reached the server, the second did not.
+    await calls[2].answer({ status: "conflict", version: 2, draft: "a" });
+
+    expect(calls[3]).toMatchObject({ version: 2, draft: "abc" });
+  });
+
+  it("sends a change that was made while the refused draft was on its way", async () => {
+    const { saver, calls } = setup();
+    saver.start();
+    saver.change("too long");
+    await pause();
+    saver.change("short");
+    await pause();
+    expect(calls).toHaveLength(1);
+
+    await calls[0].answer({ status: "rejected" });
+
+    expect(calls[1]).toMatchObject({ version: 1, draft: "short" });
+  });
+
   it("says so when the browser cannot keep a backup", async () => {
     const storage = fakeStorage();
     storage.setItem = () => {

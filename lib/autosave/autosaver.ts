@@ -3,6 +3,8 @@ import type { SaveAnswer, Versioned } from "./types";
 export const SAVE_DELAY_MS = 800;
 const FIRST_RETRY_MS = 2_000;
 const LONGEST_RETRY_MS = 30_000;
+/** Limits memory during a long time offline, when every pause in typing is one more try. */
+const MAX_UNANSWERED = 10;
 
 export type AutosaveStatus =
   | "saved"
@@ -51,8 +53,8 @@ export class Autosaver<Draft> {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #isSending = false;
   #failures = 0;
-  /** The last draft whose answer never came. The server may have it. */
-  #unanswered: Draft | null = null;
+  /** The latest drafts whose answers never came, oldest first. The server may have any of them. */
+  #unanswered: Draft[] = [];
   #backup: string | null = null;
   #hasStarted = false;
   #isActive = false;
@@ -167,7 +169,7 @@ export class Autosaver<Draft> {
     this.#isSending = false;
 
     if (answer === null) {
-      this.#unanswered = draft;
+      this.#unanswered = [...this.#unanswered, draft].slice(-MAX_UNANSWERED);
       const delay = Math.min(FIRST_RETRY_MS * 2 ** this.#failures, LONGEST_RETRY_MS);
       this.#failures++;
       this.#update({ status: "retrying" });
@@ -177,15 +179,15 @@ export class Autosaver<Draft> {
     }
 
     this.#failures = 0;
-    const lost = this.#unanswered;
-    this.#unanswered = null;
+    const unanswered = this.#unanswered;
+    this.#unanswered = [];
     switch (answer.status) {
       case "saved":
         this.#version = answer.version;
         this.#afterSave(draft);
         return;
       case "conflict":
-        if (lost !== null && this.#options.isSame(answer.draft, lost)) {
+        if (unanswered.some((sent) => this.#options.isSame(sent, answer.draft))) {
           // The "newer" version is our own earlier save, whose answer was lost.
           this.#version = answer.version;
           this.#writeBackup(this.#state.draft);
@@ -203,8 +205,11 @@ export class Autosaver<Draft> {
         this.#update({ status: "missing" });
         return;
       default:
-        // The next change tries again.
+        // The next change tries again. If it came during this save, that is now.
         this.#update({ status: answer.status });
+        if (this.#timer === undefined && !this.#options.isSame(this.#state.draft, draft)) {
+          this.#send();
+        }
     }
   }
 
