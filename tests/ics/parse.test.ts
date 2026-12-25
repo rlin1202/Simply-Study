@@ -279,9 +279,30 @@ describe("recurrence", () => {
     ["FREQ=DAILY;COUNT=2;UNTIL=20250110", "invalid_recurrence"],
     ["FREQ=DAILY;UNTIL=20250230", "invalid_recurrence"],
     ["FREQ=DAILY;FREQ=WEEKLY", "invalid_recurrence"],
+    ["FREQ=YEARLY;BYMONTH=99", "invalid_recurrence"],
+    ["FREQ=YEARLY;BYMONTH=-1", "invalid_recurrence"],
+    ["FREQ=MONTHLY;BYMONTHDAY=0", "invalid_recurrence"],
+    ["FREQ=MONTHLY;BYMONTHDAY=1,32", "invalid_recurrence"],
+    ["FREQ=MONTHLY;BYDAY=0MO", "invalid_recurrence"],
+    ["FREQ=WEEKLY;BYDAY=2MO", "invalid_recurrence"],
+    ["FREQ=WEEKLY;BYMONTHDAY=1", "invalid_recurrence"],
+    ["FREQ=MONTHLY;BYYEARDAY=1", "invalid_recurrence"],
+    ["FREQ=MONTHLY;BYWEEKNO=1", "invalid_recurrence"],
+    ["FREQ=MONTHLY;BYSETPOS=1", "invalid_recurrence"],
     [`FREQ=MONTHLY;BYMONTHDAY=${"1,".repeat(300)}1`, "invalid_recurrence"],
   ])("skips an event with the rule %s", (rule, code) => {
     expect(skipReason(start, `RRULE:${rule}`)).toBe(code);
+  });
+
+  it.each([
+    "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;WKST=SU",
+    "FREQ=MONTHLY;BYDAY=2MO,-1FR",
+    "FREQ=MONTHLY;BYMONTHDAY=-1",
+    "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+    "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH",
+    "FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO",
+  ])("accepts the rule %s", (rule) => {
+    expect(parseEvent(start, `RRULE:${rule}`).rrule).toBe(rule);
   });
 
   it("imports a series with extra dates and reports what is missing", () => {
@@ -312,6 +333,16 @@ describe("recurrence", () => {
     );
     expect(events).toHaveLength(1);
     expect(events[0].exdates).toEqual(["2025-01-13T14:00:00.000Z"]);
+  });
+
+  it("cancels the changed occurrences of a cancelled series", () => {
+    const { events, issues } = parseOk(
+      vcalendar(
+        vevent("UID:1", "RECURRENCE-ID:20250113T140000Z", "DTSTART:20250114T150000Z"),
+        vevent("UID:1", start, "RRULE:FREQ=WEEKLY", "STATUS:CANCELLED"),
+      ),
+    );
+    expect([events, issues]).toEqual([[], []]);
   });
 
   it("skips a change to all later occurrences", () => {

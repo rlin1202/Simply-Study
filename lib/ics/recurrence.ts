@@ -5,21 +5,53 @@ import { IcsEventError } from "./types";
 
 const FREQUENCIES = new Set(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
 
+const WEEKDAY = /^(MO|TU|WE|TH|FR|SA|SU)$/;
+
+/** Accepts a comma-separated list of whole numbers from 1 to `max`, or also from -max to -1. */
+const numbers =
+  (max: number, { signed }: { signed: boolean }) =>
+  (value: string): boolean =>
+    value.split(",").every((item) => {
+      const size = Math.abs(Number(item));
+      return (signed ? /^[+-]?\d{1,3}$/ : /^\d{1,2}$/).test(item) && size >= 1 && size <= max;
+    });
+
 // What each part may contain. BYHOUR, BYMINUTE and BYSECOND are left out on purpose: like
 // FREQ=SECONDLY, they would let a tiny file describe millions of occurrences.
-const RULE_PARTS: Record<string, RegExp> = {
-  FREQ: /^[A-Z]+$/,
-  INTERVAL: /^0*[1-9]\d{0,3}$/,
-  COUNT: /^0*[1-9]\d{0,4}$/,
-  UNTIL: /^[0-9TZ]+$/,
-  WKST: /^(MO|TU|WE|TH|FR|SA|SU)$/,
-  BYDAY: /^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)(,([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU))*$/,
-  BYMONTHDAY: /^[+-]?\d{1,2}(,[+-]?\d{1,2})*$/,
-  BYYEARDAY: /^[+-]?\d{1,3}(,[+-]?\d{1,3})*$/,
-  BYWEEKNO: /^[+-]?\d{1,2}(,[+-]?\d{1,2})*$/,
-  BYMONTH: /^\d{1,2}(,\d{1,2})*$/,
-  BYSETPOS: /^[+-]?\d{1,3}(,[+-]?\d{1,3})*$/,
+const RULE_PARTS: Record<string, (value: string) => boolean> = {
+  FREQ: (value) => /^[A-Z]+$/.test(value),
+  INTERVAL: (value) => /^0*[1-9]\d{0,3}$/.test(value),
+  COUNT: (value) => /^0*[1-9]\d{0,4}$/.test(value),
+  UNTIL: (value) => /^[0-9TZ]+$/.test(value),
+  WKST: (value) => WEEKDAY.test(value),
+  // Each day may have a position in front, such as 2MO or -1FR.
+  BYDAY: (value) =>
+    value.split(",").every((item) => {
+      const position = item.slice(0, -2);
+      return WEEKDAY.test(item.slice(-2)) && (!position || numbers(53, { signed: true })(position));
+    }),
+  BYMONTHDAY: numbers(31, { signed: true }),
+  BYYEARDAY: numbers(366, { signed: true }),
+  BYWEEKNO: numbers(53, { signed: true }),
+  BYMONTH: numbers(12, { signed: false }),
+  BYSETPOS: numbers(366, { signed: true }),
 };
+
+/** The combinations that RFC 5545 section 3.3.10 forbids. */
+function hasForbiddenCombination(parts: Map<string, string>): boolean {
+  const frequency = parts.get("FREQ");
+  const hasPosition = /\d/.test(parts.get("BYDAY") ?? "");
+  return (
+    (parts.has("COUNT") && parts.has("UNTIL")) ||
+    (hasPosition && frequency !== "MONTHLY" && frequency !== "YEARLY") ||
+    (hasPosition && parts.has("BYWEEKNO")) ||
+    (parts.has("BYMONTHDAY") && frequency === "WEEKLY") ||
+    (parts.has("BYYEARDAY") && frequency !== "YEARLY") ||
+    (parts.has("BYWEEKNO") && frequency !== "YEARLY") ||
+    // BYSETPOS picks from the dates that another BY part lists.
+    (parts.has("BYSETPOS") && ![...parts.keys()].some((name) => /^BY(?!SETPOS)/.test(name)))
+  );
+}
 
 /** The text form used by `recurrence_id` and `exdates`: a date, or an instant in UTC. */
 export const occurrenceKey = (moment: IcsMoment): string =>
@@ -42,16 +74,16 @@ export function readRule(
   for (const part of rrule.split(";")) {
     const [name, partValue = "", ...rest] = part.split("=");
     if (!Object.hasOwn(RULE_PARTS, name)) throw new IcsEventError("unsupported_recurrence");
-    if (rest.length > 0 || parts.has(name) || !RULE_PARTS[name].test(partValue)) {
+    if (rest.length > 0 || parts.has(name) || !RULE_PARTS[name](partValue)) {
       throw new IcsEventError("invalid_recurrence");
     }
     parts.set(name, partValue);
   }
 
   if (!FREQUENCIES.has(parts.get("FREQ") ?? "")) throw new IcsEventError("unsupported_recurrence");
+  if (hasForbiddenCombination(parts)) throw new IcsEventError("invalid_recurrence");
   const until = parts.get("UNTIL");
   if (until === undefined) return { rrule, rruleUntilAt: null };
-  if (parts.has("COUNT")) throw new IcsEventError("invalid_recurrence");
 
   const timeZone = start.isDate ? "UTC" : start.timeZone;
   const last = readMoment(until, new Map(), zones, timeZone);
