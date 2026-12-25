@@ -1,0 +1,277 @@
+import type { SaveAnswer, Versioned } from "./types";
+
+export const SAVE_DELAY_MS = 800;
+const FIRST_RETRY_MS = 2_000;
+const LONGEST_RETRY_MS = 30_000;
+
+export type AutosaveStatus =
+  | "saved"
+  | "saving"
+  /** The last try failed. It tries again by itself. */
+  | "retrying"
+  | "signed-out"
+  | "rejected"
+  /** Someone saved a newer version. Nothing is saved until `resolve` is called. */
+  | "conflict"
+  /** Deleted somewhere else, so there is nothing left to save to. */
+  | "missing";
+
+export type AutosaveState<Draft> = {
+  draft: Draft;
+  status: AutosaveStatus;
+  /** The server's newer version while the status is "conflict". */
+  theirs: Versioned<Draft> | null;
+  /** False if the browser refused to keep a copy, for example because its storage is full. */
+  hasBackup: boolean;
+};
+
+export type AutosaverOptions<Draft> = {
+  initial: Versioned<Draft>;
+  /** Unique for this text. The backup is stored under it. */
+  storageKey: string;
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  /** Rejects if the answer is unknown, for example when offline. */
+  save: (baseVersion: number, draft: Draft) => Promise<SaveAnswer<Draft>>;
+  /** Checks a backup, which an older version of the app may have written. */
+  parseDraft: (value: unknown) => Draft | null;
+  isSame: (a: Draft, b: Draft) => boolean;
+};
+
+/**
+ * Saves a draft while the student types. It has no React in it, so tests can run it directly.
+ *
+ * Every change goes to localStorage at once and to the server after a pause. Only one save runs
+ * at a time, because each one needs the version number that the one before it returned.
+ */
+export class Autosaver<Draft> {
+  readonly #options: AutosaverOptions<Draft>;
+  readonly #listeners = new Set<() => void>();
+  #state: AutosaveState<Draft>;
+  #version: number;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #isSending = false;
+  #failures = 0;
+  /** The last draft whose answer never came. The server may have it. */
+  #unanswered: Draft | null = null;
+  #backup: string | null = null;
+  #hasStarted = false;
+  #isActive = false;
+
+  constructor(options: AutosaverOptions<Draft>) {
+    this.#options = options;
+    this.#version = options.initial.version;
+    this.#state = {
+      draft: options.initial.draft,
+      status: "saved",
+      theirs: null,
+      hasBackup: true,
+    };
+  }
+
+  // Arrow functions, so React can call them without the object.
+  getState = (): AutosaveState<Draft> => this.#state;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  };
+
+  /** The editor is on screen. The first call looks for text that was never saved. */
+  start(): void {
+    this.#isActive = true;
+    if (!this.#hasStarted) {
+      this.#hasStarted = true;
+      this.#restoreBackup();
+    } else if (this.#needsSaving()) {
+      this.#send();
+    }
+  }
+
+  /**
+   * The editor left the screen. Tries to save once more and then stops retrying, so that it
+   * cannot compete with a newer editor for the same text. The backup stays for the next visit.
+   */
+  stop(): void {
+    this.flush();
+    this.#isActive = false;
+    this.#clearTimer();
+  }
+
+  change(draft: Draft): void {
+    if (this.#options.isSame(draft, this.#state.draft)) return;
+    this.#writeBackup(draft);
+    const { status } = this.#state;
+    if (status === "conflict" || status === "missing") {
+      this.#update({ draft });
+      return;
+    }
+    // Keep showing a problem until a save works, so the message does not flicker.
+    this.#update({ draft, status: status === "saved" ? "saving" : status });
+    this.#sendAfter(SAVE_DELAY_MS);
+  }
+
+  /** Saves now instead of after the pause. Does nothing if there is nothing to save. */
+  flush = (): void => {
+    if (this.#needsSaving()) this.#send();
+  };
+
+  /** The student chose between their own text and the server's newer one. */
+  resolve(choice: "mine" | "theirs"): void {
+    const { theirs, draft } = this.#state;
+    if (!theirs) return;
+    this.#version = theirs.version;
+    if (choice === "theirs") {
+      this.#removeBackup();
+      this.#update({ draft: theirs.draft, status: "saved", theirs: null });
+      return;
+    }
+    this.#writeBackup(draft);
+    this.#update({ status: "saving", theirs: null });
+    this.#send();
+  }
+
+  /** The page was loaded again. Takes newer text from the server unless there are own changes. */
+  receive({ version, draft }: Versioned<Draft>): void {
+    if (this.#state.status !== "saved" || version <= this.#version) return;
+    this.#version = version;
+    this.#update({ draft });
+  }
+
+  #needsSaving(): boolean {
+    return !["saved", "conflict", "missing"].includes(this.#state.status);
+  }
+
+  #sendAfter(delay: number): void {
+    this.#clearTimer();
+    this.#timer = setTimeout(() => this.#send(), delay);
+  }
+
+  #clearTimer(): void {
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+  }
+
+  async #send(): Promise<void> {
+    this.#clearTimer();
+    // The running save looks for newer changes when it ends.
+    if (this.#isSending) return;
+
+    const { draft } = this.#state;
+    this.#isSending = true;
+    let answer: SaveAnswer<Draft> | null = null;
+    try {
+      answer = await this.#options.save(this.#version, draft);
+    } catch {
+      // The answer is unknown. Handled below.
+    }
+    this.#isSending = false;
+
+    if (answer === null) {
+      this.#unanswered = draft;
+      const delay = Math.min(FIRST_RETRY_MS * 2 ** this.#failures, LONGEST_RETRY_MS);
+      this.#failures++;
+      this.#update({ status: "retrying" });
+      // Typing may already have planned an earlier try.
+      if (this.#isActive && this.#timer === undefined) this.#sendAfter(delay);
+      return;
+    }
+
+    this.#failures = 0;
+    const lost = this.#unanswered;
+    this.#unanswered = null;
+    switch (answer.status) {
+      case "saved":
+        this.#version = answer.version;
+        this.#afterSave(draft);
+        return;
+      case "conflict":
+        if (lost !== null && this.#options.isSame(answer.draft, lost)) {
+          // The "newer" version is our own earlier save, whose answer was lost.
+          this.#version = answer.version;
+          this.#writeBackup(this.#state.draft);
+          this.#send();
+          return;
+        }
+        this.#clearTimer();
+        this.#update({
+          status: "conflict",
+          theirs: { version: answer.version, draft: answer.draft },
+        });
+        return;
+      case "missing":
+        this.#clearTimer();
+        this.#update({ status: "missing" });
+        return;
+      default:
+        // The next change tries again.
+        this.#update({ status: answer.status });
+    }
+  }
+
+  #afterSave(sent: Draft): void {
+    const { draft } = this.#state;
+    if (this.#options.isSame(draft, sent)) {
+      this.#clearTimer();
+      this.#removeBackup();
+      this.#update({ status: "saved" });
+      return;
+    }
+    // Typed during the save. The backup must name the new version, or it would look outdated.
+    this.#writeBackup(draft);
+    this.#update({ status: "saving" });
+    if (this.#timer === undefined) this.#send();
+  }
+
+  #restoreBackup(): void {
+    const { storage, storageKey, initial, parseDraft, isSame } = this.#options;
+    let backup: Versioned<Draft> | null = null;
+    try {
+      this.#backup = storage.getItem(storageKey);
+      const value: unknown = JSON.parse(this.#backup ?? "null");
+      if (typeof value === "object" && value && "version" in value && "draft" in value) {
+        const draft = parseDraft(value.draft);
+        if (typeof value.version === "number" && draft) backup = { version: value.version, draft };
+      }
+    } catch {
+      // Unreadable storage is the same as no backup.
+    }
+    if (!backup) return;
+
+    if (isSame(backup.draft, initial.draft)) {
+      this.#removeBackup();
+    } else if (backup.version === initial.version) {
+      this.#update({ draft: backup.draft, status: "saving" });
+      this.#send();
+    } else {
+      // The server moved on after this backup was made, so only the student can choose.
+      this.#update({ draft: backup.draft, status: "conflict", theirs: initial });
+    }
+  }
+
+  #writeBackup(draft: Draft): void {
+    const backup = JSON.stringify({ version: this.#version, draft });
+    let hasBackup = true;
+    try {
+      this.#options.storage.setItem(this.#options.storageKey, backup);
+      this.#backup = backup;
+    } catch {
+      hasBackup = false;
+    }
+    if (hasBackup !== this.#state.hasBackup) this.#update({ hasBackup });
+  }
+
+  /** Leaves the backup alone if another tab has replaced it with its own. */
+  #removeBackup(): void {
+    const { storage, storageKey } = this.#options;
+    try {
+      if (storage.getItem(storageKey) === this.#backup) storage.removeItem(storageKey);
+    } catch {
+      // Nothing to clean up if storage is not available.
+    }
+  }
+
+  #update(change: Partial<AutosaveState<Draft>>): void {
+    this.#state = { ...this.#state, ...change };
+    for (const listener of this.#listeners) listener();
+  }
+}
