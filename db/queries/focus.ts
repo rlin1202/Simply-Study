@@ -1,0 +1,259 @@
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+
+import { db } from "@/db";
+import { focusSessions, tasks } from "@/db/schema";
+import { getPhaseTiming } from "@/lib/focus/timer";
+import {
+  abandonIfStale,
+  completePhase,
+  endSession,
+  pauseSession,
+  resumeSession,
+} from "@/lib/focus/transitions";
+
+const sessionColumns = {
+  id: focusSessions.id,
+  taskId: focusSessions.taskId,
+  status: focusSessions.status,
+  currentPhase: focusSessions.currentPhase,
+  phaseStartedAt: focusSessions.phaseStartedAt,
+  pausedAt: focusSessions.pausedAt,
+  plannedWorkMinutes: focusSessions.plannedWorkMinutes,
+  plannedBreakMinutes: focusSessions.plannedBreakMinutes,
+  actualWorkSeconds: focusSessions.actualWorkSeconds,
+  actualBreakSeconds: focusSessions.actualBreakSeconds,
+  scratchpadMd: focusSessions.scratchpadMd,
+};
+
+type FocusSessionRow = typeof focusSessions.$inferSelect;
+type FocusSessionChanges = Partial<typeof focusSessions.$inferInsert>;
+
+/** The user's running or paused session, as the Focus screen needs it. */
+export type ActiveFocusSession = Pick<FocusSessionRow, keyof typeof sessionColumns>;
+
+export type FocusPlan = {
+  taskId: string | null;
+  plannedWorkMinutes: number;
+  plannedBreakMinutes: number;
+};
+
+export type ReadyToResumeNote = Pick<FocusSessionRow, "stoppingPointNote" | "nextActionNote">;
+
+export type FocusTaskOption = Pick<typeof tasks.$inferSelect, "id" | "title">;
+
+const isActive = inArray(focusSessions.status, ["running", "paused"]);
+
+const ownActiveSession = (userId: string, sessionId: string) =>
+  and(eq(focusSessions.userId, userId), eq(focusSessions.id, sessionId), isActive);
+
+/**
+ * Applies `change` to an active session and returns the session as saved. Returns null if the
+ * session is no longer active, for example because another tab ended it.
+ *
+ * FOR UPDATE makes a second request wait here and then read what the first one saved, so two open
+ * tabs cannot count one phase twice. `change` returns null when there is nothing left to do.
+ */
+async function changeActiveSession(
+  userId: string,
+  sessionId: string,
+  now: Date,
+  change: (session: ActiveFocusSession) => FocusSessionChanges | null,
+): Promise<ActiveFocusSession | null> {
+  return db.transaction(async (tx) => {
+    const own = ownActiveSession(userId, sessionId);
+    const [session] = await tx.select(sessionColumns).from(focusSessions).where(own).for("update");
+    if (!session) return null;
+
+    const abandoned = abandonIfStale(session, now);
+    if (abandoned) {
+      await tx.update(focusSessions).set(abandoned).where(own);
+      return null;
+    }
+
+    const changes = change(session);
+    if (!changes) return session;
+    const [saved] = await tx
+      .update(focusSessions)
+      .set(changes)
+      .where(own)
+      .returning(sessionColumns);
+    return saved;
+  });
+}
+
+/**
+ * The user's active session, or null. This is also where the 12-hour rule is applied: a session
+ * matters only when its owner comes back, so no scheduled job is needed.
+ */
+export async function getActiveFocusSession(
+  userId: string,
+  now = new Date(),
+): Promise<ActiveFocusSession | null> {
+  const [session] = await db
+    .select(sessionColumns)
+    .from(focusSessions)
+    .where(and(eq(focusSessions.userId, userId), isActive));
+  if (!session) return null;
+  if (!abandonIfStale(session, now)) return session;
+  return changeActiveSession(userId, session.id, now, () => null);
+}
+
+/**
+ * Starts a session, or returns the one that is already active. `started` tells them apart.
+ *
+ * The partial unique index allows one active session per user. If two tabs start at once, the
+ * index lets one insert win and ON CONFLICT DO NOTHING sends the other to the winner's session.
+ */
+export async function startFocusSession(
+  userId: string,
+  plan: FocusPlan,
+  now = new Date(),
+): Promise<{ started: boolean; session: ActiveFocusSession }> {
+  const existing = await getActiveFocusSession(userId, now);
+  if (existing) return { started: false, session: existing };
+
+  const isClassic = plan.plannedWorkMinutes === 25 && plan.plannedBreakMinutes === 5;
+  const [created] = await db
+    .insert(focusSessions)
+    .values({
+      userId,
+      // A task deleted since the page loaded should not stop someone from studying.
+      taskId: (await isOwnTask(userId, plan.taskId)) ? plan.taskId : null,
+      mode: isClassic ? "pomodoro" : "custom",
+      status: "running",
+      currentPhase: "work",
+      phaseStartedAt: now,
+      startedAt: now,
+      plannedWorkMinutes: plan.plannedWorkMinutes,
+      plannedBreakMinutes: plan.plannedBreakMinutes,
+    })
+    .onConflictDoNothing({ target: focusSessions.userId, where: isActiveIndexPredicate })
+    .returning(sessionColumns);
+  if (created) return { started: true, session: created };
+
+  const winner = await getActiveFocusSession(userId, now);
+  if (!winner) throw new Error("Another focus session started and ended at the same moment.");
+  return { started: false, session: winner };
+}
+
+/** Written without parameters, because Postgres matches it against the index's own text. */
+const isActiveIndexPredicate = sql`status IN ('running', 'paused')`;
+
+/** Pausing a session that another tab already paused changes nothing. */
+export function pauseFocusSession(userId: string, sessionId: string, now = new Date()) {
+  return changeActiveSession(userId, sessionId, now, (session) =>
+    session.status === "running" ? pauseSession(session, now) : null,
+  );
+}
+
+/** Resuming a session that is already running changes nothing. */
+export function resumeFocusSession(userId: string, sessionId: string, now = new Date()) {
+  return changeActiveSession(userId, sessionId, now, (session) =>
+    session.status === "paused" ? resumeSession(session, now) : null,
+  );
+}
+
+/**
+ * Moves on to the next phase if the current one has reached its planned length. Otherwise it
+ * changes nothing: another tab was first, or the browser's clock is ahead of the server's.
+ */
+export function completeFocusPhase(userId: string, sessionId: string, now = new Date()) {
+  return changeActiveSession(userId, sessionId, now, (session) =>
+    session.status === "running" && getPhaseTiming(session, now).isComplete
+      ? completePhase(session, now)
+      : null,
+  );
+}
+
+/**
+ * Ends the session and saves what the student wrote. Returns false if it was no longer active.
+ * A session past the 12-hour limit is saved as abandoned, but still keeps the notes.
+ */
+export async function endFocusSession(
+  userId: string,
+  sessionId: string,
+  notes: ReadyToResumeNote & Pick<FocusSessionRow, "scratchpadMd">,
+  now = new Date(),
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const own = ownActiveSession(userId, sessionId);
+    const [session] = await tx.select(sessionColumns).from(focusSessions).where(own).for("update");
+    if (!session) return false;
+
+    const ended = abandonIfStale(session, now) ?? endSession(session, now);
+    await tx
+      .update(focusSessions)
+      .set({ ...notes, ...ended })
+      .where(own);
+    return true;
+  });
+}
+
+/** Returns false if the session is no longer active. The last save wins. */
+export async function saveFocusScratchpad(
+  userId: string,
+  sessionId: string,
+  scratchpadMd: string,
+): Promise<boolean> {
+  const result = await db
+    .update(focusSessions)
+    .set({ scratchpadMd })
+    .where(ownActiveSession(userId, sessionId));
+  return result.rowCount === 1;
+}
+
+/** Links a task, or removes the link when `taskId` is null. Returns false if either is gone. */
+export async function linkFocusTask(
+  userId: string,
+  sessionId: string,
+  taskId: string | null,
+): Promise<boolean> {
+  if (taskId !== null && !(await isOwnTask(userId, taskId))) return false;
+  const result = await db
+    .update(focusSessions)
+    .set({ taskId })
+    .where(ownActiveSession(userId, sessionId));
+  return result.rowCount === 1;
+}
+
+/** Tasks worth studying: not archived and not complete. In-progress tasks come first. */
+export async function listFocusTaskOptions(userId: string): Promise<FocusTaskOption[]> {
+  return db
+    .select({ id: tasks.id, title: tasks.title })
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), isNull(tasks.archivedAt), ne(tasks.status, "done")))
+    .orderBy(
+      desc(eq(tasks.status, "in_progress")),
+      // The same order as on the board.
+      sql`${tasks.position} COLLATE "C"`,
+      tasks.id,
+    );
+}
+
+/** What the student wrote when they last ended a session, or null if they wrote nothing. */
+export async function getReadyToResumeNote(userId: string): Promise<ReadyToResumeNote | null> {
+  const [latest] = await db
+    .select({
+      stoppingPointNote: focusSessions.stoppingPointNote,
+      nextActionNote: focusSessions.nextActionNote,
+    })
+    .from(focusSessions)
+    .where(
+      and(
+        eq(focusSessions.userId, userId),
+        or(isNotNull(focusSessions.stoppingPointNote), isNotNull(focusSessions.nextActionNote)),
+      ),
+    )
+    .orderBy(desc(focusSessions.endedAt))
+    .limit(1);
+  return latest ?? null;
+}
+
+async function isOwnTask(userId: string, taskId: string | null): Promise<boolean> {
+  if (taskId === null) return false;
+  const [task] = await db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), eq(tasks.id, taskId)));
+  return task !== undefined;
+}
