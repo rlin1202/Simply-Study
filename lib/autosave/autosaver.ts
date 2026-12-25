@@ -37,6 +37,11 @@ export type AutosaverOptions<Draft> = {
   /** Checks a backup, which an older version of the app may have written. */
   parseDraft: (value: unknown) => Draft | null;
   isSame: (a: Draft, b: Draft) => boolean;
+  /**
+   * Called when the server has everything, for example to update a list that shows this text.
+   * That can be after the editor has left the screen.
+   */
+  onSaved?: () => void;
 };
 
 /**
@@ -132,6 +137,13 @@ export class Autosaver<Draft> {
     this.#send();
   }
 
+  /** The text was deleted here, so its backup goes too and nothing more is saved. */
+  discard(): void {
+    this.#clearTimer();
+    this.#removeBackup();
+    this.#update({ status: "missing", theirs: null });
+  }
+
   /** The page was loaded again. Takes newer text from the server unless there are own changes. */
   receive({ version, draft }: Versioned<Draft>): void {
     if (this.#state.status !== "saved" || version <= this.#version) return;
@@ -219,6 +231,7 @@ export class Autosaver<Draft> {
       this.#clearTimer();
       this.#removeBackup();
       this.#update({ status: "saved" });
+      this.#options.onSaved?.();
       return;
     }
     // Typed during the save. The backup must name the new version, or it would look outdated.

@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createNoteAction, deleteNoteAction } from "@/app/(app)/notes/actions";
+import { PUT } from "@/app/api/notes/[noteId]/route";
+import { createNote, getNote, listNotes } from "@/db/queries/notes";
+import { MAX_TITLE_LENGTH } from "@/lib/notes/draft";
+import { MAX_BODY_LENGTH } from "@/lib/text/schema";
+
+import { testUserFactory } from "../users";
+
+// The session has its own tests. Here it only decides who is calling.
+const session = vi.hoisted(() => ({ userId: null as string | null }));
+vi.mock("@/lib/auth/session", () => ({
+  getUserId: async () => session.userId,
+  requireUserId: async () => {
+    if (!session.userId) throw new Error("redirect to /login");
+    return session.userId;
+  },
+}));
+// refresh() only works inside a request to Next.js.
+vi.mock("next/cache", () => ({ refresh: () => {} }));
+
+const createUser = testUserFactory();
+let userA: string;
+let userB: string;
+
+beforeEach(async () => {
+  [userA, userB] = [await createUser(), await createUser()];
+  session.userId = userA;
+});
+
+const put = (noteId: string, body: unknown) =>
+  PUT(
+    new Request("http://localhost/api/notes", {
+      method: "PUT",
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+    { params: Promise.resolve({ noteId }) },
+  );
+
+const save = (title: string, baseVersion = 1) => ({ baseVersion, draft: { title, bodyMd: "" } });
+
+describe("PUT /api/notes/[noteId]", () => {
+  it("saves, and answers a conflict with the newer text", async () => {
+    const id = await createNote(userA);
+
+    expect(await (await put(id, save("First"))).json()).toEqual({ status: "saved", version: 2 });
+
+    const late = await put(id, save("Second"));
+    expect(late.status).toBe(200);
+    expect(await late.json()).toEqual({
+      status: "conflict",
+      version: 2,
+      draft: { title: "First", bodyMd: "" },
+    });
+  });
+
+  it("does not let User B change or see User A's note, whatever the body claims", async () => {
+    const id = await createNote(userA);
+    await put(id, save("Private"));
+    const before = await getNote(userA, id);
+
+    session.userId = userB;
+    for (const version of [1, 2]) {
+      const answer = await put(id, { ...save("Changed", version), userId: userA });
+      expect(await answer.json()).toEqual({ status: "missing" });
+    }
+    expect(await getNote(userA, id)).toEqual(before);
+  });
+
+  it("answers 401 without a session", async () => {
+    const id = await createNote(userA);
+    session.userId = null;
+
+    expect((await put(id, save("Changed"))).status).toBe(401);
+    expect((await getNote(userA, id))?.version).toBe(1);
+  });
+
+  it.each([
+    ["broken JSON", "{"],
+    ["no draft", { baseVersion: 1 }],
+    ["a version that is not a number", { ...save("x"), baseVersion: "1" }],
+    ["a version beyond the column's range", save("x", 2 ** 31)],
+    ["a title that is too long", save("x".repeat(MAX_TITLE_LENGTH + 1))],
+    ["a text that is too long", { baseVersion: 1, draft: { title: "", bodyMd: "x".repeat(MAX_BODY_LENGTH + 1) } }],
+  ])("answers 400 for %s", async (_, body) => {
+    const id = await createNote(userA);
+    expect((await put(id, body)).status).toBe(400);
+    expect((await getNote(userA, id))?.version).toBe(1);
+  });
+
+  it("answers 400 for an id that is not an id", async () => {
+    expect((await put("1; DROP TABLE notes", save("x"))).status).toBe(400);
+  });
+
+  it("drops the NUL character, which Postgres cannot store", async () => {
+    const id = await createNote(userA);
+    await put(id, save("a\0b"));
+    expect((await getNote(userA, id))?.draft.title).toBe("ab");
+  });
+});
+
+describe("Server Actions", () => {
+  it("creates a note for the signed-in user and opens it", async () => {
+    await expect(createNoteAction()).rejects.toMatchObject({
+      digest: expect.stringMatching(/;\/notes\/[0-9a-f-]{36};/),
+    });
+    expect(await listNotes(userA)).toHaveLength(1);
+    expect(await listNotes(userB)).toHaveLength(0);
+  });
+
+  it("deletes own notes only", async () => {
+    const id = await createNote(userA);
+
+    session.userId = userB;
+    await deleteNoteAction(id);
+    expect(await getNote(userA, id)).not.toBeNull();
+
+    session.userId = userA;
+    await deleteNoteAction("not-an-id");
+    await deleteNoteAction(id);
+    expect(await getNote(userA, id)).toBeNull();
+  });
+
+  it("does nothing for a signed-out visitor", async () => {
+    const id = await createNote(userA);
+    session.userId = null;
+
+    await expect(createNoteAction()).rejects.toThrow("/login");
+    await expect(deleteNoteAction(id)).rejects.toThrow("/login");
+    expect(await listNotes(userA)).toHaveLength(1);
+  });
+});
