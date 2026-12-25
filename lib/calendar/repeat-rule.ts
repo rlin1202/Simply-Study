@@ -178,6 +178,17 @@ export function lastCountedDay(
   return day;
 }
 
+/**
+ * The time of day that a rule names, in milliseconds. Null for almost every rule: `readRule` adds
+ * a time only when the series starts at one that its clock skipped.
+ */
+export function timeOfDayIn(rrule: string): number | null {
+  const parts = readParts(rrule);
+  const hour = parts.get("BYHOUR");
+  if (hour === undefined) return null;
+  return (Number(hour) * 60 + Number(parts.get("BYMINUTE") ?? 0)) * 60_000;
+}
+
 const readParts = (rrule: string) =>
   new Map(rrule.split(";").map((part) => part.split("=") as [string, string]));
 

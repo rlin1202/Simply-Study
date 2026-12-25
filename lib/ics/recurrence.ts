@@ -20,7 +20,8 @@ const numbers =
     });
 
 // What each part may contain. BYHOUR, BYMINUTE and BYSECOND are left out on purpose: like
-// FREQ=SECONDLY, they would let a tiny file describe millions of occurrences.
+// FREQ=SECONDLY, they would let a tiny file describe millions of occurrences. Only `withStartTime` adds
+// the first two, with one value each.
 const RULE_PARTS: Record<string, (value: string) => boolean> = {
   FREQ: (value) => /^[A-Z]+$/.test(value),
   INTERVAL: (value) => /^0*[1-9]\d{0,3}$/.test(value),
@@ -86,8 +87,11 @@ export function readRule(
   if (!FREQUENCIES.has(parts.get("FREQ") ?? "")) throw new IcsEventError("unsupported_recurrence");
   if (hasForbiddenCombination(parts)) throw new IcsEventError("invalid_recurrence");
   const timeZone = start.isDate ? "UTC" : start.timeZone;
+  const storedRule = withStartTime(rrule, start, zones);
   const until = parts.get("UNTIL");
-  if (until === undefined) return { rrule, rruleUntilAt: lastCountedInstant(rrule, start, zones) };
+  if (until === undefined) {
+    return { rrule: storedRule, rruleUntilAt: lastCountedInstant(rrule, start, zones) };
+  }
 
   const last = readMoment(until, new Map(), zones, timeZone);
   if (!last) throw new IcsEventError("invalid_recurrence");
@@ -95,7 +99,17 @@ export function readRule(
   const rruleUntilAt = last.isDate
     ? zones.toInstant(Date.parse(`${last.date}T23:59:59Z`), timeZone)
     : last.instant;
-  return { rrule, rruleUntilAt };
+  return { rrule: storedRule, rruleUntilAt };
+}
+
+/**
+ * A series that starts at 2:30 on the night the clock skips 2:30 is stored as starting at 3:30,
+ * but it is at 2:30 on every other day. The instant can't tell us that, so the rule says it.
+ */
+function withStartTime(rrule: string, start: IcsMoment, zones: TimeZones): string {
+  if (start.isDate || !zones.isSkipped(start.wallTime, start.timeZone)) return rrule;
+  const time = new Date(start.wallTime);
+  return `${rrule};BYHOUR=${time.getUTCHours()};BYMINUTE=${time.getUTCMinutes()}`;
 }
 
 /** COUNT is turned into an end once, on import, so showing a month doesn't count again. */
