@@ -34,14 +34,14 @@ describe("timed series", () => {
   it("keeps the written time when the clock skips the start", () => {
     // On March 9, 2025, New York clocks jump from 2:00 to 3:00.
     const lines = [
-      "DTSTART;TZID=America/New_York:20250309T023000",
+      "DTSTART;TZID=America/New_York:20250309T023045",
       "RRULE:FREQ=DAILY;COUNT=4",
-      "EXDATE;TZID=America/New_York:20250311T023000",
+      "EXDATE;TZID=America/New_York:20250311T023045",
     ];
     expect(keys(lines, "2025-03-01", "2025-03-31")).toEqual([
-      "2025-03-09T07:30:00.000Z",
-      "2025-03-10T06:30:00.000Z",
-      "2025-03-12T06:30:00.000Z",
+      "2025-03-09T07:30:45.000Z",
+      "2025-03-10T06:30:45.000Z",
+      "2025-03-12T06:30:45.000Z",
     ]);
   });
 

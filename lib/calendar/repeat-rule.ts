@@ -184,9 +184,11 @@ export function lastCountedDay(
  */
 export function timeOfDayIn(rrule: string): number | null {
   const parts = readParts(rrule);
-  const hour = parts.get("BYHOUR");
-  if (hour === undefined) return null;
-  return (Number(hour) * 60 + Number(parts.get("BYMINUTE") ?? 0)) * 60_000;
+  if (!parts.has("BYHOUR")) return null;
+  const [hours, minutes, seconds] = ["BYHOUR", "BYMINUTE", "BYSECOND"].map((name) =>
+    Number(parts.get(name)),
+  );
+  return ((hours * 60 + minutes) * 60 + seconds) * 1_000;
 }
 
 const readParts = (rrule: string) =>
