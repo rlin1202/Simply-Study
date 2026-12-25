@@ -21,7 +21,7 @@ const numbers =
 
 // What each part may contain. BYHOUR, BYMINUTE and BYSECOND are left out on purpose: like
 // FREQ=SECONDLY, they would let a tiny file describe millions of occurrences. Only `withStartTime` adds
-// the first two, with one value each.
+// them, with one value each.
 const RULE_PARTS: Record<string, (value: string) => boolean> = {
   FREQ: (value) => /^[A-Z]+$/.test(value),
   INTERVAL: (value) => /^0*[1-9]\d{0,3}$/.test(value),
@@ -109,7 +109,8 @@ export function readRule(
 function withStartTime(rrule: string, start: IcsMoment, zones: TimeZones): string {
   if (start.isDate || !zones.isSkipped(start.wallTime, start.timeZone)) return rrule;
   const time = new Date(start.wallTime);
-  return `${rrule};BYHOUR=${time.getUTCHours()};BYMINUTE=${time.getUTCMinutes()}`;
+  const [hour, minute, second] = [time.getUTCHours(), time.getUTCMinutes(), time.getUTCSeconds()];
+  return `${rrule};BYHOUR=${hour};BYMINUTE=${minute};BYSECOND=${second}`;
 }
 
 /** COUNT is turned into an end once, on import, so showing a month doesn't count again. */
