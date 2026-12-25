@@ -1,3 +1,6 @@
+import { dayOfWallTime, toDate, toDayNumber, toWallTime } from "@/lib/calendar/days";
+import { lastCountedDay } from "@/lib/calendar/repeat-rule";
+
 import type { IcsProperty } from "./content-lines";
 import { MAX_EXDATES_PER_EVENT, MAX_RRULE_LENGTH } from "./limits";
 import { readMoment, toDateString, type IcsMoment, type TimeZones } from "./time";
@@ -82,10 +85,10 @@ export function readRule(
 
   if (!FREQUENCIES.has(parts.get("FREQ") ?? "")) throw new IcsEventError("unsupported_recurrence");
   if (hasForbiddenCombination(parts)) throw new IcsEventError("invalid_recurrence");
-  const until = parts.get("UNTIL");
-  if (until === undefined) return { rrule, rruleUntilAt: null };
-
   const timeZone = start.isDate ? "UTC" : start.timeZone;
+  const until = parts.get("UNTIL");
+  if (until === undefined) return { rrule, rruleUntilAt: lastCountedInstant(rrule, start, zones) };
+
   const last = readMoment(until, new Map(), zones, timeZone);
   if (!last) throw new IcsEventError("invalid_recurrence");
   // UNTIL is inclusive, so a plain date lasts until that day ends.
@@ -93,6 +96,19 @@ export function readRule(
     ? zones.toInstant(Date.parse(`${last.date}T23:59:59Z`), timeZone)
     : last.instant;
   return { rrule, rruleUntilAt };
+}
+
+/** COUNT is turned into an end once, on import, so showing a month doesn't count again. */
+function lastCountedInstant(rrule: string, start: IcsMoment, zones: TimeZones): Date | null {
+  if (start.isDate) {
+    const day = lastCountedDay(rrule, toDayNumber(start.date));
+    return day === null ? null : new Date(`${toDate(day)}T23:59:59Z`);
+  }
+  const startDay = dayOfWallTime(start.wallTime);
+  const day = lastCountedDay(rrule, startDay);
+  if (day === null) return null;
+  const timeOfDay = start.wallTime - toWallTime(startDay);
+  return zones.toInstant(toWallTime(day) + timeOfDay, start.timeZone);
 }
 
 /**

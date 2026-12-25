@@ -9,7 +9,7 @@ const DAY = 86_400_000;
  * A date and time as read off a wall clock, stored as if it were UTC. It is not an instant
  * until a time zone is applied, but date arithmetic on it is exact because UTC has no DST.
  */
-type WallTime = number;
+export type WallTime = number;
 
 export type IcsMoment =
   | { isDate: true; date: string }
@@ -55,6 +55,11 @@ export class TimeZones {
     if (this.offsetAt(after, timeZone) === wallTime - after) return new Date(after);
     // The clock skipped this time. RFC 5545 says to use the offset from before the change.
     return new Date(before);
+  }
+
+  /** What a clock in the zone shows at an instant. The opposite of `toInstant`. */
+  toWallTime(instant: Date, timeZone: string): WallTime {
+    return instant.getTime() + this.offsetAt(instant.getTime(), timeZone);
   }
 
   private lookUp(tzid: string): string | null {

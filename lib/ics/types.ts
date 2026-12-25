@@ -55,7 +55,7 @@ export type IcsEvent = EventTiming & {
   description: string | null;
   url: string | null;
   rrule: string | null;
-  /** Last possible instant of a series. NULL if it has no UNTIL, including when it uses COUNT. */
+  /** Last instant at which an occurrence may start. NULL if the series has no known end. */
   rruleUntilAt: Date | null;
   /** Sorted, without duplicates. Same format as `recurrenceId`. */
   exdates: string[];

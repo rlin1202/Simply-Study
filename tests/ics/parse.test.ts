@@ -266,8 +266,13 @@ describe("recurrence", () => {
     expect(iso(allDay.rruleUntilAt)).toBe("2025-01-10T23:59:59.000Z");
   });
 
-  it("has no last instant for COUNT", () => {
-    expect(parseEvent(start, "RRULE:FREQ=DAILY;COUNT=5").rruleUntilAt).toBeNull();
+  it("works out the last instant from COUNT", () => {
+    // The 10th Monday is after daylight saving time begins, so 9:00 is 13:00 in UTC.
+    const timed = parseEvent(start, "RRULE:FREQ=WEEKLY;COUNT=10");
+    expect(iso(timed.rruleUntilAt)).toBe("2025-03-10T13:00:00.000Z");
+    const allDay = parseEvent("DTSTART:20250106", "RRULE:FREQ=DAILY;COUNT=5");
+    expect(iso(allDay.rruleUntilAt)).toBe("2025-01-10T23:59:59.000Z");
+    expect(parseEvent(start, "RRULE:FREQ=DAILY").rruleUntilAt).toBeNull();
   });
 
   it.each([
@@ -413,6 +418,14 @@ describe("hostile files", () => {
     ["an open quote", inEvent(`X;A="${":".repeat(size)}`)],
     ["a zone made of slashes", inEvent(`DTEND;TZID=${"/a".repeat(size / 2)}:20250110T100000`)],
     ["deep nesting", "BEGIN:VCALENDAR\n" + "BEGIN:A\n".repeat(size / 8)],
+    [
+      "many long COUNT rules",
+      vcalendar(
+        ...Array.from({ length: MAX_EVENTS }, (_, i) =>
+          vevent(`UID:${i}`, "DTSTART:20250110", "RRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=-1;COUNT=9999"),
+        ),
+      ),
+    ],
     [
       "many excluded dates",
       vcalendar(
