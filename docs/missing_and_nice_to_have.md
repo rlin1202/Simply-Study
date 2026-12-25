@@ -15,6 +15,7 @@ What version 1 leaves out, and ideas for later.
 - **.ics: events without a UID:** skipped, because a re-upload couldn't match them.
 - **.ics: events that repeat more than once a day:** refused on purpose, because expanding them could take too long.
 - **Notes and Journal: Markdown** is saved, but shown as typed.
+- **Focus: the scratchpad in two tabs:** the last save wins, without a warning. Notes and Journal do warn.
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.

@@ -23,6 +23,7 @@ export function createScratchpadSaver({
   // The newest text that no save has taken yet.
   let unsaved: string | null = null;
   let isSaving = false;
+  let isStopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function schedule(delay: number) {
@@ -53,7 +54,10 @@ export function createScratchpadSaver({
       onState("retrying");
     }
     isSaving = false;
-    if (unsaved !== null) schedule(nextDelay);
+    if (unsaved === null) return;
+    if (!isStopped) schedule(nextDelay);
+    // Text typed during that save has not been sent yet, so it still gets its one try.
+    else if (unsaved !== text) await flush();
   }
 
   function change(text: string) {
@@ -62,5 +66,20 @@ export function createScratchpadSaver({
     schedule(SAVE_DELAY_MS);
   }
 
-  return { change, flush };
+  /**
+   * Saves one last time, without retries. A retry from a page that is no longer on the screen could
+   * overwrite newer text from another tab.
+   */
+  function stop(): Promise<void> {
+    isStopped = true;
+    return flush();
+  }
+
+  /** Continues after `stop`, with the text that could not be saved. */
+  function start(): Promise<void> {
+    isStopped = false;
+    return flush();
+  }
+
+  return { change, flush, start, stop };
 }

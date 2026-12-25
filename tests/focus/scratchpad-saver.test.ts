@@ -88,4 +88,54 @@ describe("createScratchpadSaver", () => {
     expect(states.at(-1)).toBe("ended");
     expect(sent).toEqual(["a"]);
   });
+
+  it("tries once more when stopped, and does not retry", async () => {
+    const { change, stop, sent, answers, wait } = setUp();
+    change("a");
+    await wait(800);
+    answers[0].reject();
+    await wait(0);
+    void stop();
+    expect(sent).toEqual(["a", "a"]);
+    answers[1].reject();
+    await wait(60_000);
+    expect(sent).toEqual(["a", "a"]);
+  });
+
+  it("does not retry a save that was on its way when stopped", async () => {
+    const { change, stop, sent, answers, wait } = setUp();
+    change("a");
+    await wait(800);
+    void stop();
+    answers[0].reject();
+    await wait(60_000);
+    expect(sent).toEqual(["a"]);
+  });
+
+  it("still sends text typed during the last save, once", async () => {
+    const { change, stop, sent, answers, wait } = setUp();
+    change("a");
+    await wait(800);
+    change("ab");
+    void stop();
+    answers[0].reject();
+    await wait(0);
+    expect(sent).toEqual(["a", "ab"]);
+    answers[1].reject();
+    await wait(60_000);
+    expect(sent).toEqual(["a", "ab"]);
+  });
+
+  it("saves the text that failed, and retries again, after it starts again", async () => {
+    const { change, start, stop, sent, answers, wait } = setUp();
+    change("a");
+    void stop();
+    answers[0].reject();
+    await wait(60_000);
+    void start();
+    expect(sent).toEqual(["a", "a"]);
+    answers[1].reject();
+    await wait(5_000);
+    expect(sent).toEqual(["a", "a", "a"]);
+  });
 });

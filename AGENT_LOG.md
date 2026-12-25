@@ -113,3 +113,7 @@
 - Uploads take the calendar advisory lock, save in one transaction, and unlink changed dates before deleting their series.
 - next.config.ts raises the Server Action body limit to 4 MB for all actions. `next start` reads it at run time, so test the limit with the changed config still in place.
 - Playwright is slow at finding roles among thousands of checkboxes. Make a big file from long events, not many events.
+
+## 2026-12-25: Version 1 review
+
+- **Retries outlive their page.** Work that a hidden page keeps trying can overwrite newer text from another tab, so every retry loop needs a `stop` that its effect cleanup calls.
