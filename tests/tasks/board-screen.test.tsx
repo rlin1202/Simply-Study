@@ -86,7 +86,6 @@ describe("moving", () => {
   });
 });
 
-<<<<<<< HEAD
 describe("dragging", () => {
   const card = (id: string) =>
     screen.getByRole("heading", { level: 3, name: id }).closest<HTMLElement>("li")!;
@@ -126,7 +125,9 @@ describe("dragging", () => {
     dragOnto("B", "todo");
 
     expect(mocked.moveTaskAction).not.toHaveBeenCalled();
-=======
+  });
+});
+
 describe("keyboard focus", () => {
   const menuOf = (id: string) => screen.getByRole("button", { name: `Actions for ${id}` });
 
@@ -148,7 +149,6 @@ describe("keyboard focus", () => {
     answer({ ok: false, error: "The board changed." });
     await waitFor(() => expect(column("To-Do")).toEqual(["A", "B"]));
     await waitFor(() => expect(document.activeElement).toBe(menuOf("A")));
->>>>>>> feat/taskboard-archive
   });
 });
 
