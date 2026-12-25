@@ -1,0 +1,46 @@
+# Simply Study — Scope & Release Plan
+
+**Goal:** Solo student study web app (+ friend beta) to track deadlines, manage tasks, focus, take notes, and journal.  
+**Budget:** $0/month on permanent free tiers.
+
+## Hard Engineering Guardrails
+- **Data Access:** All Drizzle queries live in `db/queries/` and require `userId`. ESLint blocks raw `db` imports outside `db/**` and `tests/**`.
+- **Supabase Lockdown:** Never use `@supabase/supabase-js` for DB queries (`auth.uid()` is empty with Better Auth). Enable RLS with zero public policies on all `public` tables. *(v2 exception: one server-only module strictly for Supabase Storage.)*
+- **Isolation Tests:** Every API route and Server Action must have a test verifying User B cannot read or mutate User A's rows.
+- **Migrations & CI:** Use versioned migrations (`drizzle-kit generate` + `migrate`), never `drizzle-kit push`. CI must pass `typecheck`, `lint`, `test`, and Playwright E2E against Docker Postgres. Agents never receive production DB credentials.
+
+---
+
+## v1 — Barebones Test (Current Target)
+*Ship a reliable daily loop: import deadlines → manage tasks → focus → take notes/journal.*
+
+- **Auth & Allowlist:** Self-hosted Better Auth (`@better-auth/drizzle-adapter`), Google/GitHub OAuth only, `allowed_emails` check in `user.create.before`, lazy `user_profiles` upsert.
+- **Taskboard:** Cards (title, Markdown description, color-token tags, optional `due_date`/`due_at`), `todo` → `in_progress` → `done` workflow, optional sub-task checklists.
+- **Calendar & `.ics` Upload:**
+  - Pulls dated tasks + one-time `.ics` file upload with preview checklist.
+  - Dedupe key: `(user_id, calendar_source_id, ics_uid, recurrence_id)` (`recurrence_id` defaults to `''`).
+  - Imported events are **read-only**; edits happen on the linked `tasks` row.
+  - Re-upload prompts **"Update existing calendar"** or **"Import as new calendar"**. Updating compares the event's old date to the task's due date: untouched tasks move, user-edited tasks stay put, soft-deleted events stay deleted unless toggled.
+  - **Hide rule:** Hide an imported event *only* if its linked task is unarchived AND has a due date.
+  - **v1 restriction:** Disallow converting recurring events or modified occurrences (`rrule IS NOT NULL OR recurrence_id <> '' OR master_event_id IS NOT NULL`) into tasks.
+  - Note in UI: raw Canvas `.ics` feeds can lag up to 24h and omit ungraded To-Do items.
+- **Notes (Minimal):** Flat Markdown notes with debounced autosave ("Saving…" / "Saved") and `localStorage` backup (`content_version` optimistic concurrency).
+- **Journal (Minimal):** Auto-dated, auto-numbered entries (`Entry #1, #2, …`), total count via `COUNT(*)`, optional `entry_type` and `1–5` mood tag, reusing Notes' autosave + `localStorage` backup.
+- **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). Returning to an active session prompts **"Resume or end?"**. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`), preserving completed phase time (`actual_work_seconds`) and discarding only the unfinished phase.
+
+---
+
+## v2 — Refined Core (Future)
+- **v1 Polish:** Fix UX/autosave friction from v1 dogfooding.
+- **Taskboard:** File/link attachments (Supabase Storage) + Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard).
+- **Calendar:** Custom recurring events, visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks, reminders.
+- **Focus:** Flowtime mode toggle + caterpillar-to-butterfly progress animation.
+- **Notes:** Flat folders (no nesting), pinning, rich-text formatting.
+- **Flashcards & Quizzes:** Basic CRUD, generate quizzes from flashcards, multiple-answer support, attempt history.
+- **Extension:** Companion browser extension site blocker synced to active Focus Session.
+
+---
+
+## v3 — Expansion & Automation (Future)
+- **Active Recall:** FSRS/Leitner scheduling, confidence ratings (*Again / Hard / Good / Easy*), "Retry Missed Questions".
+- **Automation:** Live `.ics` feed sync (on-open TTL + sparse polling), Guided 10-Min Weekly Review (pulls next 14 days + weekly Journal reflections + Do Blocks).

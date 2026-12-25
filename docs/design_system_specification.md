@@ -1,0 +1,167 @@
+# Simply Study — v1 Design System & UI Contract
+
+Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScript, Tailwind CSS v4, `shadcn/ui`, `lucide-react`, `next-themes`). Every rule below is verifiable in PR review. Do not add extra UI frameworks or state libraries.
+
+---
+
+## 1. Semantic Color Tokens (`app/globals.css`)
+- Style exclusively via semantic Tailwind utilities mapped in `app/globals.css` with `@theme inline` and `next-themes` (`attribute="class"`, `defaultTheme="system"`, `enableSystem`, `suppressHydrationWarning` on `<html>`).
+- **Forbidden** in `app/` and `components/`: raw hex/RGB literals and default Tailwind palette classes (e.g., `bg-blue-500`, `text-gray-400`).
+- **Interactive border rule:** `--border` is for decorative card outlines/dividers only. Every interactive control (`Input`, `Textarea`, `Select`, `Checkbox`, outline `Button`) **must** use `border-input` (≥ 4.27:1).
+- **Color-independent cues (WCAG 1.4.1):** Never convey state by color alone; always pair semantic color with text or a 14px `lucide-react` icon.
+
+```css
+/* app/globals.css — locked v1 semantic token contract */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #FFFFFF;           --foreground: #1F2328;
+  --card: #FFFFFF;                 --card-foreground: #1F2328;
+  --popover: #FFFFFF;              --popover-foreground: #1F2328;
+  --secondary: #F6F8FA;            --secondary-foreground: #1F2328;
+  --muted: #F6F8FA;                --muted-foreground: #59636E;
+  --accent: #EAEEF2;               --accent-foreground: #1F2328;
+  --primary: #0969DA;              --primary-foreground: #FFFFFF;
+  --destructive: #CF222E;          --destructive-foreground: #FFFFFF;
+  --border: #D1D9E0;               /* Decorative hairlines only */
+  --input: #6E7781;                /* Interactive control borders */
+  --ring: #0969DA;                 /* Focus rings */
+  --status-success: #1A7F37;       --status-success-bg: #DAFBE1;
+  --status-warning: #8A5300;       --status-warning-bg: #FFF8C5;
+  --status-danger: #B61825;        --status-danger-bg: #FFEBE9;
+  --status-info: #0969DA;          --status-info-bg: #DDF4FF;
+  --radius: 0.375rem;              /* 6px default */
+}
+
+.dark {
+  --background: #0D1117;           --foreground: #F0F6FC;
+  --card: #151B23;                 --card-foreground: #F0F6FC;
+  --popover: #1C2128;              --popover-foreground: #F0F6FC;
+  --secondary: #151B23;            --secondary-foreground: #F0F6FC;
+  --muted: #151B23;                --muted-foreground: #9198A1;
+  --accent: #262C36;               --accent-foreground: #F0F6FC;
+  --primary: #4493F8;              --primary-foreground: #0D1117;
+  --destructive: #F85149;          --destructive-foreground: #0D1117;
+  --border: #30363D;               /* Decorative hairlines only */
+  --input: #7D8590;                /* Interactive control borders */
+  --ring: #58A6FF;                 /* Focus rings */
+  --status-success: #3FB950;       --status-success-bg: #12261E;
+  --status-warning: #E3B341;       --status-warning-bg: #2B210B;
+  --status-danger: #FF7B72;        --status-danger-bg: #311417;
+  --status-info: #58A6FF;          --status-info-bg: #12243B;
+}
+
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-status-success: var(--status-success); --color-status-success-bg: var(--status-success-bg);
+  --color-status-warning: var(--status-warning); --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-danger: var(--status-danger); --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-info: var(--status-info); --color-status-info-bg: var(--status-info-bg);
+  --color-sidebar: var(--secondary); --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-primary: var(--primary); --color-sidebar-primary-foreground: var(--primary-foreground);
+  --color-sidebar-accent: var(--accent); --color-sidebar-accent-foreground: var(--accent-foreground);
+  --color-sidebar-border: var(--border); --color-sidebar-ring: var(--ring);
+  --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 0.75rem;
+}
+```
+
+---
+
+## 2. Typography, Spacing, Radius & Elevation
+- **Fonts:** Load `Inter` (`--font-sans`) and `JetBrains Mono` (`--font-mono`) via `next/font/google` in `app/layout.tsx`.
+- **Floors:** Never `< 14px` for interactive labels/body text; never `< 12px` for metadata. Apply `tabular-nums` to all dynamic numbers (timer, checklist `2/5`, dates, `.ics` counts).
+
+| Role | Tailwind Class | Usage |
+| :--- | :--- | :--- |
+| Timer Display | `text-5xl font-mono font-semibold tabular-nums tracking-tight` | Active Focus countdown only |
+| Page Title (`h1`) | `text-2xl font-semibold tracking-tight` | Exactly one `<h1>` per route |
+| Section Heading (`h2`) | `text-lg font-semibold` | Column headers, dialog titles, month header |
+| Card / Note Title (`h3`) | `text-base font-semibold` | Task titles, note/journal list titles |
+| UI Body | `text-sm` | Buttons, inputs, checklists, calendar rows |
+| Editor Prose | `text-base leading-6` | Notes/Journal body & Focus scratchpad (`max-w-[68ch]`) |
+| Metadata / Badge | `text-xs font-medium` | Tags, timestamps, autosave status, helpers |
+
+- **Spacing (4px grid):** Only Tailwind steps `1, 1.5, 2, 3, 4, 5, 6, 8, 12` (no arbitrary `p-[13px]`). Rhythms: `gap-2` (inside buttons/badges), `gap-3` (stacked cards/fields), `p-4` (cards/panels), `p-4 md:p-6` (page containers), `gap-6` (top-level regions).
+- **Radius:** `rounded-sm` (4px: badges, tags, checkboxes), `rounded-md` (6px: buttons, inputs, cards, rows, alerts), `rounded-lg` (12px: Dialog, AlertDialog, auth card), `rounded-full` (avatars only).
+- **Elevation:** Default containers use `shadow-none border border-border`. Popovers/menus use `shadow-sm border border-border dark:shadow-none dark:bg-popover`. Modals/Sheets use `shadow-md dark:shadow-none dark:bg-popover`.
+- **Motion:** Max `150ms` (`ease-out` enter, `ease-in` exit), always prefixed with `motion-safe:`.
+- **Icons:** `lucide-react` only (`14px` badges, `16px` buttons/nav, `32px` empty states).
+
+---
+
+## 3. `shadcn/ui` Component Contract
+Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, toasts, or `window.confirm()`):
+- **`Button`:** `h-9` desktop, `min-h-11 min-w-11` mobile touch; outline uses `border-input`; icon-only requires `aria-label`.
+- **`Card`:** Flat `shadow-none border border-border`; never nest `Card` inside `Card`.
+- **`Badge`:** `rounded-sm`; overdue/status pills must pair color + icon + text.
+- **`Checkbox`:** Paired with `<Label htmlFor>`; hit target ≥ 24×24px desktop / ≥ 44×44px mobile.
+- **`Dialog`:** `max-w-lg`; must include `DialogTitle` and `DialogDescription` (Task create/edit, `.ics` preview checklist, Ready-to-Resume exit prompt).
+- **`AlertDialog`:** Mandatory for all destructive actions (delete task/note/journal entry, discard `.ics` preview).
+- **`Sheet`:** Tablet/mobile nav drawer (`side="left"`) and mobile task detail slide-over.
+- **`Popover` + `Calendar`:** Deadline picker; resolve client timezone inside `useEffect` to avoid SSR date mismatches.
+- **`Input` / `Textarea` / `Label`:** Visible `<Label htmlFor>` required (never placeholder-only); use `border-input`.
+- **`Select` & `DropdownMenu`:** Required non-drag, keyboard-accessible status transitions on every Taskboard card (WCAG 2.5.7).
+- **`Tabs`:** Mobile Taskboard column switcher (`To-Do`, `In-Progress`, `Complete`).
+- **`Skeleton`:** Co-located `loading.tsx` matching exact final geometry.
+- **`Alert`:** Inline persistent errors (`variant="destructive"`, `role="alert"`) and offline backup notices (`role="status"`).
+- **`Sonner`:** Single `<Toaster position="bottom-right" />` in `app/layout.tsx` for transient confirmations only (never blocking errors).
+- **`Separator` / `Tooltip`:** Essential labels must never live solely inside a `Tooltip`.
+
+---
+
+## 4. Responsive Shell & v1 Screens
+- **Global Shell:** Top chrome strictly capped at `h-12` (48px). Zero horizontal scroll at `320px` width.
+  - **Desktop (≥ 1024px):** Fixed left sidebar (`w-60 bg-sidebar border-r border-border`) with flat links (`Tasks`, `Calendar`, `Notes`, `Journal`, `Focus`), bottom theme switcher, and sign-out menu; `<main>` is `flex-1 max-w-6xl mx-auto p-6`.
+  - **Tablet (768–1023px):** Collapse sidebar into `48px` top bar with `Sheet` drawer button.
+  - **Mobile (320–767px):** `48px` top bar (`<h1>` + primary action) + fixed `h-14` bottom nav (`pb-[env(safe-area-inset-bottom)]`, `min-h-11` targets).
+
+| Screen & Route | Desktop (≥ 1024px) | Mobile (320–767px) | Key Rules |
+| :--- | :--- | :--- | :--- |
+| **Login** (`/login`) | Centered `Card` (`max-w-[400px] p-6`), no shell | Full-width `px-4` centered card, `min-h-dvh` | Two full-width `h-11` OAuth buttons (Google, GitHub). Non-allowlisted email shows inline `Alert` (`variant="destructive"`). |
+| **Taskboard** (`/tasks`) | `48px` toolbar + `grid-cols-3 gap-4` (`To-Do`, `In-Progress`, `Complete`) | `Tabs` switcher above single-column list (`gap-3`) | Max 4 elements per card: title, ≤ 3 tag badges (`+N`), checklist count (`2/5`), deadline. Card `DropdownMenu` has explicit `Move to…` actions. |
+| **Calendar** (`/calendar`) | `grid-cols-[1fr_320px] gap-6`: month grid (`min-h-[540px]`) + day agenda | Stacked month grid + day agenda | Max 2 truncated pills + `+N more` per cell. `.ics` upload opens `Dialog` with Select All, scrollable checklist (`max-h-[50vh]`), and re-upload prompt ("Update existing" vs. "Import as new"). |
+| **Notes & Journal** (`/notes`, `/journal`) | `grid-cols-[260px_1fr]`: flat list (`border-r`) + borderless editor (`max-w-[68ch]`) | Single-column list → full-height editor with `← Back` | Strictly flat list (no folders). Header shows live `role="status"` (`Saved`, `Saving…`, `Saved locally — retrying`). Per-keystroke `localStorage` backup + `800ms` debounced DB save. |
+| **Focus** (`/focus`) | Centered `max-w-3xl`: linked-task selector + timer `Card` + collapsible scratchpad | Stacked timer `Card` (`text-5xl`) + `h-11` controls + scratchpad | Modifiable intervals (25/5 default; 5–90m work / 1–30m break), wall-clock `Date.now()` math. Returning to active session prompts **"Resume or end?"**. Ending triggers Ready-to-Resume `Dialog` (2 optional fields: *Where I stopped* + *First step next time*). |
+
+---
+
+## 5. Empty, Loading, Error & Overdue States
+Every authenticated route must ship co-located `loading.tsx` and `'use client' error.tsx`.
+- **Empty:** Centered `max-w-sm py-12 text-center` with 32px muted icon, 1-line heading, 1-sentence guidance, 1 primary `Button`. Empty Taskboard columns use `border-dashed border-border`.
+- **Loading:** `Skeleton` matching exact column/row geometry. Submitting buttons set `disabled` + `aria-busy="true"` + 16px spinner. No blocking modals during Note/Journal autosave.
+- **Error:** `error.tsx` renders `Alert` (`variant="destructive"`) + `Try again` (`reset()`). Form errors use `aria-describedby` + `text-status-danger`. Notes/Journal offline state keeps `localStorage` draft and shows persistent recovery `Alert` + `Retry sync` (never silently overwrite newer local drafts).
+- **Overdue (`To-Do` / `In-Progress` only):** Non-interactive `Badge` (`bg-status-danger-bg text-status-danger border border-status-danger/30`) + 14px clock icon + `"Past due · [Date]"`. **Zero** full-card red fills, streak counters, or scolding copy. Completed tasks never show overdue badges.
+
+---
+
+## 6. Keyboard, Focus & WAI-ARIA
+- **Focus Ring:** `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`. Set `scroll-margin-top: 64px` and `scroll-margin-bottom: 72px` on focusable elements so sticky chrome never obscures focus (WCAG 2.4.11).
+- **Skip Link & Titles:** First tab stop in `app/layout.tsx` is a `Skip to main content` link targeting `<main id="main-content" tabIndex={-1}>`. Every route exports a unique `metadata.title`.
+- **Calendar Grid:** Roving `tabIndex` (`0` on selected day, `-1` on others), `role="grid"`, arrow/Home/End/PageUp/PageDown navigation, `aria-live="polite"` on month/year heading.
+- **Focus Timer:** Countdown inside `role="timer" aria-live="off"`. Separate `sr-only aria-live="polite" aria-atomic="true"` region announces only start, 5 min left, 1 min left, phase switch, and pause/resume.
+
+---
+
+## 7. PR Rejection Checklist ("Never Do This")
+- ❌ Raw color literals or default Tailwind palette utilities in `app/` or `components/`.
+- ❌ Pure `#000000` dark backgrounds, pure `#FFFFFF` dark body text, or drop shadows for dark-mode elevation.
+- ❌ Interactive borders using `--border` instead of `border-input`.
+- ❌ Color-only status/error indicators (must pair with text or 14px icon).
+- ❌ Drag-only Kanban transitions or keyboard-inaccessible cards.
+- ❌ `aria-live="polite"` or `"assertive"` on per-second Focus timer ticks.
+- ❌ `outline-none` without a compliant `focus-visible:` ring.
+- ❌ Fixed container heights (`h-[180px] overflow-hidden`) that clip text at 200% zoom (use `min-h-*`).
+- ❌ Top header > `48px` (`h-12`), nested `Card` inside `Card`, or folder trees in v1 Notes.
+- ❌ Popups/banners interrupting an active Focus Session.
+- ❌ `window.alert()`, `window.confirm()`, or unstyled `<input type="file">`.

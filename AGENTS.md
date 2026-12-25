@@ -36,3 +36,30 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+---
+
+## Simply Study — Project Rules
+
+### Docs (Read Before Building)
+- `docs/scope.md` — v1–v3 scope and feature rules
+- `docs/schema.md` — 15-table v1 schema, constraints, and SQL invariants
+- `docs/design.md` — WCAG 2.2 AA tokens, shadcn/ui contract, and layout rules
+- `docs/tech-stack.md` — Stack rationale and free-tier limits
+
+### Commands
+- `pnpm dev` — Local dev server (requires `docker compose up -d` for Postgres on port `55432`)
+- `pnpm lint` — ESLint (enforces `no-restricted-imports` on raw `db`)
+- `pnpm typecheck` — `tsc --noEmit`
+- `pnpm test` — Vitest against local Docker Postgres
+- `pnpm build` — Production Next.js build
+- `pnpm db:generate` — Generate versioned Drizzle SQL migration
+- `pnpm db:migrate` — Apply migrations to local Docker Postgres
+
+### Hard Architectural Guardrails
+1. **Tenant Isolation:** Every user-owned table has `user_id` + unique `(user_id, id)`. All DB queries live in `db/queries/` and require `userId`. Never import raw `db` outside `db/` or `tests/`.
+2. **No `@supabase/supabase-js` for DB:** Query exclusively through Drizzle (`pg` driver). Keep RLS enabled with zero public policies on all `public` tables.
+3. **Migrations:** Always use versioned SQL migrations (`db:generate` + `db:migrate`), never `drizzle-kit push`. Never touch production DB URLs.
+4. **Advisory Locks:** Always run `SELECT pg_advisory_xact_lock(...)` as its own separate statement inside a transaction before reading `MAX(...)` or running a recursive CTE.
+5. **UI & Accessibility:** Follow `docs/design.md` strictly—semantic tokens only (no raw hex or default Tailwind colors), `border-input` on interactive controls, keyboard parity for all Kanban moves, and `aria-live="off"` on per-second Focus timer ticks.
+6. **Workflow:** One small feature per branch. Do not commit or push without explicit approval. Log key takeaways in `AGENT_LOG.md` after each feature branch.
