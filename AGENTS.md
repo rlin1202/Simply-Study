@@ -42,10 +42,10 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 ## Simply Study — Project Rules
 
 ### Docs (Read Before Building)
-- `docs/scope.md` — v1–v3 scope and feature rules
-- `docs/schema.md` — 15-table v1 schema, constraints, and SQL invariants
-- `docs/design.md` — WCAG 2.2 AA tokens, shadcn/ui contract, and layout rules
-- `docs/tech-stack.md` — Stack rationale and free-tier limits
+- `docs/scope_release_plan.md` — v1–v3 scope and feature rules
+- `docs/database_schema_reference.md` — 15-table v1 schema, constraints, and SQL invariants
+- `docs/design_system_specification.md` — WCAG 2.2 AA tokens, shadcn/ui contract, and layout rules
+- `docs/tech_stack_ops_reference.md` — Stack rationale and free-tier limits
 
 ### Commands
 - `pnpm dev` — Local dev server (requires `docker compose up -d` for Postgres on port `55432`)
@@ -61,5 +61,5 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 2. **No `@supabase/supabase-js` for DB:** Query exclusively through Drizzle (`pg` driver). Keep RLS enabled with zero public policies on all `public` tables.
 3. **Migrations:** Always use versioned SQL migrations (`db:generate` + `db:migrate`), never `drizzle-kit push`. Never touch production DB URLs.
 4. **Advisory Locks:** Always run `SELECT pg_advisory_xact_lock(...)` as its own separate statement inside a transaction before reading `MAX(...)` or running a recursive CTE.
-5. **UI & Accessibility:** Follow `docs/design.md` strictly—semantic tokens only (no raw hex or default Tailwind colors), `border-input` on interactive controls, keyboard parity for all Kanban moves, and `aria-live="off"` on per-second Focus timer ticks.
+5. **UI & Accessibility:** Follow `docs/design_system_specification.md` strictly—semantic tokens only (no raw hex or default Tailwind colors), `border-input` on interactive controls, keyboard parity for all Kanban moves, and `aria-live="off"` on per-second Focus timer ticks.
 6. **Workflow:** One small feature per branch. Do not commit or push without explicit approval. Log key takeaways in `AGENT_LOG.md` after each feature branch.

@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798229781241,
+      "tag": "0000_v1_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798229793116,
+      "tag": "0001_rls_and_scoped_set_null",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798230521055,
+      "tag": "0002_focus_planned_intervals",
+      "breakpoints": true
+    }
+  ]
+}
