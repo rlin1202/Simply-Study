@@ -49,7 +49,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 ### Commands
 - `pnpm dev` — Local dev server (requires `docker compose up -d` for Postgres on port `55432`)
-- `pnpm lint` — ESLint (enforces `no-restricted-imports` on raw `db`)
+- `pnpm lint` — ESLint (blocks raw `db` and database drivers outside `db/` and `tests/`)
 - `pnpm typecheck` — `tsc --noEmit`
 - `pnpm test` — Vitest against local Docker Postgres
 - `pnpm build` — Production Next.js build
@@ -71,7 +71,7 @@ Report only problems the pull request introduces. CI already runs lint, the migr
 ### P0 — Tenant isolation
 - Every query on a user-owned table must be scoped by `userId`: filter reads, updates and deletes by it, set it on inserts, and match `user_id` on both sides of joins. Exempt: Better Auth's own tables and `allowed_emails`.
 - `userId` must come from the server-side session, never from a request body, URL, form field or Server Action argument.
-- No database access outside `db/` or `tests/`, including forms ESLint misses: `await import("@/db")`, a new `pg` `Pool` or `Client`, or `@supabase/supabase-js`.
+- No database access outside `db/` or `tests/`, including ways around the ESLint rule: an import path built at runtime, a database driver ESLint does not list, or an `eslint-disable` of the guard.
 - Every new or changed API route or Server Action that touches user data needs a test proving User B cannot read or change User A's rows.
 
 ### P0 — Concurrency and data integrity

@@ -14,3 +14,9 @@
 - **Migration drift:** CI reruns `db:generate` and fails if `drizzle/` changes, which catches a schema edit without a migration.
 - **ESLint gap:** the raw `db` rule misses `await import("@/db")` and `new Pool()`. A review rule covers them until ESLint does.
 - **Not yet in CI:** Playwright E2E, which the scope doc requires.
+
+## 2026-12-25: Close the raw database lint gap
+
+- **Dynamic imports:** `no-restricted-imports` ignores `import()`, so `no-restricted-syntax` matches `ImportExpression` nodes too.
+- **Block the driver, not `new Pool()`:** banning imports of `pg` and similar packages also covers `Client`, renamed imports and Drizzle's own connection helper.
+- **Limit:** ESLint cannot check an import path built at runtime. The Codex review rule covers that.
