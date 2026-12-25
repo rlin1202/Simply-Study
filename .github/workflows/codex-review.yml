@@ -1,0 +1,37 @@
+name: Codex review status
+
+# GitHub always runs this event with the workflow and script from main, so a pull request
+# cannot change the code that judges it. A commit Codex has not reviewed gets no status at all,
+# which a required check treats as "not passed".
+on:
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: codex-review-${{ github.event.comment.id }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    # Checking the sender too means a person editing Codex's comment has no effect.
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.user.login == 'chatgpt-codex-connector[bot]' &&
+      github.event.sender.login == 'chatgpt-codex-connector[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: node .github/scripts/codex-review-status.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
