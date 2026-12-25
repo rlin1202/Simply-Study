@@ -204,17 +204,22 @@ export async function createTaskFromEvent(
  * next upload knows not to bring them back. Returns false if the user has no such event.
  */
 export async function deleteEvent(userId: string, eventId: string): Promise<boolean> {
-  const result = await db
-    .update(calendarEvents)
-    .set({ deletedAt: new Date() })
-    .where(
-      and(
-        eq(calendarEvents.userId, userId),
-        or(eq(calendarEvents.id, eventId), eq(calendarEvents.masterEventId, eventId)),
-        isNull(calendarEvents.deletedAt),
-      ),
-    );
-  return (result.rowCount ?? 0) > 0;
+  return db.transaction(async (tx) => {
+    // An upload that is being saved compared the event before this. Without waiting for it, it
+    // would write the event again and undo the deletion.
+    await lockForUser(tx, "calendar", userId);
+    const result = await tx
+      .update(calendarEvents)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(
+          eq(calendarEvents.userId, userId),
+          or(eq(calendarEvents.id, eventId), eq(calendarEvents.masterEventId, eventId)),
+          isNull(calendarEvents.deletedAt),
+        ),
+      );
+    return (result.rowCount ?? 0) > 0;
+  });
 }
 
 const ownEvent = (userId: string, eventId: string) =>

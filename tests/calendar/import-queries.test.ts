@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { db } from "@/db";
+import { lockForUser } from "@/db/locks";
 import { createTaskFromEvent, deleteEvent } from "@/db/queries/calendar";
 import {
   deleteCalendar,
@@ -125,6 +126,21 @@ describe("updating a calendar", () => {
     const id = await idOf(calendarId, "essay");
     await reupload(userA, calendarId, [event("essay", "20250311")]);
     expect(await idOf(calendarId, "essay")).toBe(id);
+  });
+
+  it("makes a deletion wait for an upload that is being saved", async () => {
+    const calendarId = await upload(userA, event("essay", "20250310"));
+    const id = await idOf(calendarId, "essay");
+    let deletion!: Promise<boolean>;
+    await db.transaction(async (tx) => {
+      // Stands in for `updateCalendar`, which holds this lock while it compares and saves.
+      await lockForUser(tx, "calendar", userA);
+      let isDone = false;
+      deletion = deleteEvent(userA, id).finally(() => (isDone = true));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(isDone).toBe(false);
+    });
+    expect(await deletion).toBe(true);
   });
 
   it("keeps an occurrence that is still in the file when its series is not", async () => {
