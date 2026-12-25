@@ -266,14 +266,36 @@ describe("recurrence", () => {
     expect(iso(allDay.rruleUntilAt)).toBe("2025-01-10T23:59:59.000Z");
   });
 
-  it("has no last instant for COUNT", () => {
-    expect(parseEvent(start, "RRULE:FREQ=DAILY;COUNT=5").rruleUntilAt).toBeNull();
+  it("reports a COUNT rule that it can no longer check, instead of guessing its end", () => {
+    const daily = (uid: string, zone: string, count: number) =>
+      vevent(`UID:${uid}`, `DTSTART;TZID=${zone}:20250308T023000`, `RRULE:FREQ=DAILY;COUNT=${count}`);
+    const long = (zone: string) => Array.from({ length: 15 }, (_, i) => daily(`${i}`, zone, 3_600));
+    const last = daily("last", "America/New_York", 3);
+
+    // Series in UTC need no checks, so they don't use up the limit.
+    const { events } = parseOk(vcalendar(...long("Etc/UTC"), last));
+    // The clock skips 2:30 on March 9, so the third class is on March 11.
+    expect(iso(events.at(-1)!.rruleUntilAt)).toBe("2025-03-11T06:30:00.000Z");
+
+    const file = parseOk(vcalendar(...long("America/New_York"), last));
+    expect(file.unreadableUids).toContain("last");
+    expect(file.issues.at(-1)).toMatchObject({ code: "unsupported_recurrence", isImported: false });
+  });
+
+  it("works out the last instant from COUNT", () => {
+    // The 10th Monday is after daylight saving time begins, so 9:00 is 13:00 in UTC.
+    const timed = parseEvent(start, "RRULE:FREQ=WEEKLY;COUNT=10");
+    expect(iso(timed.rruleUntilAt)).toBe("2025-03-10T13:00:00.000Z");
+    const allDay = parseEvent("DTSTART:20250106", "RRULE:FREQ=DAILY;COUNT=5");
+    expect(iso(allDay.rruleUntilAt)).toBe("2025-01-10T23:59:59.000Z");
+    expect(parseEvent(start, "RRULE:FREQ=DAILY").rruleUntilAt).toBeNull();
   });
 
   it.each([
     ["FREQ=SECONDLY", "unsupported_recurrence"],
     ["FREQ=DAILY;BYSECOND=1,2,3", "unsupported_recurrence"],
     ["COUNT=3", "unsupported_recurrence"],
+    ["FREQ=YEARLY;BYWEEKNO=20", "unsupported_recurrence"],
     ["FREQ=DAILY;constructor=1", "unsupported_recurrence"],
     ["FREQ=DAILY;INTERVAL=0", "invalid_recurrence"],
     ["FREQ=DAILY;COUNT=2;UNTIL=20250110", "invalid_recurrence"],
@@ -413,6 +435,14 @@ describe("hostile files", () => {
     ["an open quote", inEvent(`X;A="${":".repeat(size)}`)],
     ["a zone made of slashes", inEvent(`DTEND;TZID=${"/a".repeat(size / 2)}:20250110T100000`)],
     ["deep nesting", "BEGIN:VCALENDAR\n" + "BEGIN:A\n".repeat(size / 8)],
+    [
+      "many long COUNT rules",
+      vcalendar(
+        ...Array.from({ length: MAX_EVENTS }, (_, i) =>
+          vevent(`UID:${i}`, "DTSTART:20250110", "RRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=-1;COUNT=9999"),
+        ),
+      ),
+    ],
     [
       "many excluded dates",
       vcalendar(

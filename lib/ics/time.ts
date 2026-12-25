@@ -9,7 +9,7 @@ const DAY = 86_400_000;
  * A date and time as read off a wall clock, stored as if it were UTC. It is not an instant
  * until a time zone is applied, but date arithmetic on it is exact because UTC has no DST.
  */
-type WallTime = number;
+export type WallTime = number;
 
 export type IcsMoment =
   | { isDate: true; date: string }
@@ -29,6 +29,7 @@ export const addDays = (date: string, days: number): string =>
  */
 export class TimeZones {
   private readonly names = new Map<string, string | null>();
+  private skipChecksLeft = 50_000;
   private readonly formatters = new Map<string, Intl.DateTimeFormat>();
 
   /**
@@ -55,6 +56,29 @@ export class TimeZones {
     if (this.offsetAt(after, timeZone) === wallTime - after) return new Date(after);
     // The clock skipped this time. RFC 5545 says to use the offset from before the change.
     return new Date(before);
+  }
+
+  /** What a clock in the zone shows at an instant. The opposite of `toInstant`. */
+  toWallTime(instant: Date, timeZone: string): WallTime {
+    return instant.getTime() + this.offsetAt(instant.getTime(), timeZone);
+  }
+
+  /** Whether the clock jumps over this time, for example 2:30 when daylight saving time begins. */
+  isSkipped(wallTime: WallTime, timeZone: string): boolean {
+    return this.toWallTime(this.toInstant(wallTime, timeZone), timeZone) !== wallTime;
+  }
+
+  /**
+   * Like `isSkipped`, for counting occurrences during an import. Each check is slow, and a
+   * hostile file could ask for millions. After the limit the event is reported as unsupported,
+   * because a guess could end its series on the wrong day.
+   */
+  isSkippedWithinBudget(wallTime: WallTime, timeZone: string): boolean {
+    // UTC never skips a time, and all-UTC files are common.
+    if (timeZone === "UTC") return false;
+    if (this.skipChecksLeft === 0) throw new IcsEventError("unsupported_recurrence");
+    this.skipChecksLeft--;
+    return this.isSkipped(wallTime, timeZone);
   }
 
   private lookUp(tzid: string): string | null {

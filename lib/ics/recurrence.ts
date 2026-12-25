@@ -1,3 +1,6 @@
+import { dayOfWallTime, toDate, toDayNumber, toWallTime } from "@/lib/calendar/days";
+import { lastCountedDay } from "@/lib/calendar/repeat-rule";
+
 import type { IcsProperty } from "./content-lines";
 import { MAX_EXDATES_PER_EVENT, MAX_RRULE_LENGTH } from "./limits";
 import { readMoment, toDateString, type IcsMoment, type TimeZones } from "./time";
@@ -17,7 +20,8 @@ const numbers =
     });
 
 // What each part may contain. BYHOUR, BYMINUTE and BYSECOND are left out on purpose: like
-// FREQ=SECONDLY, they would let a tiny file describe millions of occurrences.
+// FREQ=SECONDLY, they would let a tiny file describe millions of occurrences. Only `withStartTime`
+// adds them, with one value each.
 const RULE_PARTS: Record<string, (value: string) => boolean> = {
   FREQ: (value) => /^[A-Z]+$/.test(value),
   INTERVAL: (value) => /^0*[1-9]\d{0,3}$/.test(value),
@@ -65,6 +69,7 @@ export const occurrenceKey = (moment: IcsMoment): string =>
 export function readRule(
   value: string,
   start: IcsMoment,
+  durationDays: number,
   zones: TimeZones,
 ): { rrule: string; rruleUntilAt: Date | null } {
   const rrule = value.trim().toUpperCase().replace(/;$/, "");
@@ -82,17 +87,60 @@ export function readRule(
 
   if (!FREQUENCIES.has(parts.get("FREQ") ?? "")) throw new IcsEventError("unsupported_recurrence");
   if (hasForbiddenCombination(parts)) throw new IcsEventError("invalid_recurrence");
-  const until = parts.get("UNTIL");
-  if (until === undefined) return { rrule, rruleUntilAt: null };
-
+  // "Week 20 of every year" can mean the weekday of the start, as libical reads it, or all seven
+  // days, as python-dateutil does. RFC 5545 doesn't settle it.
+  if (parts.has("BYWEEKNO") && !["BYDAY", "BYMONTHDAY", "BYYEARDAY"].some((name) => parts.has(name))) {
+    throw new IcsEventError("unsupported_recurrence");
+  }
   const timeZone = start.isDate ? "UTC" : start.timeZone;
+  const storedRule = withDurationDays(withStartTime(rrule, start, zones), durationDays);
+  const until = parts.get("UNTIL");
+  if (until === undefined) {
+    return { rrule: storedRule, rruleUntilAt: lastCountedInstant(rrule, start, zones) };
+  }
+
   const last = readMoment(until, new Map(), zones, timeZone);
   if (!last) throw new IcsEventError("invalid_recurrence");
   // UNTIL is inclusive, so a plain date lasts until that day ends.
   const rruleUntilAt = last.isDate
     ? zones.toInstant(Date.parse(`${last.date}T23:59:59Z`), timeZone)
     : last.instant;
-  return { rrule, rruleUntilAt };
+  return { rrule: storedRule, rruleUntilAt };
+}
+
+/**
+ * A series that starts at 2:30 on the night the clock skips 2:30 is stored as starting at 3:30,
+ * but it is at 2:30 on every other day. The instant can't tell us that, so the rule says it.
+ */
+function withStartTime(rrule: string, start: IcsMoment, zones: TimeZones): string {
+  if (start.isDate || !zones.isSkipped(start.wallTime, start.timeZone)) return rrule;
+  const time = new Date(start.wallTime);
+  const [hour, minute, second] = [time.getUTCHours(), time.getUTCMinutes(), time.getUTCSeconds()];
+  return `${rrule};BYHOUR=${hour};BYMINUTE=${minute};BYSECOND=${second}`;
+}
+
+/**
+ * DURATION:P1D ends at the same clock time on the next day, while DURATION:PT24H and DTEND last
+ * exactly 24 hours, also when the clock changes. The stored start and end look the same for all
+ * three, so the rule says how many days follow the calendar. Files can't set this part.
+ */
+const withDurationDays = (rrule: string, days: number): string =>
+  days > 0 ? `${rrule};X-DURATION-DAYS=${days}` : rrule;
+
+/** COUNT is turned into an end once, on import, so showing a month doesn't count again. */
+function lastCountedInstant(rrule: string, start: IcsMoment, zones: TimeZones): Date | null {
+  if (start.isDate) {
+    const day = lastCountedDay(rrule, toDayNumber(start.date));
+    return day === null ? null : new Date(`${toDate(day)}T23:59:59Z`);
+  }
+  const { timeZone } = start;
+  const startDay = dayOfWallTime(start.wallTime);
+  const timeOfDay = start.wallTime - toWallTime(startDay);
+  const day = lastCountedDay(rrule, startDay, (candidate) =>
+    zones.isSkippedWithinBudget(toWallTime(candidate) + timeOfDay, timeZone),
+  );
+  if (day === null) return null;
+  return zones.toInstant(toWallTime(day) + timeOfDay, start.timeZone);
 }
 
 /**
