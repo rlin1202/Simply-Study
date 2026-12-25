@@ -39,7 +39,10 @@ export function listOccurrences(
   const occurrences: Occurrence[] = [];
 
   const add = (key: string, timing: EventTiming) => {
-    if (!excluded.has(key) && !replaced.has(key)) occurrences.push({ key, timing });
+    if (excluded.has(key) || replaced.has(key)) return;
+    occurrences.push({ key, timing });
+    // If the clock skipped a whole day, two dates of the series can be the same moment.
+    excluded.add(key);
   };
 
   if (series.isAllDay) {
@@ -66,14 +69,16 @@ export function listOccurrences(
   // The rule is about days on a clock in the event's own zone. A 9:00 class stays at 9:00 when
   // daylight saving time begins, although its instant in UTC moves by an hour.
   const { timezone } = series;
-  const startWallTime = zones.toWallTime(series.startsAt, timezone);
-  const startDay = dayOfWallTime(startWallTime);
-  const timeOfDay = timeOfDayIn(series.rrule) ?? startWallTime - toWallTime(startDay);
+  const firstWallTime = writtenStart(
+    zones.toWallTime(series.startsAt, timezone),
+    timeOfDayIn(series.rrule),
+  );
+  const startDay = dayOfWallTime(firstWallTime);
+  const timeOfDay = firstWallTime - toWallTime(startDay);
   const isOccurrence = compileRule(series.rrule, startDay);
 
   // A whole day in a length means the same time on the next day, which is 23 or 25 hours when
   // the clock changes. The rest of the length is exact, as RFC 5545 asks for hours and minutes.
-  const firstWallTime = toWallTime(startDay) + timeOfDay;
   const wholeDays = Math.max(
     0,
     Math.floor((zones.toWallTime(series.endsAt, timezone) - firstWallTime) / DAY_MS),
@@ -101,4 +106,15 @@ export function listOccurrences(
     });
   }
   return occurrences;
+}
+
+/**
+ * The start as the file has it. If the clock skipped that time, the series is stored as starting
+ * after the gap, and its rule names the time of day. The gap is at most a day long, so the start
+ * is the last time before the stored one that has this time of day. It can be on the day before.
+ */
+function writtenStart(storedWallTime: number, timeOfDay: number | null): number {
+  if (timeOfDay === null) return storedWallTime;
+  const sameDay = toWallTime(dayOfWallTime(storedWallTime)) + timeOfDay;
+  return sameDay < storedWallTime ? sameDay : sameDay - DAY_MS;
 }
