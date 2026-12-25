@@ -3,9 +3,9 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import type { SaveState } from "@/lib/focus/scratchpad-saver";
 import { MAX_SCRATCHPAD_LENGTH } from "@/lib/focus/limits";
 
-import type { SaveState } from "./use-scratchpad";
 
 const STATE_TEXT: Record<SaveState, string> = {
   idle: "",

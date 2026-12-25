@@ -1,56 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+
+import { createScratchpadSaver, type SaveState } from "@/lib/focus/scratchpad-saver";
 
 import { saveScratchpad } from "./actions";
 
-const SAVE_DELAY_MS = 800;
-const RETRY_DELAY_MS = 5_000;
-
-export type SaveState = "idle" | "saving" | "saved" | "retrying" | "ended";
-
-/** Saves the scratchpad shortly after typing stops, and when the page is hidden or left. */
+/** Saves the scratchpad while typing, and at once when the page is hidden or left. */
 export function useScratchpad(sessionId: string, initialText: string) {
   const [text, setTextState] = useState(initialText);
   const [state, setState] = useState<SaveState>("idle");
-  // Text that the server does not have yet. A ref, because timers need the newest value.
-  const unsaved = useRef<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  const save = useCallback(async function attempt() {
-    clearTimeout(timer.current);
-    const saving = unsaved.current;
-    if (saving === null) return;
-    // Claimed now, so that hiding the page during a save does not send the same text again.
-    unsaved.current = null;
-    try {
-      const isActive = await saveScratchpad(sessionId, saving);
-      // If more was typed meanwhile, its own save reports the result.
-      if (unsaved.current === null) setState(isActive ? "saved" : "ended");
-    } catch {
-      unsaved.current ??= saving;
-      setState("retrying");
-      clearTimeout(timer.current);
-      timer.current = setTimeout(attempt, RETRY_DELAY_MS);
-    }
-  }, [sessionId]);
+  // Created once: the panel gets a new key, and so new state, for each session.
+  const [saver] = useState(() =>
+    createScratchpadSaver({ save: (value) => saveScratchpad(sessionId, value), onState: setState }),
+  );
 
   function setText(next: string) {
     setTextState(next);
-    setState("saving");
-    unsaved.current = next;
-    clearTimeout(timer.current);
-    timer.current = setTimeout(save, SAVE_DELAY_MS);
+    saver.change(next);
   }
 
   useEffect(() => {
     const saveWhenHidden = () => {
-      if (document.visibilityState === "hidden") void save();
+      if (document.visibilityState === "hidden") void saver.flush();
     };
     document.addEventListener("visibilitychange", saveWhenHidden);
     return () => {
       document.removeEventListener("visibilitychange", saveWhenHidden);
-      void save();
+      void saver.flush();
     };
-  }, [save]);
+  }, [saver]);
 
   return { text, setText, state };
 }
