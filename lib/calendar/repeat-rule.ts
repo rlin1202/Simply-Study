@@ -190,6 +190,10 @@ export function timeOfDayIn(rrule: string): number | null {
   return ((hours * 60 + minutes) * 60 + seconds) * 1_000;
 }
 
+/** How many days of each occurrence's length follow the calendar. The rest is exact. */
+export const durationDaysIn = (rrule: string): number =>
+  Number(readParts(rrule).get("X-DURATION-DAYS") ?? 0);
+
 const readParts = (rrule: string) =>
   new Map(rrule.split(";").map((part) => part.split("=") as [string, string]));
 

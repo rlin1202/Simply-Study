@@ -2,7 +2,7 @@ import { TimeZones } from "@/lib/ics/time";
 import type { EventTiming, IcsEvent } from "@/lib/ics/types";
 
 import { dayOfWallTime, toDate, toDayNumber, toWallTime } from "./days";
-import { compileRule, timeOfDayIn } from "./repeat-rule";
+import { compileRule, durationDaysIn, timeOfDayIn } from "./repeat-rule";
 
 export type Series = EventTiming & Pick<IcsEvent, "rruleUntilAt" | "exdates"> & { rrule: string };
 
@@ -77,17 +77,17 @@ export function listOccurrences(
   const timeOfDay = firstWallTime - toWallTime(startDay);
   const isOccurrence = compileRule(series.rrule, startDay);
 
-  // A whole day in a length means the same time on the next day, which is 23 or 25 hours when
-  // the clock changes. The rest of the length is exact, as RFC 5545 asks for hours and minutes.
-  const wholeDays = Math.max(
-    0,
-    Math.floor((zones.toWallTime(series.endsAt, timezone) - firstWallTime) / DAY_MS),
-  );
-  const afterDays = (wallTime: number) =>
-    zones.toInstant(wallTime + toWallTime(wholeDays), timezone).getTime();
-  const rest = Math.max(0, series.endsAt.getTime() - afterDays(firstWallTime));
+  // A day in a DURATION means the same time on the next day, which is 23 or 25 hours when the
+  // clock changes. Every other length is exact, as RFC 5545 asks.
+  const durationDays = durationDaysIn(series.rrule);
+  const afterDays = (startsAt: Date, wallTime: number) =>
+    durationDays === 0
+      ? startsAt.getTime()
+      : zones.toInstant(wallTime + toWallTime(durationDays), timezone).getTime();
+  const rest = series.endsAt.getTime() - afterDays(series.startsAt, firstWallTime);
 
-  const lookback = Math.min(wholeDays + 1, MAX_LOOKBACK_DAYS);
+  const length = series.endsAt.getTime() - series.startsAt.getTime();
+  const lookback = Math.min(Math.ceil(length / DAY_MS) + 1, MAX_LOOKBACK_DAYS);
   const firstDay = Math.max(startDay, from - lookback - MAX_ZONE_DIFFERENCE_DAYS);
   for (let day = firstDay; day <= to + MAX_ZONE_DIFFERENCE_DAYS; day++) {
     if (day !== startDay && !isOccurrence(day)) continue;
@@ -101,7 +101,7 @@ export function listOccurrences(
       startDate: null,
       endDate: null,
       startsAt,
-      endsAt: day === startDay ? series.endsAt : new Date(afterDays(wallTime) + rest),
+      endsAt: day === startDay ? series.endsAt : new Date(afterDays(startsAt, wallTime) + rest),
       timezone,
     });
   }
