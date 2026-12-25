@@ -43,3 +43,7 @@ next-env.d.ts
 
 #jetbrains
 .idea/
+
+# playwright
+/test-results/
+/playwright-report/

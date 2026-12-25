@@ -3,15 +3,39 @@
 import { cn } from "cn";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
 import { isActivePath, NAV_ITEMS } from "./nav-items";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
+/**
+ * On pages such as /notes/123 the path is not known while Next.js builds the page. Until it is,
+ * the links show without marking the current one.
+ */
+function WithPathname({ children }: { children: (pathname: string) => React.ReactNode }) {
+  return (
+    <Suspense fallback={children("")}>
+      <ReadPathname>{children}</ReadPathname>
+    </Suspense>
+  );
+}
+
+function ReadPathname({ children }: { children: (pathname: string) => React.ReactNode }) {
+  return children(usePathname());
+}
+
 /** The vertical list used by the sidebar and the drawer. */
 export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
+  return (
+    <WithPathname>
+      {(pathname) => <NavList pathname={pathname} onNavigate={onNavigate} />}
+    </WithPathname>
+  );
+}
+
+function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
   return (
     <nav aria-label="Main">
       <ul className="flex flex-col gap-1">
@@ -38,7 +62,10 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 /** The fixed bar at the bottom of a phone screen. */
 export function BottomNav() {
-  const pathname = usePathname();
+  return <WithPathname>{(pathname) => <BottomNavList pathname={pathname} />}</WithPathname>;
+}
+
+function BottomNavList({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Main"

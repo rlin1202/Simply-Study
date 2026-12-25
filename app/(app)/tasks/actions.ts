@@ -23,13 +23,21 @@ import { moveSchema, tagInputSchema, taskIdSchema, taskInputSchema } from "@/lib
  * problem is returned as a message, because Next.js hides the text of thrown errors in production.
  */
 
-export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
+export type ActionError = {
+  ok: false;
+  error: string;
+  /** The name of the form field at fault, so the form can point at it. */
+  field?: string;
+};
+export type ActionResult<T = undefined> = { ok: true; data: T } | ActionError;
 
-const fail = (error: string) => ({ ok: false, error }) as const;
+const fail = (error: string): ActionError => ({ ok: false, error });
 const done = { ok: true, data: undefined } as const;
 
 const NOT_FOUND = "This task is no longer there. It may have been changed in another tab.";
-const firstIssue = (error: z.ZodError) => fail(error.issues[0].message);
+function firstIssue({ issues: [issue] }: z.ZodError): ActionError {
+  return { ok: false, error: issue.message, field: issue.path[0]?.toString() };
+}
 
 export async function createTaskAction(values: unknown): Promise<ActionResult> {
   const userId = await requireUserId();

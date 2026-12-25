@@ -81,11 +81,25 @@ it("lists notes by last edit, without archived ones or bodies", async () => {
   await saveNote(userA, second, 1, draft("Second", "b"));
   await saveNote(userA, first, 1, draft("First", "a"));
   await db.update(notes).set({ archivedAt: new Date() }).where(eq(notes.id, archived));
+  // Two saves can fall in the same millisecond, so the order needs times that differ.
+  const editedAt = (id: string, time: string) =>
+    db.update(notes).set({ lastEditedAt: new Date(time) }).where(eq(notes.id, id));
+  await editedAt(second, "2027-01-01T10:00:00Z");
+  await editedAt(first, "2027-01-01T11:00:00Z");
 
   const list = await listNotes(userA);
 
   expect(list.map((note) => note.title)).toEqual(["First", "Second"]);
   expect(list[0]).not.toHaveProperty("bodyMd");
+});
+
+it("records the time of an edit, which moves the note up the list", async () => {
+  const id = await createNote(userA);
+  await db.update(notes).set({ lastEditedAt: new Date(0) }).where(eq(notes.id, id));
+
+  await saveNote(userA, id, 1, draft("Edited"));
+
+  expect((await row(id)).lastEditedAt.getTime()).toBeGreaterThan(0);
 });
 
 describe("tenant isolation", () => {
