@@ -29,4 +29,4 @@ function Badge({
   return <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
 
-export { Badge, type BadgeVariant };
+export { Badge, badgeVariants, type BadgeVariant };

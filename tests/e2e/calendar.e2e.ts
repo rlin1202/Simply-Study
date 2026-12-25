@@ -1,0 +1,84 @@
+import type { Page } from "@playwright/test";
+import type { Pool } from "pg";
+
+import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+
+/** Events in January 2030, in an uploaded calendar. */
+async function addEvents(pool: Pool, userId: string) {
+  const { rows } = await pool.query(
+    `INSERT INTO calendar_sources (user_id, name, kind, color_token)
+     VALUES ($1, 'Canvas', 'ics_upload', 'info') RETURNING id`,
+    [userId],
+  );
+  const add = (title: string, day: string, rrule: string | null = null) =>
+    pool.query(
+      `INSERT INTO calendar_events (user_id, calendar_source_id, title, is_all_day, start_date, end_date, rrule)
+       VALUES ($1, $2, $3, true, $4::date, $4::date + 1, $5)`,
+      [userId, rows[0].id, title, day, rrule],
+    );
+  await add("Essay due", "2030-01-15");
+  await add("Reading group", "2030-01-15");
+  await add("Lecture", "2030-01-08", "FREQ=WEEKLY");
+}
+
+const day = (page: Page, name: RegExp) => page.getByRole("gridcell", { name });
+const agenda = (page: Page, name: string) => page.getByRole("region", { name });
+
+test("move through the calendar with the keyboard", async ({ userPage: page, user, pool }) => {
+  await addEvents(pool, user.id);
+  await page.goto("/calendar?date=2030-01-15");
+  await expect(day(page, /January 15, 3 items/)).toHaveAttribute("aria-selected", "true");
+  await expectAccessible(page);
+
+  await day(page, /January 15/).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(day(page, /January 22, 1 item/)).toBeFocused();
+  await expect(agenda(page, "Tuesday, January 22").getByText("Lecture")).toBeVisible();
+
+  await page.keyboard.press("PageDown");
+  await expect(page.getByRole("heading", { name: "February 2030" })).toBeVisible();
+  await expect(day(page, /February 22/)).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(day(page, /February 17/)).toBeFocused();
+  await expect(day(page, /February 17/)).toHaveAttribute("aria-selected", "true");
+
+  const previous = page.getByRole("button", { name: "Previous month" });
+  await previous.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "January 2030" })).toBeVisible();
+  await expect(previous).toBeFocused();
+  await page.reload();
+  await expect(day(page, /January 17/)).toHaveAttribute("aria-selected", "true");
+});
+
+test("turn an event into a task, and delete another", async ({ userPage: page, user, pool }) => {
+  await addEvents(pool, user.id);
+  await page.goto("/calendar?date=2030-01-01");
+  await day(page, /January 15/).click();
+  const list = agenda(page, "Tuesday, January 15");
+
+  await list.getByRole("button", { name: "Add to tasks: Essay due" }).click();
+  // The task takes the place of the event, so the title is there once.
+  await expect(list.getByText("Task · To-Do")).toBeVisible();
+  await expect(list.getByRole("heading", { name: "Essay due" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Tuesday, January 15" })).toBeFocused();
+  // An event that repeats can't become a task in version 1.
+  await expect(list.getByRole("button", { name: "Add to tasks: Lecture" })).toHaveCount(0);
+
+  await list.getByRole("button", { name: "Delete Reading group" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(list.getByText("Reading group")).toHaveCount(0);
+  await expectAccessible(page);
+
+  await list.getByRole("link", { name: /Open tasks/ }).click();
+  await expect(page.getByRole("heading", { level: 3, name: "Essay due" })).toBeVisible();
+});
+
+test("the calendar fits on a phone", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await addEvents(pool, user.id);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/calendar?date=2030-01-15");
+  await expect(day(page, /January 15/)).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+});

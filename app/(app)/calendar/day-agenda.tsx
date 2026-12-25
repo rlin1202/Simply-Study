@@ -1,0 +1,233 @@
+"use client";
+
+import {
+  CircleCheckIcon,
+  CircleIcon,
+  ExternalLinkIcon,
+  ListPlusIcon,
+  LoaderCircleIcon,
+  RepeatIcon,
+  RotateCcwIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { CalendarMonthEvent, CalendarTask } from "@/db/queries/calendar";
+import { formatDate, formatTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
+import { COLUMNS } from "@/lib/tasks/board";
+import { toTagColor } from "@/lib/tasks/tag-colors";
+
+import { unarchiveTaskAction, type ActionResult } from "../tasks/actions";
+import { createTaskFromEventAction, deleteEventAction } from "./actions";
+import { DeleteEventDialog } from "./delete-event-dialog";
+
+const UNREACHABLE = "That didn't save. Check your connection and try again.";
+
+export type CalendarEvent = Pick<
+  CalendarMonthEvent,
+  | "id"
+  | "title"
+  | "description"
+  | "url"
+  | "calendarName"
+  | "colorToken"
+  | "canBecomeTask"
+  | "linkedTask"
+> & { repeats: boolean };
+
+/** Everything on one day, in full, with what can be done about it. */
+export function DayAgenda({
+  day,
+  timeZone,
+  items,
+  eventsById,
+  onError,
+}: {
+  day: string;
+  timeZone: string;
+  items: DayItem<CalendarTask>[];
+  eventsById: Map<string, CalendarEvent>;
+  onError: (message: string | null) => void;
+}) {
+  const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shouldKeepFocus = useRef(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  // The button that was pressed can be gone once the change is in, and its focus with it.
+  useEffect(() => {
+    if (!shouldKeepFocus.current || busyId !== null) return;
+    shouldKeepFocus.current = false;
+    if (document.activeElement === document.body) heading.current?.focus();
+  }, [items, busyId]);
+
+  function run(event: CalendarEvent, action: () => Promise<ActionResult>, success: string) {
+    onError(null);
+    setBusyId(event.id);
+    startTransition(async () => {
+      try {
+        const result = await action();
+        if (result.ok) toast.success(success);
+        else onError(result.error);
+      } catch {
+        onError(UNREACHABLE);
+      }
+      shouldKeepFocus.current = true;
+      startTransition(() => setBusyId(null));
+    });
+  }
+
+  return (
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
+      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-lg font-semibold">
+        {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
+      </h2>
+      {items.length === 0 ? (
+        <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+          Nothing on this day
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {items.map((item) => {
+            if (item.kind === "task") {
+              return <TaskRow key={item.key} task={item.task} timeZone={timeZone} />;
+            }
+            const event = eventsById.get(item.entry.eventId);
+            if (!event) return null;
+            return (
+              <EventRow
+                key={item.key}
+                event={event}
+                time={timeLabel(item.entry, day, timeZone)}
+                isBusy={busyId === event.id}
+                onAdd={() => run(event, () => createTaskFromEventAction(event.id), "Added to your tasks")}
+                onRestore={(taskId) =>
+                  run(event, () => unarchiveTaskAction(taskId), "Task restored")
+                }
+                onDelete={() => run(event, () => deleteEventAction(event.id), "Event deleted")}
+              />
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const rowClasses = "flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-card-foreground";
+
+function TaskRow({ task, timeZone }: { task: CalendarTask; timeZone: string }) {
+  const Icon = task.status === "done" ? CircleCheckIcon : CircleIcon;
+  const status = COLUMNS.find((column) => column.status === task.status)?.label;
+  return (
+    <li className={rowClasses}>
+      <h3 className="text-base font-semibold break-words">{task.title}</h3>
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {task.dueAt ? `Due ${formatTime(task.dueAt, timeZone)}` : "Due this day"}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge>
+          <Icon aria-hidden />
+          Task · {status}
+        </Badge>
+        <Button asChild variant="ghost" className="ml-auto">
+          <Link href="/tasks" aria-label={`Open tasks: ${task.title}`}>
+            Open tasks
+          </Link>
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function EventRow({
+  event,
+  time,
+  isBusy,
+  onAdd,
+  onRestore,
+  onDelete,
+}: {
+  event: CalendarEvent;
+  time: string;
+  isBusy: boolean;
+  onAdd: () => void;
+  onRestore: (taskId: string) => void;
+  onDelete: () => void;
+}) {
+  const { linkedTask } = event;
+  const busy = { disabled: isBusy, "aria-busy": isBusy };
+  return (
+    <li className={rowClasses}>
+      <h3 className="text-base font-semibold break-words">{event.title}</h3>
+      <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">
+        {time}
+        {event.repeats && (
+          <span className="flex items-center gap-1.5">
+            <RepeatIcon aria-hidden className="size-3.5" />
+            Repeats
+          </span>
+        )}
+      </p>
+      <Badge variant={toTagColor(event.colorToken)}>
+        <span className="truncate">{event.calendarName}</span>
+      </Badge>
+      {event.description && (
+        <p className="max-h-40 overflow-y-auto text-sm break-words whitespace-pre-line" tabIndex={0}>
+          {event.description}
+        </p>
+      )}
+      {event.url && (
+        <a
+          href={event.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open link for ${event.title} in a new tab`}
+          className="flex w-fit items-center gap-1.5 text-sm text-primary underline"
+        >
+          Open link
+          <ExternalLinkIcon aria-hidden className="size-3.5" />
+        </a>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {event.canBecomeTask && !linkedTask && (
+          <Button
+            variant="outline"
+            aria-label={`Add to tasks: ${event.title}`}
+            onClick={onAdd}
+            {...busy}
+          >
+            {isBusy ? <Spinner /> : <ListPlusIcon aria-hidden />}
+            Add to tasks
+          </Button>
+        )}
+        {linkedTask?.isArchived && (
+          <Button
+            variant="outline"
+            aria-label={`Restore task: ${event.title}`}
+            onClick={() => onRestore(linkedTask.id)}
+            {...busy}
+          >
+            {isBusy ? <Spinner /> : <RotateCcwIcon aria-hidden />}
+            Restore task
+          </Button>
+        )}
+        {linkedTask && !linkedTask.isArchived && (
+          <Button asChild variant="outline">
+            <Link href="/tasks" aria-label={`In your tasks: ${event.title}`}>
+              <CircleCheckIcon aria-hidden />
+              In your tasks
+            </Link>
+          </Button>
+        )}
+        <DeleteEventDialog event={event} disabled={isBusy} onConfirm={onDelete} />
+      </div>
+    </li>
+  );
+}
+
+const Spinner = () => <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />;
