@@ -1,19 +1,12 @@
-import { BookOpenIcon } from "lucide-react";
 import type { Metadata } from "next";
-
-import { EmptyState } from "@/components/empty-state";
-import { AppPage } from "@/components/shell/app-page";
 
 export const metadata: Metadata = { title: "Journal" };
 
+/** The right side when no entry is open. Small screens show only the list here. */
 export default function JournalPage() {
   return (
-    <AppPage title="Journal">
-      <EmptyState
-        icon={BookOpenIcon}
-        heading="No entries yet"
-        guidance="Your numbered journal entries will be listed here."
-      />
-    </AppPage>
+    <p className="py-12 text-center text-sm text-muted-foreground">
+      Choose an entry from the list, or start a new one.
+    </p>
   );
 }
