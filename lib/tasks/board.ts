@@ -1,0 +1,42 @@
+import type { BoardTask, TaskStatus } from "@/db/queries/tasks";
+
+import type { Move } from "./input";
+
+export const COLUMNS: { status: TaskStatus; label: string }[] = [
+  { status: "todo", label: "To-Do" },
+  { status: "in_progress", label: "In-Progress" },
+  { status: "done", label: "Complete" },
+];
+
+export type BoardChange = { type: "move"; id: string; to: Move } | { type: "remove"; id: string };
+
+/**
+ * The board after a change, computed the same way as the server will, so a card moves at once
+ * instead of after the round trip. O(n): it copies the list once.
+ *
+ * The list keeps each column's cards in order. The order between columns does not matter.
+ */
+export function applyChange(tasks: BoardTask[], change: BoardChange): BoardTask[] {
+  const task = tasks.find(({ id }) => id === change.id);
+  if (!task) return tasks;
+
+  const others = tasks.filter(({ id }) => id !== change.id);
+  if (change.type === "remove") return others;
+
+  const { status, afterId } = change.to;
+  // Not found gives -1, so a missing anchor puts the card first. The server refuses that move.
+  const at = afterId === null ? 0 : others.findIndex(({ id }) => id === afterId) + 1;
+  return others.toSpliced(at, 0, { ...task, status });
+}
+
+/** The targets for "Move up" and "Move down", or null where the card cannot go further. */
+export function neighbourMoves(column: BoardTask[], id: string): { up: Move | null; down: Move | null } {
+  const at = column.findIndex((task) => task.id === id);
+  if (at === -1) return { up: null, down: null };
+  const { status } = column[at];
+  return {
+    // Going up one place means landing below the card two places up.
+    up: at === 0 ? null : { status, afterId: column[at - 2]?.id ?? null },
+    down: at === column.length - 1 ? null : { status, afterId: column[at + 1].id },
+  };
+}
