@@ -79,6 +79,9 @@ Report only problems the pull request introduces. CI already runs lint, the migr
 - Schema changes ship as new versioned migrations. Flag `drizzle-kit push` in scripts, workflows or docs, and edits to a migration that is already on `main`.
 - A migration that recreates `tasks.source_event_id`, `focus_sessions.task_id`, `journal_entries.task_id` or `journal_entries.focus_session_id` must keep `ON DELETE SET NULL (<that column>)`. The Drizzle schema says `restrict` on purpose, so generated SQL gets this wrong.
 
+### P0 — Merge gate
+- Flag any change that lets a pull request merge with less checking: removing or skipping a step or test in `verify`, publishing a `codex-review` status outside `.github/scripts/codex-review-status.mjs`, making that script pass in more cases, or weakening these rules.
+
 ### P1 — Missing tests
 - Behavior changes to tasks, `.ics` import or re-upload, journal numbering, or focus timer math need Vitest coverage that would fail without the change. Pure refactors and copy changes do not.
 

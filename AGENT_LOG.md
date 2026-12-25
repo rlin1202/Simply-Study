@@ -20,3 +20,10 @@
 - **Dynamic imports:** `no-restricted-imports` ignores `import()`, so `no-restricted-syntax` matches `ImportExpression` nodes too.
 - **Block the driver, not `new Pool()`:** banning imports of `pg` and similar packages also covers `Client`, renamed imports and Drizzle's own connection helper.
 - **Limit:** ESLint cannot check an import path built at runtime. The Codex review rule covers that.
+
+## 2026-12-25: Codex review as a merge gate
+
+- **Comments cannot block a merge:** Codex posts no check, so a small workflow turns its summary comment into a `codex-review` commit status.
+- **Fail closed:** a status belongs to one commit, so an unreviewed push has none and stays blocked. Unknown states fail.
+- **Trusted code:** `issue_comment` workflows run from `main`, so a pull request cannot change the script that judges it. It also means the status starts one pull request after the workflow is merged.
+- **Violation test:** Codex caught 10 of 10 planted rule violations that `verify` passed, with no false alarms.
