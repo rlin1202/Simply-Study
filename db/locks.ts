@@ -13,7 +13,7 @@ export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
  */
 export async function lockForUser(
   tx: Transaction,
-  scope: "tasks" | "journal",
+  scope: "tasks" | "journal" | "calendar",
   userId: string,
 ): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope}:${userId}`}, 0))`);
