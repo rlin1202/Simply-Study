@@ -221,12 +221,24 @@ export async function linkFocusTask(
   });
 }
 
-/** Tasks worth studying: not archived and not complete. In-progress tasks come first. */
-export async function listFocusTaskOptions(userId: string): Promise<FocusTaskOption[]> {
+/**
+ * Tasks worth studying: not archived and not complete. In-progress tasks come first. The task that
+ * is linked now is always listed, or the screen could not show its title once it is complete.
+ */
+export async function listFocusTaskOptions(
+  userId: string,
+  linkedTaskId: string | null = null,
+): Promise<FocusTaskOption[]> {
+  const isOpen = and(isNull(tasks.archivedAt), ne(tasks.status, "done"));
   return db
     .select({ id: tasks.id, title: tasks.title })
     .from(tasks)
-    .where(and(eq(tasks.userId, userId), isNull(tasks.archivedAt), ne(tasks.status, "done")))
+    .where(
+      and(
+        eq(tasks.userId, userId),
+        linkedTaskId === null ? isOpen : or(isOpen, eq(tasks.id, linkedTaskId)),
+      ),
+    )
     .orderBy(
       desc(eq(tasks.status, "in_progress")),
       // The same order as on the board.
