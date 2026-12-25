@@ -157,9 +157,14 @@ export function compileRule(rrule: string, startDay: DayNumber): DayTest {
 
 /**
  * The day of the last occurrence of a rule with COUNT. Null if the rule has no COUNT, or if the
- * series is still going after ten years. The start always counts as the first occurrence.
+ * series is still going after ten years. The start always counts as the first occurrence, and
+ * days on which the time does not exist (`isSkipped`) don't count.
  */
-export function lastCountedDay(rrule: string, startDay: DayNumber): DayNumber | null {
+export function lastCountedDay(
+  rrule: string,
+  startDay: DayNumber,
+  isSkipped: DayTest = () => false,
+): DayNumber | null {
   const count = Number(readParts(rrule).get("COUNT") ?? 0);
   if (count === 0) return null;
 
@@ -168,7 +173,7 @@ export function lastCountedDay(rrule: string, startDay: DayNumber): DayNumber | 
   for (let found = 1; found < count; ) {
     day++;
     if (day - startDay > MAX_COUNTED_DAYS) return null;
-    if (isOccurrence(day)) found++;
+    if (isOccurrence(day) && !isSkipped(day)) found++;
   }
   return day;
 }

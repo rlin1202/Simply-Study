@@ -13,13 +13,17 @@ export type Occurrence = { key: string; timing: EventTiming };
 // longer than this shows only its first month.
 export const MAX_LOOKBACK_DAYS = 31;
 
+// The same moment can be January 3 in one zone and January 1 in another: UTC+14 and UTC-12 are
+// 26 hours apart.
+const MAX_ZONE_DIFFERENCE_DAYS = 2;
+
 const DAY_MS = 86_400_000;
 
 /**
  * Lists the occurrences of a series that touch the days from `from` to `to`, both included.
  * `replaced` has the keys of occurrences that were moved or changed, which are events of their
- * own. The days are in the viewer's time zone, so for timed events the result can include an
- * extra day at each end.
+ * own. The days are in the viewer's time zone, so for timed events the result can include a
+ * few days more at each end.
  *
  * O(days in the range), whatever the age of the series.
  */
@@ -69,13 +73,13 @@ export function listOccurrences(
   const isOccurrence = compileRule(series.rrule, startDay);
 
   const lookback = Math.min(Math.ceil(duration / DAY_MS), MAX_LOOKBACK_DAYS);
-  // One more day at each end, because the viewer's day can differ from the event's by one.
-  for (let day = Math.max(startDay, from - lookback - 1); day <= to + 1; day++) {
+  const firstDay = Math.max(startDay, from - lookback - MAX_ZONE_DIFFERENCE_DAYS);
+  for (let day = firstDay; day <= to + MAX_ZONE_DIFFERENCE_DAYS; day++) {
     if (day !== startDay && !isOccurrence(day)) continue;
-    const startsAt =
-      day === startDay
-        ? series.startsAt
-        : zones.toInstant(toWallTime(day) + timeOfDay, timezone);
+    const wallTime = toWallTime(day) + timeOfDay;
+    // RFC 5545 leaves out a date on which the time does not exist.
+    if (day !== startDay && zones.isSkipped(wallTime, timezone)) continue;
+    const startsAt = day === startDay ? series.startsAt : zones.toInstant(wallTime, timezone);
     if (series.rruleUntilAt && startsAt > series.rruleUntilAt) break;
     add(startsAt.toISOString(), {
       isAllDay: false,

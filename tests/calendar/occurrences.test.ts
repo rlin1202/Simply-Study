@@ -19,7 +19,7 @@ const CLASS = [
 
 describe("timed series", () => {
   it("keeps the clock time when daylight saving time begins", () => {
-    const occurrences = list([...CLASS, "RRULE:FREQ=WEEKLY"], "2025-03-02", "2025-03-15");
+    const occurrences = list([...CLASS, "RRULE:FREQ=WEEKLY"], "2025-03-02", "2025-03-14");
     expect(occurrences.map(({ timing }) => timing.startsAt?.toISOString())).toEqual([
       "2025-03-03T14:00:00.000Z",
       "2025-03-10T13:00:00.000Z",
@@ -59,6 +59,22 @@ describe("timed series", () => {
   it("finds an occurrence that began before the range and is still going", () => {
     const trip = ["DTSTART:20250101T120000Z", "DURATION:P3D", "RRULE:FREQ=MONTHLY"];
     expect(keys(trip, "2025-03-04", "2025-03-10")).toEqual(["2025-03-01T12:00:00.000Z"]);
+  });
+
+  it("leaves out a date on which the clock skips the time, and doesn't count it", () => {
+    // On March 9, New York clocks jump from 2:00 to 3:00.
+    const early = ["DTSTART;TZID=America/New_York:20250308T023000", "RRULE:FREQ=DAILY;COUNT=3"];
+    expect(keys(early, "2025-03-01", "2025-03-31")).toEqual([
+      "2025-03-08T07:30:00.000Z",
+      "2025-03-10T06:30:00.000Z",
+      "2025-03-11T06:30:00.000Z",
+    ]);
+  });
+
+  it("finds an event whose date is two days ahead of the viewer's", () => {
+    // 0:30 on January 3 in Kiritimati is 22:30 on January 1 at UTC-12.
+    const early = ["DTSTART;TZID=Pacific/Kiritimati:20250103T003000", "RRULE:FREQ=DAILY"];
+    expect(keys(early, "2025-01-01", "2025-01-01")).toContain("2025-01-02T10:30:00.000Z");
   });
 
   it("covers the viewer's whole range when their day differs from the event's", () => {
