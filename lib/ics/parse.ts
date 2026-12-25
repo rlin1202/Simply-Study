@@ -194,10 +194,12 @@ function readEvent(candidate: Candidate): IcsEvent {
     startProperty && readMoment(startProperty.value, startProperty.params, zones, defaultTimeZone);
   if (!start) throw new IcsEventError("invalid_start");
 
+  const { timing, durationDays } = readTiming(properties, start, zones, defaultTimeZone);
+
   // A changed occurrence is a single event, so only a series can repeat.
   const rules = recurrenceId ? [] : properties.filter(({ name }) => name === "RRULE");
   if (rules.length > 1) throw new IcsEventError("unsupported_recurrence");
-  const rule = rules.length === 1 ? readRule(rules[0].value, start, zones) : null;
+  const rule = rules.length === 1 ? readRule(rules[0].value, start, durationDays, zones) : null;
   const exdates = rule
     ? readExdates(
         properties.filter(({ name }) => name === "EXDATE"),
@@ -214,7 +216,7 @@ function readEvent(candidate: Candidate): IcsEvent {
     title: readTitle(properties),
     description: description ? truncate(description, MAX_DESCRIPTION_LENGTH) : null,
     url: readUrl(find(properties, "URL")?.value ?? ""),
-    ...readTiming(properties, start, zones, defaultTimeZone),
+    ...timing,
     rrule: rule?.rrule ?? null,
     rruleUntilAt: rule?.rruleUntilAt ?? null,
     exdates,
@@ -224,13 +226,14 @@ function readEvent(candidate: Candidate): IcsEvent {
 /**
  * Works out when the event ends: DTEND, else DURATION, else the shortest event allowed. An
  * end that is invalid or before the start counts as missing, so the event is still imported.
+ * `durationDays` has the days of a DURATION, which a series needs to end each occurrence.
  */
 function readTiming(
   properties: IcsProperty[],
   start: IcsMoment,
   zones: TimeZones,
   defaultTimeZone: string,
-): EventTiming {
+): { timing: EventTiming; durationDays: number } {
   const endProperty = find(properties, "DTEND");
   const end =
     endProperty && readMoment(endProperty.value, endProperty.params, zones, defaultTimeZone);
@@ -240,29 +243,37 @@ function readTiming(
     let endDate = addDays(start.date, Math.max(1, duration?.days ?? 1));
     if (end?.isDate && end.date > start.date) endDate = end.date;
     return {
-      isAllDay: true,
-      startDate: start.date,
-      endDate,
-      startsAt: null,
-      endsAt: null,
-      timezone: null,
+      timing: {
+        isAllDay: true,
+        startDate: start.date,
+        endDate,
+        startsAt: null,
+        endsAt: null,
+        timezone: null,
+      },
+      durationDays: 0,
     };
   }
 
   let endsAt = start.instant;
+  let durationDays = 0;
   if (end && !end.isDate && end.instant >= start.instant) {
     endsAt = end.instant;
   } else if (duration) {
     // RFC 5545: days follow the calendar, so they can last 23 or 25 hours. Seconds are exact.
     const lastDay = zones.toInstant(start.wallTime + duration.days * 86_400_000, start.timeZone);
     endsAt = new Date(lastDay.getTime() + duration.seconds * 1_000);
+    durationDays = duration.days;
   }
   return {
-    isAllDay: false,
-    startDate: null,
-    endDate: null,
-    startsAt: start.instant,
-    endsAt,
-    timezone: start.timeZone,
+    timing: {
+      isAllDay: false,
+      startDate: null,
+      endDate: null,
+      startsAt: start.instant,
+      endsAt,
+      timezone: start.timeZone,
+    },
+    durationDays,
   };
 }
