@@ -35,3 +35,8 @@
 - **No adapter transactions:** the hook queries on its own connection. Inside a transaction, two sign-ups would hold both production connections and wait forever.
 - **Fixed 30-day sessions:** Server Components cannot set cookies, so sliding expiry would extend the row but not the cookie.
 - **Test isolation:** Vitest runs files in parallel on one database. Cleanup by a shared email domain deleted another file's users, so each file uses its own domain.
+
+## 2026-12-25: Design tokens and themes
+
+- **One source for colors:** components name a role (`bg-card`), and `.dark` changes what the role resolves to. No component needs a `dark:` color of its own.
+- **No theme flash:** next-themes sets the class with an inline script before the first paint. That makes `<html>` differ from the server's HTML, hence `suppressHydrationWarning` there and nowhere else.
