@@ -63,6 +63,7 @@ export class Autosaver<Draft> {
   #backup: string | null = null;
   #hasStarted = false;
   #isActive = false;
+  #isDiscarded = false;
 
   constructor(options: AutosaverOptions<Draft>) {
     this.#options = options;
@@ -139,6 +140,7 @@ export class Autosaver<Draft> {
 
   /** The text was deleted here, so its backup goes too and nothing more is saved. */
   discard(): void {
+    this.#isDiscarded = true;
     this.#clearTimer();
     this.#removeBackup();
     this.#update({ status: "missing", theirs: null });
@@ -179,6 +181,8 @@ export class Autosaver<Draft> {
       // The answer is unknown. Handled below.
     }
     this.#isSending = false;
+    // Deleted meanwhile. Any answer would only bring the backup or the retries back.
+    if (this.#isDiscarded) return;
 
     if (answer === null) {
       this.#unanswered = [...this.#unanswered, draft].slice(-MAX_UNANSWERED);
