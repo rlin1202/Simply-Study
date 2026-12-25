@@ -189,6 +189,10 @@ describe("tags", () => {
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>("New tag").value).toBe(""),
     );
+    // The button turns on a moment after the field is cleared.
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add task" }).disabled).toBe(false),
+    );
     await click(user, "Add task");
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
