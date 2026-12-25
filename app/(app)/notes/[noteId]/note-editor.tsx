@@ -12,12 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { NoteDraft, OpenNote } from "@/db/queries/notes";
 import { useAutosave } from "@/lib/autosave/use-autosave";
-import { MAX_TITLE_LENGTH, noteDraftSchema } from "@/lib/notes/draft";
+import { MAX_TITLE_LENGTH, noteBackupSchema } from "@/lib/notes/draft";
 
 import { deleteNoteAction } from "../actions";
 
 const isSame = (a: NoteDraft, b: NoteDraft) => a.title === b.title && a.bodyMd === b.bodyMd;
-const parseDraft = (value: unknown) => noteDraftSchema.safeParse(value).data ?? null;
+const parseDraft = (value: unknown) => noteBackupSchema.safeParse(value).data ?? null;
 const toText = ({ title, bodyMd }: NoteDraft) => [title, bodyMd].filter(Boolean).join("\n\n");
 
 export function NoteEditor({ note }: { note: OpenNote }) {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createNoteAction, deleteNoteAction } from "@/app/(app)/notes/actions";
 import { PUT } from "@/app/api/notes/[noteId]/route";
 import { createNote, getNote, listNotes } from "@/db/queries/notes";
-import { MAX_TITLE_LENGTH } from "@/lib/notes/draft";
+import { MAX_TITLE_LENGTH, noteBackupSchema, noteDraftSchema } from "@/lib/notes/draft";
 import { MAX_BODY_LENGTH } from "@/lib/text/schema";
 
 import { testUserFactory } from "../users";
@@ -98,6 +98,12 @@ describe("PUT /api/notes/[noteId]", () => {
     await put(id, save("a\0b"));
     expect((await getNote(userA, id))?.draft.title).toBe("ab");
   });
+});
+
+it("restores a backup that is too long to save, so it can be shortened", () => {
+  const draft = { title: "", bodyMd: "x".repeat(MAX_BODY_LENGTH + 1) };
+  expect(noteDraftSchema.safeParse(draft).success).toBe(false);
+  expect(noteBackupSchema.parse(draft)).toEqual(draft);
 });
 
 describe("Server Actions", () => {

@@ -351,6 +351,21 @@ describe("leaving", () => {
     expect(readBackup(storage)).toBeNull();
   });
 
+  it.each(["saved", "lost"])("ignores an answer that arrives after deleting (%s)", async (kind) => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change("a");
+    await pause();
+    saver.change("ab");
+    saver.discard();
+    await (kind === "saved" ? calls[0].answer({ status: "saved", version: 2 }) : calls[0].fail());
+    await pause(60_000);
+
+    expect(calls).toHaveLength(1);
+    expect(readBackup(storage)).toBeNull();
+    expect(saver.getState().status).toBe("missing");
+  });
+
   it("does not remove a backup that another tab has written since", async () => {
     const { saver, calls, storage } = setup();
     saver.start();
