@@ -87,17 +87,23 @@ function readFile(calendars: IcsCalendar[], context: Context): ParsedIcsFile {
 
   const series: IcsEvent[] = [];
   const occurrences: IcsEvent[] = [];
-  const cancelled = new Map<string, string[]>();
-  for (const candidate of newest.values()) {
-    const { icsUid, recurrenceId, properties } = candidate;
-    if (candidate.isCancelled) {
-      if (recurrenceId) {
-        const dates = cancelled.get(icsUid);
-        if (dates) dates.push(recurrenceId);
-        else cancelled.set(icsUid, [recurrenceId]);
-      }
+  const cancelledDates = new Map<string, string[]>();
+  const cancelledUids = new Set<string>();
+  for (const { icsUid, recurrenceId, isCancelled } of newest.values()) {
+    if (!isCancelled) continue;
+    if (!recurrenceId) {
+      cancelledUids.add(icsUid);
       continue;
     }
+    const dates = cancelledDates.get(icsUid);
+    if (dates) dates.push(recurrenceId);
+    else cancelledDates.set(icsUid, [recurrenceId]);
+  }
+
+  for (const candidate of newest.values()) {
+    const { icsUid, recurrenceId, properties } = candidate;
+    // Cancelling a series also cancels the occurrences that were changed before.
+    if (candidate.isCancelled || cancelledUids.has(icsUid)) continue;
     attempt(properties, () => {
       const event = readEvent(candidate);
       (recurrenceId ? occurrences : series).push(event);
@@ -109,7 +115,7 @@ function readFile(calendars: IcsCalendar[], context: Context): ParsedIcsFile {
 
   // A cancelled occurrence is one more date that its series leaves out.
   for (const event of series) {
-    const dates = cancelled.get(event.icsUid);
+    const dates = cancelledDates.get(event.icsUid);
     if (dates && event.rrule) event.exdates = sortUnique([...event.exdates, ...dates]);
   }
 
