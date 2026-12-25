@@ -8,6 +8,7 @@ import {
   createTask,
   deleteTask,
   getTaskDetails,
+  listArchivedTasks,
   listBoardTasks,
   moveTask,
   unarchiveTask,
@@ -179,6 +180,26 @@ describe("moving", () => {
 
     expect(await column(userA, "todo")).toEqual(["a", "c", "b"]);
     expect((await row(b)).position).not.toBe((await row(c)).position);
+  });
+});
+
+describe("archiving", () => {
+  it("moves a task from the board to the archive and back", async () => {
+    const { a } = await createInOrder(userA, "a", "b");
+    await archiveTask(userA, a);
+    expect(await column(userA, "todo")).toEqual(["b"]);
+    expect(await listArchivedTasks(userA)).toEqual([{ id: a, title: "a", status: "todo" }]);
+
+    await unarchiveTask(userA, a);
+    expect(await column(userA, "todo")).toEqual(["a", "b"]);
+    expect(await listArchivedTasks(userA)).toEqual([]);
+  });
+
+  it("does not show User B what User A archived", async () => {
+    await archiveTask(userA, await createTask(userA, input("Private")));
+
+    expect(await listArchivedTasks(userA)).toHaveLength(1);
+    expect(await listArchivedTasks(userB)).toEqual([]);
   });
 });
 
