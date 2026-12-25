@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -91,6 +91,37 @@ describe("choosing a file", () => {
     expect((mocked.previewUploadAction.mock.calls[0][0] as FormData).get("calendarId")).toBe("canvas");
     // An update keeps the calendar's name.
     expect(screen.queryByLabelText("Calendar name")).toBeNull();
+  });
+});
+
+describe("closing while the server is busy", () => {
+  it("forgets a preview that arrives after the dialog was closed", async () => {
+    let answer!: (value: Awaited<ReturnType<typeof actions.previewUploadAction>>) => void;
+    mocked.previewUploadAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const user = await open();
+    await user.upload(screen.getByLabelText("Choose a file"), file);
+    await user.click(button("Preview events"));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await act(async () => answer({ ok: true, data: { name: "Fall", rows: [row("essay")], problems: [] } }));
+    await user.click(button("Import"));
+    expect(screen.getByLabelText("Choose a file")).toBeDefined();
+    expect(screen.queryByText("essay")).toBeNull();
+  });
+
+  it("stays open while events are being saved, instead of offering to discard them", async () => {
+    let answer!: (value: Awaited<ReturnType<typeof actions.importUploadAction>>) => void;
+    mocked.importUploadAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const user = await preview([row("essay")]);
+    await user.click(button("Import 1 event"));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("dialog")).toBeDefined();
+
+    await act(async () => answer({ ok: false, error: "It is gone." }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeDefined();
   });
 });
 

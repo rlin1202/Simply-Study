@@ -34,6 +34,8 @@ export function UploadDialog({ calendars }: { calendars: UploadedCalendar[] }) {
   const [isOpen, setIsOpen] = useState(false);
   const [review, setReview] = useState<{ target: UploadTarget; preview: UploadPreview } | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
+  // Once the events are on their way, closing the dialog would no longer stop them.
+  const [isSaving, setIsSaving] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
 
   function close() {
@@ -49,6 +51,7 @@ export function UploadDialog({ calendars }: { calendars: UploadedCalendar[] }) {
       <Dialog
         open={isOpen}
         onOpenChange={(open) => {
+          if (isSaving) return;
           if (open) setIsOpen(true);
           else if (review && review.preview.rows.length > 0) setIsConfirming(true);
           else close();
@@ -74,6 +77,7 @@ export function UploadDialog({ calendars }: { calendars: UploadedCalendar[] }) {
           {review ? (
             <UploadChecklist
               {...review}
+              onSaving={setIsSaving}
               onImported={() => {
                 close();
                 toast.success(review.target.calendarId ? "Calendar updated" : "Calendar imported");

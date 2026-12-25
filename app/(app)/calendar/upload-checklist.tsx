@@ -35,11 +35,13 @@ const KINDS: Record<PreviewRow["kind"], { label: string; icon: typeof PencilIcon
 export function UploadChecklist({
   target,
   preview: { name: suggestedName, rows, problems },
+  onSaving,
   onImported,
   onClose,
 }: {
   target: UploadTarget;
   preview: UploadPreview;
+  onSaving: (isSaving: boolean) => void;
   onImported: () => void;
   onClose: () => void;
 }) {
@@ -64,6 +66,7 @@ export function UploadChecklist({
     form.set("update", JSON.stringify([...update]));
     form.set("restore", JSON.stringify([...restore]));
     setError(null);
+    onSaving(true);
     startTransition(async () => {
       try {
         const result = await importUploadAction(form);
@@ -72,6 +75,7 @@ export function UploadChecklist({
       } catch {
         setError("The events couldn't be saved. Check your connection and try again.");
       }
+      onSaving(false);
     });
   }
 

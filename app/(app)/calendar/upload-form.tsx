@@ -2,7 +2,7 @@
 
 import { cn } from "cn";
 import { CircleAlertIcon, FileIcon, LoaderCircleIcon } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -33,6 +33,14 @@ export function UploadForm({
   const [target, setTarget] = useState(calendars.length === 0 ? NEW_CALENDAR : "");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  // Closing the dialog removes this form, and an answer that arrives later must not reopen it.
+  const isShown = useRef(false);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -51,6 +59,7 @@ export function UploadForm({
     startTransition(async () => {
       try {
         const result = await previewUploadAction(form);
+        if (!isShown.current) return;
         if (result.ok) onPreview({ file, calendarId }, result.data);
         else setError(result.error);
       } catch {
