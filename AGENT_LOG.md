@@ -27,3 +27,11 @@
 - **Fail closed:** a status belongs to one commit, so an unreviewed push has none and stays blocked. Unknown states fail.
 - **Trusted code:** `issue_comment` workflows run from `main`, so a pull request cannot change the script that judges it. It also means the status starts one pull request after the workflow is merged.
 - **Violation test:** Codex caught 10 of 10 planted rule violations that `verify` passed, with no false alarms.
+
+## 2026-12-25: Google and GitHub sign-in
+
+- **Only source of `userId`:** `requireUserId()` in `lib/auth/session.ts` (pages and Server Actions) or `getUserId()` (route handlers, which answer 401). Both read cookies, so keep the calling component inside `<Suspense>`.
+- **Allowlist:** the `user.create.before` hook needs a verified email, or anyone could type an invited address into a provider. It runs at sign-up only, so removing an invitation does not sign out an existing user.
+- **No adapter transactions:** the hook queries on its own connection. Inside a transaction, two sign-ups would hold both production connections and wait forever.
+- **Fixed 30-day sessions:** Server Components cannot set cookies, so sliding expiry would extend the row but not the cookie.
+- **Test isolation:** Vitest runs files in parallel on one database. Cleanup by a shared email domain deleted another file's users, so each file uses its own domain.
