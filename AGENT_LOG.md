@@ -92,6 +92,11 @@
 - **Moving time:** a phase that ends is tested by moving `phase_started_at` back in the database. The timer works from timestamps, so it cannot tell the difference.
 - **Playwright's version is pinned** because each version needs its own browser download.
 
+## 2026-12-25: Keyboard focus after dialogs
+
+- **Radix returns focus only to a dialog's own trigger.** A dialog opened from state has none, so it needs `onCloseAutoFocus`. Use `focusFirst` with the opener's id, because a menu item that opened it is gone by then.
+- **Rows that disappear** take focus with them. `useFocusFallback` moves it to a control that stays.
+
 ## 2026-12-25: Notes, Journal and autosave
 
 - **Version check, not a lock:** a save names the version it started from, in the same UPDATE that writes. A lock held while someone types would block their other device.
