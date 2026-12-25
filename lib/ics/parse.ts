@@ -6,7 +6,7 @@ import {
   MAX_UID_LENGTH,
 } from "./limits";
 import { occurrenceKey, readExdates, readRule, sortUnique } from "./recurrence";
-import { readLine, readText, readUrl, truncate } from "./text";
+import { readLine, readText, readUrl, truncate, unescapeText } from "./text";
 import { addDays, readDuration, readMoment, TimeZones, type IcsMoment } from "./time";
 import {
   IcsEventError,
@@ -130,8 +130,9 @@ const find = (properties: IcsProperty[], name: string): IcsProperty | undefined 
 const isValue = (properties: IcsProperty[], name: string, value: string): boolean =>
   find(properties, name)?.value.trim().toUpperCase() === value;
 
+/** Not cleaned up like other text: that could turn two different UIDs into the same one. */
 const readUid = (properties: IcsProperty[]): string =>
-  readLine(find(properties, "UID")?.value ?? "");
+  unescapeText(find(properties, "UID")?.value ?? "");
 
 const readTitle = (properties: IcsProperty[]): string =>
   truncate(readLine(find(properties, "SUMMARY")?.value ?? ""), MAX_TITLE_LENGTH) ||
@@ -152,8 +153,8 @@ function identify(
   isCancellation: boolean,
 ): Candidate {
   const icsUid = readUid(properties);
-  if (!icsUid) throw new IcsEventError("missing_uid");
-  if (icsUid.length > MAX_UID_LENGTH) throw new IcsEventError("invalid_uid");
+  if (!icsUid.trim()) throw new IcsEventError("missing_uid");
+  if (icsUid.length > MAX_UID_LENGTH || /[\u0000-\u001f\u007f]/.test(icsUid)) throw new IcsEventError("invalid_uid");
 
   let recurrenceId = "";
   const replaces = find(properties, "RECURRENCE-ID");
