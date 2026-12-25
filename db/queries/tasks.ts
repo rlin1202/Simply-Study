@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
@@ -195,6 +195,17 @@ export async function moveTask(
   });
 }
 
+export type ArchivedTask = Pick<Task, "id" | "title" | "status">;
+
+/** The user's archived tasks, most recently archived first. */
+export async function listArchivedTasks(userId: string): Promise<ArchivedTask[]> {
+  return db
+    .select({ id: tasks.id, title: tasks.title, status: tasks.status })
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), isNotNull(tasks.archivedAt)))
+    .orderBy(desc(tasks.archivedAt), asc(tasks.id));
+}
+
 /** Hides a task from the board. Returns false if the user has no such task. */
 export async function archiveTask(userId: string, taskId: string): Promise<boolean> {
   const result = await db
@@ -209,7 +220,7 @@ export async function unarchiveTask(userId: string, taskId: string): Promise<boo
   const result = await db
     .update(tasks)
     .set({ archivedAt: null })
-    .where(and(ownTask(userId, taskId), sql`${tasks.archivedAt} IS NOT NULL`));
+    .where(and(ownTask(userId, taskId), isNotNull(tasks.archivedAt)));
   return result.rowCount === 1;
 }
 

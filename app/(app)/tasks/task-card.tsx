@@ -1,0 +1,174 @@
+"use client";
+
+import {
+  ArchiveIcon,
+  ArrowDownIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  CalendarIcon,
+  ClockIcon,
+  EllipsisIcon,
+  ListChecksIcon,
+  PencilIcon,
+  Trash2Icon,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { BoardTask, TaskStatus } from "@/db/queries/tasks";
+import { useNow } from "@/lib/hooks/use-now";
+import { COLUMNS } from "@/lib/tasks/board";
+import { formatDeadline, isOverdue } from "@/lib/tasks/deadline";
+import type { Move } from "@/lib/tasks/input";
+import { toTagColor } from "@/lib/tasks/tag-colors";
+
+const MAX_TAGS = 3;
+
+/** The board moves focus here after a card changes column. */
+export const cardMenuId = (taskId: string) => `task-menu-${taskId}`;
+
+export interface CardActions {
+  onEdit: (task: BoardTask) => void;
+  onMove: (task: BoardTask, to: Move) => void;
+  /** Moves to the end of another column. */
+  onMoveToColumn: (task: BoardTask, status: TaskStatus) => void;
+  onArchive: (task: BoardTask) => void;
+  onDelete: (task: BoardTask) => void;
+}
+
+export function TaskCard({
+  task,
+  moves,
+  actions,
+}: {
+  task: BoardTask;
+  moves: { up: Move | null; down: Move | null };
+  actions: CardActions;
+}) {
+  const hiddenTags = task.tags.slice(MAX_TAGS);
+  return (
+    <Card className="gap-2">
+      <div className="flex items-start gap-2">
+        <h3 className="min-w-0 flex-1 text-base font-semibold break-words">{task.title}</h3>
+        <CardMenu task={task} moves={moves} actions={actions} />
+      </div>
+      {task.tags.length > 0 && (
+        <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
+          {task.tags.slice(0, MAX_TAGS).map((tag) => (
+            <li key={tag.id} className="max-w-full">
+              <Badge variant={toTagColor(tag.colorToken)}>
+                <span className="truncate">{tag.name}</span>
+              </Badge>
+            </li>
+          ))}
+          {hiddenTags.length > 0 && (
+            <li>
+              <Badge>
+                <span aria-hidden>+{hiddenTags.length}</span>
+                <span className="sr-only">{hiddenTags.map((tag) => tag.name).join(", ")}</span>
+              </Badge>
+            </li>
+          )}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground tabular-nums empty:hidden">
+        {task.checklistTotal > 0 && (
+          <span className="flex items-center gap-1.5">
+            <ListChecksIcon aria-hidden className="size-3.5" />
+            <span className="sr-only">Checklist:</span>
+            {task.checklistDone}/{task.checklistTotal}
+          </span>
+        )}
+        <Deadline task={task} />
+      </div>
+    </Card>
+  );
+}
+
+function Deadline({ task }: { task: BoardTask }) {
+  const now = useNow();
+  if (now === null) return null;
+  const label = formatDeadline(task, now);
+  if (label === null) return null;
+
+  if (isOverdue(task, now)) {
+    return (
+      <Badge variant="danger">
+        <ClockIcon aria-hidden />
+        Past due · {label}
+      </Badge>
+    );
+  }
+  return (
+    <span className="flex items-center gap-1.5">
+      <CalendarIcon aria-hidden className="size-3.5" />
+      <span className="sr-only">Due</span>
+      {label}
+    </span>
+  );
+}
+
+function CardMenu({
+  task,
+  moves,
+  actions,
+}: {
+  task: BoardTask;
+  moves: { up: Move | null; down: Move | null };
+  actions: CardActions;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          id={cardMenuId(task.id)}
+          variant="ghost"
+          size="icon"
+          aria-label={`Actions for ${task.title}`}
+          className="-mt-1.5 -mr-2"
+        >
+          <EllipsisIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => actions.onEdit(task)}>
+          <PencilIcon aria-hidden />
+          Edit
+        </DropdownMenuItem>
+        {COLUMNS.filter(({ status }) => status !== task.status).map(({ status, label }) => (
+          <DropdownMenuItem key={status} onSelect={() => actions.onMoveToColumn(task, status)}>
+            <ArrowRightIcon aria-hidden />
+            Move to {label}
+          </DropdownMenuItem>
+        ))}
+        {moves.up && (
+          <DropdownMenuItem onSelect={() => moves.up && actions.onMove(task, moves.up)}>
+            <ArrowUpIcon aria-hidden />
+            Move up
+          </DropdownMenuItem>
+        )}
+        {moves.down && (
+          <DropdownMenuItem onSelect={() => moves.down && actions.onMove(task, moves.down)}>
+            <ArrowDownIcon aria-hidden />
+            Move down
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => actions.onArchive(task)}>
+          <ArchiveIcon aria-hidden />
+          Archive
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => actions.onDelete(task)}>
+          <Trash2Icon aria-hidden />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

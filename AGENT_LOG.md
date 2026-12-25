@@ -59,3 +59,11 @@
 - **Late completion:** a planned phase counts for its planned length only, and the next phase starts when the student returns.
 - **12-hour rule:** it counts from the last pause or the running phase's planned end, not from `started_at`. `phase_started_at` is not the last activity, because resuming moves it to before the resume. The unfinished phase never counts, even if its planned time has passed.
 - **For the query layer:** read the session with `FOR UPDATE`, run `abandonIfStale` first, and save in the same transaction. Do not compare `phase_started_at` for equality, because Postgres stores microseconds and `Date` only milliseconds.
+
+## 2026-12-25: Taskboard
+
+- **Sort keys:** a move writes one row, because there is always room for a key between two others. The server picks the key under a per-user lock, and counts archived tasks as neighbours so restoring one never creates a tie.
+- **Day or moment:** `due_date` is text such as `2027-01-15` and must not go through `new Date(text)`, which reads it as UTC midnight. Use `fromLocalDay` and `toLocalDay`.
+- **The visitor's clock:** anything that depends on now or the timezone waits for `useNow()`, or the server's HTML will not match.
+- **Moved cards lose focus:** a card that changes column is a new element, so the board puts focus back on its menu button.
+- **`error.tsx` gets `retry`, not `reset`,** in this version of Next.js.
