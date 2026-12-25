@@ -32,3 +32,10 @@
 
 - **One source for colors:** components name a role (`bg-card`), and `.dark` changes what the role resolves to. No component needs a `dark:` color of its own.
 - **No theme flash:** next-themes sets the class with an inline script before the first paint. That makes `<html>` differ from the server's HTML, hence `suppressHydrationWarning` there and nowhere else.
+
+## 2026-12-25: Navigation shell and base components
+
+- **shadcn/ui output is a starting point:** its defaults break the design spec (glow focus rings, `border` on outline buttons, `bg-black/50`, 300 to 500 ms motion). Check every added component against the spec, and remove the variants nobody uses.
+- **`cn` is an npm package now:** the shadcn CLI imports it from `cn`, which is published by shadcn, so there is no `lib/utils.ts`.
+- **One `<h1>`, one header:** `AppPage` moves the same header with CSS instead of rendering one for each screen size.
+- **Drawer focus:** Radix skips links when it picks the first element to focus. The close button comes first in the DOM so focus starts at the top.
