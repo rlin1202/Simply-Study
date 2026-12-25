@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import type { Transaction } from "@/db/locks";
 import { focusSessions, tasks } from "@/db/schema";
 import { getPhaseTiming } from "@/lib/focus/timer";
 import {
@@ -113,22 +114,24 @@ export async function startFocusSession(
   if (existing) return { started: false, session: existing };
 
   const isClassic = plan.plannedWorkMinutes === 25 && plan.plannedBreakMinutes === 5;
-  const [created] = await db
-    .insert(focusSessions)
-    .values({
-      userId,
-      // A task deleted since the page loaded should not stop someone from studying.
-      taskId: (await isOwnTask(userId, plan.taskId)) ? plan.taskId : null,
-      mode: isClassic ? "pomodoro" : "custom",
-      status: "running",
-      currentPhase: "work",
-      phaseStartedAt: now,
-      startedAt: now,
-      plannedWorkMinutes: plan.plannedWorkMinutes,
-      plannedBreakMinutes: plan.plannedBreakMinutes,
-    })
-    .onConflictDoNothing({ target: focusSessions.userId, where: isActiveIndexPredicate })
-    .returning(sessionColumns);
+  const [created] = await db.transaction(async (tx) =>
+    tx
+      .insert(focusSessions)
+      .values({
+        userId,
+        // A task deleted since the page loaded should not stop someone from studying.
+        taskId: await lockOwnTask(tx, userId, plan.taskId),
+        mode: isClassic ? "pomodoro" : "custom",
+        status: "running",
+        currentPhase: "work",
+        phaseStartedAt: now,
+        startedAt: now,
+        plannedWorkMinutes: plan.plannedWorkMinutes,
+        plannedBreakMinutes: plan.plannedBreakMinutes,
+      })
+      .onConflictDoNothing({ target: focusSessions.userId, where: isActiveIndexPredicate })
+      .returning(sessionColumns),
+  );
   if (created) return { started: true, session: created };
 
   const winner = await getActiveFocusSession(userId, now);
@@ -208,12 +211,14 @@ export async function linkFocusTask(
   sessionId: string,
   taskId: string | null,
 ): Promise<boolean> {
-  if (taskId !== null && !(await isOwnTask(userId, taskId))) return false;
-  const result = await db
-    .update(focusSessions)
-    .set({ taskId })
-    .where(ownActiveSession(userId, sessionId));
-  return result.rowCount === 1;
+  return db.transaction(async (tx) => {
+    if (taskId !== null && !(await lockOwnTask(tx, userId, taskId))) return false;
+    const result = await tx
+      .update(focusSessions)
+      .set({ taskId })
+      .where(ownActiveSession(userId, sessionId));
+    return result.rowCount === 1;
+  });
 }
 
 /** Tasks worth studying: not archived and not complete. In-progress tasks come first. */
@@ -249,11 +254,23 @@ export async function getReadyToResumeNote(userId: string): Promise<ReadyToResum
   return latest ?? null;
 }
 
-async function isOwnTask(userId: string, taskId: string | null): Promise<boolean> {
-  if (taskId === null) return false;
-  const [task] = await db
+/**
+ * Returns the id if the user has this task, and otherwise null.
+ *
+ * The lock stops the task from being deleted until the transaction ends. Without it, a delete
+ * between this check and the write would make the foreign key reject the write. KEY SHARE is the
+ * weakest lock that does this, so editing or moving the task does not have to wait.
+ */
+async function lockOwnTask(
+  tx: Transaction,
+  userId: string,
+  taskId: string | null,
+): Promise<string | null> {
+  if (taskId === null) return null;
+  const [task] = await tx
     .select({ id: tasks.id })
     .from(tasks)
-    .where(and(eq(tasks.userId, userId), eq(tasks.id, taskId)));
-  return task !== undefined;
+    .where(and(eq(tasks.userId, userId), eq(tasks.id, taskId)))
+    .for("key share");
+  return task?.id ?? null;
 }

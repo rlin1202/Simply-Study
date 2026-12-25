@@ -15,7 +15,7 @@ import {
   startFocusSession,
 } from "@/db/queries/focus";
 import { archiveTask, createTask, moveTask } from "@/db/queries/tasks";
-import { focusSessions } from "@/db/schema";
+import { focusSessions, tasks } from "@/db/schema";
 
 import { testUserFactory } from "../users";
 import { at } from "./helpers";
@@ -213,6 +213,35 @@ describe("linked tasks", () => {
     expect((await row(id)).taskId).toBe(taskId);
     expect(await linkFocusTask(userA, id, null)).toBe(true);
     expect((await row(id)).taskId).toBeNull();
+  });
+});
+
+describe("a task that is being deleted", () => {
+  /** Runs `write` while a delete of the task is still uncommitted, then lets the delete finish. */
+  async function duringDelete<T>(taskId: string, write: () => Promise<T>): Promise<T> {
+    let pending: Promise<T> | undefined;
+    await db.transaction(async (tx) => {
+      await tx.delete(tasks).where(eq(tasks.id, taskId));
+      pending = write();
+      pending.catch(() => {});
+      // Long enough for the write to reach the row that the delete has locked.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    return pending!;
+  }
+
+  it("does not stop a session from starting", async () => {
+    const taskId = await newTask(userA, "Essay");
+    const { session } = await duringDelete(taskId, () =>
+      startFocusSession(userA, { ...PLAN, taskId }, at(0)),
+    );
+    expect(session.taskId).toBeNull();
+  });
+
+  it("is reported when linking", async () => {
+    const id = await start(userA);
+    const taskId = await newTask(userA, "Essay");
+    expect(await duringDelete(taskId, () => linkFocusTask(userA, id, taskId))).toBe(false);
   });
 });
 
