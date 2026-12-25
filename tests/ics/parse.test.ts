@@ -266,6 +266,22 @@ describe("recurrence", () => {
     expect(iso(allDay.rruleUntilAt)).toBe("2025-01-10T23:59:59.000Z");
   });
 
+  it("reports a COUNT rule that it can no longer check, instead of guessing its end", () => {
+    const daily = (uid: string, zone: string, count: number) =>
+      vevent(`UID:${uid}`, `DTSTART;TZID=${zone}:20250308T023000`, `RRULE:FREQ=DAILY;COUNT=${count}`);
+    const long = (zone: string) => Array.from({ length: 15 }, (_, i) => daily(`${i}`, zone, 3_600));
+    const last = daily("last", "America/New_York", 3);
+
+    // Series in UTC need no checks, so they don't use up the limit.
+    const { events } = parseOk(vcalendar(...long("Etc/UTC"), last));
+    // The clock skips 2:30 on March 9, so the third class is on March 11.
+    expect(iso(events.at(-1)!.rruleUntilAt)).toBe("2025-03-11T06:30:00.000Z");
+
+    const file = parseOk(vcalendar(...long("America/New_York"), last));
+    expect(file.unreadableUids).toContain("last");
+    expect(file.issues.at(-1)).toMatchObject({ code: "unsupported_recurrence", isImported: false });
+  });
+
   it("works out the last instant from COUNT", () => {
     // The 10th Monday is after daylight saving time begins, so 9:00 is 13:00 in UTC.
     const timed = parseEvent(start, "RRULE:FREQ=WEEKLY;COUNT=10");
