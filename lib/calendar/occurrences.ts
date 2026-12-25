@@ -11,7 +11,7 @@ export type Occurrence = { key: string; timing: EventTiming };
 
 // How far back to look for an occurrence that is still going. A repeating event that lasts
 // longer than this shows only its first month.
-const MAX_LOOKBACK_DAYS = 31;
+export const MAX_LOOKBACK_DAYS = 31;
 
 // The same moment can be January 3 in one zone and January 1 in another: UTC+14 and UTC-12 are
 // 26 hours apart.
