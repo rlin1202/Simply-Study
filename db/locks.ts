@@ -11,6 +11,10 @@ export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * Await this before the query whose result it protects, never inside the same statement: a
  * statement fixes what it can see when it starts, which is before it has waited for the lock.
  */
-export async function lockForUser(tx: Transaction, scope: "tasks", userId: string): Promise<void> {
+export async function lockForUser(
+  tx: Transaction,
+  scope: "tasks" | "journal",
+  userId: string,
+): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope}:${userId}`}, 0))`);
 }
