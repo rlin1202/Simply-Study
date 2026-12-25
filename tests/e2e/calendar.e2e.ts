@@ -99,17 +99,18 @@ test("hide, show and delete an imported calendar", async ({ userPage: page, user
   await expectAccessible(page);
 });
 
-const ics = (...events: [uid: string, date: string][]) => ({
+const ics = (...events: [uid: string, date: string, description?: string][]) => ({
   name: "fall.ics",
   mimeType: "text/calendar",
   buffer: Buffer.from(
     [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      ...events.flatMap(([uid, date]) => [
+      ...events.flatMap(([uid, date, description = ""]) => [
         "BEGIN:VEVENT",
         `UID:${uid}`,
-        `SUMMARY:${uid.slice(0, 20)}`,
+        `SUMMARY:${uid}`,
+        `DESCRIPTION:${description}`,
         `DTSTART;VALUE=DATE:${date}`,
         "END:VEVENT",
       ]),
@@ -147,13 +148,15 @@ test("import a calendar and update it with a newer file", { tag: "@phone" }, asy
 test("import a file that is larger than 1 MB", async ({ userPage: page }) => {
   await page.goto("/calendar?date=2030-01-15");
   await page.getByRole("button", { name: "Import", exact: true }).click();
-  const events = Array.from({ length: 2_400 }, (_, i): [string, string] => [
-    // Next.js refuses more than 1 MB unless next.config.ts allows it.
-    `${"canvas-assignment-".repeat(25)}${i}`,
+  // Next.js refuses more than 1 MB unless next.config.ts allows it. The size comes from a few long
+  // events, because Playwright takes seconds to search a list of thousands.
+  const events = Array.from({ length: 100 }, (_, i): [string, string, string] => [
+    `Essay ${i}`,
     `203001${10 + (i % 20)}`,
+    "Read the text. ".repeat(800),
   ]);
   await page.getByLabel("Choose a file").setInputFiles(ics(...events));
   await page.getByRole("button", { name: "Preview events" }).click();
-  await page.getByRole("button", { name: "Import 2400 events" }).click();
-  await expect(day(page, /January 15, 120 items/)).toBeVisible();
+  await page.getByRole("button", { name: "Import 100 events" }).click();
+  await expect(day(page, /January 15, 5 items/)).toBeVisible();
 });
