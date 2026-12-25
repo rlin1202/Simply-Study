@@ -80,3 +80,10 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      # Clicks through the production build from the Build step.
+      - name: Install the test browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: pnpm test:e2e
