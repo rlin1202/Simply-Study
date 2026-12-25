@@ -2,15 +2,15 @@ import { MAX_URL_LENGTH } from "./limits";
 
 const ESCAPES: Record<string, string> = { n: "\n", N: "\n", "\\": "\\", ",": ",", ";": ";" };
 
-/** Undoes RFC 5545 escaping, and drops control characters. Postgres can't store NUL in text. */
-export function readText(value: string): string {
-  return (
-    value
-      .replace(/\\([nN,;\\])/g, (_, char: string) => ESCAPES[char])
-      .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
-      .trim()
-  );
-}
+/** Undoes RFC 5545 escaping and changes nothing else. */
+export const unescapeText = (value: string): string =>
+  value.replace(/\\([nN,;\\])/g, (_, char: string) => ESCAPES[char]);
+
+/** Reads text to display, without control characters. Postgres can't store NUL in text. */
+export const readText = (value: string): string =>
+  unescapeText(value)
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
+    .trim();
 
 /** Like `readText`, for values shown on one line. */
 export const readLine = (value: string): string => readText(value).replace(/\s+/g, " ");

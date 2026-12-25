@@ -331,6 +331,18 @@ describe("identity", () => {
     expect(titles(version(1, "first"), version(1, "last"))).toEqual(["last"]);
   });
 
+  it("does not merge UIDs that differ only in spaces, or repair one with control characters", () => {
+    const { events, issues } = parseOk(
+      vcalendar(
+        ...["class 1", "class  1", "class\u00001"].map((uid) =>
+          vevent(`UID:${uid}`, "DTSTART:20250110"),
+        ),
+      ),
+    );
+    expect(events.map((event) => event.icsUid)).toEqual(["class 1", "class  1"]);
+    expect(issues.map((issue) => issue.code)).toEqual(["invalid_uid"]);
+  });
+
   it("leaves out cancelled events without reporting a problem", () => {
     const event = vevent("UID:1", "DTSTART:20250110", "STATUS:CANCELLED");
     expect(parseOk(vcalendar(event))).toMatchObject({ events: [], issues: [], unreadableUids: [] });
