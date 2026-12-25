@@ -22,7 +22,7 @@ import { formatDay } from "@/lib/journal/day";
 import {
   ENTRY_TYPE_LABELS,
   ENTRY_TYPES,
-  journalDraftSchema,
+  journalBackupSchema,
   MOOD_LABELS,
 } from "@/lib/journal/draft";
 
@@ -34,7 +34,7 @@ const moodText = (level: number | null) => (level === null ? "Not set" : MOOD_LA
 
 const isSame = (a: JournalDraft, b: JournalDraft) =>
   a.bodyMd === b.bodyMd && a.entryType === b.entryType && a.moodLevel === b.moodLevel;
-const parseDraft = (value: unknown) => journalDraftSchema.safeParse(value).data ?? null;
+const parseDraft = (value: unknown) => journalBackupSchema.safeParse(value).data ?? null;
 const toText = ({ bodyMd, entryType, moodLevel }: JournalDraft) =>
   `Type: ${ENTRY_TYPE_LABELS[entryType]}\nMood: ${moodText(moodLevel)}\n\n${bodyMd}`;
 

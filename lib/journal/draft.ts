@@ -15,11 +15,17 @@ export const ENTRY_TYPES = Object.keys(ENTRY_TYPE_LABELS) as JournalEntryType[];
 /** Index 0 is mood 1. The words mean that nobody has to guess which end is good. */
 export const MOOD_LABELS = ["1 · Very low", "2 · Low", "3 · Okay", "4 · Good", "5 · Great"] as const;
 
-/** Checks what the browser sends, and what the browser reads back from its own backup. */
-export const journalDraftSchema: z.ZodType<JournalDraft> = z.object({
-  bodyMd: editorText(MAX_BODY_LENGTH),
-  entryType: z.enum(ENTRY_TYPES),
-  moodLevel: z.int().min(1).max(MOOD_LABELS.length).nullable(),
-});
+const draftWith = (bodyMd: z.ZodType<string>): z.ZodType<JournalDraft> =>
+  z.object({
+    bodyMd,
+    entryType: z.enum(ENTRY_TYPES),
+    moodLevel: z.int().min(1).max(MOOD_LABELS.length).nullable(),
+  });
+
+/** Checks what the browser sends. */
+export const journalDraftSchema = draftWith(editorText(MAX_BODY_LENGTH));
+
+/** Checks a backup in the browser. Like for notes, the text can be too long to save. */
+export const journalBackupSchema = draftWith(z.string());
 
 export const journalEntryIdSchema = z.uuid();
