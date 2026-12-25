@@ -175,4 +175,17 @@ describe("events missing from the file", () => {
     const existing = imported(finished, moved("1", "20240908T140000Z"));
     expect(compare(existing)).toEqual({ removed: ["1", "1"] });
   });
+
+  it("does not treat a series as finished while its last occurrence is running", () => {
+    // NOW is noon on March 1, and the last occurrence started on February 28.
+    const overnight = (end: string) =>
+      imported(
+        one("1", "20250201T230000Z", `DTEND:20250202T${end}Z`, "RRULE:FREQ=DAILY;UNTIL=20250228T230000Z"),
+      );
+    expect(compare(overnight("150000"))).toEqual({ removed: ["1"] });
+    expect(compare(overnight("110000"))).toEqual({ kept: ["1"] });
+    const allDay = (until: string) => imported(one("1", "20250201", `RRULE:FREQ=DAILY;UNTIL=${until}`));
+    expect(compare(allDay("20250301"))).toEqual({ removed: ["1"] });
+    expect(compare(allDay("20250228"))).toEqual({ kept: ["1"] });
+  });
 });

@@ -137,7 +137,13 @@ const startOf = (event: IcsEvent): number =>
   event.isAllDay ? Date.parse(event.startDate) : event.startsAt.getTime();
 
 function endOf(event: IcsEvent): number {
+  const end = event.isAllDay ? Date.parse(event.endDate) : event.endsAt.getTime();
+  if (!event.rrule) return end;
   // With COUNT or no limit, we don't know when the series ends, so treat it as ongoing.
-  if (event.rrule) return event.rruleUntilAt?.getTime() ?? Infinity;
-  return event.isAllDay ? Date.parse(event.endDate) : event.endsAt.getTime();
+  if (!event.rruleUntilAt) return Infinity;
+  // UNTIL limits when the last occurrence starts, and it can end later.
+  const lastStart = event.isAllDay
+    ? Date.parse(event.rruleUntilAt.toISOString().slice(0, 10))
+    : event.rruleUntilAt.getTime();
+  return lastStart + (end - startOf(event));
 }
