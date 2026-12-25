@@ -144,7 +144,11 @@ function DayCell({
   );
 }
 
-/** On a phone a cell has room for about four letters, so the pill is only a bar there. */
+/**
+ * On a phone a cell has room for about four letters, so the pill is only a bar there. The bar takes
+ * the text color, because a badge's fill and border are too faint to be seen without the text.
+ * Events are solid and tasks are outlined, so that color isn't the only difference.
+ */
 function Pill({
   item,
   eventsById,
@@ -160,7 +164,8 @@ function Pill({
       aria-hidden
       className={cn(
         badgeVariants({ variant: event ? toTagColor(event.colorToken) : "neutral" }),
-        "w-full shrink max-md:h-1.5 max-md:p-0",
+        "w-full shrink max-md:h-1.5 max-md:border-current max-md:p-0",
+        event ? "max-md:bg-current" : "max-md:bg-transparent",
       )}
     >
       {task && <TaskIcon className="max-md:hidden" />}
