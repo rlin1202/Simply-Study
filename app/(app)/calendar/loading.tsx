@@ -1,0 +1,22 @@
+import { AppPage } from "@/components/shell/app-page";
+import { Skeleton } from "@/components/ui/skeleton";
+
+export default function CalendarLoading() {
+  return (
+    <AppPage title="Calendar">
+      <p role="status" className="sr-only">
+        Loading your calendar
+      </p>
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-9 max-md:h-11" />
+          <Skeleton className="h-80 md:h-[540px]" />
+        </div>
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-24" />
+        </div>
+      </div>
+    </AppPage>
+  );
+}

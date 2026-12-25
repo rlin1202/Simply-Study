@@ -1,0 +1,136 @@
+"use client";
+
+import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+
+import { AppPage } from "@/components/shell/app-page";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import type { CalendarTask } from "@/db/queries/calendar";
+import { formatDate, groupByDay } from "@/lib/calendar/agenda";
+import { addMonths, type EventEntry } from "@/lib/calendar/month";
+
+import { DayAgenda, type CalendarEvent } from "./day-agenda";
+import { MonthGrid } from "./month-grid";
+
+const monthOf = (day: string) => day.slice(0, 7);
+
+/**
+ * What to focus once another month has loaded, as a CSS selector. The page can be drawn anew
+ * with the new month, which loses keyboard focus, so this has to live outside of it.
+ */
+let focusAfterLoad: string | null = null;
+const requestFocus = (selector: string | null) => {
+  focusAfterLoad = selector;
+};
+
+export function CalendarScreen({
+  days,
+  today,
+  timeZone,
+  events,
+  entries,
+  tasks,
+}: {
+  /** The 42 days of the grid. */
+  days: string[];
+  today: string;
+  timeZone: string;
+  events: CalendarEvent[];
+  entries: EventEntry[];
+  tasks: CalendarTask[];
+}) {
+  const router = useRouter();
+  const requested = useSearchParams().get("date");
+  const [isLoading, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const headingId = useId();
+
+  // The second week always lies in the month, whatever weekday the month starts on.
+  const month = monthOf(days[7]);
+  // The address holds the selected day, so a reload and the Back button keep it.
+  const fallback = monthOf(today) === month ? today : `${month}-01`;
+  const selected = requested && monthOf(requested) === month && days.includes(requested) ? requested : fallback;
+
+  const eventsById = useMemo(() => new Map(events.map((event) => [event.id, event])), [events]);
+  const itemsByDay = useMemo(
+    () => groupByDay(entries, tasks, { from: days[0], to: days[days.length - 1] }, timeZone),
+    [entries, tasks, days, timeZone],
+  );
+
+  useEffect(() => {
+    if (!focusAfterLoad) return;
+    root.current?.querySelector<HTMLElement>(focusAfterLoad)?.focus();
+    requestFocus(null);
+  }, [month]);
+
+  function select(day: string, focus: string | null) {
+    const address = `/calendar?date=${day}`;
+    if (monthOf(day) === month) {
+      // Everything about this month is already here, so don't ask the server again.
+      window.history.replaceState(null, "", address);
+      if (focus) root.current?.querySelector<HTMLElement>(focus)?.focus();
+      return;
+    }
+    requestFocus(focus);
+    startTransition(() => router.push(address, { scroll: false }));
+  }
+
+  const monthButton = (label: string, count: number, icon: React.ReactNode) => (
+    <Button
+      variant="outline"
+      size="icon"
+      aria-label={label}
+      data-step={count}
+      onClick={() => select(addMonths(selected, count), `[data-step="${count}"]`)}
+    >
+      {icon}
+    </Button>
+  );
+
+  return (
+    <AppPage title="Calendar">
+      {error && (
+        <Alert variant="destructive" className="mb-3">
+          <CircleAlertIcon aria-hidden />
+          {error}
+        </Alert>
+      )}
+      <div ref={root} className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
+        <section aria-labelledby={headingId} aria-busy={isLoading} className="flex min-w-0 flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <h2 id={headingId} aria-live="polite" className="min-w-0 flex-1 text-lg font-semibold">
+              {formatDate(days[7], { month: "long", year: "numeric" })}
+            </h2>
+            <Button variant="outline" data-today onClick={() => select(today, "[data-today]")}>
+              Today
+            </Button>
+            {monthButton("Previous month", -1, <ChevronLeftIcon aria-hidden />)}
+            {monthButton("Next month", 1, <ChevronRightIcon aria-hidden />)}
+          </div>
+          <MonthGrid
+            labelledBy={headingId}
+            days={days}
+            month={month}
+            today={today}
+            selected={selected}
+            itemsByDay={itemsByDay}
+            eventsById={eventsById}
+            onSelect={(day) => select(day, `[data-day="${day}"]`)}
+          />
+        </section>
+        <DayAgenda
+          // A new day starts without the last one's open question or busy button.
+          key={selected}
+          day={selected}
+          timeZone={timeZone}
+          items={itemsByDay.get(selected) ?? []}
+          eventsById={eventsById}
+          onError={setError}
+        />
+      </div>
+    </AppPage>
+  );
+}

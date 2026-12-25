@@ -1,19 +1,59 @@
-import { CalendarDaysIcon } from "lucide-react";
 import type { Metadata } from "next";
 
-import { EmptyState } from "@/components/empty-state";
-import { AppPage } from "@/components/shell/app-page";
+import { listMonthEvents, listMonthTasks } from "@/db/queries/calendar";
+import { requireProfile, requireUserId } from "@/lib/auth/session";
+import { daySchema } from "@/lib/calendar/input";
+import { monthGrid, placeEvents } from "@/lib/calendar/month";
+import { dayIn } from "@/lib/journal/day";
+
+import { CalendarScreen } from "./calendar-screen";
+import type { CalendarEvent } from "./day-agenda";
 
 export const metadata: Metadata = { title: "Calendar" };
 
-export default function CalendarPage() {
+export default async function CalendarPage({ searchParams }: PageProps<"/calendar">) {
+  const userId = await requireUserId();
+  const [{ timezone }, { date }] = await Promise.all([requireProfile(), searchParams]);
+  const today = dayIn(timezone, new Date());
+  // A made-up address shows this month instead of an error.
+  const month = monthGrid(daySchema.catch(today).parse(date));
+
+  const [events, tasks] = await Promise.all([
+    listMonthEvents(userId, month, timezone),
+    listMonthTasks(userId, month, timezone),
+  ]);
   return (
-    <AppPage title="Calendar">
-      <EmptyState
-        icon={CalendarDaysIcon}
-        heading="Nothing scheduled yet"
-        guidance="Tasks with a due date and imported events will show up here."
-      />
-    </AppPage>
+    <CalendarScreen
+      days={month.days}
+      today={today}
+      timeZone={timezone}
+      events={events.map(toCalendarEvent)}
+      // An event that repeats is sent once, and its dates only refer to it.
+      entries={placeEvents(events, month, timezone)}
+      tasks={tasks}
+    />
   );
 }
+
+/** Leaves out what only the server needs, such as the repeat rule. */
+const toCalendarEvent = ({
+  id,
+  title,
+  description,
+  url,
+  rrule,
+  calendarName,
+  colorToken,
+  canBecomeTask,
+  linkedTask,
+}: Awaited<ReturnType<typeof listMonthEvents>>[number]): CalendarEvent => ({
+  id,
+  title,
+  description,
+  url,
+  repeats: rrule !== null,
+  calendarName,
+  colorToken,
+  canBecomeTask,
+  linkedTask,
+});
