@@ -69,10 +69,20 @@ export function listOccurrences(
   const startWallTime = zones.toWallTime(series.startsAt, timezone);
   const startDay = dayOfWallTime(startWallTime);
   const timeOfDay = timeOfDayIn(series.rrule) ?? startWallTime - toWallTime(startDay);
-  const duration = series.endsAt.getTime() - series.startsAt.getTime();
   const isOccurrence = compileRule(series.rrule, startDay);
 
-  const lookback = Math.min(Math.ceil(duration / DAY_MS), MAX_LOOKBACK_DAYS);
+  // A whole day in a length means the same time on the next day, which is 23 or 25 hours when
+  // the clock changes. The rest of the length is exact, as RFC 5545 asks for hours and minutes.
+  const firstWallTime = toWallTime(startDay) + timeOfDay;
+  const wholeDays = Math.max(
+    0,
+    Math.floor((zones.toWallTime(series.endsAt, timezone) - firstWallTime) / DAY_MS),
+  );
+  const afterDays = (wallTime: number) =>
+    zones.toInstant(wallTime + toWallTime(wholeDays), timezone).getTime();
+  const rest = Math.max(0, series.endsAt.getTime() - afterDays(firstWallTime));
+
+  const lookback = Math.min(wholeDays + 1, MAX_LOOKBACK_DAYS);
   const firstDay = Math.max(startDay, from - lookback - MAX_ZONE_DIFFERENCE_DAYS);
   for (let day = firstDay; day <= to + MAX_ZONE_DIFFERENCE_DAYS; day++) {
     if (day !== startDay && !isOccurrence(day)) continue;
@@ -86,7 +96,7 @@ export function listOccurrences(
       startDate: null,
       endDate: null,
       startsAt,
-      endsAt: new Date(startsAt.getTime() + duration),
+      endsAt: day === startDay ? series.endsAt : new Date(afterDays(wallTime) + rest),
       timezone,
     });
   }
