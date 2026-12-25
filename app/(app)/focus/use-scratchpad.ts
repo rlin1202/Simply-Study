@@ -18,14 +18,16 @@ export function useScratchpad(sessionId: string, initialText: string) {
     saver.change(next);
   }
 
+  // Next.js hides a page that was left and shows it again later, so this can run more than once.
   useEffect(() => {
+    void saver.start();
     const saveWhenHidden = () => {
       if (document.visibilityState === "hidden") void saver.flush();
     };
     document.addEventListener("visibilitychange", saveWhenHidden);
     return () => {
       document.removeEventListener("visibilitychange", saveWhenHidden);
-      void saver.flush();
+      void saver.stop();
     };
   }, [saver]);
 
