@@ -8,11 +8,13 @@ import { AppPage } from "@/components/shell/app-page";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { CalendarTask } from "@/db/queries/calendar";
+import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import { formatDate, groupByDay } from "@/lib/calendar/agenda";
 import { addMonths, type EventEntry } from "@/lib/calendar/month";
 
 import { DayAgenda, type CalendarEvent } from "./day-agenda";
 import { MonthGrid } from "./month-grid";
+import { UploadDialog } from "./upload-dialog";
 
 const monthOf = (day: string) => day.slice(0, 7);
 
@@ -32,6 +34,7 @@ export function CalendarScreen({
   events,
   entries,
   tasks,
+  calendars,
 }: {
   /** The 42 days of the grid. */
   days: string[];
@@ -40,6 +43,7 @@ export function CalendarScreen({
   events: CalendarEvent[];
   entries: EventEntry[];
   tasks: CalendarTask[];
+  calendars: UploadedCalendar[];
 }) {
   const router = useRouter();
   const requested = useSearchParams().get("date");
@@ -91,7 +95,7 @@ export function CalendarScreen({
   );
 
   return (
-    <AppPage title="Calendar">
+    <AppPage title="Calendar" action={<UploadDialog calendars={calendars} />}>
       {error && (
         <Alert variant="destructive" className="mb-3">
           <CircleAlertIcon aria-hidden />

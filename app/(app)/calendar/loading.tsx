@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function CalendarLoading() {
   return (
-    <AppPage title="Calendar">
+    <AppPage title="Calendar" action={<Skeleton className="h-9 w-28 max-md:h-11" />}>
       <p role="status" className="sr-only">
         Loading your calendar
       </p>

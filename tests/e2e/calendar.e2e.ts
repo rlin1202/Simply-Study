@@ -82,3 +82,65 @@ test("the calendar fits on a phone", { tag: "@phone" }, async ({ userPage: page,
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 });
+
+const ics = (...events: [uid: string, date: string, description?: string][]) => ({
+  name: "fall.ics",
+  mimeType: "text/calendar",
+  buffer: Buffer.from(
+    [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      ...events.flatMap(([uid, date, description = ""]) => [
+        "BEGIN:VEVENT",
+        `UID:${uid}`,
+        `SUMMARY:${uid}`,
+        `DESCRIPTION:${description}`,
+        `DTSTART;VALUE=DATE:${date}`,
+        "END:VEVENT",
+      ]),
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n"),
+  ),
+});
+
+test("import a calendar and update it with a newer file", { tag: "@phone" }, async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15");
+  const openImport = page.getByRole("button", { name: "Import", exact: true });
+  await openImport.click();
+  await page.getByLabel("Choose a file").setInputFiles(ics(["Essay", "20300115"], ["Party", "20300115"]));
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await page.getByRole("checkbox", { name: "Party" }).click();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Import 1 event" }).click();
+  await expect(agenda(page, "Tuesday, January 15").getByText("Essay")).toBeVisible();
+  await expect(openImport).toBeFocused();
+
+  await openImport.click();
+  await page.getByLabel("Choose a file").setInputFiles(ics(["Essay", "20300116"]));
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Update existing: fall" }).click();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await expect(page.getByText("Jan 16, 2030 (was Jan 15, 2030)")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("button", { name: "Apply 1 change" }).click();
+  await day(page, /January 16, 1 item/).click();
+  await expect(agenda(page, "Wednesday, January 16").getByText("Essay")).toBeVisible();
+});
+
+test("import a file that is larger than 1 MB", async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  // Next.js refuses more than 1 MB unless next.config.ts allows it. The size comes from a few long
+  // events, because Playwright takes seconds to search a list of thousands.
+  const events = Array.from({ length: 100 }, (_, i): [string, string, string] => [
+    `Essay ${i}`,
+    `203001${10 + (i % 20)}`,
+    "Read the text. ".repeat(800),
+  ]);
+  await page.getByLabel("Choose a file").setInputFiles(ics(...events));
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await page.getByRole("button", { name: "Import 100 events" }).click();
+  await expect(day(page, /January 15, 5 items/)).toBeVisible();
+});
