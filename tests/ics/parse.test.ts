@@ -295,6 +295,7 @@ describe("recurrence", () => {
     ["FREQ=SECONDLY", "unsupported_recurrence"],
     ["FREQ=DAILY;BYSECOND=1,2,3", "unsupported_recurrence"],
     ["COUNT=3", "unsupported_recurrence"],
+    ["FREQ=YEARLY;BYWEEKNO=20", "unsupported_recurrence"],
     ["FREQ=DAILY;constructor=1", "unsupported_recurrence"],
     ["FREQ=DAILY;INTERVAL=0", "invalid_recurrence"],
     ["FREQ=DAILY;COUNT=2;UNTIL=20250110", "invalid_recurrence"],
