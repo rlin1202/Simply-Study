@@ -31,6 +31,26 @@ describe("timed series", () => {
     });
   });
 
+  it("ends a day later at the same clock time, also when daylight saving time begins", () => {
+    // On March 9, 2025, New York clocks jump from 2:00 to 3:00.
+    const start = "DTSTART;TZID=America/New_York:20250301T120000";
+    const ends = (...lines: string[]) =>
+      list([start, ...lines, "RRULE:FREQ=WEEKLY;COUNT=3"], "2025-03-01", "2025-03-31").map(
+        ({ timing }) => timing.endsAt?.toISOString(),
+      );
+    expect(ends("DURATION:P1D")).toEqual([
+      "2025-03-02T17:00:00.000Z",
+      "2025-03-09T16:00:00.000Z",
+      "2025-03-16T16:00:00.000Z",
+    ]);
+    // Hours are exact: this one takes 20 of them, whatever the clock says.
+    expect(ends("DURATION:PT20H")).toEqual([
+      "2025-03-02T13:00:00.000Z",
+      "2025-03-09T13:00:00.000Z",
+      "2025-03-16T12:00:00.000Z",
+    ]);
+  });
+
   it("keeps the written time when the clock skips the start", () => {
     // On March 9, 2025, New York clocks jump from 2:00 to 3:00.
     const lines = [
