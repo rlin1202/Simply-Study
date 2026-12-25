@@ -58,8 +58,24 @@ export const test = base.extend<{ userPage: Page }, { pool: Pool }>({
   },
 });
 
+/** Something that is still fading in has low contrast for a moment, which is not a real problem. */
+async function finishAnimations(page: Page) {
+  await page.evaluate(async () => {
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    // What was just added starts its animation in the next frame.
+    await nextFrame();
+    await nextFrame();
+    const ending = document
+      .getAnimations()
+      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+    // One that is cancelled rejects, for example when its element is removed.
+    await Promise.allSettled(ending.map((animation) => animation.finished));
+  });
+}
+
 /** Fails on any WCAG A or AA problem that axe can detect. It cannot detect all of them. */
 export async function expectAccessible(page: Page) {
+  await finishAnimations(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
