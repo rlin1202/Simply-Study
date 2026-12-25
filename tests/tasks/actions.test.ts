@@ -1,0 +1,145 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  archiveTaskAction,
+  createTagAction,
+  createTaskAction,
+  deleteTaskAction,
+  loadTaskAction,
+  moveTaskAction,
+  unarchiveTaskAction,
+  updateTaskAction,
+} from "@/app/(app)/tasks/actions";
+import { listTags } from "@/db/queries/tags";
+import { listBoardTasks } from "@/db/queries/tasks";
+import type { TaskFormValues } from "@/lib/tasks/input";
+
+import { testUserFactory } from "../users";
+
+// The session has its own tests. Here it only decides who is calling.
+const session = vi.hoisted(() => ({ userId: null as string | null }));
+vi.mock("@/lib/auth/session", () => ({
+  requireUserId: async () => {
+    if (!session.userId) throw new Error("redirect to /login");
+    return session.userId;
+  },
+}));
+// refresh() only works inside a request to Next.js.
+vi.mock("next/cache", () => ({ refresh: () => {} }));
+
+const createUser = testUserFactory();
+let userA: string;
+let userB: string;
+
+beforeEach(async () => {
+  [userA, userB] = [await createUser(), await createUser()];
+  session.userId = userA;
+});
+
+const form = (extra: object = {}): TaskFormValues => ({
+  title: "Essay",
+  descriptionMd: "",
+  priority: "none",
+  dueDate: null,
+  dueAt: null,
+  tagIds: [],
+  checklist: [],
+  ...extra,
+});
+
+async function createForA(extra: object = {}) {
+  session.userId = userA;
+  expect(await createTaskAction(form(extra))).toMatchObject({ ok: true });
+  return (await listBoardTasks(userA))[0].id;
+}
+
+describe("tenant isolation", () => {
+  it("gives User B no way to read or change User A's task", async () => {
+    const id = await createForA({ descriptionMd: "Private" });
+    const before = await loadTaskAction(id);
+    const boardBefore = await listBoardTasks(userA);
+
+    session.userId = userB;
+    const attempts = [
+      await loadTaskAction(id),
+      await updateTaskAction(id, form({ title: "Changed" })),
+      await moveTaskAction(id, { status: "done", afterId: null }),
+      await archiveTaskAction(id),
+      await unarchiveTaskAction(id),
+      await deleteTaskAction(id),
+    ];
+    expect(attempts.map((result) => result.ok)).toEqual(Array(attempts.length).fill(false));
+
+    session.userId = userA;
+    expect(await loadTaskAction(id)).toEqual(before);
+    expect(await listBoardTasks(userA)).toEqual(boardBefore);
+  });
+
+  it("creates User B's tasks and tags for User B, whatever the arguments claim", async () => {
+    session.userId = userB;
+    await createTaskAction({ ...form(), userId: userA });
+    await createTagAction({ name: "Math", colorToken: "info", userId: userA });
+
+    expect(await listBoardTasks(userA)).toEqual([]);
+    expect(await listTags(userA)).toEqual([]);
+    expect(await listBoardTasks(userB)).toHaveLength(1);
+    expect(await listTags(userB)).toHaveLength(1);
+  });
+
+  it("does nothing for a signed-out visitor", async () => {
+    session.userId = null;
+    await expect(createTaskAction(form())).rejects.toThrow("/login");
+    await expect(loadTaskAction("anything")).rejects.toThrow("/login");
+  });
+});
+
+describe("checking arguments", () => {
+  it.each([
+    ["an empty title", { title: "   " }],
+    ["a long title", { title: "x".repeat(201) }],
+    ["a NUL character", { descriptionMd: "a\0b" }],
+    ["an unknown priority", { priority: "urgent" }],
+    ["a day that does not exist", { dueDate: "2027-02-30" }],
+    ["a time without a timezone", { dueAt: "2027-02-01T10:00:00" }],
+    ["both kinds of due date", { dueDate: "2027-02-01", dueAt: "2027-02-01T10:00:00Z" }],
+    ["a tag id that is not an id", { tagIds: ["1; DROP TABLE tasks"] }],
+    ["an empty checklist step", { checklist: [{ title: "", isCompleted: false }] }],
+  ])("refuses %s", async (_, extra) => {
+    expect(await createTaskAction(form(extra))).toMatchObject({ ok: false });
+    expect(await listBoardTasks(userA)).toEqual([]);
+  });
+
+  it("refuses arguments of the wrong shape without failing", async () => {
+    expect(await createTaskAction(null)).toMatchObject({ ok: false });
+    expect(await updateTaskAction("not-an-id", form())).toMatchObject({ ok: false });
+    expect(await moveTaskAction(await createForA(), { status: "gone" })).toMatchObject({
+      ok: false,
+    });
+    expect(await createTagAction({ name: "Math", colorToken: "#ff0000" })).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("accepts a complete form", async () => {
+    const tag = await createTagAction({ name: " Math ", colorToken: "info" });
+    if (!tag.ok) throw new Error(tag.error);
+    const id = await createForA({
+      title: "  Essay  ",
+      dueAt: "2027-02-01T10:00:00-05:00",
+      tagIds: [tag.data.id, tag.data.id],
+    });
+
+    expect(await loadTaskAction(id)).toMatchObject({
+      ok: true,
+      data: { title: "Essay", dueAt: new Date("2027-02-01T15:00:00Z"), tagIds: [tag.data.id] },
+    });
+  });
+
+  it("explains a duplicate tag", async () => {
+    await createTagAction({ name: "Math", colorToken: "info" });
+    expect(await createTagAction({ name: "math", colorToken: "info" })).toEqual({
+      ok: false,
+      error: "You already have a tag with this name.",
+    });
+  });
+});

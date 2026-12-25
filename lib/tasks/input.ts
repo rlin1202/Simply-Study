@@ -1,0 +1,79 @@
+import { z } from "zod";
+
+import { TAG_COLORS } from "./tag-colors";
+
+/**
+ * Checks for everything the browser sends. TypeScript types are gone at run time, and anyone can
+ * call a Server Action with any value, so these schemas are what the server relies on.
+ */
+
+export const LIMITS = {
+  title: 200,
+  description: 20_000,
+  checklistItems: 100,
+  tagName: 30,
+  tagsPerTask: 20,
+} as const;
+
+// Postgres text cannot hold the NUL character, so it would fail the query.
+const plainText = z.string().refine((text) => !text.includes("\0"), "Remove the invalid character");
+
+const requiredText = (max: number, name: string) =>
+  plainText
+    .trim()
+    .min(1, `Enter ${name}`)
+    .max(max, `Keep it to ${max} characters`);
+
+const id = z.uuid();
+
+export const taskIdSchema = id;
+
+export const taskInputSchema = z
+  .object({
+    title: requiredText(LIMITS.title, "a title"),
+    descriptionMd: plainText.max(
+      LIMITS.description,
+      `Keep it to ${LIMITS.description.toLocaleString("en-US")} characters`,
+    ),
+    priority: z.enum(["none", "low", "medium", "high"]),
+    // A day with no time, such as "2027-01-15". It is the same day in every timezone.
+    dueDate: z.iso.date().nullable(),
+    // An exact moment. JSON has no dates, so it travels as text and becomes a Date here.
+    dueAt: z.iso
+      .datetime({ offset: true })
+      .transform((text) => new Date(text))
+      .nullable(),
+    tagIds: z
+      .array(id)
+      .max(LIMITS.tagsPerTask, `Choose up to ${LIMITS.tagsPerTask} tags`)
+      .transform((ids) => [...new Set(ids)]),
+    checklist: z
+      .array(
+        z.object({
+          title: requiredText(LIMITS.title, "a step"),
+          isCompleted: z.boolean(),
+        }),
+      )
+      .max(LIMITS.checklistItems, `Keep it to ${LIMITS.checklistItems} steps`),
+  })
+  .refine((task) => task.dueDate === null || task.dueAt === null, {
+    path: ["dueDate"],
+    message: "Choose a day or an exact time, not both",
+  });
+
+/** What the form sends: `dueAt` is still text. */
+export type TaskFormValues = z.input<typeof taskInputSchema>;
+
+export const moveSchema = z.object({
+  status: z.enum(["todo", "in_progress", "done"]),
+  afterId: id.nullable(),
+});
+
+export type Move = z.infer<typeof moveSchema>;
+
+export const tagInputSchema = z.object({
+  name: requiredText(LIMITS.tagName, "a tag name"),
+  colorToken: z.enum(TAG_COLORS),
+});
+
+export type TagFormValues = z.input<typeof tagInputSchema>;
