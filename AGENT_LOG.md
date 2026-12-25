@@ -1,1 +1,9 @@
 # Agent Log
+
+## 2026-12-25: v1 database schema
+
+- **Superkeys:** declare `(user_id, id)` with `unique()`, not `uniqueIndex()`. drizzle-kit emits indexes after foreign keys, so an index-only key makes the migration fail.
+- **Scoped `SET NULL`:** Drizzle cannot express `ON DELETE SET NULL (<col>)`. The four nullable composite FKs say `restrict` in TypeScript, and `drizzle/0001_rls_and_scoped_set_null.sql` is the source of truth. Check later generated migrations for changes to these FKs.
+- **Advisory lock:** keep the lock in its own statement. Under `READ COMMITTED` a statement's snapshot is taken before it waits, so a combined lock and `MAX` reads stale data.
+- **Invariant tests:** use raw SQL, assert the constraint name as well as the error code, and pair rejections with an accepted control. Adding a user-owned table means extending the seed and `V1_TABLES`.
+- **Checks:** run `pnpm build` before `pnpm typecheck` on a fresh checkout, because the build generates Next's types.
