@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as actions from "@/app/(app)/tasks/actions";
+import { Board } from "@/app/(app)/tasks/board";
+import type { BoardTask, TaskStatus } from "@/db/queries/tasks";
+
+// The actions have their own tests against the database. Here only the screen is under test.
+vi.mock("@/app/(app)/tasks/actions", () => ({
+  moveTaskAction: vi.fn(),
+  archiveTaskAction: vi.fn(),
+  unarchiveTaskAction: vi.fn(),
+  deleteTaskAction: vi.fn(),
+}));
+// The page frame has the navigation, which needs a running Next.js router.
+vi.mock("@/components/shell/app-page", () => ({
+  AppPage: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
+}));
+
+const mocked = vi.mocked(actions);
+const ok = { ok: true, data: undefined } as const;
+
+const task = (id: string, status: TaskStatus = "todo"): BoardTask => ({
+  id,
+  title: id,
+  status,
+  priority: "none",
+  dueDate: null,
+  dueAt: null,
+  tags: [],
+  checklistDone: 0,
+  checklistTotal: 0,
+});
+const tasks = [task("A"), task("B"), task("C", "in_progress")];
+
+beforeAll(() => {
+  // Radix measures elements, which jsdom does not support.
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = () => {};
+});
+beforeEach(() => vi.resetAllMocks());
+afterEach(cleanup);
+
+function column(name: string) {
+  const section = screen.getByRole("heading", { level: 2, name: new RegExp(`^${name}`) }).closest("section")!;
+  return within(section)
+    .queryAllByRole("heading", { level: 3 })
+    .map((heading) => heading.textContent);
+}
+
+async function choose(card: string, item: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: `Actions for ${card}` }));
+  await user.click(await screen.findByRole("menuitem", { name: item }));
+  return user;
+}
+
+describe("moving", () => {
+  it("shows the move before the server answers, and sends where the card should go", async () => {
+    let answer!: (value: typeof ok) => void;
+    mocked.moveTaskAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(<Board tasks={tasks} tags={[]} />);
+
+    await choose("A", "Move to In-Progress");
+
+    await waitFor(() => expect(column("In-Progress")).toEqual(["C", "A"]));
+    expect(column("To-Do")).toEqual(["B"]);
+    expect(mocked.moveTaskAction).toHaveBeenCalledExactlyOnceWith("A", {
+      status: "in_progress",
+      afterId: "C",
+    });
+    expect(screen.getByText("A moved to In-Progress, 2 of 2")).toBeDefined();
+    answer(ok);
+  });
+
+  it("puts the card back and says why when the server refuses", async () => {
+    mocked.moveTaskAction.mockResolvedValue({ ok: false, error: "The board changed." });
+    render(<Board tasks={tasks} tags={[]} />);
+
+    await choose("A", "Move down");
+
+    expect((await screen.findByRole("alert")).textContent).toContain("The board changed.");
+    await waitFor(() => expect(column("To-Do")).toEqual(["A", "B"]));
+  });
+});
+
+describe("removing", () => {
+  it("deletes only after the student confirms", async () => {
+    mocked.deleteTaskAction.mockResolvedValue(ok);
+    render(<Board tasks={tasks} tags={[]} />);
+
+    let user = await choose("B", "Delete");
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(mocked.deleteTaskAction).not.toHaveBeenCalled();
+
+    user = await choose("B", "Delete");
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(mocked.deleteTaskAction).toHaveBeenCalledExactlyOnceWith("B");
+  });
+
+  it("archives without asking, because it can be undone", async () => {
+    mocked.archiveTaskAction.mockResolvedValue(ok);
+    render(<Board tasks={tasks} tags={[]} />);
+
+    await choose("B", "Archive");
+
+    expect(mocked.archiveTaskAction).toHaveBeenCalledExactlyOnceWith("B");
+  });
+});
