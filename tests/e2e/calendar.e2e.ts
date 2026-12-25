@@ -83,6 +83,22 @@ test("the calendar fits on a phone", { tag: "@phone" }, async ({ userPage: page,
   await expectAccessible(page);
 });
 
+test("hide, show and delete an imported calendar", async ({ userPage: page, user, pool }) => {
+  await addEvents(pool, user.id);
+  await page.goto("/calendar?date=2030-01-15");
+  const shown = page.getByRole("checkbox", { name: "Show Canvas" });
+  await shown.click();
+  await expect(day(page, /January 15$/)).toBeVisible();
+  await shown.click();
+  await expect(day(page, /January 15, 3 items/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete Canvas" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(day(page, /January 15$/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Imported calendars" })).toBeFocused();
+  await expectAccessible(page);
+});
+
 const ics = (...events: [uid: string, date: string, description?: string][]) => ({
   name: "fall.ics",
   mimeType: "text/calendar",

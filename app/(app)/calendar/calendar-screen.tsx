@@ -12,6 +12,7 @@ import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import { formatDate, groupByDay } from "@/lib/calendar/agenda";
 import { addMonths, type EventEntry } from "@/lib/calendar/month";
 
+import { CalendarList } from "./calendar-list";
 import { DayAgenda, type CalendarEvent } from "./day-agenda";
 import { MonthGrid } from "./month-grid";
 import { UploadDialog } from "./upload-dialog";
@@ -135,6 +136,7 @@ export function CalendarScreen({
           onError={setError}
         />
       </div>
+      <CalendarList calendars={calendars} onError={setError} />
     </AppPage>
   );
 }

@@ -13,6 +13,8 @@ export const daySchema = z.iso
   .refine((day) => day >= "1900-01-01" && day <= "2199-12-31");
 
 export const eventIdSchema = z.uuid();
+export const calendarIdSchema = z.uuid();
+export const visibleSchema = z.boolean();
 
 export const FILE_TOO_LARGE = "This file is larger than 2 MB. Export a shorter time span and try again.";
 

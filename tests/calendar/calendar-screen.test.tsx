@@ -13,6 +13,8 @@ import { monthGrid, type EventEntry } from "@/lib/calendar/month";
 vi.mock("@/app/(app)/calendar/actions", () => ({
   createTaskFromEventAction: vi.fn(),
   deleteEventAction: vi.fn(),
+  setCalendarVisibleAction: vi.fn(),
+  deleteCalendarAction: vi.fn(),
 }));
 vi.mock("@/app/(app)/tasks/actions", () => ({ unarchiveTaskAction: vi.fn() }));
 // The page frame has the navigation, which needs a running Next.js router.
@@ -160,5 +162,34 @@ describe("the agenda", () => {
     await user.click(remove);
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture");
+  });
+});
+
+describe("the imported calendars", () => {
+  const calendars = [
+    { id: "1", name: "Biology", colorToken: "info", isVisible: true },
+    { id: "2", name: "Sports", colorToken: "success", isVisible: false },
+  ];
+
+  it("shows and hides one, and puts it back when that fails", async () => {
+    vi.mocked(actions.setCalendarVisibleAction).mockResolvedValue({ ok: false, error: "It is gone." });
+    const user = show([], { calendars });
+    const biology = screen.getByRole("checkbox", { name: "Show Biology" });
+    expect(screen.getByRole("checkbox", { name: "Show Sports" }).getAttribute("aria-checked")).toBe("false");
+
+    await user.click(biology);
+    expect(actions.setCalendarVisibleAction).toHaveBeenCalledExactlyOnceWith("1", false);
+    expect((await screen.findByRole("alert")).textContent).toContain("It is gone.");
+    await waitFor(() => expect(biology.getAttribute("aria-checked")).toBe("true"));
+  });
+
+  it("asks before it deletes one", async () => {
+    vi.mocked(actions.deleteCalendarAction).mockResolvedValue(ok);
+    const user = show([], { calendars });
+    await user.click(screen.getByRole("button", { name: "Delete Sports" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("all its events");
+    expect(actions.deleteCalendarAction).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(actions.deleteCalendarAction).toHaveBeenCalledExactlyOnceWith("2");
   });
 });

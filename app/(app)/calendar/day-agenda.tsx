@@ -22,9 +22,9 @@ import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import { unarchiveTaskAction, type ActionResult } from "../tasks/actions";
 import { createTaskFromEventAction, deleteEventAction } from "./actions";
-import { DeleteEventDialog } from "./delete-event-dialog";
+import { DeleteButton } from "./delete-button";
 
-const UNREACHABLE = "That didn't save. Check your connection and try again.";
+export const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
 export type CalendarEvent = Pick<
   CalendarMonthEvent,
@@ -224,7 +224,15 @@ function EventRow({
             </Link>
           </Button>
         )}
-        <DeleteEventDialog event={event} disabled={isBusy} onConfirm={onDelete} />
+        <DeleteButton
+          name={event.title}
+          question="Delete this event?"
+          explanation={`“${event.title}” will be removed from your calendar${
+            event.repeats ? ", on every date it repeats" : ""
+          }. A task you made from it stays.`}
+          disabled={isBusy}
+          onConfirm={onDelete}
+        />
       </div>
     </li>
   );
