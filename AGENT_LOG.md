@@ -7,3 +7,10 @@
 - **Advisory lock:** keep the lock in its own statement. Under `READ COMMITTED` a statement's snapshot is taken before it waits, so a combined lock and `MAX` reads stale data.
 - **Invariant tests:** use raw SQL, assert the constraint name as well as the error code, and pair rejections with an accepted control. Adding a user-owned table means extending the seed and `V1_TABLES`.
 - **Checks:** run `pnpm build` before `pnpm typecheck` on a fresh checkout, because the build generates Next's types.
+
+## 2026-12-25: CI and Codex review rules
+
+- **Gate vs. reviewer:** GitHub Actions is the deterministic merge gate. Codex only comments, so its rules cover what tests and lint cannot see.
+- **Migration drift:** CI reruns `db:generate` and fails if `drizzle/` changes, which catches a schema edit without a migration.
+- **ESLint gap:** the raw `db` rule misses `await import("@/db")` and `new Pool()`. A review rule covers them until ESLint does.
+- **Not yet in CI:** Playwright E2E, which the scope doc requires.

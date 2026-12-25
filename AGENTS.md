@@ -63,3 +63,26 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 4. **Advisory Locks:** Always run `SELECT pg_advisory_xact_lock(...)` as its own separate statement inside a transaction before reading `MAX(...)` or running a recursive CTE.
 5. **UI & Accessibility:** Follow `docs/design_system_specification.md` strictly—semantic tokens only (no raw hex or default Tailwind colors), `border-input` on interactive controls, keyboard parity for all Kanban moves, and `aria-live="off"` on per-second Focus timer ticks.
 6. **Workflow:** One small feature per branch. Do not commit or push without explicit approval. Log key takeaways in `AGENT_LOG.md` after each feature branch.
+
+## Code Review Rules
+
+Report only problems the pull request introduces. CI already runs lint, the migration drift check, build, typecheck and tests, so do not repeat what those catch.
+
+### P0 — Tenant isolation
+- Every query on a user-owned table must be scoped by `userId`: filter reads, updates and deletes by it, set it on inserts, and match `user_id` on both sides of joins. Exempt: Better Auth's own tables and `allowed_emails`.
+- `userId` must come from the server-side session, never from a request body, URL, form field or Server Action argument.
+- No database access outside `db/` or `tests/`, including forms ESLint misses: `await import("@/db")`, a new `pg` `Pool` or `Client`, or `@supabase/supabase-js`.
+- Every new or changed API route or Server Action that touches user data needs a test proving User B cannot read or change User A's rows.
+
+### P0 — Concurrency and data integrity
+- Any `MAX(...) + 1` numbering, or recursive CTE that guards a write, must first run `pg_advisory_xact_lock(...)` as its own statement in the same transaction. Flag a missing lock, and a lock combined into the same statement as the read.
+- Schema changes ship as new versioned migrations. Flag `drizzle-kit push` in scripts, workflows or docs, and edits to a migration that is already on `main`.
+- A migration that recreates `tasks.source_event_id`, `focus_sessions.task_id`, `journal_entries.task_id` or `journal_entries.focus_session_id` must keep `ON DELETE SET NULL (<that column>)`. The Drizzle schema says `restrict` on purpose, so generated SQL gets this wrong.
+
+### P1 — Missing tests
+- Behavior changes to tasks, `.ics` import or re-upload, journal numbering, or focus timer math need Vitest coverage that would fail without the change. Pure refactors and copy changes do not.
+
+### P1 — Design and accessibility
+- No raw hex or default Tailwind palette colors in `app/` or `components/`. Exempt: token definitions in `app/globals.css`.
+- Interactive controls use `border-input`, not `border-border`. Cards, dividers and popovers correctly use `border-border`.
+- The per-second timer element stays `aria-live="off"`. The separate screen-reader region that announces milestones is correctly `polite`.
