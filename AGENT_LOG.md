@@ -91,3 +91,8 @@
 - **Wait for animations before axe:** text that is fading in has low contrast for a moment, so the scan fails now and then for no real reason.
 - **Moving time:** a phase that ends is tested by moving `phase_started_at` back in the database. The timer works from timestamps, so it cannot tell the difference.
 - **Playwright's version is pinned** because each version needs its own browser download.
+
+## 2026-12-25: Keyboard focus after dialogs
+
+- **Radix returns focus only to a dialog's own trigger.** A dialog opened from state has none, so it needs `onCloseAutoFocus`. Use `focusFirst` with the opener's id, because a menu item that opened it is gone by then.
+- **Rows that disappear** take focus with them. `useFocusFallback` moves it to a control that stays.

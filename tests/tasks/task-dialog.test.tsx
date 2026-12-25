@@ -49,7 +49,7 @@ afterEach(cleanup);
 
 function open(taskId: string | null = null) {
   const onClose = vi.fn();
-  render(<TaskDialog taskId={taskId} tags={tags} onClose={onClose} />);
+  render(<TaskDialog taskId={taskId} tags={tags} onClose={onClose} returnFocus={() => {}} />);
   return { onClose, user: userEvent.setup() };
 }
 
