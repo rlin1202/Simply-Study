@@ -1,23 +1,15 @@
 "use client";
 
-import { CircleAlertIcon, PlusIcon, SquareKanbanIcon } from "lucide-react";
+import { cn } from "cn";
+import { ArchiveIcon, CircleAlertIcon, PlusIcon, SquareKanbanIcon } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/empty-state";
 import { AppPage } from "@/components/shell/app-page";
 import { Alert } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BoardTask, Tag, TaskStatus } from "@/db/queries/tasks";
 import { applyChange, COLUMNS, neighbourMoves, type BoardChange } from "@/lib/tasks/board";
@@ -30,6 +22,7 @@ import {
   unarchiveTaskAction,
   type ActionResult,
 } from "./actions";
+import { DeleteDialog } from "./delete-dialog";
 import { cardMenuId, TaskCard, type CardActions } from "./task-card";
 import { TaskDialog } from "./task-dialog";
 
@@ -165,6 +158,10 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
           </div>
         </Tabs>
       )}
+      <Link href="/tasks/archived" className={cn(buttonVariants({ variant: "ghost" }), "mt-6 self-start")}>
+        <ArchiveIcon aria-hidden />
+        Archived tasks
+      </Link>
       {dialog && (
         <TaskDialog
           key={dialog.taskId ?? "new"}
@@ -223,32 +220,5 @@ function Column({
         </ul>
       )}
     </section>
-  );
-}
-
-function DeleteDialog({
-  task,
-  onCancel,
-  onConfirm,
-}: {
-  task: BoardTask | null;
-  onCancel: () => void;
-  onConfirm: (task: BoardTask) => void;
-}) {
-  return (
-    <AlertDialog open={task !== null} onOpenChange={(open) => !open && onCancel()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete this task?</AlertDialogTitle>
-          <AlertDialogDescription className="break-words">
-            “{task?.title}” and its checklist will be deleted. This can&apos;t be undone.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => task && onConfirm(task)}>Delete</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
