@@ -13,7 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Simply Study",
+  // A child page that sets title: "Tasks" becomes "Tasks | Simply Study".
+  title: { default: "Simply Study", template: "%s | Simply Study" },
   description: "Track deadlines, manage tasks, focus, take notes and journal in one place.",
 };
 
