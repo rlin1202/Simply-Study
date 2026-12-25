@@ -67,3 +67,27 @@
 - **The visitor's clock:** anything that depends on now or the timezone waits for `useNow()`, or the server's HTML will not match.
 - **Moved cards lose focus:** a card that changes column is a new element, so the board puts focus back on its menu button.
 - **`error.tsx` gets `retry`, not `reset`,** in this version of Next.js.
+
+## 2026-12-25: `.ics` parser
+
+- **Two levels of failure:** a cut-off or broken file is refused, because its missing events would look like deletions on a re-upload. A broken event is skipped and reported, and its UID goes in `unreadableUids` so a re-upload keeps the old copy.
+- **Unfold before decoding:** `.ics` lines are folded by byte count, which can split a UTF-8 character.
+- **Wall time to instant:** the offset depends on the instant you are looking for. Try the offsets from a day before and a day after, and check which one is consistent.
+- **Rules are data to distrust:** `FREQ=SECONDLY` or `INTERVAL=0` is a few bytes that could keep a later expansion running forever, so the parser refuses them.
+- **Not supported:** `RDATE`, `RANGE=THISANDFUTURE` and custom `VTIMEZONE` rules. Each is reported, never guessed.
+- **Missing is not removed:** calendar feeds cover a moving window. The re-upload keeps events that ended before now and before the file's first single event.
+- **A series is one unit:** it and its changed occurrences are kept, removed or left deleted together. UNTIL limits when the last occurrence starts, not when it ends.
+
+## 2026-12-25: Focus screen
+
+- **Server owns the session:** every action returns the saved session, and the browser only subtracts timestamps to show the time.
+- **Two tabs:** each change locks the row with `FOR UPDATE`, and an action that no longer applies changes nothing. A linked task is locked with `FOR KEY SHARE`, or a delete between the check and the write breaks the foreign key.
+- **Autosave:** saves must not overlap, or a retry of an older one can overwrite newer text.
+- **Keyboard focus:** disabling a button while it saves drops focus. Use `aria-busy` and ignore the click.
+
+## 2026-12-25: Browser tests
+
+- **Signing in without Google or GitHub:** the test writes a user and a session row, then sets the cookie that Better Auth would have signed. This works only with the secret in `tests/e2e/env.ts` and a local database.
+- **Wait for animations before axe:** text that is fading in has low contrast for a moment, so the scan fails now and then for no real reason.
+- **Moving time:** a phase that ends is tested by moving `phase_started_at` back in the database. The timer works from timestamps, so it cannot tell the difference.
+- **Playwright's version is pinned** because each version needs its own browser download.

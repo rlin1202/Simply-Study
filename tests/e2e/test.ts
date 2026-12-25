@@ -28,11 +28,14 @@ function sessionCookie(token: string) {
   };
 }
 
+type TestUser = { id: string; sessionToken: string };
+
 /**
- * `userPage` is signed in as a new user, who is deleted afterwards with all their rows. Google
- * and GitHub cannot be used in a test, so the session is written straight to the database.
+ * `user` is new for every test and is deleted afterwards with all their rows. Google and GitHub
+ * cannot be used in a test, so the session is written straight to the database. `userPage` is a
+ * page signed in as that user.
  */
-export const test = base.extend<{ userPage: Page }, { pool: Pool }>({
+export const test = base.extend<{ user: TestUser; userPage: Page }, { pool: Pool }>({
   pool: [
     async ({}, provide) => {
       const pool = new Pool({ connectionString: localDatabaseUrl(), max: 2 });
@@ -41,20 +44,23 @@ export const test = base.extend<{ userPage: Page }, { pool: Pool }>({
     },
     { scope: "worker" },
   ],
-  userPage: async ({ page, pool }, provide) => {
+  user: async ({ pool }, provide) => {
     const id = `e2e-${randomUUID()}`;
-    const token = randomUUID();
+    const sessionToken = randomUUID();
     await pool.query(
       `INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, 'Test User', $2, true)`,
       [id, `${id}@example.test`],
     );
     await pool.query(
       `INSERT INTO session (id, user_id, token, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')`,
-      [randomUUID(), id, token],
+      [randomUUID(), id, sessionToken],
     );
-    await page.context().addCookies([sessionCookie(token)]);
-    await provide(page);
+    await provide({ id, sessionToken });
     await pool.query(`DELETE FROM "user" WHERE id = $1`, [id]);
+  },
+  userPage: async ({ page, user }, provide) => {
+    await page.context().addCookies([sessionCookie(user.sessionToken)]);
+    await provide(page);
   },
 });
 
