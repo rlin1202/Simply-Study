@@ -28,7 +28,34 @@
 - **Trusted code:** `issue_comment` workflows run from `main`, so a pull request cannot change the script that judges it. It also means the status starts one pull request after the workflow is merged.
 - **Violation test:** Codex caught 10 of 10 planted rule violations that `verify` passed, with no false alarms.
 
+## 2026-12-25: Google and GitHub sign-in
+
+- **Only source of `userId`:** `requireUserId()` in `lib/auth/session.ts` (pages and Server Actions) or `getUserId()` (route handlers, which answer 401). Both read cookies, so keep the calling component inside `<Suspense>`.
+- **Allowlist:** the `user.create.before` hook needs a verified email, or anyone could type an invited address into a provider. It runs at sign-up only, so removing an invitation does not sign out an existing user.
+- **No adapter transactions:** the hook queries on its own connection. Inside a transaction, two sign-ups would hold both production connections and wait forever.
+- **Fixed 30-day sessions:** Server Components cannot set cookies, so sliding expiry would extend the row but not the cookie.
+- **Test isolation:** Vitest runs files in parallel on one database. Cleanup by a shared email domain deleted another file's users, so each file uses its own domain.
+
 ## 2026-12-25: Design tokens and themes
 
 - **One source for colors:** components name a role (`bg-card`), and `.dark` changes what the role resolves to. No component needs a `dark:` color of its own.
 - **No theme flash:** next-themes sets the class with an inline script before the first paint. That makes `<html>` differ from the server's HTML, hence `suppressHydrationWarning` there and nowhere else.
+
+## 2026-12-25: Navigation shell and base components
+
+- **shadcn/ui output is a starting point:** its defaults break the design spec (glow focus rings, `border` on outline buttons, `bg-black/50`, 300 to 500 ms motion). Check every added component against the spec, and remove the variants nobody uses.
+- **`cn` is an npm package now:** the shadcn CLI imports it from `cn`, which is published by shadcn, so there is no `lib/utils.ts`.
+- **One `<h1>`, one header:** `AppPage` moves the same header with CSS instead of rendering one for each screen size.
+- **Drawer focus:** Radix skips links when it picks the first element to focus. The close button comes first in the DOM so focus starts at the top.
+
+## 2026-12-25: Login page and signed-in shell
+
+- **The layout check is for convenience only:** a layout is not rendered again when you move between its pages. Every page and Server Action must call `requireUserId()` itself.
+- **The error code picks a message:** `/login?error=` is text anyone can put in a link, so it is looked up in a list and never displayed.
+
+## 2026-12-25: Focus timer logic
+
+- **No tick counter:** `lib/focus` works out all times from saved timestamps and a `now` argument, so there is no drift and tests need no fake clock.
+- **Late completion:** a planned phase counts for its planned length only, and the next phase starts when the student returns.
+- **12-hour rule:** it counts from the last pause or the running phase's planned end, not from `started_at`. `phase_started_at` is not the last activity, because resuming moves it to before the resume. The unfinished phase never counts, even if its planned time has passed.
+- **For the query layer:** read the session with `FOR UPDATE`, run `abandonIfStale` first, and save in the same transaction. Do not compare `phase_started_at` for equality, because Postgres stores microseconds and `Date` only milliseconds.

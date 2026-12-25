@@ -63,6 +63,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 4. **Advisory Locks:** Always run `SELECT pg_advisory_xact_lock(...)` as its own separate statement inside a transaction before reading `MAX(...)` or running a recursive CTE.
 5. **UI & Accessibility:** Follow `docs/design_system_specification.md` strictly—semantic tokens only (no raw hex or default Tailwind colors), `border-input` on interactive controls, keyboard parity for all Kanban moves, and `aria-live="off"` on per-second Focus timer ticks.
 6. **Workflow:** One small feature per branch. Do not commit or push without explicit approval. Log key takeaways in `AGENT_LOG.md` after each feature branch.
+7. **Branches:** Pull requests target `dev` and may auto-merge once `verify` and `codex-review` pass. Changes to `.github/`, the ESLint database guard or the rules in this file wait for Ryan to merge them. `dev` reaches `main` only through a pull request that Ryan reviews and merges, with a merge commit so the branches don't diverge. List its sign-in, data access (`db/`) and migration changes first in the description, because Ryan has not seen them yet.
 
 ## Code Review Rules
 
@@ -76,7 +77,7 @@ Report only problems the pull request introduces. CI already runs lint, the migr
 
 ### P0 — Concurrency and data integrity
 - Any `MAX(...) + 1` numbering, or recursive CTE that guards a write, must first run `pg_advisory_xact_lock(...)` as its own statement in the same transaction. Flag a missing lock, and a lock combined into the same statement as the read.
-- Schema changes ship as new versioned migrations. Flag `drizzle-kit push` in scripts, workflows or docs, and edits to a migration that is already on `main`.
+- Schema changes ship as new versioned migrations. Flag `drizzle-kit push` in scripts, workflows or docs, and edits to a migration that is already on `dev` or `main`.
 - A migration that recreates `tasks.source_event_id`, `focus_sessions.task_id`, `journal_entries.task_id` or `journal_entries.focus_session_id` must keep `ON DELETE SET NULL (<that column>)`. The Drizzle schema says `restrict` on purpose, so generated SQL gets this wrong.
 
 ### P0 — Merge gate
