@@ -54,6 +54,20 @@ test("a phase that ended while away waits for an answer", async ({ userPage: pag
   await expect(page.getByText("Completed: 25 min work")).toBeVisible();
 });
 
+test("coming back from another page asks before the timer moves on", async ({ userPage: page, user, pool }) => {
+  await startSession(page);
+  // A link keeps the Focus page in memory. Loading an address would start it from scratch.
+  await page.getByRole("link", { name: "Notes" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
+  await page.getByRole("link", { name: "Focus" }).click();
+  await expect(page.getByText("This session is still open.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  const { rows } = await pool.query(`SELECT current_phase FROM focus_sessions WHERE user_id = $1`, [user.id]);
+  expect(rows).toEqual([{ current_phase: "work" }]);
+});
+
 test("the timer fits a phone", { tag: "@phone" }, async ({ userPage: page }) => {
   await startSession(page);
   await expectNoSidewaysScroll(page);
