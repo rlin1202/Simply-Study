@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { listMonthEvents, listMonthTasks } from "@/db/queries/calendar";
+import { listUploadedCalendars } from "@/db/queries/calendar-import";
 import { requireProfile, requireUserId } from "@/lib/auth/session";
 import { daySchema } from "@/lib/calendar/input";
 import { monthGrid, placeEvents } from "@/lib/calendar/month";
@@ -18,9 +19,10 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   // A made-up address shows this month instead of an error.
   const month = monthGrid(daySchema.catch(today).parse(date));
 
-  const [events, tasks] = await Promise.all([
+  const [events, tasks, calendars] = await Promise.all([
     listMonthEvents(userId, month, timezone),
     listMonthTasks(userId, month, timezone),
+    listUploadedCalendars(userId),
   ]);
   return (
     <CalendarScreen
@@ -31,6 +33,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
       // An event that repeats is sent once, and its dates only refer to it.
       entries={placeEvents(events, month, timezone)}
       tasks={tasks}
+      calendars={calendars}
     />
   );
 }
