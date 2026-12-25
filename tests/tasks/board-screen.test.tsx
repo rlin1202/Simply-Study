@@ -86,6 +86,30 @@ describe("moving", () => {
   });
 });
 
+describe("keyboard focus", () => {
+  const menuOf = (id: string) => screen.getByRole("button", { name: `Actions for ${id}` });
+
+  // jsdom has no layout, so it reports every element as hidden.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("follows a card to its new column, and back when the server refuses", async () => {
+    let answer!: (value: actions.ActionResult) => void;
+    mocked.moveTaskAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(<Board tasks={tasks} tags={[]} />);
+
+    await choose("A", "Move to In-Progress");
+    await waitFor(() => expect(column("In-Progress")).toEqual(["C", "A"]));
+    await waitFor(() => expect(document.activeElement).toBe(menuOf("A")));
+
+    answer({ ok: false, error: "The board changed." });
+    await waitFor(() => expect(column("To-Do")).toEqual(["A", "B"]));
+    await waitFor(() => expect(document.activeElement).toBe(menuOf("A")));
+  });
+});
+
 describe("removing", () => {
   it("deletes only after the student confirms", async () => {
     mocked.deleteTaskAction.mockResolvedValue(ok);
