@@ -77,7 +77,7 @@ Report only problems the pull request introduces. CI already runs lint, the migr
 
 ### P0 — Concurrency and data integrity
 - Any `MAX(...) + 1` numbering, or recursive CTE that guards a write, must first run `pg_advisory_xact_lock(...)` as its own statement in the same transaction. Flag a missing lock, and a lock combined into the same statement as the read.
-- Schema changes ship as new versioned migrations. Flag `drizzle-kit push` in scripts, workflows or docs, and edits to a migration that is already on `main`.
+- Schema changes ship as new versioned migrations. Flag `drizzle-kit push` in scripts, workflows or docs, and edits to a migration that is already on `dev` or `main`.
 - A migration that recreates `tasks.source_event_id`, `focus_sessions.task_id`, `journal_entries.task_id` or `journal_entries.focus_session_id` must keep `ON DELETE SET NULL (<that column>)`. The Drizzle schema says `restrict` on purpose, so generated SQL gets this wrong.
 
 ### P0 — Merge gate
