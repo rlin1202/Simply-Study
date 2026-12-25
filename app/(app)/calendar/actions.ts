@@ -4,13 +4,15 @@ import { refresh } from "next/cache";
 
 import { createTaskFromEvent, deleteEvent } from "@/db/queries/calendar";
 import {
+  deleteCalendar,
   getImportedEvents,
   importNewCalendar,
   listUploadedCalendars,
+  setCalendarVisible,
   updateCalendar,
 } from "@/db/queries/calendar-import";
 import { requireProfile, requireUserId } from "@/lib/auth/session";
-import { eventIdSchema, importSchema, previewSchema } from "@/lib/calendar/input";
+import { calendarIdSchema, eventIdSchema, importSchema, previewSchema, visibleSchema } from "@/lib/calendar/input";
 import {
   describeProblems,
   FILE_ERRORS,
@@ -59,7 +61,7 @@ export async function deleteEventAction(eventId: unknown): Promise<ActionResult>
 }
 
 const fail = (error: string): ActionError => ({ ok: false, error });
-const CALENDAR_GONE = fail("This calendar is no longer there. Start the import again.");
+const CALENDAR_GONE = fail("This calendar is no longer there. It may have been deleted in another tab.");
 
 /**
  * Reads the file and lists what an import would do. Nothing is saved, and `importUploadAction`
@@ -115,6 +117,30 @@ export async function importUploadAction(form: unknown): Promise<ActionResult> {
   );
   refresh();
   return DONE;
+}
+
+export async function setCalendarVisibleAction(
+  calendarId: unknown,
+  isVisible: unknown,
+): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const id = calendarIdSchema.safeParse(calendarId);
+  const visible = visibleSchema.safeParse(isVisible);
+  if (!id.success || !visible.success) return CALENDAR_GONE;
+
+  const isSaved = await setCalendarVisible(userId, id.data, visible.data);
+  refresh();
+  return isSaved ? DONE : CALENDAR_GONE;
+}
+
+export async function deleteCalendarAction(calendarId: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const id = calendarIdSchema.safeParse(calendarId);
+  if (!id.success) return CALENDAR_GONE;
+
+  const isDeleted = await deleteCalendar(userId, id.data);
+  refresh();
+  return isDeleted ? DONE : CALENDAR_GONE;
 }
 
 /** Without "danger", which would make a whole calendar look overdue. */

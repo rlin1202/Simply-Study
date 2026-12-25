@@ -1,7 +1,12 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { importUploadAction, previewUploadAction } from "@/app/(app)/calendar/actions";
+import {
+  deleteCalendarAction,
+  importUploadAction,
+  previewUploadAction,
+  setCalendarVisibleAction,
+} from "@/app/(app)/calendar/actions";
 import { db } from "@/db";
 import { listMonthEvents } from "@/db/queries/calendar";
 import { listUploadedCalendars } from "@/db/queries/calendar-import";
@@ -120,6 +125,31 @@ describe("importing", () => {
   });
 });
 
+describe("managing a calendar", () => {
+  it("hides and shows its events", async () => {
+    const calendarId = await importAsA();
+    expect(await setCalendarVisibleAction(calendarId, false)).toMatchObject({ ok: true });
+    expect(await titles(userA)).toEqual([]);
+    expect(await setCalendarVisibleAction(calendarId, true)).toMatchObject({ ok: true });
+    expect(await titles(userA)).toEqual(["essay", "quiz"]);
+  });
+
+  it("deletes it once", async () => {
+    const calendarId = await importAsA();
+    expect(await deleteCalendarAction(calendarId)).toMatchObject({ ok: true });
+    expect(await listUploadedCalendars(userA)).toEqual([]);
+    expect(await deleteCalendarAction(calendarId)).toMatchObject({ ok: false });
+  });
+
+  it("refuses arguments of the wrong type", async () => {
+    const calendarId = await importAsA();
+    expect(await setCalendarVisibleAction(calendarId, "no")).toMatchObject({ ok: false });
+    expect(await setCalendarVisibleAction({}, false)).toMatchObject({ ok: false });
+    expect(await deleteCalendarAction(undefined)).toMatchObject({ ok: false });
+    expect(await titles(userA)).toEqual(["essay", "quiz"]);
+  });
+});
+
 describe("tenant isolation", () => {
   it("gives User B no way to see or change User A's calendar", async () => {
     const calendarId = await importAsA();
@@ -130,6 +160,8 @@ describe("tenant isolation", () => {
     expect(
       await importUploadAction(form({ file: upload, calendarId, update: ["other", "essay", "quiz"] })),
     ).toEqual(refused);
+    expect(await setCalendarVisibleAction(calendarId, false)).toEqual(refused);
+    expect(await deleteCalendarAction(calendarId)).toEqual(refused);
 
     expect(await titles(userA)).toEqual(["essay", "quiz"]);
     expect(await db.select().from(calendarSources).where(eq(calendarSources.userId, userB))).toEqual([]);
@@ -140,6 +172,8 @@ describe("tenant isolation", () => {
     const upload = form({ file: file(event("essay", "20250314")), update: ["essay"] });
     await expect(previewUploadAction(upload)).rejects.toThrow("/login");
     await expect(importUploadAction(upload)).rejects.toThrow("/login");
+    await expect(setCalendarVisibleAction("x", false)).rejects.toThrow("/login");
+    await expect(deleteCalendarAction("x")).rejects.toThrow("/login");
   });
 });
 

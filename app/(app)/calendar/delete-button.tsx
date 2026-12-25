@@ -16,13 +16,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-/** The delete button of an event, which asks before it deletes. */
-export function DeleteEventDialog({
-  event,
+/** A delete button that asks before it deletes. */
+export function DeleteButton({
+  name,
+  question,
+  explanation,
   disabled,
   onConfirm,
 }: {
-  event: { title: string; repeats: boolean };
+  /** What it deletes, for a screen reader. */
+  name: string;
+  question: string;
+  explanation: string;
   disabled: boolean;
   onConfirm: () => void;
 }) {
@@ -36,7 +41,7 @@ export function DeleteEventDialog({
         <Button
           variant="ghost"
           size="icon"
-          aria-label={`Delete ${event.title}`}
+          aria-label={`Delete ${name}`}
           className="ml-auto"
           disabled={disabled}
         >
@@ -45,11 +50,8 @@ export function DeleteEventDialog({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete this event?</AlertDialogTitle>
-          <AlertDialogDescription className="break-words">
-            “{event.title}” will be removed from your calendar
-            {event.repeats && ", on every date it repeats"}. A task you made from it stays.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{question}</AlertDialogTitle>
+          <AlertDialogDescription className="break-words">{explanation}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
