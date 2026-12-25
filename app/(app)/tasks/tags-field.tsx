@@ -36,7 +36,7 @@ export function TagsField({
 }: {
   tags: Tag[];
   selected: string[];
-  onChange: (tagIds: string[]) => void;
+  onChange: React.Dispatch<React.SetStateAction<string[]>>;
 }) {
   const id = useId();
   const [name, setName] = useState("");
@@ -51,7 +51,8 @@ export function TagsField({
         const result = await createTagAction({ name, colorToken: color });
         if (!result.ok) return setError(result.error);
         // The new tag itself arrives in `tags`, because the action refreshes the page.
-        onChange([...selected, result.data.id]);
+        // The selection may have changed while waiting, so add to the current one.
+        onChange((current) => [...current, result.data.id]);
         setName("");
       } catch {
         setError("That tag didn't save. Check your connection and try again.");

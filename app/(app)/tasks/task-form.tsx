@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Alert } from "@/components/ui/alert";
@@ -88,7 +88,6 @@ export function TaskForm({
           onSaved();
         } else {
           setError(result);
-          if (result.field === "title") document.getElementById(`${id}-title`)?.focus();
         }
       } catch {
         setError({ ok: false, error: "That didn't save. Check your connection and try again." });
@@ -98,77 +97,85 @@ export function TaskForm({
 
   const titleError = error?.field === "title" ? error.error : null;
 
+  useEffect(() => {
+    // A disabled field cannot take focus, so wait until saving has ended.
+    if (titleError && !isSaving) document.getElementById(`${id}-title`)?.focus();
+  }, [titleError, isSaving, id]);
+
   return (
     // noValidate: the server's messages are shown instead of the browser's own popups.
-    <form onSubmit={save} noValidate className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-title`}>Title</Label>
-        <Input
-          id={`${id}-title`}
-          value={title}
-          onChange={(event) => edit(setTitle)(event.target.value)}
-          required
-          autoComplete="off"
-          aria-invalid={titleError !== null}
-          aria-describedby={titleError ? `${id}-title-error` : undefined}
-        />
-        {titleError && (
-          <p id={`${id}-title-error`} className="text-sm text-status-danger">
-            {titleError}
+    <form onSubmit={save} noValidate>
+      {/* Disabled while saving, or edits made in that moment would be lost. */}
+      <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-title`}>Title</Label>
+          <Input
+            id={`${id}-title`}
+            value={title}
+            onChange={(event) => edit(setTitle)(event.target.value)}
+            required
+            autoComplete="off"
+            aria-invalid={titleError !== null}
+            aria-describedby={titleError ? `${id}-title-error` : undefined}
+          />
+          {titleError && (
+            <p id={`${id}-title-error`} className="text-sm text-status-danger">
+              {titleError}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-description`}>Description</Label>
+          <Textarea
+            id={`${id}-description`}
+            value={descriptionMd}
+            onChange={(event) => edit(setDescriptionMd)(event.target.value)}
+            className="max-h-60"
+            aria-describedby={`${id}-description-help`}
+          />
+          <p id={`${id}-description-help`} className="text-xs text-muted-foreground">
+            You can use Markdown.
           </p>
+        </div>
+
+        <DueField value={due} onChange={edit(setDue)} />
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-priority`}>Priority</Label>
+          <Select
+            value={priority}
+            onValueChange={(value) => edit(setPriority)(value as typeof priority)}
+          >
+            <SelectTrigger id={`${id}-priority`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PRIORITIES.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <TagsField tags={tags} selected={tagIds} onChange={edit(setTagIds)} />
+        <ChecklistField items={checklist} onChange={edit(setChecklist)} />
+
+        {error && !titleError && (
+          <Alert variant="destructive">
+            <CircleAlertIcon aria-hidden />
+            {error.error}
+          </Alert>
         )}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-description`}>Description</Label>
-        <Textarea
-          id={`${id}-description`}
-          value={descriptionMd}
-          onChange={(event) => edit(setDescriptionMd)(event.target.value)}
-          className="max-h-60"
-          aria-describedby={`${id}-description-help`}
-        />
-        <p id={`${id}-description-help`} className="text-xs text-muted-foreground">
-          You can use Markdown.
-        </p>
-      </div>
-
-      <DueField value={due} onChange={edit(setDue)} />
-
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-priority`}>Priority</Label>
-        <Select
-          value={priority}
-          onValueChange={(value) => edit(setPriority)(value as typeof priority)}
-        >
-          <SelectTrigger id={`${id}-priority`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PRIORITIES.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <TagsField tags={tags} selected={tagIds} onChange={edit(setTagIds)} />
-      <ChecklistField items={checklist} onChange={edit(setChecklist)} />
-
-      {error && !titleError && (
-        <Alert variant="destructive">
-          <CircleAlertIcon aria-hidden />
-          {error.error}
-        </Alert>
-      )}
-      <DialogFooter>
-        <Button type="submit" disabled={isSaving} aria-busy={isSaving}>
-          {isSaving && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
-          {task ? "Save" : "Add task"}
-        </Button>
-      </DialogFooter>
+        <DialogFooter>
+          <Button type="submit" aria-busy={isSaving}>
+            {isSaving && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
+            {task ? "Save" : "Add task"}
+          </Button>
+        </DialogFooter>
+      </fieldset>
     </form>
   );
 }
