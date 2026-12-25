@@ -49,7 +49,7 @@ afterEach(cleanup);
 
 function open(taskId: string | null = null) {
   const onClose = vi.fn();
-  render(<TaskDialog taskId={taskId} tags={tags} onClose={onClose} />);
+  render(<TaskDialog taskId={taskId} tags={tags} onClose={onClose} returnFocus={() => {}} />);
   return { onClose, user: userEvent.setup() };
 }
 
@@ -160,6 +160,8 @@ describe("closing", () => {
     await click(user, "Keep editing");
     expect(onClose).not.toHaveBeenCalled();
     expect((await title()).value).toBe("Lab");
+    // Typing can go on where it stopped.
+    await waitFor(async () => expect(document.activeElement).toBe(await title()));
 
     await click(user, "Close");
     await click(user, "Discard");

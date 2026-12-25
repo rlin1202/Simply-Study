@@ -12,6 +12,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BoardTask, Tag, TaskStatus } from "@/db/queries/tasks";
+import { focusFirst } from "@/lib/focus-first";
+import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { applyChange, COLUMNS, dropAfter, neighbourMoves, type BoardChange } from "@/lib/tasks/board";
 import type { Move } from "@/lib/tasks/input";
 
@@ -26,6 +28,7 @@ import { DeleteDialog } from "./delete-dialog";
 import { cardMenuId, TaskCard, type CardActions } from "./task-card";
 import { TaskDialog } from "./task-dialog";
 
+const NEW_TASK_ID = "new-task";
 const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
 export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: Tag[] }) {
@@ -41,6 +44,8 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
   const [dragged, setDragged] = useState<BoardTask | null>(null);
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
   const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
+  // What to focus when a dialog closes. The menu item that opened it is gone by then.
+  const dialogOpener = useRef(NEW_TASK_ID);
 
   const columnTasks = (status: TaskStatus) => tasks.filter((task) => task.status === status);
 
@@ -55,11 +60,11 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
       lastMove.current = null;
     }
     move.hasFocused = true;
-    const menu = document.getElementById(cardMenuId(move.taskId));
     // On phones the card is now under a tab that is not open, so stay on the current tab.
-    const isShown = menu?.offsetParent != null;
-    (isShown ? menu : document.getElementById(tabId(openColumn)))?.focus();
+    focusFirst(cardMenuId(move.taskId), tabId(openColumn));
   }, [tasks, openColumn]);
+
+  useFocusFallback(tasks.length, NEW_TASK_ID);
 
   function run(change: BoardChange, action: () => Promise<ActionResult>, onDone?: () => void) {
     setError(null);
@@ -89,7 +94,10 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
   }
 
   const actions: CardActions = {
-    onEdit: (task) => setDialog({ taskId: task.id }),
+    onEdit: (task) => {
+      dialogOpener.current = cardMenuId(task.id);
+      setDialog({ taskId: task.id });
+    },
     onMove: move,
     onMoveToColumn: (task, status) =>
       move(task, { status, afterId: columnTasks(status).at(-1)?.id ?? null }),
@@ -99,7 +107,10 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
           action: { label: "Undo", onClick: () => undoArchive(task) },
         }),
       ),
-    onDelete: setDeleting,
+    onDelete: (task) => {
+      dialogOpener.current = cardMenuId(task.id);
+      setDeleting(task);
+    },
   };
 
   function undoArchive(task: BoardTask) {
@@ -136,8 +147,16 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
     },
   };
 
+  const returnFocus = () => focusFirst(dialogOpener.current, NEW_TASK_ID);
+
   const newTaskButton = (
-    <Button onClick={() => setDialog({ taskId: null })}>
+    <Button
+      id={NEW_TASK_ID}
+      onClick={() => {
+        dialogOpener.current = NEW_TASK_ID;
+        setDialog({ taskId: null });
+      }}
+    >
       <PlusIcon aria-hidden />
       New task
     </Button>
@@ -204,6 +223,7 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
           taskId={dialog.taskId}
           tags={tags}
           onClose={() => setDialog(null)}
+          returnFocus={returnFocus}
         />
       )}
       <DeleteDialog
@@ -215,6 +235,7 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
             toast.success("Task deleted"),
           );
         }}
+        returnFocus={returnFocus}
       />
     </AppPage>
   );

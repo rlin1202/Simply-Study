@@ -16,7 +16,12 @@ vi.mock("@/app/(app)/tasks/actions", () => ({
 }));
 // The page frame has the navigation, which needs a running Next.js router.
 vi.mock("@/components/shell/app-page", () => ({
-  AppPage: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
+  AppPage: ({ action, children }: { action?: React.ReactNode; children: React.ReactNode }) => (
+    <main>
+      {action}
+      {children}
+    </main>
+  ),
 }));
 
 const mocked = vi.mocked(actions);
@@ -149,6 +154,34 @@ describe("keyboard focus", () => {
     answer({ ok: false, error: "The board changed." });
     await waitFor(() => expect(column("To-Do")).toEqual(["A", "B"]));
     await waitFor(() => expect(document.activeElement).toBe(menuOf("A")));
+  });
+
+  const newTask = () => screen.getByRole("button", { name: "New task" });
+
+  it("returns to the button that opened a dialog", async () => {
+    render(<Board tasks={tasks} tags={[]} />);
+    let user = userEvent.setup();
+    await user.click(newTask());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(newTask()));
+
+    user = await choose("A", "Delete");
+    await screen.findByRole("alertdialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(menuOf("A")));
+  });
+
+  it.each(["Archive", "Delete"])("moves to New task when %s removes the card", async (item) => {
+    const answer = new Promise<typeof ok>(() => {});
+    mocked.archiveTaskAction.mockReturnValue(answer);
+    mocked.deleteTaskAction.mockReturnValue(answer);
+    render(<Board tasks={tasks} tags={[]} />);
+
+    const user = await choose("A", item);
+    if (item === "Delete") await user.click(await screen.findByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(column("To-Do")).toEqual(["B"]));
+    await waitFor(() => expect(document.activeElement).toBe(newTask()));
   });
 });
 
