@@ -160,3 +160,27 @@ test("import a file that is larger than 1 MB", async ({ userPage: page }) => {
   await page.getByRole("button", { name: "Import 100 events" }).click();
   await expect(day(page, /January 15, 5 items/)).toBeVisible();
 });
+
+test("a newer file moves the task made from its event", async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15");
+  const openImport = page.getByRole("button", { name: "Import", exact: true });
+  await openImport.click();
+  await page.getByLabel("Choose a file").setInputFiles(ics(["Essay", "20300115"]));
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await page.getByRole("button", { name: "Import 1 event" }).click();
+  await page.getByRole("button", { name: "Add to tasks: Essay" }).click();
+  await expect(page.getByRole("link", { name: "Open tasks: Essay" })).toBeVisible();
+
+  await openImport.click();
+  await page.getByLabel("Choose a file").setInputFiles(ics(["Essay", "20300118"]));
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Update existing: fall" }).click();
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await page.getByRole("button", { name: "Apply 1 change" }).click();
+
+  await expect(agenda(page, "Tuesday, January 15").getByText("Nothing on this day")).toBeVisible();
+  await day(page, /January 18, 1 item/).click();
+  await expect(
+    agenda(page, "Friday, January 18").getByRole("link", { name: "Open tasks: Essay" }),
+  ).toBeVisible();
+});

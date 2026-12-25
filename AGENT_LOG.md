@@ -105,3 +105,11 @@
 - **Backups need looser checks than saves:** a text too long to save must still come back after a reload.
 - **Hidden pages:** Cache Components hides a page instead of unmounting it, so an editor stops its retries when it leaves the screen.
 - **Dynamic segments:** client hooks that read the URL need Suspense, also in the shell.
+
+## 2026-12-25: Calendar screen and .ics upload
+
+- Repeat rules are tested day by day instead of listed from the start, so a month costs O(days shown) however old the series is.
+- Rules follow the event's own time zone. Days of a DURATION follow the calendar; hours and DTEND lengths are exact (RFC 5545). What the stored start and end can't show is added to the stored rule: BYHOUR/BYMINUTE/BYSECOND for a start the clock skipped, X-DURATION-DAYS for days. Files can't set these.
+- Uploads take the calendar advisory lock, save in one transaction, and unlink changed dates before deleting their series.
+- next.config.ts raises the Server Action body limit to 4 MB for all actions. `next start` reads it at run time, so test the limit with the changed config still in place.
+- Playwright is slow at finding roles among thousands of checkboxes. Make a big file from long events, not many events.
