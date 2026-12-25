@@ -117,3 +117,4 @@
 ## 2026-12-25: Version 1 review
 
 - **Retries outlive their page.** Work that a hidden page keeps trying can overwrite newer text from another tab, so every retry loop needs a `stop` that its effect cleanup calls.
+- **State outlives its page too.** Next.js hides a page that was left and keeps its state, so "just opened" is not the same as "just mounted". A layout effect's cleanup is the place to reset what must be asked again.

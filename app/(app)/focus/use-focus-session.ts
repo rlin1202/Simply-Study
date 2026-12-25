@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import type { ActiveFocusSession, FocusPlan, ReadyToResumeNote } from "@/db/queries/focus";
 import type { TimerEvent } from "@/lib/focus/display";
@@ -28,8 +28,17 @@ export function useFocusSession(
 ) {
   const [session, setSession] = useState(initialSession);
   const [note, setNote] = useState(initialNote);
-  // A session that was already there when the page loaded waits for "Resume or end?".
+  // A session that was already there when the student opened the page waits for "Resume or end?".
   const [isReturning, setIsReturning] = useState(initialSession !== null);
+  // Next.js hides a page that was left and keeps its state, so coming back has to ask again.
+  const isShown = useRef(true);
+  useLayoutEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+      setIsReturning(true);
+    };
+  }, []);
   const [event, setEvent] = useState<TimerEvent | null>(null);
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +46,8 @@ export function useFocusSession(
   /** Takes over the server's answer. Null means that the session is over. */
   const accept = useCallback((next: ActiveFocusSession | null, label: string) => {
     setSession(next);
-    setIsReturning(false);
+    // An answer can arrive after the student has left the page.
+    setIsReturning(!isShown.current);
     setEvent(next && timerEvent(label, next));
     setError(next ? null : NO_LONGER_ACTIVE);
   }, []);
