@@ -1,0 +1,91 @@
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+
+import { db } from "@/db";
+import { notes } from "@/db/schema";
+import type { SaveResult } from "@/lib/autosave/types";
+import { countWords, excerptOf } from "@/lib/text/markdown";
+
+type Note = typeof notes.$inferSelect;
+
+export type NoteListItem = Pick<Note, "id" | "title" | "excerpt" | "lastEditedAt">;
+export type NoteDraft = Pick<Note, "title" | "bodyMd">;
+export type OpenNote = { id: string; version: number; draft: NoteDraft };
+
+const openNoteColumns = {
+  version: notes.contentVersion,
+  title: notes.title,
+  bodyMd: notes.bodyMd,
+};
+
+/** The user's notes, last edited first. The body is left out, because it can be long. */
+export async function listNotes(userId: string): Promise<NoteListItem[]> {
+  return db
+    .select({
+      id: notes.id,
+      title: notes.title,
+      excerpt: notes.excerpt,
+      lastEditedAt: notes.lastEditedAt,
+    })
+    .from(notes)
+    .where(and(eq(notes.userId, userId), isNull(notes.archivedAt)))
+    .orderBy(desc(notes.lastEditedAt), asc(notes.id));
+}
+
+/** The note and its version, or null if the user has no such note. */
+export async function getNote(userId: string, noteId: string): Promise<OpenNote | null> {
+  const [note] = await db.select(openNoteColumns).from(notes).where(ownNote(userId, noteId));
+  if (!note) return null;
+  const { version, ...draft } = note;
+  return { id: noteId, version, draft };
+}
+
+/** Creates an empty note and returns its id. */
+export async function createNote(userId: string): Promise<string> {
+  const [{ id }] = await db.insert(notes).values({ userId }).returning({ id: notes.id });
+  return id;
+}
+
+/**
+ * Saves the note if nobody has changed it since `baseVersion`.
+ *
+ * The version check and the write are one UPDATE, so of two saves from the same version exactly
+ * one succeeds, without holding a lock while the student types.
+ */
+export async function saveNote(
+  userId: string,
+  noteId: string,
+  baseVersion: number,
+  draft: NoteDraft,
+): Promise<SaveResult<NoteDraft>> {
+  const { title, bodyMd } = draft;
+  const [saved] = await db
+    .update(notes)
+    .set({
+      title,
+      bodyMd,
+      excerpt: excerptOf(bodyMd),
+      wordCount: countWords(bodyMd),
+      contentVersion: sql`${notes.contentVersion} + 1`,
+      lastEditedAt: new Date(),
+    })
+    .where(and(ownNote(userId, noteId), eq(notes.contentVersion, baseVersion)))
+    .returning({ version: notes.contentVersion });
+  if (saved) return { status: "saved", version: saved.version };
+
+  const current = await getNote(userId, noteId);
+  if (!current) return { status: "missing" };
+  // The same text is already there: an earlier try was saved, but its answer never arrived.
+  if (current.draft.title === title && current.draft.bodyMd === bodyMd) {
+    return { status: "saved", version: current.version };
+  }
+  return { status: "conflict", version: current.version, draft: current.draft };
+}
+
+/** Deletes the note for good. Returns false if the user has no such note. */
+export async function deleteNote(userId: string, noteId: string): Promise<boolean> {
+  const result = await db.delete(notes).where(ownNote(userId, noteId));
+  return result.rowCount === 1;
+}
+
+const ownNote = (userId: string, noteId: string) =>
+  and(eq(notes.userId, userId), eq(notes.id, noteId));
