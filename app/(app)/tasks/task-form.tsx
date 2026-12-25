@@ -55,6 +55,7 @@ export function TaskForm({
   );
   const [error, setError] = useState<ActionError | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const [isAddingTag, startAddingTag] = useTransition();
 
   /** Wraps a state setter so that using it also marks the form as changed. */
   function edit<T>(set: (value: T) => void) {
@@ -66,6 +67,8 @@ export function TaskForm({
 
   function save(event: React.FormEvent) {
     event.preventDefault();
+    // Saving now would leave out the tag that is still being created.
+    if (isAddingTag) return;
     const values: TaskFormValues = {
       title,
       descriptionMd,
@@ -160,7 +163,13 @@ export function TaskForm({
           </Select>
         </div>
 
-        <TagsField tags={tags} selected={tagIds} onChange={edit(setTagIds)} />
+        <TagsField
+          tags={tags}
+          selected={tagIds}
+          onChange={edit(setTagIds)}
+          isAdding={isAddingTag}
+          startAdding={startAddingTag}
+        />
         <ChecklistField items={checklist} onChange={edit(setChecklist)} />
 
         {error && !titleError && (
@@ -170,7 +179,7 @@ export function TaskForm({
           </Alert>
         )}
         <DialogFooter>
-          <Button type="submit" aria-busy={isSaving}>
+          <Button type="submit" disabled={isAddingTag} aria-busy={isSaving}>
             {isSaving && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
             {task ? "Save" : "Add task"}
           </Button>

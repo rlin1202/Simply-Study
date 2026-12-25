@@ -179,6 +179,10 @@ describe("tags", () => {
     await user.type(screen.getByLabelText("New tag"), "Bio{Enter}");
     await click(user, "Math", "checkbox");
     await click(user, "Art", "checkbox");
+    // Saving now would leave out the new tag, so neither the button nor Enter does it.
+    await click(user, "Add task");
+    await user.type(await title(), "{Enter}");
+    expect(mocked.createTaskAction).not.toHaveBeenCalled();
     response.resolve({ ok: true, data: { id: "tag-bio", name: "Bio", colorToken: "neutral" } });
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>("New tag").value).toBe(""),
