@@ -84,8 +84,7 @@ export function compileRule(rrule: string, startDay: DayNumber): DayTest {
     const weekday = weekdayOf(day);
     if (!byDay) {
       // A weekly rule that names no day repeats on the weekday it started on.
-      const isImplied = frequency === "WEEKLY" || (byWeekNumber && !byMonthDay && !byYearDay);
-      return !isImplied || weekday === weekdayOf(startDay);
+      return frequency !== "WEEKLY" || weekday === weekdayOf(startDay);
     }
     return byDay.some((item) => {
       if (item.weekday !== weekday) return false;

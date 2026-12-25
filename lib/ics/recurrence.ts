@@ -86,6 +86,11 @@ export function readRule(
 
   if (!FREQUENCIES.has(parts.get("FREQ") ?? "")) throw new IcsEventError("unsupported_recurrence");
   if (hasForbiddenCombination(parts)) throw new IcsEventError("invalid_recurrence");
+  // "Week 20 of every year" can mean the weekday of the start, as libical reads it, or all seven
+  // days, as python-dateutil does. RFC 5545 doesn't settle it.
+  if (parts.has("BYWEEKNO") && !["BYDAY", "BYMONTHDAY", "BYYEARDAY"].some((name) => parts.has(name))) {
+    throw new IcsEventError("unsupported_recurrence");
+  }
   const timeZone = start.isDate ? "UTC" : start.timeZone;
   const storedRule = withStartTime(rrule, start, zones);
   const until = parts.get("UNTIL");
