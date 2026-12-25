@@ -8,8 +8,11 @@ export type IcsComparison = {
   /** `before` still has the old date, which decides whether a linked task may move. */
   changed: { before: ExistingIcsEvent; after: IcsEvent }[];
   unchanged: ExistingIcsEvent[];
-  /** Deleted by the user but still in the file. They stay deleted unless the user restores them. */
-  stillDeleted: { before: ExistingIcsEvent; after: IcsEvent }[];
+  /**
+   * Deleted by the user but still in the file. They stay deleted unless the user restores
+   * them. `before` is null for a new changed occurrence of a series the user deleted.
+   */
+  stillDeleted: { before: ExistingIcsEvent | null; after: IcsEvent }[];
   /** No longer in the file. */
   removed: ExistingIcsEvent[];
   /** Missing from the file, but probably not removed by the school. Leave these alone. */
@@ -52,15 +55,25 @@ export function compareIcsEvents(
   };
 
   const existingByKey = new Map(existing.map((event) => [identityKey(event), event]));
+  const deletedSeries = new Set(
+    existing
+      .filter((event) => event.deletedAt && event.recurrenceId === "")
+      .map((event) => event.icsUid),
+  );
   const keysInFile = new Set<string>();
   for (const after of file.events) {
     const key = identityKey(after);
     keysInFile.add(key);
-    const before = existingByKey.get(key);
-    if (!before) result.added.push(after);
-    else if (before.deletedAt) result.stillDeleted.push({ before, after });
-    else if (isSameEvent(before, after)) result.unchanged.push(before);
-    else result.changed.push({ before, after });
+    const before = existingByKey.get(key) ?? null;
+    if (before?.deletedAt || deletedSeries.has(after.icsUid)) {
+      result.stillDeleted.push({ before, after });
+    } else if (!before) {
+      result.added.push(after);
+    } else if (isSameEvent(before, after)) {
+      result.unchanged.push(before);
+    } else {
+      result.changed.push({ before, after });
+    }
   }
 
   const unreadable = new Set(file.unreadableUids);

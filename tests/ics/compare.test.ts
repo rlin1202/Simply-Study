@@ -24,7 +24,7 @@ function compare(existing: ExistingIcsEvent[], ...file: string[]) {
     added: uids(result.added),
     changed: uids(result.changed.map(({ before }) => before)),
     unchanged: uids(result.unchanged),
-    stillDeleted: uids(result.stillDeleted.map(({ before }) => before)),
+    stillDeleted: uids(result.stillDeleted.map(({ after }) => after)),
     removed: uids(result.removed),
     kept: uids(result.kept),
   };
@@ -105,6 +105,13 @@ describe("events the user deleted", () => {
   it("does not bring one back, even if it changed", () => {
     expect(compare(deleted, one("1", "20250310T120000Z"))).toEqual({ stillDeleted: ["1"] });
     expect(compare(deleted, one("1", "20250315T120000Z"))).toEqual({ stillDeleted: ["1"] });
+  });
+
+  it("does not bring back part of a deleted series through its changed occurrences", () => {
+    const existing = imported(weekly("1"), moved("1", "20250310T140000Z"));
+    existing[0].deletedAt = NOW;
+    const file = [weekly("1"), moved("1", "20250310T140000Z"), moved("1", "20250317T140000Z")];
+    expect(compare(existing, ...file)).toEqual({ stillDeleted: ["1", "1", "1"] });
   });
 
   it("does not report one as removed", () => {
