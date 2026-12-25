@@ -204,6 +204,10 @@ describe("linked tasks", () => {
 
     const titles = (await listFocusTaskOptions(userA)).map((task) => task.title);
     expect(titles).toEqual(["started", "next", "later"]);
+
+    const withLinked = await listFocusTaskOptions(userA, ids.finished);
+    expect(withLinked.map((task) => task.title)).toContain("finished");
+    expect(await listFocusTaskOptions(userB, ids.finished)).toEqual([]);
   });
 
   it("changes and removes the link", async () => {

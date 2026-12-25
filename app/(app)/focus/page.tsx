@@ -1,19 +1,35 @@
-import { TimerIcon } from "lucide-react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { EmptyState } from "@/components/empty-state";
 import { AppPage } from "@/components/shell/app-page";
+import {
+  getActiveFocusSession,
+  getReadyToResumeNote,
+  listFocusTaskOptions,
+} from "@/db/queries/focus";
+import { requireUserId } from "@/lib/auth/session";
+
+import { FocusScreen } from "./focus-screen";
+import { FocusSkeleton } from "./focus-skeleton";
 
 export const metadata: Metadata = { title: "Focus" };
 
 export default function FocusPage() {
   return (
     <AppPage title="Focus">
-      <EmptyState
-        icon={TimerIcon}
-        heading="No session running"
-        guidance="You will be able to start a timed study session here."
-      />
+      <Suspense fallback={<FocusSkeleton />}>
+        <FocusContent />
+      </Suspense>
     </AppPage>
   );
+}
+
+async function FocusContent() {
+  const userId = await requireUserId();
+  const [session, note] = await Promise.all([
+    getActiveFocusSession(userId),
+    getReadyToResumeNote(userId),
+  ]);
+  const taskOptions = await listFocusTaskOptions(userId, session?.taskId);
+  return <FocusScreen initialSession={session} initialNote={note} taskOptions={taskOptions} />;
 }
