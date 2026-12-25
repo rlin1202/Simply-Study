@@ -1,0 +1,252 @@
+import { and, asc, eq, gt, gte, isNotNull, isNull, lt, lte, not, or, sql } from "drizzle-orm";
+
+import { db } from "@/db";
+import { lockForUser } from "@/db/locks";
+import { calendarEvents, calendarSources, tasks } from "@/db/schema";
+import { toDayNumber, toWallTime } from "@/lib/calendar/days";
+import type { DayRange, MonthEvent } from "@/lib/calendar/month";
+import { MAX_LOOKBACK_DAYS } from "@/lib/calendar/occurrences";
+import { dueFromEvent } from "@/lib/ics/linked-task";
+import { truncate } from "@/lib/ics/text";
+import { TimeZones } from "@/lib/ics/time";
+import type { EventTiming } from "@/lib/ics/types";
+import { LIMITS } from "@/lib/tasks/input";
+
+import { insertTask, type Task } from "./tasks";
+
+type EventRow = typeof calendarEvents.$inferSelect;
+
+export type CalendarMonthEvent = MonthEvent &
+  Pick<EventRow, "title" | "description" | "url"> & {
+    calendarName: string;
+    colorToken: string;
+    /** Whether "Add to tasks" may be offered. Version 1 leaves out everything that repeats. */
+    canBecomeTask: boolean;
+    /** A task made from this event that doesn't hide it: archived, or without a due date. */
+    linkedTask: { id: string; isArchived: boolean } | null;
+  };
+
+export type CalendarTask = Pick<Task, "id" | "title" | "status" | "dueDate" | "dueAt">;
+
+// The agenda shows the start of a long description. The task made from an event gets all of it.
+const DESCRIPTION_PREVIEW_LENGTH = 1_000;
+
+/**
+ * The events that can touch these days, without the hidden ones. `range` is in the user's time
+ * zone. The result may include events just outside it, which `placeEvents` drops.
+ *
+ * An event is hidden only while a task made from it is on the board with a due date, because
+ * the task then shows the same deadline.
+ */
+export async function listMonthEvents(
+  userId: string,
+  range: DayRange,
+  timeZone: string,
+): Promise<CalendarMonthEvent[]> {
+  const { start, end } = instantsOf(range, timeZone);
+  const isShown = and(
+    eq(calendarEvents.userId, userId),
+    isNull(calendarEvents.deletedAt),
+    eq(calendarSources.isVisible, true),
+    not(sql`${and(isNotNull(tasks.id), isNull(tasks.archivedAt), hasDueDate)}`),
+  );
+  const isInRange = or(
+    and(
+      isNull(calendarEvents.rrule),
+      or(
+        and(lte(calendarEvents.startDate, range.to), gt(calendarEvents.endDate, range.from)),
+        and(lt(calendarEvents.startsAt, end), gte(calendarEvents.endsAt, start)),
+      ),
+    ),
+    and(
+      isNotNull(calendarEvents.rrule),
+      or(lte(calendarEvents.startDate, range.to), lt(calendarEvents.startsAt, end)),
+      or(
+        isNull(calendarEvents.rruleUntilAt),
+        // The last occurrence can begin before the range and reach into it.
+        gte(
+          calendarEvents.rruleUntilAt,
+          new Date(start.getTime() - toWallTime(MAX_LOOKBACK_DAYS + 1)),
+        ),
+      ),
+    ),
+  );
+
+  const [rows, replaced] = await Promise.all([
+    db
+      .select({
+        id: calendarEvents.id,
+        title: calendarEvents.title,
+        description: sql<
+          string | null
+        >`left(${calendarEvents.description}, ${DESCRIPTION_PREVIEW_LENGTH + 1})`,
+        url: calendarEvents.url,
+        ...timingColumns,
+        rrule: calendarEvents.rrule,
+        rruleUntilAt: calendarEvents.rruleUntilAt,
+        exdates: calendarEvents.exdates,
+        calendarName: calendarSources.name,
+        colorToken: calendarSources.colorToken,
+        canBecomeTask: sql<boolean>`${isOneTime}`,
+        taskId: tasks.id,
+        taskArchivedAt: tasks.archivedAt,
+      })
+      .from(calendarEvents)
+      .innerJoin(
+        calendarSources,
+        and(
+          eq(calendarSources.userId, calendarEvents.userId),
+          eq(calendarSources.id, calendarEvents.calendarSourceId),
+        ),
+      )
+      .leftJoin(
+        tasks,
+        and(eq(tasks.userId, calendarEvents.userId), eq(tasks.sourceEventId, calendarEvents.id)),
+      )
+      .where(and(isShown, isInRange)),
+    // Deleted ones count too: deleting a changed occurrence must not bring back the original.
+    db
+      .select({ seriesId: calendarEvents.masterEventId, key: calendarEvents.recurrenceId })
+      .from(calendarEvents)
+      .where(and(eq(calendarEvents.userId, userId), isNotNull(calendarEvents.masterEventId))),
+  ]);
+
+  const replacedBySeries = new Map<string | null, string[]>();
+  for (const { seriesId, key } of replaced) {
+    const keys = replacedBySeries.get(seriesId);
+    if (keys) keys.push(key);
+    else replacedBySeries.set(seriesId, [key]);
+  }
+  return rows.map(({ taskId, taskArchivedAt, description, ...row }) => ({
+    ...asTimed(row),
+    description: description && truncate(description, DESCRIPTION_PREVIEW_LENGTH),
+    replacedKeys: replacedBySeries.get(row.id) ?? [],
+    linkedTask: taskId === null ? null : { id: taskId, isArchived: taskArchivedAt !== null },
+  }));
+}
+
+/** The user's unarchived tasks that are due on these days, all-day ones first. */
+export async function listMonthTasks(
+  userId: string,
+  range: DayRange,
+  timeZone: string,
+): Promise<CalendarTask[]> {
+  const { start, end } = instantsOf(range, timeZone);
+  return db
+    .select({
+      id: tasks.id,
+      title: tasks.title,
+      status: tasks.status,
+      dueDate: tasks.dueDate,
+      dueAt: tasks.dueAt,
+    })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.userId, userId),
+        isNull(tasks.archivedAt),
+        or(
+          and(gte(tasks.dueDate, range.from), lte(tasks.dueDate, range.to)),
+          and(gte(tasks.dueAt, start), lt(tasks.dueAt, end)),
+        ),
+      ),
+    )
+    .orderBy(sql`${tasks.dueAt} ASC NULLS FIRST`, asc(tasks.title), asc(tasks.id));
+}
+
+/**
+ * Makes a task from a one-time event, due when the event starts. The lock makes two clicks wait
+ * for each other, so the second finds the first one's task.
+ */
+export async function createTaskFromEvent(
+  userId: string,
+  eventId: string,
+): Promise<"created" | "exists" | "unavailable"> {
+  return db.transaction(async (tx) => {
+    await lockForUser(tx, "tasks", userId);
+
+    // The row lock keeps the event from being deleted or moved by an upload until the task is in.
+    const [row] = await tx
+      .select({
+        title: calendarEvents.title,
+        description: calendarEvents.description,
+        url: calendarEvents.url,
+        ...timingColumns,
+      })
+      .from(calendarEvents)
+      .where(and(ownEvent(userId, eventId), isNull(calendarEvents.deletedAt), isOneTime))
+      .for("share");
+    if (!row) return "unavailable";
+
+    const [existing] = await tx
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.userId, userId), eq(tasks.sourceEventId, eventId)));
+    if (existing) return "exists";
+
+    const event = asTimed(row);
+    const description = [event.description, event.url].filter(Boolean).join("\n\n");
+    await insertTask(tx, userId, {
+      sourceEventId: eventId,
+      title: truncate(event.title, LIMITS.title),
+      descriptionMd: truncate(description, LIMITS.description),
+      priority: "none",
+      ...dueFromEvent(event),
+      tagIds: [],
+      checklist: [],
+    });
+    return "created";
+  });
+}
+
+/**
+ * Hides an event for good, with the changed occurrences of a series. The rows stay, so that the
+ * next upload knows not to bring them back. Returns false if the user has no such event.
+ */
+export async function deleteEvent(userId: string, eventId: string): Promise<boolean> {
+  const result = await db
+    .update(calendarEvents)
+    .set({ deletedAt: new Date() })
+    .where(
+      and(
+        eq(calendarEvents.userId, userId),
+        or(eq(calendarEvents.id, eventId), eq(calendarEvents.masterEventId, eventId)),
+        isNull(calendarEvents.deletedAt),
+      ),
+    );
+  return (result.rowCount ?? 0) > 0;
+}
+
+const ownEvent = (userId: string, eventId: string) =>
+  and(eq(calendarEvents.userId, userId), eq(calendarEvents.id, eventId));
+
+const hasDueDate = or(isNotNull(tasks.dueDate), isNotNull(tasks.dueAt));
+
+const isOneTime = and(
+  isNull(calendarEvents.rrule),
+  eq(calendarEvents.recurrenceId, ""),
+  isNull(calendarEvents.masterEventId),
+);
+
+const timingColumns = {
+  isAllDay: calendarEvents.isAllDay,
+  startDate: calendarEvents.startDate,
+  endDate: calendarEvents.endDate,
+  startsAt: calendarEvents.startsAt,
+  endsAt: calendarEvents.endsAt,
+  timezone: calendarEvents.timezone,
+};
+
+/** The database has a CHECK that a row is either all-day or timed. TypeScript can't see it. */
+const asTimed = <T extends Pick<EventRow, keyof typeof timingColumns>>(
+  row: T,
+): Omit<T, keyof EventTiming> & EventTiming => row as Omit<T, keyof EventTiming> & EventTiming;
+
+/** The first moment of the range, and the first moment after it. */
+function instantsOf(range: DayRange, timeZone: string): { start: Date; end: Date } {
+  const zones = new TimeZones();
+  return {
+    start: zones.toInstant(toWallTime(toDayNumber(range.from)), timeZone),
+    end: zones.toInstant(toWallTime(toDayNumber(range.to) + 1), timeZone),
+  };
+}

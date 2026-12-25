@@ -11,7 +11,7 @@ export type Occurrence = { key: string; timing: EventTiming };
 
 // How far back to look for an occurrence that is still going. A repeating event that lasts
 // longer than this shows only its first month.
-const MAX_LOOKBACK_DAYS = 31;
+export const MAX_LOOKBACK_DAYS = 31;
 
 const DAY_MS = 86_400_000;
 

@@ -116,18 +116,29 @@ export async function getTaskDetails(userId: string, taskId: string): Promise<Ta
 
 /** Adds a task at the top of To-Do and returns its id. */
 export async function createTask(userId: string, input: TaskInput): Promise<string> {
-  const { tagIds, checklist, ...fields } = input;
   return db.transaction(async (tx) => {
     await lockForUser(tx, "tasks", userId);
-    const first = await nextPosition(tx, userId, "todo", null);
-    const [{ id }] = await tx
-      .insert(tasks)
-      .values({ ...fields, userId, status: "todo", position: keyBetween(null, first) })
-      .returning({ id: tasks.id });
-    await replaceTags(tx, userId, id, tagIds);
-    await replaceChecklist(tx, userId, id, checklist);
-    return id;
+    return insertTask(tx, userId, input);
   });
+}
+
+/**
+ * Like `createTask`, inside a transaction that already holds the user's "tasks" lock.
+ * `sourceEventId` links the task to the calendar event it was made from.
+ */
+export async function insertTask(
+  tx: Transaction,
+  userId: string,
+  { tagIds, checklist, ...fields }: TaskInput & { sourceEventId?: string },
+): Promise<string> {
+  const first = await nextPosition(tx, userId, "todo", null);
+  const [{ id }] = await tx
+    .insert(tasks)
+    .values({ ...fields, userId, status: "todo", position: keyBetween(null, first) })
+    .returning({ id: tasks.id });
+  await replaceTags(tx, userId, id, tagIds);
+  await replaceChecklist(tx, userId, id, checklist);
+  return id;
 }
 
 /** Saves the edit form. Returns false if the user has no such task. */
