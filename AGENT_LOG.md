@@ -47,3 +47,15 @@
 - **`cn` is an npm package now:** the shadcn CLI imports it from `cn`, which is published by shadcn, so there is no `lib/utils.ts`.
 - **One `<h1>`, one header:** `AppPage` moves the same header with CSS instead of rendering one for each screen size.
 - **Drawer focus:** Radix skips links when it picks the first element to focus. The close button comes first in the DOM so focus starts at the top.
+
+## 2026-12-25: Login page and signed-in shell
+
+- **The layout check is for convenience only:** a layout is not rendered again when you move between its pages. Every page and Server Action must call `requireUserId()` itself.
+- **The error code picks a message:** `/login?error=` is text anyone can put in a link, so it is looked up in a list and never displayed.
+
+## 2026-12-25: Focus timer logic
+
+- **No tick counter:** `lib/focus` works out all times from saved timestamps and a `now` argument, so there is no drift and tests need no fake clock.
+- **Late completion:** a planned phase counts for its planned length only, and the next phase starts when the student returns.
+- **12-hour rule:** it counts from the last pause or the running phase's planned end, not from `started_at`. `phase_started_at` is not the last activity, because resuming moves it to before the resume. The unfinished phase never counts, even if its planned time has passed.
+- **For the query layer:** read the session with `FOR UPDATE`, run `abandonIfStale` first, and save in the same transaction. Do not compare `phase_started_at` for equality, because Postgres stores microseconds and `Date` only milliseconds.
