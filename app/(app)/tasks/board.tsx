@@ -38,17 +38,28 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
   const [dialog, setDialog] = useState<{ taskId: string | null } | null>(null);
   const [deleting, setDeleting] = useState<BoardTask | null>(null);
   const [openColumn, setOpenColumn] = useState<TaskStatus>("todo");
+<<<<<<< HEAD
   const [dragged, setDragged] = useState<BoardTask | null>(null);
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
   const movedTaskId = useRef<string | null>(null);
+=======
+  const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
+>>>>>>> feat/taskboard-archive
 
   const columnTasks = (status: TaskStatus) => tasks.filter((task) => task.status === status);
 
-  // A card that changes column is drawn again as a new element, which loses keyboard focus.
+  // A card that changes column is drawn again as a new element, which loses keyboard focus. If
+  // the server refuses the move, that happens a second time on the way back.
   useEffect(() => {
-    if (movedTaskId.current === null) return;
-    const menu = document.getElementById(cardMenuId(movedTaskId.current));
-    movedTaskId.current = null;
+    const move = lastMove.current;
+    if (move === null) return;
+    if (move.hasFocused) {
+      const isFocusLost = document.activeElement === document.body;
+      if (!isFocusLost) return;
+      lastMove.current = null;
+    }
+    move.hasFocused = true;
+    const menu = document.getElementById(cardMenuId(move.taskId));
     // On phones the card is now under a tab that is not open, so stay on the current tab.
     const isShown = menu?.offsetParent != null;
     (isShown ? menu : document.getElementById(tabId(openColumn)))?.focus();
@@ -69,14 +80,16 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
   }
 
   function move(task: BoardTask, to: Move) {
-    movedTaskId.current = task.id;
+    lastMove.current = { taskId: task.id, hasFocused: false };
     const column = applyChange(tasks, { type: "move", id: task.id, to }).filter(
       ({ status }) => status === to.status,
     );
     const place = column.findIndex(({ id }) => id === task.id) + 1;
     const label = COLUMNS.find(({ status }) => status === to.status)?.label;
     setAnnouncement(`${task.title} moved to ${label}, ${place} of ${column.length}`);
-    run({ type: "move", id: task.id, to }, () => moveTaskAction(task.id, to));
+    run({ type: "move", id: task.id, to }, () => moveTaskAction(task.id, to), () => {
+      lastMove.current = null;
+    });
   }
 
   const actions: CardActions = {
@@ -276,6 +289,9 @@ function Column({
         if (!drag.dragged) return;
         event.preventDefault();
         drag.onDrop(targetAt(event.clientY));
+        // The card may be drawn anew in its new column before the browser sends "dragend", and
+        // then nothing receives it. So the drag ends here too.
+        drag.onEnd();
       }}
     >
       <h2 id={headingId} className="flex items-baseline gap-2 text-lg font-semibold">

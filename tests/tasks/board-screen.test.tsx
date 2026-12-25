@@ -86,6 +86,7 @@ describe("moving", () => {
   });
 });
 
+<<<<<<< HEAD
 describe("dragging", () => {
   const card = (id: string) =>
     screen.getByRole("heading", { level: 3, name: id }).closest<HTMLElement>("li")!;
@@ -94,13 +95,15 @@ describe("dragging", () => {
   function dragOnto(id: string, status: string) {
     const target = document.getElementById(`column-${status}`)!.closest("section")!;
     const dataTransfer = { setData: () => {}, effectAllowed: "" };
-    fireEvent.dragStart(card(id), { dataTransfer });
+    const source = card(id);
+    fireEvent.dragStart(source, { dataTransfer });
     for (const type of ["dragOver", "drop"] as const) {
       const event = createEvent[type](target, { dataTransfer });
       Object.defineProperty(event, "clientY", { value: 500 });
       fireEvent(target, event);
     }
-    fireEvent.dragEnd(card(id), { dataTransfer });
+    // Browsers send this to the element that was picked up, which may be gone by now.
+    fireEvent.dragEnd(source, { dataTransfer });
   }
 
   it("moves a card to the column it is dropped on", () => {
@@ -113,6 +116,8 @@ describe("dragging", () => {
       status: "in_progress",
       afterId: "C",
     });
+    // The drag is over: the card is not faded any more.
+    expect(card("A").className).not.toContain("opacity-50");
   });
 
   it("saves nothing when a card is dropped where it was", () => {
@@ -121,6 +126,29 @@ describe("dragging", () => {
     dragOnto("B", "todo");
 
     expect(mocked.moveTaskAction).not.toHaveBeenCalled();
+=======
+describe("keyboard focus", () => {
+  const menuOf = (id: string) => screen.getByRole("button", { name: `Actions for ${id}` });
+
+  // jsdom has no layout, so it reports every element as hidden.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("follows a card to its new column, and back when the server refuses", async () => {
+    let answer!: (value: actions.ActionResult) => void;
+    mocked.moveTaskAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(<Board tasks={tasks} tags={[]} />);
+
+    await choose("A", "Move to In-Progress");
+    await waitFor(() => expect(column("In-Progress")).toEqual(["C", "A"]));
+    await waitFor(() => expect(document.activeElement).toBe(menuOf("A")));
+
+    answer({ ok: false, error: "The board changed." });
+    await waitFor(() => expect(column("To-Do")).toEqual(["A", "B"]));
+    await waitFor(() => expect(document.activeElement).toBe(menuOf("A")));
+>>>>>>> feat/taskboard-archive
   });
 });
 
