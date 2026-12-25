@@ -91,3 +91,12 @@
 - **Wait for animations before axe:** text that is fading in has low contrast for a moment, so the scan fails now and then for no real reason.
 - **Moving time:** a phase that ends is tested by moving `phase_started_at` back in the database. The timer works from timestamps, so it cannot tell the difference.
 - **Playwright's version is pinned** because each version needs its own browser download.
+
+## 2026-12-25: Notes, Journal and autosave
+
+- **Version check, not a lock:** a save names the version it started from, in the same UPDATE that writes. A lock held while someone types would block their other device.
+- **Lost answers:** a save can work while its reply is lost. The client remembers unanswered drafts, so its own text is not reported as a conflict.
+- **Route handler for autosave:** Server Actions run one after another, and their ids change on every deployment.
+- **Backups need looser checks than saves:** a text too long to save must still come back after a reload.
+- **Hidden pages:** Cache Components hides a page instead of unmounting it, so an editor stops its retries when it leaves the screen.
+- **Dynamic segments:** client hooks that read the URL need Suspense, also in the shell.
