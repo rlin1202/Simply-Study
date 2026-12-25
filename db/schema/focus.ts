@@ -1,0 +1,75 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+import { user } from "./auth";
+import { instant, isOneOf } from "./helpers";
+import { tasks } from "./tasks";
+
+export const FOCUS_MODES = ["pomodoro", "flowtime", "custom"] as const;
+export const FOCUS_STATUSES = ["running", "paused", "completed", "abandoned"] as const;
+export const FOCUS_PHASES = ["work", "break"] as const;
+
+export const focusSessions = pgTable(
+  "focus_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id"),
+    mode: text("mode", { enum: FOCUS_MODES }).notNull(),
+    status: text("status", { enum: FOCUS_STATUSES }).notNull(),
+    currentPhase: text("current_phase", { enum: FOCUS_PHASES }),
+    // On resume, move this forward by `now() - paused_at` so paused time is not counted.
+    phaseStartedAt: instant("phase_started_at"),
+    pausedAt: instant("paused_at"),
+    // NULL when the mode has no planned length, such as flowtime.
+    plannedWorkMinutes: integer("planned_work_minutes"),
+    plannedBreakMinutes: integer("planned_break_minutes"),
+    // Time from completed phases only.
+    actualWorkSeconds: integer("actual_work_seconds").notNull().default(0),
+    actualBreakSeconds: integer("actual_break_seconds").notNull().default(0),
+    scratchpadMd: text("scratchpad_md").notNull().default(""),
+    stoppingPointNote: text("stopping_point_note"),
+    nextActionNote: text("next_action_note"),
+    startedAt: instant("started_at").notNull().defaultNow(),
+    endedAt: instant("ended_at"),
+  },
+  (t) => [
+    unique("focus_sessions_user_id_id_unique").on(t.userId, t.id),
+    // The companion SQL migration replaces this with ON DELETE SET NULL (task_id).
+    foreignKey({
+      name: "focus_sessions_task_fk",
+      columns: [t.userId, t.taskId],
+      foreignColumns: [tasks.userId, tasks.id],
+    }).onDelete("restrict"),
+    index("focus_sessions_task_idx")
+      .on(t.userId, t.taskId)
+      .where(sql`${t.taskId} IS NOT NULL`),
+    // At most one active session per user. Finished sessions are not in the index.
+    uniqueIndex("focus_sessions_one_active_per_user_unique")
+      .on(t.userId)
+      .where(sql`${t.status} IN ('running', 'paused')`),
+    check("focus_sessions_mode_check", isOneOf(t.mode, FOCUS_MODES)),
+    check("focus_sessions_status_check", isOneOf(t.status, FOCUS_STATUSES)),
+    check("focus_sessions_current_phase_check", isOneOf(t.currentPhase, FOCUS_PHASES)),
+    check(
+      "focus_sessions_paused_at_check",
+      sql`(${t.status} = 'paused') = (${t.pausedAt} IS NOT NULL)`,
+    ),
+    check(
+      "focus_sessions_active_phase_check",
+      sql`${t.status} NOT IN ('running', 'paused') OR (${t.currentPhase} IS NOT NULL AND ${t.phaseStartedAt} IS NOT NULL)`,
+    ),
+  ],
+);
