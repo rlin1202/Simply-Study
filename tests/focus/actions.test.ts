@@ -1,0 +1,108 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ZodError } from "zod";
+
+import {
+  completePhase,
+  endSession,
+  linkTask,
+  pauseSession,
+  resumeSession,
+  saveScratchpad,
+  startSession,
+} from "@/app/(app)/focus/actions";
+import { db } from "@/db";
+import { createTask } from "@/db/queries/tasks";
+import { focusSessions } from "@/db/schema";
+
+import { testUserFactory } from "../users";
+
+// The cookie check has its own tests. Here the signed-in user is whoever the test says.
+const signedIn = vi.hoisted(() => ({ userId: "" }));
+vi.mock("@/lib/auth/session", () => ({ requireUserId: async () => signedIn.userId }));
+
+const createUser = testUserFactory();
+let userA: string;
+let userB: string;
+
+beforeEach(async () => {
+  [userA, userB] = [await createUser(), await createUser()];
+  signedIn.userId = userA;
+});
+
+const PLAN = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5 };
+const NOTES = { stoppingPoint: "", nextAction: "", scratchpad: "" };
+
+const row = async (id: string) =>
+  (await db.select().from(focusSessions).where(eq(focusSessions.id, id)))[0];
+
+describe("focus actions", () => {
+  it("run a session for the signed-in user", async () => {
+    const { session } = await startSession(PLAN);
+    expect((await row(session.id)).userId).toBe(userA);
+
+    expect(await pauseSession(session.id)).toMatchObject({ status: "paused" });
+    expect(await resumeSession(session.id)).toMatchObject({ status: "running" });
+    expect(await saveScratchpad(session.id, "x = 2\0")).toBe(true);
+    expect((await row(session.id)).scratchpadMd).toBe("x = 2");
+    const input = { stoppingPoint: "  Question 4 ", nextAction: "   ", scratchpad: "x = 3" };
+    expect(await endSession(session.id, input)).toEqual({
+      ended: true,
+      notes: { stoppingPointNote: "Question 4", nextActionNote: null },
+    });
+    expect(await row(session.id)).toMatchObject({ status: "completed", scratchpadMd: "x = 3" });
+  });
+
+  it("do not let User B read or change User A's session", async () => {
+    const { session } = await startSession(PLAN);
+    const before = await row(session.id);
+
+    signedIn.userId = userB;
+    expect(await pauseSession(session.id)).toBeNull();
+    expect(await resumeSession(session.id)).toBeNull();
+    expect(await completePhase(session.id)).toBeNull();
+    expect(await saveScratchpad(session.id, "changed")).toBe(false);
+    expect(await linkTask(session.id, null)).toBe(false);
+    expect(await endSession(session.id, NOTES)).toMatchObject({ ended: false });
+
+    expect(await row(session.id)).toEqual(before);
+  });
+
+  it("do not let User B link User A's task", async () => {
+    const taskId = await createTask(userA, {
+      title: "Private",
+      descriptionMd: "",
+      priority: "none",
+      dueDate: null,
+      dueAt: null,
+      tagIds: [],
+      checklist: [],
+    });
+
+    signedIn.userId = userB;
+    const { session } = await startSession({ ...PLAN, taskId });
+    expect(session.taskId).toBeNull();
+    expect(await linkTask(session.id, taskId)).toBe(false);
+  });
+
+  it.each([
+    ["a work phase that is too long", () => startSession({ ...PLAN, plannedWorkMinutes: 91 })],
+    ["a fraction of a minute", () => startSession({ ...PLAN, plannedBreakMinutes: 1.5 })],
+    [
+      "a length sent as text",
+      () => startSession({ ...PLAN, plannedWorkMinutes: "25" as unknown as number }),
+    ],
+    ["a task id that is not an id", () => startSession({ ...PLAN, taskId: "1 OR 1=1" })],
+    ["a session id that is not an id", () => pauseSession("x")],
+    [
+      "a note that is too long",
+      () => endSession(crypto.randomUUID(), { ...NOTES, nextAction: "a".repeat(2_001) }),
+    ],
+    [
+      "a scratchpad that is too long",
+      () => saveScratchpad(crypto.randomUUID(), "a".repeat(100_001)),
+    ],
+  ])("reject %s", async (_name, call) => {
+    await expect(call()).rejects.toThrow(ZodError);
+  });
+});

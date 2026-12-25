@@ -1,0 +1,27 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { createNote, deleteNote } from "@/db/queries/notes";
+import { requireUserId } from "@/lib/auth/session";
+import { noteIdSchema } from "@/lib/notes/draft";
+
+/** Creates an empty note and opens it. */
+export async function createNoteAction(): Promise<void> {
+  const userId = await requireUserId();
+  const id = await createNote(userId);
+  // The list is in the layout, which would otherwise stay as it is.
+  refresh();
+  redirect(`/notes/${id}`);
+}
+
+/**
+ * Deletes a note for good. A note that is already gone counts as deleted, because the student
+ * has what they asked for.
+ */
+export async function deleteNoteAction(noteId: unknown): Promise<void> {
+  const userId = await requireUserId();
+  const id = noteIdSchema.safeParse(noteId);
+  if (id.success) await deleteNote(userId, id.data);
+}
