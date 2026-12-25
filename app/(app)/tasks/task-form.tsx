@@ -1,0 +1,174 @@
+"use client";
+
+import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
+import { useId, useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type { Tag, TaskDetails } from "@/db/queries/tasks";
+import { dueToForm, formToDue } from "@/lib/tasks/deadline";
+import type { TaskFormValues } from "@/lib/tasks/input";
+
+import { createTaskAction, updateTaskAction, type ActionError } from "./actions";
+import { ChecklistField, toDrafts, type ChecklistDraft } from "./checklist-field";
+import { DueField } from "./due-field";
+import { TagsField } from "./tags-field";
+
+const PRIORITIES = [
+  { value: "none", label: "None" },
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+] as const;
+
+export function TaskForm({
+  task,
+  tags,
+  onDirty,
+  onSaved,
+}: {
+  task: TaskDetails | null;
+  tags: Tag[];
+  onDirty: (isDirty: boolean) => void;
+  onSaved: () => void;
+}) {
+  const id = useId();
+  const [title, setTitle] = useState(task?.title ?? "");
+  const [descriptionMd, setDescriptionMd] = useState(task?.descriptionMd ?? "");
+  const [priority, setPriority] = useState(task?.priority ?? "none");
+  const [due, setDue] = useState(() => dueToForm(task));
+  const [tagIds, setTagIds] = useState(task?.tagIds ?? []);
+  const [checklist, setChecklist] = useState<ChecklistDraft[]>(() =>
+    toDrafts(task?.checklist ?? []),
+  );
+  const [error, setError] = useState<ActionError | null>(null);
+  const [isSaving, startSaving] = useTransition();
+
+  /** Wraps a state setter so that using it also marks the form as changed. */
+  function edit<T>(set: (value: T) => void) {
+    return (value: T) => {
+      onDirty(true);
+      set(value);
+    };
+  }
+
+  function save(event: React.FormEvent) {
+    event.preventDefault();
+    const values: TaskFormValues = {
+      title,
+      descriptionMd,
+      priority,
+      ...formToDue(due),
+      tagIds,
+      // An empty row is one the student started and left, not a mistake to report.
+      checklist: checklist
+        .filter((item) => item.title.trim() !== "")
+        .map(({ title, isCompleted }) => ({ title, isCompleted })),
+    };
+    setError(null);
+    startSaving(async () => {
+      try {
+        const result = task
+          ? await updateTaskAction(task.id, values)
+          : await createTaskAction(values);
+        if (result.ok) {
+          toast.success(task ? "Task saved" : "Task added");
+          onSaved();
+        } else {
+          setError(result);
+          if (result.field === "title") document.getElementById(`${id}-title`)?.focus();
+        }
+      } catch {
+        setError({ ok: false, error: "That didn't save. Check your connection and try again." });
+      }
+    });
+  }
+
+  const titleError = error?.field === "title" ? error.error : null;
+
+  return (
+    // noValidate: the server's messages are shown instead of the browser's own popups.
+    <form onSubmit={save} noValidate className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-title`}>Title</Label>
+        <Input
+          id={`${id}-title`}
+          value={title}
+          onChange={(event) => edit(setTitle)(event.target.value)}
+          required
+          autoComplete="off"
+          aria-invalid={titleError !== null}
+          aria-describedby={titleError ? `${id}-title-error` : undefined}
+        />
+        {titleError && (
+          <p id={`${id}-title-error`} className="text-sm text-status-danger">
+            {titleError}
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-description`}>Description</Label>
+        <Textarea
+          id={`${id}-description`}
+          value={descriptionMd}
+          onChange={(event) => edit(setDescriptionMd)(event.target.value)}
+          className="max-h-60"
+          aria-describedby={`${id}-description-help`}
+        />
+        <p id={`${id}-description-help`} className="text-xs text-muted-foreground">
+          You can use Markdown.
+        </p>
+      </div>
+
+      <DueField value={due} onChange={edit(setDue)} />
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-priority`}>Priority</Label>
+        <Select
+          value={priority}
+          onValueChange={(value) => edit(setPriority)(value as typeof priority)}
+        >
+          <SelectTrigger id={`${id}-priority`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PRIORITIES.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <TagsField tags={tags} selected={tagIds} onChange={edit(setTagIds)} />
+      <ChecklistField items={checklist} onChange={edit(setChecklist)} />
+
+      {error && !titleError && (
+        <Alert variant="destructive">
+          <CircleAlertIcon aria-hidden />
+          {error.error}
+        </Alert>
+      )}
+      <DialogFooter>
+        <Button type="submit" disabled={isSaving} aria-busy={isSaving}>
+          {isSaving && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
+          {task ? "Save" : "Add task"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
