@@ -253,6 +253,14 @@ describe("opening", () => {
     expect(calls).toMatchObject([{ version: 1, draft: "newer" }]);
   });
 
+  it("restores a text that was cleared", () => {
+    const { saver, calls } = setup({ draft: "old", storage: fakeStorage(backupOf(1, "")) });
+    saver.start();
+
+    expect(saver.getState().draft).toBe("");
+    expect(calls).toMatchObject([{ version: 1, draft: "" }]);
+  });
+
   it("asks when the server has moved on since the backup", () => {
     const { saver, calls } = setup({
       version: 3,

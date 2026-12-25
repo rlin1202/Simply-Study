@@ -235,7 +235,10 @@ export class Autosaver<Draft> {
       const value: unknown = JSON.parse(this.#backup ?? "null");
       if (typeof value === "object" && value && "version" in value && "draft" in value) {
         const draft = parseDraft(value.draft);
-        if (typeof value.version === "number" && draft) backup = { version: value.version, draft };
+        // An empty draft is valid too: the student may have cleared the text.
+        if (typeof value.version === "number" && draft !== null) {
+          backup = { version: value.version, draft };
+        }
       }
     } catch {
       // Unreadable storage is the same as no backup.
