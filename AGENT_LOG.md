@@ -27,3 +27,10 @@
 - **Fail closed:** a status belongs to one commit, so an unreviewed push has none and stays blocked. Unknown states fail.
 - **Trusted code:** `issue_comment` workflows run from `main`, so a pull request cannot change the script that judges it. It also means the status starts one pull request after the workflow is merged.
 - **Violation test:** Codex caught 10 of 10 planted rule violations that `verify` passed, with no false alarms.
+
+## 2026-12-25: Focus timer logic
+
+- **No tick counter:** `lib/focus` works out all times from saved timestamps and a `now` argument, so there is no drift and tests need no fake clock.
+- **Late completion:** a planned phase counts for its planned length only, and the next phase starts when the student returns.
+- **12-hour rule:** it counts from the last pause or phase start, not from `started_at`. The unfinished phase never counts, even if its planned time has passed.
+- **For the query layer:** read the session with `FOR UPDATE`, run `abandonIfStale` first, and save in the same transaction. Do not compare `phase_started_at` for equality, because Postgres stores microseconds and `Date` only milliseconds.
