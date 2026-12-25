@@ -18,7 +18,7 @@ export function AppPage({
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto flex w-full max-w-6xl flex-1 flex-col outline-hidden lg:p-6"
+      className="mx-auto flex w-full max-w-6xl flex-1 flex-col lg:p-6"
     >
       <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border bg-background px-2 lg:static lg:border-b-0 lg:px-0">
         <NavDrawer />
