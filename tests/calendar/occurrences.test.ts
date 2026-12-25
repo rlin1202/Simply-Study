@@ -65,6 +65,18 @@ describe("timed series", () => {
     ]);
   });
 
+  it("keeps the written weekday when the clock skips a whole day", () => {
+    // Samoa crossed the date line and had no December 30, 2011, which was a Friday.
+    const start = "DTSTART;TZID=Pacific/Apia:20111230T090000";
+    expect(keys([start, "RRULE:FREQ=WEEKLY;COUNT=3"], "2011-12-25", "2012-01-31")).toEqual([
+      "2011-12-30T19:00:00.000Z",
+      "2012-01-05T19:00:00.000Z",
+      "2012-01-12T19:00:00.000Z",
+    ]);
+    const daily = keys([start, "RRULE:FREQ=DAILY"], "2011-12-25", "2012-01-02");
+    expect(new Set(daily).size).toBe(daily.length);
+  });
+
   it("starts with the first occurrence and stops at UNTIL", () => {
     const rule = "RRULE:FREQ=DAILY;UNTIL=20250108T140000Z";
     expect(keys([...CLASS, rule], "2024-12-29", "2025-02-08")).toEqual([
