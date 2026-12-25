@@ -29,6 +29,7 @@ export const addDays = (date: string, days: number): string =>
  */
 export class TimeZones {
   private readonly names = new Map<string, string | null>();
+  private skipChecksLeft = 50_000;
   private readonly formatters = new Map<string, Intl.DateTimeFormat>();
 
   /**
@@ -60,6 +61,19 @@ export class TimeZones {
   /** What a clock in the zone shows at an instant. The opposite of `toInstant`. */
   toWallTime(instant: Date, timeZone: string): WallTime {
     return instant.getTime() + this.offsetAt(instant.getTime(), timeZone);
+  }
+
+  /** Whether the clock jumps over this time, for example 2:30 when daylight saving time begins. */
+  isSkipped(wallTime: WallTime, timeZone: string): boolean {
+    return this.toWallTime(this.toInstant(wallTime, timeZone), timeZone) !== wallTime;
+  }
+
+  /**
+   * Like `isSkipped`, for counting occurrences during an import. Each check is slow, and a
+   * hostile file could ask for millions, so after the limit every time is assumed to exist.
+   */
+  isSkippedWithinBudget(wallTime: WallTime, timeZone: string): boolean {
+    return this.skipChecksLeft-- > 0 && this.isSkipped(wallTime, timeZone);
   }
 
   private lookUp(tzid: string): string | null {
