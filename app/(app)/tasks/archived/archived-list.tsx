@@ -3,7 +3,7 @@
 import { cn } from "cn";
 import { ArchiveIcon, ArrowLeftIcon, CircleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/empty-state";
@@ -11,10 +11,15 @@ import { AppPage } from "@/components/shell/app-page";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { ArchivedTask } from "@/db/queries/tasks";
+import { focusFirst } from "@/lib/focus-first";
+import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { COLUMNS } from "@/lib/tasks/board";
 
 import { deleteTaskAction, unarchiveTaskAction, type ActionResult } from "../actions";
 import { DeleteDialog } from "../delete-dialog";
+
+const BACK_ID = "back-to-tasks";
+const deleteButtonId = (taskId: string) => `delete-${taskId}`;
 
 export function ArchivedList({ tasks: savedTasks }: { tasks: ArchivedTask[] }) {
   const [tasks, hide] = useOptimistic(savedTasks, (list, id: string) =>
@@ -23,6 +28,10 @@ export function ArchivedList({ tasks: savedTasks }: { tasks: ArchivedTask[] }) {
   const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ArchivedTask | null>(null);
+  const dialogOpener = useRef(BACK_ID);
+
+  // The button that was just used disappears with its row.
+  useFocusFallback(tasks.length, BACK_ID);
 
   function run(task: ArchivedTask, action: () => Promise<ActionResult>, message: string) {
     setError(null);
@@ -41,6 +50,7 @@ export function ArchivedList({ tasks: savedTasks }: { tasks: ArchivedTask[] }) {
   return (
     <AppPage title="Archived tasks">
       <Link
+        id={BACK_ID}
         href="/tasks"
         className={cn(buttonVariants({ variant: "ghost" }), "mb-3 self-start")}
       >
@@ -80,9 +90,13 @@ export function ArchivedList({ tasks: savedTasks }: { tasks: ArchivedTask[] }) {
                 Restore
               </Button>
               <Button
+                id={deleteButtonId(task.id)}
                 variant="ghost"
                 aria-label={`Delete ${task.title}`}
-                onClick={() => setDeleting(task)}
+                onClick={() => {
+                  dialogOpener.current = deleteButtonId(task.id);
+                  setDeleting(task);
+                }}
               >
                 Delete
               </Button>
@@ -97,6 +111,7 @@ export function ArchivedList({ tasks: savedTasks }: { tasks: ArchivedTask[] }) {
           setDeleting(null);
           run(task, () => deleteTaskAction(task.id), "Task deleted");
         }}
+        returnFocus={() => focusFirst(dialogOpener.current, BACK_ID)}
       />
     </AppPage>
   );

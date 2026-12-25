@@ -53,6 +53,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 - `pnpm typecheck` — `tsc --noEmit`
 - `pnpm test` — Vitest against local Docker Postgres
 - `pnpm build` — Production Next.js build
+- `pnpm test:e2e` — Playwright and axe against the production build (run `pnpm build` first)
 - `pnpm db:generate` — Generate versioned Drizzle SQL migration
 - `pnpm db:migrate` — Apply migrations to local Docker Postgres
 

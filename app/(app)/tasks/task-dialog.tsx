@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlertIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import {
@@ -32,24 +32,29 @@ export function TaskDialog({
   taskId,
   tags,
   onClose,
+  returnFocus,
 }: {
   taskId: string | null;
   tags: Tag[];
   onClose: () => void;
+  /** Called after closing. */
+  returnFocus: () => void;
 }) {
   const [isDirty, setIsDirty] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const lastFocused = useRef<Element | null>(null);
 
   return (
     <>
       <Dialog
         open
         onOpenChange={() => {
-          if (isDirty) setIsConfirming(true);
-          else onClose();
+          if (!isDirty) return onClose();
+          lastFocused.current = document.activeElement;
+          setIsConfirming(true);
         }}
       >
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={returnFocus}>
           <DialogHeader>
             <DialogTitle>{taskId === null ? "New task" : "Edit task"}</DialogTitle>
             <DialogDescription>Only the title is required.</DialogDescription>
@@ -62,7 +67,12 @@ export function TaskDialog({
         </DialogContent>
       </Dialog>
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={() => {
+            // Gone after "Discard", and then the dialog above returns focus.
+            if (lastFocused.current instanceof HTMLElement) lastFocused.current.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
             <AlertDialogDescription>What you typed has not been saved.</AlertDialogDescription>

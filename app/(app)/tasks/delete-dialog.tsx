@@ -16,14 +16,17 @@ export function DeleteDialog<T extends { title: string }>({
   task,
   onCancel,
   onConfirm,
+  returnFocus,
 }: {
   task: T | null;
   onCancel: () => void;
   onConfirm: (task: T) => void;
+  /** Called after closing. */
+  returnFocus: () => void;
 }) {
   return (
     <AlertDialog open={task !== null} onOpenChange={(open) => !open && onCancel()}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={returnFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this task?</AlertDialogTitle>
           <AlertDialogDescription className="break-words">
