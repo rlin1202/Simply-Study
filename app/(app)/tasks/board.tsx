@@ -38,13 +38,9 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
   const [dialog, setDialog] = useState<{ taskId: string | null } | null>(null);
   const [deleting, setDeleting] = useState<BoardTask | null>(null);
   const [openColumn, setOpenColumn] = useState<TaskStatus>("todo");
-<<<<<<< HEAD
   const [dragged, setDragged] = useState<BoardTask | null>(null);
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
-  const movedTaskId = useRef<string | null>(null);
-=======
   const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
->>>>>>> feat/taskboard-archive
 
   const columnTasks = (status: TaskStatus) => tasks.filter((task) => task.status === status);
 
