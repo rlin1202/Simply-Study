@@ -1,19 +1,12 @@
 import { z } from "zod";
 
+import { LIMITS } from "./limits";
 import { TAG_COLORS } from "./tag-colors";
 
 /**
  * Checks for everything the browser sends. TypeScript types are gone at run time, and anyone can
  * call a Server Action with any value, so these schemas are what the server relies on.
  */
-
-export const LIMITS = {
-  title: 200,
-  description: 20_000,
-  checklistItems: 100,
-  tagName: 30,
-  tagsPerTask: 20,
-} as const;
 
 // Postgres text cannot hold the NUL character, so it would fail the query.
 const plainText = z.string().refine((text) => !text.includes("\0"), "Remove the invalid character");

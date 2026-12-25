@@ -60,6 +60,9 @@
   --color-sidebar-primary: var(--primary); --color-sidebar-primary-foreground: var(--primary-foreground);
   --color-sidebar-accent: var(--accent); --color-sidebar-accent-foreground: var(--accent-foreground);
   --color-sidebar-border: var(--border); --color-sidebar-ring: var(--ring);
+  /* Mixed toward the text color, so contrast grows in both themes. Opacity would lower it. */
+  --color-primary-hover: color-mix(in oklab, var(--primary) 90%, var(--foreground));
+  --color-destructive-hover: color-mix(in oklab, var(--destructive) 90%, var(--foreground));
   --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 0.75rem;
 }
 

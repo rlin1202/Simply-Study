@@ -31,7 +31,9 @@ function setup({ version = 1, draft = "", storage = fakeStorage() } = {}) {
   }[] = [];
   const settle = () => vi.advanceTimersByTimeAsync(0);
 
+  const onSaved = vi.fn();
   const saver = new Autosaver<string>({
+    onSaved,
     initial: { version, draft },
     storageKey: KEY,
     storage,
@@ -47,7 +49,7 @@ function setup({ version = 1, draft = "", storage = fakeStorage() } = {}) {
         });
       }),
   });
-  return { saver, calls, storage };
+  return { saver, calls, storage, onSaved };
 }
 
 const pause = (ms = SAVE_DELAY_MS) => vi.advanceTimersByTimeAsync(ms);
@@ -324,6 +326,44 @@ describe("leaving", () => {
 
     saver.start();
     expect(calls).toHaveLength(2);
+  });
+
+  it("still reports a save that ends after the editor has gone", async () => {
+    const { saver, calls, onSaved } = setup();
+    saver.start();
+    saver.change("a");
+    saver.stop();
+    expect(onSaved).not.toHaveBeenCalled();
+    await calls[0].answer({ status: "saved", version: 2 });
+
+    expect(onSaved).toHaveBeenCalledOnce();
+  });
+
+  it("saves nothing more and keeps no backup of a text that was deleted here", async () => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change("a");
+    saver.discard();
+    saver.stop();
+    await pause(60_000);
+
+    expect(calls).toHaveLength(0);
+    expect(readBackup(storage)).toBeNull();
+  });
+
+  it.each(["saved", "lost"])("ignores an answer that arrives after deleting (%s)", async (kind) => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change("a");
+    await pause();
+    saver.change("ab");
+    saver.discard();
+    await (kind === "saved" ? calls[0].answer({ status: "saved", version: 2 }) : calls[0].fail());
+    await pause(60_000);
+
+    expect(calls).toHaveLength(1);
+    expect(readBackup(storage)).toBeNull();
+    expect(saver.getState().status).toBe("missing");
   });
 
   it("does not remove a backup that another tab has written since", async () => {

@@ -1,0 +1,58 @@
+import type { Page } from "@playwright/test";
+
+import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+
+async function writeNote(page: Page, title: string, text: string) {
+  // An empty list offers the same button a second time, in its guidance.
+  await page.getByRole("button", { name: "New note" }).first().click();
+  await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await page.getByLabel("Text", { exact: true }).fill(text);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+}
+
+test("write a note, find it again and delete it", async ({ userPage: page }) => {
+  await page.goto("/notes");
+  await expect(page.getByText("No notes yet")).toBeVisible();
+  await expectAccessible(page);
+
+  await writeNote(page, "Cell biology", "Mitochondria make ATP.");
+  await expect(page.getByRole("link", { name: /Cell biology/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Mitochondria make ATP.");
+  await expectAccessible(page);
+
+  await page.getByRole("button", { name: "Delete note" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("No notes yet")).toBeVisible();
+});
+
+test("typing offline is kept and saved after a reload", async ({ userPage: page }) => {
+  await page.goto("/notes");
+  await writeNote(page, "Lecture 3", "Before the train");
+  const text = page.getByLabel("Text", { exact: true });
+
+  // Only the save fails. With the whole browser offline, the reload would fail too.
+  await page.route("**/api/notes/**", (route) => route.abort());
+  await text.fill("Before the train, and in the tunnel");
+  await expect(page.getByText("Saved locally — retrying")).toBeVisible();
+
+  await page.unroute("**/api/notes/**");
+  await page.reload();
+  await expect(text).toHaveValue("Before the train, and in the tunnel");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+});
+
+test("list or note, not both, on a phone", { tag: "@phone" }, async ({ userPage: page, isMobile }) => {
+  test.skip(!isMobile, "Larger screens show both side by side.");
+  await page.goto("/notes");
+  await writeNote(page, "Reading list", "Chapter 4");
+  const row = page.getByRole("link", { name: /Reading list/ });
+  await expect(row).toBeHidden();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(row).toBeVisible();
+  await expect(page.getByLabel("Text", { exact: true })).toBeHidden();
+});

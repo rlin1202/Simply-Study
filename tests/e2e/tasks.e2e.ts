@@ -1,0 +1,87 @@
+import type { Page } from "@playwright/test";
+
+import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+
+async function addTask(page: Page, title: string) {
+  await page.getByRole("button", { name: "New task" }).click();
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByRole("heading", { level: 3, name: title })).toBeVisible();
+}
+
+const column = (page: Page, name: string) => page.getByRole("region", { name });
+
+test("add, edit, move and delete a task", async ({ userPage: page }) => {
+  await page.goto("/tasks");
+  await addTask(page, "History essay");
+
+  await page.getByRole("button", { name: "Actions for History essay" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByLabel("Title", { exact: true }).fill("History essay draft");
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page.keyboard.type("Find sources");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(column(page, "To-Do").getByText("0/1")).toBeVisible();
+
+  await page.getByRole("button", { name: "Actions for History essay draft" }).click();
+  await page.getByRole("menuitem", { name: "Move to Complete" }).click();
+  const complete = column(page, "Complete");
+  await expect(complete.getByText("History essay draft")).toBeVisible();
+  // A reload proves that the move was saved, not only shown.
+  await expect(page.getByRole("status").filter({ hasText: "moved to Complete" })).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(complete.getByText("History essay draft")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("button", { name: "Actions for History essay draft" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("No tasks yet")).toBeVisible();
+});
+
+test("move a card with the keyboard and keep focus on it", async ({ userPage: page }) => {
+  await page.goto("/tasks");
+  await addTask(page, "Lab report");
+
+  const menu = page.getByRole("button", { name: "Actions for Lab report" });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Move to In-Progress" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(column(page, "In-Progress").getByText("Lab report")).toBeVisible();
+  await expect(menu).toBeFocused();
+});
+
+test("archive a task and restore it", async ({ userPage: page }) => {
+  await page.goto("/tasks");
+  await addTask(page, "Old reading");
+  await page.getByRole("button", { name: "Actions for Old reading" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(page.getByText("Task archived")).toBeVisible();
+
+  await page.getByRole("link", { name: "Archived tasks" }).click();
+  await page.getByRole("button", { name: "Restore Old reading" }).click();
+  await expect(page.getByText("No archived tasks")).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to tasks" }).click();
+  await expect(column(page, "To-Do").getByText("Old reading")).toBeVisible();
+});
+
+test("one column at a time on a phone", { tag: "@phone" }, async ({ userPage: page, isMobile }) => {
+  test.skip(!isMobile, "Larger screens show every column.");
+  await page.goto("/tasks");
+  await addTask(page, "Essay");
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+
+  await page.getByRole("button", { name: "Actions for Essay" }).click();
+  await page.getByRole("menuitem", { name: "Move to Complete" }).click();
+  await expect(column(page, "To-Do").getByText("Nothing here")).toBeVisible();
+  await page.getByRole("tab", { name: "Complete" }).click();
+  await expect(page.getByRole("heading", { level: 3, name: "Essay" })).toBeVisible();
+});
