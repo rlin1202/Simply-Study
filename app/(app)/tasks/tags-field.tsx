@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircleIcon } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,16 +33,20 @@ export function TagsField({
   tags,
   selected,
   onChange,
+  isAdding,
+  startAdding,
 }: {
   tags: Tag[];
   selected: string[];
   onChange: React.Dispatch<React.SetStateAction<string[]>>;
+  /** From useTransition in the form, which must not save while a new tag is on its way. */
+  isAdding: boolean;
+  startAdding: React.TransitionStartFunction;
 }) {
   const id = useId();
   const [name, setName] = useState("");
   const [color, setColor] = useState<TagColor>("neutral");
   const [error, setError] = useState<string | null>(null);
-  const [isAdding, startAdding] = useTransition();
 
   function add() {
     setError(null);
