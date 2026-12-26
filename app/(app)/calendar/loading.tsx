@@ -12,8 +12,8 @@ export default function CalendarLoading() {
           <Skeleton className="h-9 max-md:h-11" />
           <Skeleton className="h-80 md:h-[540px]" />
         </div>
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-7 w-40" />
+        <div className="flex flex-col gap-2 rounded-lg bg-muted p-2">
+          <Skeleton className="mx-2 mt-1 h-7 w-40" />
           <Skeleton className="h-24" />
         </div>
       </div>

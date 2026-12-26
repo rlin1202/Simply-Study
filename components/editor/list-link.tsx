@@ -22,7 +22,7 @@ export function ListLink({
       href={href}
       aria-current={isOpen ? "page" : undefined}
       className={cn(
-        "flex min-h-11 flex-col gap-1 rounded-md px-3 py-2 hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground",
+        "flex min-h-11 flex-col gap-1 rounded-md border border-transparent px-3 py-2 hover:bg-accent hover:text-accent-foreground aria-[current=page]:border-input aria-[current=page]:bg-card aria-[current=page]:text-card-foreground",
         insetFocusRing,
       )}
     >

@@ -22,11 +22,14 @@ const RETRY_MS = 3_000;
 export function TimerCard({
   session,
   focus,
+  view,
   onEnd,
   children,
 }: {
   session: ActiveFocusSession;
   focus: ReturnType<typeof useFocusSession>;
+  /** The illustration at the top of the card. */
+  view: React.ReactNode;
   onEnd: React.ComponentProps<typeof EndSessionDialog>["onEnd"];
   /** What belongs to the timer, such as the task. */
   children: React.ReactNode;
@@ -58,6 +61,9 @@ export function TimerCard({
 
   return (
     <Card className="max-lg:gap-3 max-lg:p-3 lg:items-center lg:text-center">
+      <div className="-mx-4 -mt-4 self-stretch overflow-hidden rounded-t-md empty:hidden max-lg:hidden">
+        {view}
+      </div>
       <div className="flex w-full items-center justify-between gap-3 lg:flex-col lg:gap-4">
         <div className="flex flex-col gap-1 lg:items-center lg:gap-2">
           <div className="flex flex-wrap items-center gap-2 lg:justify-center">
