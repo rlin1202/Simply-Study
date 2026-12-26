@@ -173,3 +173,9 @@
 - **The open note is remembered in the browser,** next to the session's id, so there is no migration and it never opens for another session or person.
 - **Notes load through a route handler.** Server Actions run one after another, so loading a note with one could hold up the timer.
 - **Only the timer card reads the clock.** Four ticks a second used to render the whole session, which now includes a note and long lists.
+
+## 2026-12-26: Look 4, colors and font
+
+- **Tokens made a new look a small change.** Components name a color's job, such as `bg-muted`, so the values in `app/globals.css` restyle every page at once.
+- **Pink for actions, orange-red for problems.** With both close to red, a mistake would read as a normal button, so past due and errors also keep their icon and text.
+- **One font file instead of two.** Nunito's `tabular-nums` digits all have the same width, so the timer does not jump and needs no monospaced font.

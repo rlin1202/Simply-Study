@@ -77,7 +77,7 @@ export function ArchivedList({ tasks: savedTasks }: { tasks: ArchivedTask[] }) {
               className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-4 text-card-foreground"
             >
               <div className="min-w-40 flex-1">
-                <h2 className="text-base font-semibold break-words">{task.title}</h2>
+                <h2 className="text-base font-bold break-words">{task.title}</h2>
                 <p className="text-xs font-medium text-muted-foreground">
                   From {COLUMNS.find(({ status }) => status === task.status)?.label}
                 </p>

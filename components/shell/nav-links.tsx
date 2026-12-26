@@ -65,7 +65,7 @@ export function NavLink({
       onClick={onNavigate}
       aria-current={isActivePath(pathname, href) ? "page" : undefined}
       className={cn(
-        "flex min-h-9 items-center gap-2 rounded-md px-3 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold max-lg:min-h-11",
+        "flex min-h-9 items-center gap-2 rounded-md px-3 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-bold max-lg:min-h-11",
         focusRing,
       )}
     >
@@ -93,7 +93,7 @@ function BottomNavList({ pathname }: { pathname: string }) {
               href={href}
               aria-current={isActivePath(pathname, href) ? "page" : undefined}
               className={cn(
-                "flex h-full min-h-11 flex-col items-center justify-center gap-1 text-sm text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground",
+                "flex h-full min-h-11 flex-col items-center justify-center gap-1 text-sm text-muted-foreground aria-[current=page]:font-bold aria-[current=page]:text-foreground",
                 focusRing,
               )}
             >

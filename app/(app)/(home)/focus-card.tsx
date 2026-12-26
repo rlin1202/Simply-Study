@@ -22,7 +22,7 @@ export function FocusCard({
       <div className="flex min-w-0 flex-col gap-1">
         {session ? (
           <>
-            <h2 className="text-lg font-semibold">{session.heading}</h2>
+            <h2 className="text-lg font-extrabold">{session.heading}</h2>
             <p className="text-sm text-muted-foreground tabular-nums">{session.detail}</p>
           </>
         ) : (
@@ -43,7 +43,7 @@ function StartText({ note }: { note: ReadyToResumeNote | null }) {
   if (!note) {
     return (
       <>
-        <h2 className="text-lg font-semibold">Ready to study?</h2>
+        <h2 className="text-lg font-extrabold">Ready to study?</h2>
         <p className="text-sm text-muted-foreground">Pick a task and start a timer.</p>
       </>
     );
@@ -51,7 +51,7 @@ function StartText({ note }: { note: ReadyToResumeNote | null }) {
   const { nextActionNote, stoppingPointNote } = note;
   return (
     <>
-      <h2 className="text-lg font-semibold">Pick up where you left off</h2>
+      <h2 className="text-lg font-extrabold">Pick up where you left off</h2>
       {nextActionNote && <NoteLine label="First step next time" text={nextActionNote} />}
       {stoppingPointNote && <NoteLine label="Where I stopped" text={stoppingPointNote} />}
     </>

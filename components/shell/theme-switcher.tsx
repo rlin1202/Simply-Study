@@ -21,7 +21,7 @@ export function ThemeSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="w-full justify-start px-3">
+        <Button variant="ghost" className="w-full justify-start px-3 font-normal">
           <SunMoonIcon aria-hidden />
           Theme
         </Button>

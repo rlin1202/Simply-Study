@@ -60,7 +60,7 @@
   - Week and day views next to the month view.
   - Visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks, reminders.
   - Tasks from repeating events, deleting one date of a series, renaming or recoloring a calendar, full and readable event descriptions.
-- **Focus:** Flowtime mode toggle + caterpillar-to-butterfly progress animation. Alert when a phase ends, time left in the tab's title, finishing a phase early and counting partial work, long breaks, default lengths under Preferences, session history, and a scratchpad backup.
+- **Focus:** Flowtime mode toggle. Alert when a phase ends, time left in the tab's title, finishing a phase early and counting partial work, long breaks, default lengths under Preferences, session history, and a scratchpad backup.
 - **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting (also in task descriptions), search, and undo after deleting.
 - **Journal:** Link an entry to a task or focus session; search and undo as in Notes.
 - **Flashcards & Quizzes:** Basic CRUD, generate quizzes from flashcards, multiple-answer support, attempt history.
@@ -71,3 +71,8 @@
 ## v3 — Expansion & Automation (Future)
 - **Active Recall:** FSRS/Leitner scheduling, confidence ratings (*Again / Hard / Good / Easy*), "Retry Missed Questions".
 - **Automation:** Live `.ics` feed sync (on-open TTL + sparse polling), Guided 10-Min Weekly Review (pulls next 14 days + weekly Journal reflections + Do Blocks).
+
+---
+
+## Later (No Version Yet)
+- **Focus:** Caterpillar-to-butterfly progress animation.

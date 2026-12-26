@@ -120,7 +120,7 @@ function Message({
 }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <p className="font-semibold">{title}</p>
+      <p className="font-bold">{title}</p>
       <p>{text}</p>
       {children && <div className="flex flex-wrap gap-2 text-foreground">{children}</div>}
     </div>

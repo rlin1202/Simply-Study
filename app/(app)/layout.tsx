@@ -17,7 +17,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <SignInCheck />
       </Suspense>
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground lg:flex focus-mode:hidden">
-        <p className="px-3 text-base font-semibold">Simply Study</p>
+        <p className="px-3 text-lg font-extrabold tracking-tight">Simply Study</p>
         <NavLinks />
         <div className="mt-auto flex flex-col gap-1">
           <SettingsLink />

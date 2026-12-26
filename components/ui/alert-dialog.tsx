@@ -38,7 +38,7 @@ function AlertDialogTitle({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Title>) {
   return (
-    <AlertDialogPrimitive.Title className={cn("text-lg font-semibold", className)} {...props} />
+    <AlertDialogPrimitive.Title className={cn("text-lg font-extrabold", className)} {...props} />
   );
 }
 

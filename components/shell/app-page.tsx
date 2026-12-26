@@ -23,7 +23,7 @@ export function AppPage({
     >
       <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border bg-background px-2 lg:static lg:border-b-0 lg:px-0 focus-mode:hidden">
         <NavDrawer />
-        <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-xl font-extrabold tracking-tight lg:text-3xl">{title}</h1>
         {action}
       </header>
       <div className="flex flex-1 flex-col p-4 md:p-6 lg:px-0 lg:pb-0 focus-mode:p-0">{children}</div>

@@ -26,7 +26,7 @@ export function HomeCard({
   return (
     <Card role="region" aria-labelledby={headingId} className="min-w-0 gap-2">
       <div className="flex min-h-9 items-center justify-between gap-3">
-        <h2 id={headingId} className="text-lg font-semibold">
+        <h2 id={headingId} className="text-lg font-extrabold">
           {title}
         </h2>
         <Link

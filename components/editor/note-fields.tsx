@@ -67,7 +67,7 @@ export function NoteFields({
           maxLength={MAX_TITLE_LENGTH}
           onChange={(event) => saver.change({ ...draft, title: event.target.value })}
           className={cn(
-            "text-lg font-semibold md:text-lg",
+            "text-lg font-extrabold md:text-lg",
             !isBoxed && "-mx-2 w-[calc(100%+1rem)] border-0 px-2",
           )}
         />

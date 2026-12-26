@@ -21,7 +21,7 @@ function SubmitButton() {
     <Button
       type="submit"
       variant="ghost"
-      className="w-full justify-start px-3"
+      className="w-full justify-start px-3 font-normal"
       disabled={pending}
       aria-busy={pending}
     >

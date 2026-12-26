@@ -86,7 +86,7 @@ export function SessionPanel({
   }
 
   return (
-    <div data-focus-session className="flex flex-1 flex-col bg-muted dark:bg-background">
+    <div data-focus-session className="flex flex-1 flex-col bg-muted">
       <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-2 lg:px-4">
         <h1 className="sr-only">Focus</h1>
         <Button variant="ghost" asChild className="px-2">
@@ -145,7 +145,7 @@ export function SessionPanel({
         <div
           role="group"
           aria-label="Show below the timer"
-          className="flex gap-1 rounded-md border border-border bg-card p-1 lg:hidden"
+          className="flex gap-1 rounded-lg border border-border bg-card p-1 lg:hidden"
         >
           {views.map((option) => (
             <button
@@ -155,7 +155,7 @@ export function SessionPanel({
               onClick={() => setChosenView(option)}
               className={cn(
                 focusRing,
-                "min-h-11 flex-1 rounded-sm px-2 text-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground",
+                "min-h-11 flex-1 rounded-md px-2 text-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:font-bold aria-pressed:text-accent-foreground",
               )}
             >
               {VIEW_LABELS[option]}
@@ -196,7 +196,7 @@ export function SessionPanel({
               noteId ? "lg:col-start-3 lg:row-span-2" : "lg:col-start-2 lg:row-span-3",
             )}
           >
-            <h2 id={`${id}-week`} tabIndex={-1} className="text-lg font-semibold">
+            <h2 id={`${id}-week`} tabIndex={-1} className="text-lg font-extrabold">
               This week
             </h2>
             <WeekTasks

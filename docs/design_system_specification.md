@@ -7,7 +7,7 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
 ## 1. Semantic Color Tokens (`app/globals.css`)
 - Style exclusively via semantic Tailwind utilities mapped in `app/globals.css` with `@theme inline` and `next-themes` (`attribute="class"`, `defaultTheme="system"`, `enableSystem`, `suppressHydrationWarning` on `<html>`).
 - **Forbidden** in `app/` and `components/`: raw hex/RGB literals and default Tailwind palette classes (e.g., `bg-blue-500`, `text-gray-400`).
-- **Interactive border rule:** `--border` is for decorative card outlines/dividers only. Every interactive control (`Input`, `Textarea`, `Select`, `Checkbox`, outline `Button`) **must** use `border-input` (≥ 4.27:1).
+- **Interactive border rule:** `--border` is for decorative card outlines/dividers only. Every interactive control (`Input`, `Textarea`, `Select`, `Checkbox`, outline `Button`) **must** use `border-input` (at least 3.5:1 on every surface below; WCAG 1.4.11 asks for 3:1).
 - **Color-independent cues (WCAG 1.4.1):** Never convey state by color alone; always pair semantic color with text or a 14px `lucide-react` icon.
 
 ```css
@@ -18,39 +18,41 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #FFFFFF;           --foreground: #1F2328;
-  --card: #FFFFFF;                 --card-foreground: #1F2328;
-  --popover: #FFFFFF;              --popover-foreground: #1F2328;
-  --secondary: #F6F8FA;            --secondary-foreground: #1F2328;
-  --muted: #F6F8FA;                --muted-foreground: #59636E;
-  --accent: #EAEEF2;               --accent-foreground: #1F2328;
-  --primary: #0969DA;              --primary-foreground: #FFFFFF;
-  --destructive: #CF222E;          --destructive-foreground: #FFFFFF;
-  --border: #D1D9E0;               /* Decorative hairlines only */
-  --input: #6E7781;                /* Interactive control borders */
-  --ring: #0969DA;                 /* Focus rings */
+  --background: #FFFFFF;           --foreground: #262124;
+  --card: #FFFFFF;                 --card-foreground: #262124;
+  --popover: #FFFFFF;              --popover-foreground: #262124;
+  --secondary: #F8F5F5;            --secondary-foreground: #262124;
+  --muted: #F8F5F5;                --muted-foreground: #665D62;
+  --accent: #EFE9EA;               --accent-foreground: #262124;
+  --primary: #A8326F;              --primary-foreground: #FFFFFF;
+  --destructive: #A62A12;          --destructive-foreground: #FFFFFF;
+  --border: #EAE4E5;               /* Decorative hairlines only */
+  --input: #83797E;                /* Interactive control borders */
+  --ring: #A8326F;                 /* Focus rings */
+  --sidebar: #F8F5F5;
   --status-success: #1A7F37;       --status-success-bg: #DAFBE1;
   --status-warning: #8A5300;       --status-warning-bg: #FFF8C5;
-  --status-danger: #B61825;        --status-danger-bg: #FFEBE9;
+  --status-danger: #A62A12;        --status-danger-bg: #FDEAE4;
   --status-info: #0969DA;          --status-info-bg: #DDF4FF;
-  --radius: 0.375rem;              /* 6px default */
+  --radius: 0.75rem;               /* 12px default */
 }
 
 .dark {
-  --background: #0D1117;           --foreground: #F0F6FC;
-  --card: #151B23;                 --card-foreground: #F0F6FC;
-  --popover: #1C2128;              --popover-foreground: #F0F6FC;
-  --secondary: #151B23;            --secondary-foreground: #F0F6FC;
-  --muted: #151B23;                --muted-foreground: #9198A1;
-  --accent: #262C36;               --accent-foreground: #F0F6FC;
-  --primary: #4493F8;              --primary-foreground: #0D1117;
-  --destructive: #F85149;          --destructive-foreground: #0D1117;
-  --border: #30363D;               /* Decorative hairlines only */
-  --input: #7D8590;                /* Interactive control borders */
-  --ring: #58A6FF;                 /* Focus rings */
+  --background: #1A161D;           --foreground: #F4EFF1;
+  --card: #1A161D;                 --card-foreground: #F4EFF1;
+  --popover: #25202A;              --popover-foreground: #F4EFF1;
+  --secondary: #25202A;            --secondary-foreground: #F4EFF1;
+  --muted: #25202A;                --muted-foreground: #B0A5AA;
+  --accent: #322B38;               --accent-foreground: #F4EFF1;
+  --primary: #F29AC4;              --primary-foreground: #33101F;
+  --destructive: #FFA48C;          --destructive-foreground: #431D14;
+  --border: #38313F;               /* Decorative hairlines only */
+  --input: #8D8086;                /* Interactive control borders */
+  --ring: #F29AC4;                 /* Focus rings */
+  --sidebar: #141117;
   --status-success: #3FB950;       --status-success-bg: #12261E;
   --status-warning: #E3B341;       --status-warning-bg: #2B210B;
-  --status-danger: #FF7B72;        --status-danger-bg: #311417;
+  --status-danger: #FFA48C;        --status-danger-bg: #431D14;
   --status-info: #58A6FF;          --status-info-bg: #12243B;
 }
 
@@ -68,35 +70,37 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --color-status-warning: var(--status-warning); --color-status-warning-bg: var(--status-warning-bg);
   --color-status-danger: var(--status-danger); --color-status-danger-bg: var(--status-danger-bg);
   --color-status-info: var(--status-info); --color-status-info-bg: var(--status-info-bg);
-  --color-sidebar: var(--secondary); --color-sidebar-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--foreground);
   --color-sidebar-primary: var(--primary); --color-sidebar-primary-foreground: var(--primary-foreground);
   --color-sidebar-accent: var(--accent); --color-sidebar-accent-foreground: var(--accent-foreground);
   --color-sidebar-border: var(--border); --color-sidebar-ring: var(--ring);
   /* Mixed toward the text color, so contrast grows in both themes. Opacity would lower it. */
   --color-primary-hover: color-mix(in oklab, var(--primary) 90%, var(--foreground));
   --color-destructive-hover: color-mix(in oklab, var(--destructive) 90%, var(--foreground));
-  --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 0.75rem;
+  --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 1rem;
 }
 ```
+
+- **One pink:** `primary` marks the main action, links and the current choice. It never means an error. Errors and past due use the orange-red `status-danger`, always with an icon and text.
 
 ---
 
 ## 2. Typography, Spacing, Radius & Elevation
-- **Fonts:** Load `Inter` (`--font-sans`) and `JetBrains Mono` (`--font-mono`) via `next/font/google` in `app/layout.tsx`.
+- **Fonts:** Load `Nunito` (`--font-sans`) via `next/font/google` in `app/layout.tsx`.
 - **Floors:** Never `< 14px` for interactive labels/body text; never `< 12px` for metadata. Apply `tabular-nums` to all dynamic numbers (timer, checklist `2/5`, dates, `.ics` counts).
 
 | Role | Tailwind Class | Usage |
 | :--- | :--- | :--- |
-| Timer Display | `text-5xl font-mono font-semibold tabular-nums tracking-tight` (`text-4xl` below 1024px) | Active Focus countdown only |
-| Page Title (`h1`) | `text-2xl font-semibold tracking-tight` | Exactly one `<h1>` per route |
-| Section Heading (`h2`) | `text-lg font-semibold` | Column headers, dialog titles, month header |
-| Card / Note Title (`h3`) | `text-base font-semibold` | Task titles, note/journal list titles |
-| UI Body | `text-sm` | Buttons, inputs, checklists, calendar rows |
+| Timer Display | `text-7xl font-extrabold tabular-nums tracking-tight` (`text-4xl` below 1024px) | Active Focus countdown only |
+| Page Title (`h1`) | `text-3xl font-extrabold tracking-tight` (`text-xl` in the top bar below 1024px, `text-2xl` on the login and sign-up cards on phones) | Exactly one `<h1>` per route |
+| Section Heading (`h2`) | `text-lg font-extrabold` | Column headers, dialog titles, month header |
+| Card / Note Title (`h3`) | `text-base font-bold` | Task titles, note/journal list titles |
+| UI Body | `text-sm` (`font-bold` on buttons) | Buttons, inputs, checklists, calendar rows |
 | Editor Prose | `text-base leading-6` | Notes/Journal body & Focus scratchpad (`max-w-[68ch]`) |
-| Metadata / Badge | `text-xs font-medium` | Tags, timestamps, autosave status, helpers |
+| Metadata / Badge | `text-xs font-medium` (`font-bold` in badges) | Tags, timestamps, autosave status, helpers |
 
 - **Spacing (4px grid):** Only Tailwind steps `1, 1.5, 2, 3, 4, 5, 6, 8, 12` (no arbitrary `p-[13px]`). Rhythms: `gap-2` (inside buttons/badges), `gap-3` (stacked cards/fields), `p-4` (cards/panels), `p-4 md:p-6` (page containers), `gap-6` (top-level regions).
-- **Radius:** `rounded-sm` (4px: badges, tags, checkboxes), `rounded-md` (6px: buttons, inputs, cards, rows, alerts), `rounded-lg` (12px: Dialog, AlertDialog, auth card), `rounded-full` (avatars only).
+- **Radius:** `rounded-sm` (4px: checkboxes, focus rings on text links), `rounded-md` (12px: buttons, inputs, cards, rows, menu items, alerts), `rounded-lg` (16px: menus, Dialog, AlertDialog, auth card, a row of buttons that holds `rounded-md` items), `rounded-full` (badges, tags, avatars, today in the month grid).
 - **Elevation:** Default containers use `shadow-none border border-border`. Popovers/menus use `shadow-sm border border-border dark:shadow-none dark:bg-popover`. Modals/Sheets use `shadow-md dark:shadow-none dark:bg-popover`.
 - **Motion:** Max `150ms` (`ease-out` enter, `ease-in` exit), always prefixed with `motion-safe:`.
 - **Icons:** `lucide-react` only (`14px` badges, `16px` buttons/nav, `32px` empty states).
@@ -107,7 +111,7 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
 Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, toasts, or `window.confirm()`):
 - **`Button`:** `h-9` desktop, `min-h-11 min-w-11` mobile touch; outline uses `border-input`; icon-only requires `aria-label`.
 - **`Card`:** Flat `shadow-none border border-border`; never nest `Card` inside `Card`.
-- **`Badge`:** `rounded-sm`; overdue/status pills must pair color + icon + text.
+- **`Badge`:** `rounded-full`; overdue/status pills must pair color + icon + text.
 - **`Checkbox`:** Paired with `<Label htmlFor>`; hit target ≥ 24×24px desktop / ≥ 44×44px mobile.
 - **`Dialog`:** `max-w-lg`; must include `DialogTitle` and `DialogDescription` (Task create/edit, `.ics` preview checklist, Ready-to-Resume exit prompt).
 - **`AlertDialog`:** Mandatory for all destructive actions (delete task/note/journal entry, discard `.ics` preview).
@@ -138,7 +142,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 | **Taskboard** (`/tasks`) | `48px` toolbar + `grid-cols-3 gap-4` (`To-Do`, `In-Progress`, `Complete`) | `Tabs` switcher above single-column list (`gap-3`) | Max 4 elements per card: title, ≤ 3 tag badges (`+N`), checklist count (`2/5`), deadline. Card `DropdownMenu` has explicit `Move to…` actions. |
 | **Calendar** (`/calendar`) | `grid-cols-[1fr_320px] gap-6`: month grid (`min-h-[540px]`) + day agenda | Stacked month grid + day agenda | Max 2 truncated pills + `+N more` per cell. `.ics` upload opens `Dialog` with Select All, scrollable checklist (`max-h-[50vh]`), and re-upload prompt ("Update existing" vs. "Import as new"). |
 | **Notes & Journal** (`/notes`, `/journal`) | `grid-cols-[260px_1fr]`: flat list (`border-r`) + borderless editor (`max-w-[68ch]`) | Single-column list → full-height editor with `← Back` | Strictly flat list (no folders). Header shows live `role="status"` (`Saved`, `Saving…`, `Saved locally — retrying`). Per-keystroke `localStorage` backup + `800ms` debounced DB save. |
-| **Focus** (`/focus`) | **Before:** `max-w-5xl grid-cols-2 gap-6`: start form + this week's tasks, with the app's navigation. **During:** `bg-muted` page (`bg-background` in dark) with one `Card` per panel: timer and task over the scratchpad (`20rem`), the note (`max 48rem`), and on breaks this week's tasks (`15rem`). Without a note, one `40rem` column. | Sticky timer `Card` with icon + text controls, a row of buttons (`aria-pressed`) that picks Note, Scratchpad or This week, and that one panel | Task and note are both optional. The week's tasks are hidden during work unless opened with the button, and shown on breaks. On a phone the break only adds the button and never switches panels. No text sits outside a panel, and the note's fields have borders here. Modifiable intervals (25/5 default; 5–90m work / 1–30m break), wall-clock `Date.now()` math. Returning to active session prompts **"Resume or end?"**. Ending triggers Ready-to-Resume `Dialog` (2 optional fields: *Where I stopped* + *First step next time*). |
+| **Focus** (`/focus`) | **Before:** `max-w-5xl grid-cols-2 gap-6`: start form + this week's tasks, with the app's navigation. **During:** `bg-muted` page with one `Card` per panel: timer and task over the scratchpad (`20rem`), the note (`max 48rem`), and on breaks this week's tasks (`15rem`). Without a note, one `40rem` column. | Sticky timer `Card` with icon + text controls, a row of buttons (`aria-pressed`) that picks Note, Scratchpad or This week, and that one panel | Task and note are both optional. The week's tasks are hidden during work unless opened with the button, and shown on breaks. On a phone the break only adds the button and never switches panels. No text sits outside a panel, and the note's fields have borders here. Modifiable intervals (25/5 default; 5–90m work / 1–30m break), wall-clock `Date.now()` math. Returning to active session prompts **"Resume or end?"**. Ending triggers Ready-to-Resume `Dialog` (2 optional fields: *Where I stopped* + *First step next time*). |
 | **Settings, v1.1** (`/settings/profile`, `/preferences`, `/tags`, `/account`) | Link above Theme in the sidebar. Centered `max-w-3xl`: tab row + one `Card` | Link in the menu, not in the bottom nav. Four tabs in one row, `min-h-11`, no sideways scroll at `320px` | Tag rows: badge, task count, icon buttons with an `aria-label` that names the tag. Deleting a tag opens an `AlertDialog` that says how many tasks use it. |
 
 ---

@@ -9,7 +9,7 @@ export function CheckEmail({ children }: { children: React.ReactNode }) {
   useEffect(() => ref.current?.focus(), []);
   return (
     <div ref={ref} tabIndex={-1} className="flex flex-col gap-3 outline-offset-4">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
+      <h2 className="flex items-center gap-2 text-lg font-extrabold">
         <MailIcon aria-hidden className="size-4 shrink-0" />
         Check your email
       </h2>

@@ -62,7 +62,7 @@ export function CalendarList({
 
   return (
     <section aria-labelledby={`${id}-heading`} className="mt-6 flex max-w-lg flex-col gap-3">
-      <h2 id={`${id}-heading`} ref={heading} tabIndex={-1} className="text-lg font-semibold">
+      <h2 id={`${id}-heading`} ref={heading} tabIndex={-1} className="text-lg font-extrabold">
         Imported calendars
       </h2>
       {calendars.length === 0 ? (

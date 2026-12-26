@@ -80,7 +80,7 @@ async function Greeting() {
   const now = new Date();
   return (
     <div>
-      <p className="text-lg font-semibold break-words">{greeting(firstName, now, timezone)}</p>
+      <p className="text-lg font-extrabold break-words">{greeting(firstName, now, timezone)}</p>
       <p className="text-sm text-muted-foreground tabular-nums">
         {formatDate(dayIn(timezone, now), { weekday: "long", month: "long", day: "numeric" })}
       </p>
@@ -169,7 +169,7 @@ async function RecentNotes() {
             className={`${insetFocusRing} flex min-h-11 items-center gap-3 rounded-md py-2 hover:bg-accent hover:text-accent-foreground`}
           >
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">
+              <span className="block truncate text-sm font-bold">
                 {note.title || "Untitled note"}
               </span>{" "}
               {note.excerpt && (
@@ -200,7 +200,7 @@ async function Journal() {
           href={`/journal/${latest.id}`}
           className={`${insetFocusRing} flex min-h-9 w-full items-center gap-3 rounded-md py-1.5 text-sm hover:bg-accent hover:text-accent-foreground max-md:min-h-11`}
         >
-          <span className="flex-1 font-semibold tabular-nums">Entry #{latest.entryNumber}</span>{" "}
+          <span className="flex-1 font-bold tabular-nums">Entry #{latest.entryNumber}</span>{" "}
           <time
             dateTime={latest.entryDate}
             className="text-xs font-medium text-muted-foreground tabular-nums"

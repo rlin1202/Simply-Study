@@ -323,7 +323,7 @@ function Column({
         drag.onEnd();
       }}
     >
-      <h2 id={headingId} className="flex items-baseline gap-2 text-lg font-semibold">
+      <h2 id={headingId} className="flex items-baseline gap-2 text-lg font-extrabold">
         {label}
         <span className="text-xs font-medium text-muted-foreground tabular-nums">
           {tasks.length}
