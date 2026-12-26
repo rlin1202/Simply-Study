@@ -31,7 +31,15 @@ import { TaskDialog } from "./task-dialog";
 const NEW_TASK_ID = "new-task";
 const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
-export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: Tag[] }) {
+export function Board({
+  tasks: savedTasks,
+  tags,
+  timeZone,
+}: {
+  tasks: BoardTask[];
+  tags: Tag[];
+  timeZone: string;
+}) {
   // Shows a change at once. When the action ends, React drops this copy and uses `savedTasks`,
   // so a move that the server refused goes back by itself.
   const [tasks, showChange] = useOptimistic(savedTasks, applyChange);
@@ -205,6 +213,7 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
                   label={label}
                   tasks={columnTasks(status)}
                   actions={actions}
+                  timeZone={timeZone}
                   drag={drag}
                   dropAfterId={dropTarget?.status === status ? dropTarget.afterId : undefined}
                 />
@@ -222,6 +231,7 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
           key={dialog.taskId ?? "new"}
           taskId={dialog.taskId}
           tags={tags}
+          timeZone={timeZone}
           onClose={() => setDialog(null)}
           returnFocus={returnFocus}
         />
@@ -257,6 +267,7 @@ function Column({
   label,
   tasks,
   actions,
+  timeZone,
   drag,
   dropAfterId,
 }: {
@@ -264,6 +275,7 @@ function Column({
   label: string;
   tasks: BoardTask[];
   actions: CardActions;
+  timeZone: string;
   /** Dragging is an extra for a mouse. Every move is also in the card's menu. */
   drag: ColumnDrag;
   /** The card that a drop would go below, null for the top, undefined when not over this column. */
@@ -347,7 +359,12 @@ function Column({
               )}
             >
               {index === 0 && dropAfterId === null && <DropLine className="-top-2" />}
-              <TaskCard task={task} moves={neighbourMoves(tasks, task.id)} actions={actions} />
+              <TaskCard
+                task={task}
+                moves={neighbourMoves(tasks, task.id)}
+                actions={actions}
+                timeZone={timeZone}
+              />
               {dropAfterId === task.id && <DropLine className="-bottom-2" />}
             </li>
           ))}

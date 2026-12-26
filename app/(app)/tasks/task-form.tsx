@@ -36,11 +36,13 @@ const PRIORITIES = [
 export function TaskForm({
   task,
   tags,
+  timeZone,
   onDirty,
   onSaved,
 }: {
   task: TaskDetails | null;
   tags: Tag[];
+  timeZone: string;
   onDirty: (isDirty: boolean) => void;
   onSaved: () => void;
 }) {
@@ -48,7 +50,7 @@ export function TaskForm({
   const [title, setTitle] = useState(task?.title ?? "");
   const [descriptionMd, setDescriptionMd] = useState(task?.descriptionMd ?? "");
   const [priority, setPriority] = useState(task?.priority ?? "none");
-  const [due, setDue] = useState(() => dueToForm(task));
+  const [due, setDue] = useState(() => dueToForm(task, timeZone));
   const [tagIds, setTagIds] = useState(task?.tagIds ?? []);
   const [checklist, setChecklist] = useState<ChecklistDraft[]>(() =>
     toDrafts(task?.checklist ?? []),
@@ -73,7 +75,7 @@ export function TaskForm({
       title,
       descriptionMd,
       priority,
-      ...formToDue(due, task),
+      ...formToDue(due, task, timeZone),
       tagIds,
       // An empty row is one the student started and left, not a mistake to report.
       checklist: checklist
@@ -142,7 +144,7 @@ export function TaskForm({
           </p>
         </div>
 
-        <DueField value={due} onChange={edit(setDue)} />
+        <DueField value={due} timeZone={timeZone} onChange={edit(setDue)} />
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-priority`}>Priority</Label>

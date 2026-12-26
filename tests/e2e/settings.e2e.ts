@@ -125,3 +125,67 @@ test("a renamed tag changes on the board and a deleted one leaves the task", { t
   await expect(main.getByText("Essay")).toBeVisible();
   await expect(main.getByText("Algebra")).toBeHidden();
 });
+
+test("one timezone drives the board and the calendar", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+  isMobile,
+}) => {
+  await pool.query(`INSERT INTO user_profiles (user_id, timezone) VALUES ($1, 'America/New_York')`, [
+    user.id,
+  ]);
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_at) VALUES ($1, 'Essay', 'V', '2030-01-15T15:00:00Z')`,
+    [user.id],
+  );
+  const openFromMenu = async (name: string) => {
+    if (isMobile) await page.getByRole("button", { name: "Open menu" }).filter({ visible: true }).click();
+    await page.getByRole("link", { name }).filter({ visible: true }).first().click();
+  };
+  const main = page.getByRole("main").filter({ visible: true });
+
+  await page.goto("/tasks");
+  await expect(main.getByText("Jan 15, 2030, 10:00 AM")).toBeVisible();
+  await openFromMenu("Settings");
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("link", { name: "Preferences" })
+    .click();
+
+  // The browser is in New York too, so there is nothing to offer yet.
+  const field = page.getByRole("combobox", { name: "Your timezone" });
+  await expect(field).toHaveText("New York");
+  await expect(page.getByText("This device is set to")).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+  await field.press("Enter");
+  await expectAccessible(page, "[role=listbox]");
+  await page.keyboard.type("Tokyo");
+  // The list moves the focus just after each key, by way of Toronto.
+  await expect(page.getByRole("option", { name: "Tokyo" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveText("Tokyo");
+  await expect(page.getByText("Timezone saved")).toBeVisible();
+  await expect(page.getByText("This device is set to New York time.")).toBeVisible();
+  await expectAccessible(page);
+
+  await openFromMenu("Tasks");
+  await expect(main.getByText("Jan 16, 2030, 12:00 AM")).toBeVisible();
+  await page.goto("/calendar?date=2030-01-16");
+  await expect(main.getByText("Due 12:00 AM")).toBeVisible();
+
+  await page.goto("/settings/preferences");
+  await page.getByRole("button", { name: "Use New York" }).click();
+  await expect(field).toHaveText("New York");
+  await expect(field).toBeFocused();
+  await expect(page.getByRole("button", { name: "Use New York" })).toHaveCount(0);
+  await expect(page.getByText("Timezone saved")).toBeVisible();
+  const { rows } = await pool.query(
+    `SELECT p.timezone, t.due_at FROM user_profiles p JOIN tasks t USING (user_id) WHERE user_id = $1`,
+    [user.id],
+  );
+  expect(rows).toEqual([
+    { timezone: "America/New_York", due_at: new Date("2030-01-15T15:00:00Z") },
+  ]);
+});

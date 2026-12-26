@@ -153,3 +153,10 @@
 
 - **Let the index refuse, then translate the error.** A rename catches Postgres error 23505 instead of looking for the name first, which could miss a tag that another request is adding.
 - **An id makes a rename O(log n).** Tasks point at the tag's id, so one row changes however many tasks show it.
+
+## 2026-12-26: Preferences tab and one timezone
+
+- **One saved timezone, passed down as a prop.** Reading the browser's in some places and the profile's in others put one deadline on two different days.
+- **Changing it is one column.** Deadlines are stored as a moment or as a plain day, so there is nothing to convert.
+- **Compare clocks, not names.** Browsers disagree on names for one zone, such as Asia/Kolkata and Asia/Calcutta, so the offer to switch checks what the clocks show.
+- **The list comes from the server,** because each browser knows a slightly different one.

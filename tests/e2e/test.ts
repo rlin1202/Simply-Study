@@ -82,12 +82,18 @@ async function finishAnimations(page: Page) {
   });
 }
 
-/** Fails on any WCAG A or AA problem that axe can detect. It cannot detect all of them. */
-export async function expectAccessible(page: Page) {
+/**
+ * Fails on any WCAG A or AA problem that axe can detect. It cannot detect all of them.
+ *
+ * Pass `within` for an open list. Radix hides the page behind it and keeps the focus inside, but
+ * axe only sees hidden elements that could still get focus.
+ */
+export async function expectAccessible(page: Page, within = "html") {
   await finishAnimations(page);
   // Next.js can send the title just after the page. A page that never gets one still fails.
   await expect(page).toHaveTitle(/./);
   const { violations } = await new AxeBuilder({ page })
+    .include(within)
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(violations.map(({ id, nodes }) => ({ id, where: nodes.map((n) => n.target) }))).toEqual([]);

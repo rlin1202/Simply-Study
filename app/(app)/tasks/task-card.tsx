@@ -47,10 +47,12 @@ export function TaskCard({
   task,
   moves,
   actions,
+  timeZone,
 }: {
   task: BoardTask;
   moves: { up: Move | null; down: Move | null };
   actions: CardActions;
+  timeZone: string;
 }) {
   const hiddenTags = task.tags.slice(MAX_TAGS);
   return (
@@ -86,19 +88,19 @@ export function TaskCard({
             {task.checklistDone}/{task.checklistTotal}
           </span>
         )}
-        <Deadline task={task} />
+        <Deadline task={task} timeZone={timeZone} />
       </div>
     </Card>
   );
 }
 
-function Deadline({ task }: { task: BoardTask }) {
+function Deadline({ task, timeZone }: { task: BoardTask; timeZone: string }) {
   const now = useNow();
   if (now === null) return null;
-  const label = formatDeadline(task, now);
+  const label = formatDeadline(task, now, timeZone);
   if (label === null) return null;
 
-  if (isOverdue(task, now)) {
+  if (isOverdue(task, now, timeZone)) {
     return (
       <Badge variant="danger">
         <ClockIcon aria-hidden />

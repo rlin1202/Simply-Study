@@ -31,11 +31,13 @@ import { TaskForm } from "./task-form";
 export function TaskDialog({
   taskId,
   tags,
+  timeZone,
   onClose,
   returnFocus,
 }: {
   taskId: string | null;
   tags: Tag[];
+  timeZone: string;
   onClose: () => void;
   /** Called after closing. */
   returnFocus: () => void;
@@ -43,6 +45,7 @@ export function TaskDialog({
   const [isDirty, setIsDirty] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const lastFocused = useRef<Element | null>(null);
+  const formProps = { tags, timeZone, onDirty: setIsDirty, onSaved: onClose };
 
   return (
     <>
@@ -60,9 +63,9 @@ export function TaskDialog({
             <DialogDescription>Only the title is required.</DialogDescription>
           </DialogHeader>
           {taskId === null ? (
-            <TaskForm task={null} tags={tags} onDirty={setIsDirty} onSaved={onClose} />
+            <TaskForm task={null} {...formProps} />
           ) : (
-            <EditForm taskId={taskId} tags={tags} onDirty={setIsDirty} onSaved={onClose} />
+            <EditForm taskId={taskId} {...formProps} />
           )}
         </DialogContent>
       </Dialog>

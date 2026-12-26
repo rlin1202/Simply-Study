@@ -27,11 +27,9 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.
 - **Calendar: full descriptions:** the agenda shows the first 1,000 characters.
-- **Calendar and Taskboard time zones can differ:** the Calendar uses the one saved at first sign-in, the Taskboard the browser's.
 
 ## Nice to have
 
-- **Settings: timezone.** The timezone is saved once and never updated.
 - **Account controls:** downloading your data and deleting your own account.
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.

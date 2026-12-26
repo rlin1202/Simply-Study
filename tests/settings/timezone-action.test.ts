@@ -1,0 +1,56 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { updateTimezoneAction } from "@/app/(app)/settings/preferences/actions";
+import { getOrCreateProfile } from "@/db/queries/profiles";
+
+import { testUserFactory } from "../users";
+
+// The session has its own tests. Here it only decides who is calling.
+const session = vi.hoisted(() => ({ userId: null as string | null }));
+vi.mock("@/lib/auth/session", () => ({
+  requireProfile: async () => {
+    if (!session.userId) throw new Error("redirect to /login");
+    return { userId: session.userId };
+  },
+}));
+// refresh() only works inside a request to Next.js.
+vi.mock("next/cache", () => ({ refresh: () => {} }));
+
+const createUser = testUserFactory();
+const profileOf = (userId: string) => getOrCreateProfile(userId, { role: "student", timezone: "UTC" });
+let userA: string;
+let userB: string;
+
+beforeEach(async () => {
+  [userA, userB] = [await createUser(), await createUser()];
+  await Promise.all([profileOf(userA), profileOf(userB)]);
+  session.userId = userA;
+});
+
+it("changes only the timezone, and only for the user who asks", async () => {
+  const before = await profileOf(userA);
+
+  expect(await updateTimezoneAction("Asia/Tokyo")).toEqual({ ok: true });
+  expect(await profileOf(userA)).toEqual({ ...before, timezone: "Asia/Tokyo" });
+  expect((await profileOf(userB)).timezone).toBe("UTC");
+});
+
+it("gives User B no way to change User A's timezone, whatever the argument claims", async () => {
+  session.userId = userB;
+
+  expect(await updateTimezoneAction({ userId: userA, timezone: "Asia/Tokyo" })).toMatchObject({
+    ok: false,
+  });
+  await updateTimezoneAction("Asia/Tokyo");
+  expect((await profileOf(userA)).timezone).toBe("UTC");
+});
+
+it.each(["Mars/Olympus_Mons", "+05:00", "", null])("refuses %j", async (value) => {
+  expect(await updateTimezoneAction(value)).toMatchObject({ ok: false });
+  expect((await profileOf(userA)).timezone).toBe("UTC");
+});
+
+it("does nothing for a signed-out visitor", async () => {
+  session.userId = null;
+  await expect(updateTimezoneAction("Asia/Tokyo")).rejects.toThrow("/login");
+});
