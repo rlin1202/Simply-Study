@@ -1,7 +1,7 @@
 # Simply Study — Scope & Release Plan
 
 **Goal:** Solo student study web app (+ friend beta) to track deadlines, manage tasks, focus, take notes, and journal.  
-**Budget:** $0/month on permanent free tiers, except a domain name for sending email.
+**Budget:** $0/month on permanent free tiers, plus a domain name if email moves to Resend.
 
 ## Hard Engineering Guardrails
 - **Data Access:** All Drizzle queries live in `db/queries/` and require `userId`. ESLint blocks raw `db` imports outside `db/**` and `tests/**`.

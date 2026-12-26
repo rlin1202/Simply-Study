@@ -29,7 +29,8 @@ export function SignUpForm() {
           it to finish.
         </p>
         <p className="text-muted-foreground">
-          Nothing there? Look in your spam folder, or reload this page and check the address.
+          Nothing there after a few minutes? Look in your spam folder. To get a new link, sign in
+          with your password. If the address above is wrong, reload this page and sign up again.
         </p>
       </CheckEmail>
     );

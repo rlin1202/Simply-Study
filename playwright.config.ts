@@ -29,6 +29,14 @@ export default defineConfig({
   webServer: {
     command: `pnpm start --port ${new URL(BASE_URL).port}`,
     url: `${BASE_URL}/login`,
-    env: { BETTER_AUTH_URL: BASE_URL, BETTER_AUTH_SECRET: AUTH_SECRET },
+    env: {
+      BETTER_AUTH_URL: BASE_URL,
+      BETTER_AUTH_SECRET: AUTH_SECRET,
+      // Empty values win over .env.local, so tests never send real email to made-up addresses.
+      GMAIL_USER: "",
+      GMAIL_APP_PASSWORD: "",
+      RESEND_API_KEY: "",
+      EMAIL_FROM: "",
+    },
   },
 });
