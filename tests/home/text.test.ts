@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { describeSession } from "@/lib/home/focus";
-import { greeting } from "@/lib/home/greeting";
+import { greeting, partOfDay } from "@/lib/home/greeting";
 
 import { at, newSession } from "../focus/helpers";
 
@@ -29,6 +29,16 @@ describe("describeSession", () => {
       detail: "Work, 1 minute left",
     });
     expect(detail({ status: "paused", pausedAt: at(10) }, at(300))).toBe("Work, 15 minutes left");
+  });
+});
+
+describe("partOfDay", () => {
+  it("changes at 5 AM, noon and 6 PM on the user's clock", () => {
+    const inNewYork = (now: string) => partOfDay(new Date(now), "America/New_York");
+    expect(inNewYork("2026-01-15T09:59:00Z")).toBe("evening");
+    expect(inNewYork("2026-01-15T10:00:00Z")).toBe("morning");
+    expect(inNewYork("2026-01-15T17:00:00Z")).toBe("afternoon");
+    expect(inNewYork("2026-01-15T23:00:00Z")).toBe("evening");
   });
 });
 

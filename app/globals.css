@@ -14,6 +14,7 @@
   --muted: #F8F5F5;                --muted-foreground: #665D62;
   --accent: #EFE9EA;               --accent-foreground: #262124;
   --primary: #A8326F;              --primary-foreground: #FFFFFF;
+  --highlight: #FBEAF2;            /* Today. Text on it: foreground, muted or primary */
   --destructive: #A62A12;          --destructive-foreground: #FFFFFF;
   --border: #EAE4E5;               /* Decorative hairlines only */
   --input: #83797E;                /* Interactive control borders */
@@ -40,6 +41,7 @@
   --muted: #25202A;                --muted-foreground: #B0A5AA;
   --accent: #322B38;               --accent-foreground: #F4EFF1;
   --primary: #F29AC4;              --primary-foreground: #33101F;
+  --highlight: #432640;
   --destructive: #FFA48C;          --destructive-foreground: #431D14;
   --border: #38313F;               /* Decorative hairlines only */
   --input: #8D8086;                /* Interactive control borders */
@@ -49,6 +51,31 @@
   --status-warning: #E3B341;       --status-warning-bg: #2B210B;
   --status-danger: #FFA48C;        --status-danger-bg: #431D14;
   --status-info: #58A6FF;          --status-info-bg: #12243B;
+}
+
+/* The illustrated view. The evening is also what the dark theme shows at any time of day. */
+[data-scene] {
+  --scene-sky-top: #2A2A5E; --scene-sky-middle: #7E4A82; --scene-sky-bottom: #F5A79B;
+  --scene-light: #FFE9B8; --scene-hill-back: #6B4F84; --scene-hill-middle: #43407A;
+  --scene-hill-front: #2A2F63; --scene-tree: #1C2350; --scene-trunk: #141A3C;
+  --scene-roof: #1C2350; --scene-wall: #5B4A86; --scene-window: #FFD27A;
+  --scene-door: #2E2657; --scene-foreground: #FFFFFF;
+}
+
+html:not(.dark) [data-scene="morning"] {
+  --scene-sky-top: #FBD3C0; --scene-sky-middle: #FCE3CF; --scene-sky-bottom: #FFF1DC;
+  --scene-light: #F7A94B; --scene-hill-back: #E9A9A0; --scene-hill-middle: #C77E8E;
+  --scene-hill-front: #8E5378; --scene-tree: #5B3358; --scene-trunk: #3F2340;
+  --scene-roof: #7A3558; --scene-wall: #F6E3D3; --scene-window: #F2B04E;
+  --scene-door: #5B2A45; --scene-foreground: #3B2036;
+}
+
+html:not(.dark) [data-scene="afternoon"] {
+  --scene-sky-top: #A9D3EA; --scene-sky-middle: #CBE5F0; --scene-sky-bottom: #F3EBDD;
+  --scene-light: #FFD76A; --scene-hill-back: #9CC3B0; --scene-hill-middle: #6FA58F;
+  --scene-hill-front: #3F7D6C; --scene-tree: #24574C; --scene-trunk: #4A3428;
+  --scene-roof: #A8503F; --scene-wall: #FBF1E2; --scene-window: #7FB5D6;
+  --scene-door: #6B3B2A; --scene-foreground: #1D2F45;
 }
 
 @theme inline {
@@ -73,6 +100,14 @@
   --color-art-blue-medium: var(--art-blue-medium); --color-art-blue-light: var(--art-blue-light);
   --color-art-yellow: var(--art-yellow); --color-art-yellow-dark: var(--art-yellow-dark);
   --color-art-purple: var(--art-purple); --color-art-purple-light: var(--art-purple-light);
+  --color-highlight: var(--highlight);
+  --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
+  --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
+  --color-scene-hill-back: var(--scene-hill-back); --color-scene-hill-middle: var(--scene-hill-middle);
+  --color-scene-hill-front: var(--scene-hill-front); --color-scene-tree: var(--scene-tree);
+  --color-scene-trunk: var(--scene-trunk); --color-scene-roof: var(--scene-roof);
+  --color-scene-wall: var(--scene-wall); --color-scene-window: var(--scene-window);
+  --color-scene-door: var(--scene-door); --color-scene-foreground: var(--scene-foreground);
   --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--foreground);
   --color-sidebar-primary: var(--primary); --color-sidebar-primary-foreground: var(--primary-foreground);
   --color-sidebar-accent: var(--accent); --color-sidebar-accent-foreground: var(--accent-foreground);
@@ -80,7 +115,7 @@
   /* Mixed toward the text color, so contrast grows in both themes. Opacity would lower it. */
   --color-primary-hover: color-mix(in oklab, var(--primary) 90%, var(--foreground));
   --color-destructive-hover: color-mix(in oklab, var(--destructive) 90%, var(--foreground));
-  --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 1rem;
+  --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 1rem; --radius-xl: 1.25rem;
 }
 
 @layer base {

@@ -92,8 +92,8 @@ describe("buildHomeAgenda", () => {
     ]);
   });
 
-  it("groups the next seven days and skips empty ones", () => {
-    const { today, upcoming } = build(
+  it("lists each of the next seven days, also the empty ones", () => {
+    const { day, today, upcoming } = build(
       [
         task("Tomorrow", { dueDate: "2026-01-03" }),
         task("Last", { dueDate: "2026-01-09" }),
@@ -101,10 +101,15 @@ describe("buildHomeAgenda", () => {
       ],
       [event("Trip", { firstDay: "2026-01-03", lastDay: "2026-01-04" })],
     );
+    expect(day).toBe(TODAY);
     expect(today).toEqual([]);
     expect(upcoming.map(({ day, rows }) => [day, ...words(rows)])).toEqual([
       ["2026-01-03", "Tomorrow: Due", "Trip: All day"],
       ["2026-01-04", "Trip: All day"],
+      ["2026-01-05"],
+      ["2026-01-06"],
+      ["2026-01-07"],
+      ["2026-01-08"],
       ["2026-01-09", "Last: Due"],
     ]);
   });
