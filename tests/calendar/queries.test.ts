@@ -7,6 +7,7 @@ import {
   deleteEvent,
   listMonthEvents,
   listMonthTasks,
+  listOpenTasksDueBy,
 } from "@/db/queries/calendar";
 import { archiveTask, createTask, updateTask, type TaskInput } from "@/db/queries/tasks";
 import { calendarEvents, tasks } from "@/db/schema";
@@ -55,6 +56,37 @@ const task = (extra: Partial<TaskInput>): TaskInput => ({
 });
 const taskOf = async (eventId: string) =>
   (await db.select().from(tasks).where(eq(tasks.sourceEventId, eventId)))[0];
+
+describe("open tasks due by a day", () => {
+  const due = async (userId: string, day: string, timeZone = "UTC") =>
+    (await listOpenTasksDueBy(userId, day, timeZone)).map(({ title }) => title);
+
+  it("includes past due ones and leaves out later, undated, finished and archived ones", async () => {
+    await createTask(userA, task({ title: "Long ago", dueDate: "2020-01-01" }));
+    await createTask(userA, task({ title: "Last day", dueDate: "2025-03-10" }));
+    await createTask(userA, task({ title: "Later", dueDate: "2025-03-11" }));
+    await createTask(userA, task({ title: "Undated" }));
+    const done = await createTask(userA, task({ title: "Done", dueDate: "2025-03-10" }));
+    await db.update(tasks).set({ status: "done" }).where(eq(tasks.id, done));
+    await archiveTask(userA, await createTask(userA, task({ title: "Archived", dueDate: "2025-03-10" })));
+
+    expect(await due(userA, "2025-03-10")).toEqual(["Last day", "Long ago"]);
+  });
+
+  it("ends the last day at midnight in the user's time zone", async () => {
+    // 11:30 PM on March 10 in New York.
+    await createTask(userA, task({ title: "Quiz", dueAt: new Date("2025-03-11T03:30:00Z") }));
+
+    expect(await due(userA, "2025-03-10", "America/New_York")).toEqual(["Quiz"]);
+    expect(await due(userA, "2025-03-10", "UTC")).toEqual([]);
+  });
+
+  it("never returns another user's tasks", async () => {
+    await createTask(userA, task({ title: "Private", dueDate: "2025-03-10" }));
+
+    expect(await due(userB, "2025-03-10")).toEqual([]);
+  });
+});
 
 describe("events of a month", () => {
   it("returns what the screen needs", async () => {

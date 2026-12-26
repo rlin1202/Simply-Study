@@ -7,6 +7,8 @@ test("someone finds Settings and changes their name", { tag: "@phone" }, async (
   isMobile,
 }) => {
   await page.goto("/tasks");
+  // The loading screen has a menu button too, and its open menu goes away with it.
+  await expect(page.getByRole("button", { name: "New task" })).toBeVisible();
   if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByRole("link", { name: "Settings" }).filter({ visible: true }).click();
   await expect(page).toHaveURL("/settings/profile");

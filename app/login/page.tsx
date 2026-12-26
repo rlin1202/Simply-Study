@@ -39,7 +39,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 }
 
 async function RedirectIfSignedIn() {
-  if (await getUserId()) redirect("/tasks");
+  if (await getUserId()) redirect("/");
   return null;
 }
 

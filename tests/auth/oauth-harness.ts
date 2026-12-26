@@ -100,7 +100,7 @@ export async function signIn(provider: "google" | "github", person: ProviderUser
   fakeProviderServers(person);
   try {
     const start = await authRequest("/sign-in/social", {
-      body: { provider, callbackURL: "/tasks" },
+      body: { provider, callbackURL: "/" },
     });
     const { url } = (await start.json()) as { url: string };
     const state = new URL(url).searchParams.get("state");
