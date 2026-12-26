@@ -1,20 +1,25 @@
 "use client";
 
+import { cn } from "cn";
+
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-/** The writing area. It has no border by design, but keeps its label and focus ring. */
+/** The writing area. It has no border on its own page, but keeps its label and focus ring. */
 export function BodyField({
   id,
   label,
   value,
   onChange,
+  isBoxed = false,
   ref,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** Adds a border, for a text that shares the page with other panels. */
+  isBoxed?: boolean;
   ref?: React.Ref<HTMLTextAreaElement>;
 }) {
   return (
@@ -27,7 +32,10 @@ export function BodyField({
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-80 -mx-2 w-[calc(100%+1rem)] flex-1 resize-none border-0 px-2 text-base leading-6 md:text-base"
+        className={cn(
+          "min-h-80 flex-1 resize-none text-base leading-6 md:text-base",
+          !isBoxed && "-mx-2 w-[calc(100%+1rem)] border-0 px-2",
+        )}
       />
     </div>
   );

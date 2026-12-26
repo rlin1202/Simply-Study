@@ -84,7 +84,7 @@ function BottomNavList({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden focus-mode:hidden"
     >
       <ul className="grid h-14 grid-cols-5">
         {BOTTOM_NAV_ITEMS.map(({ href, label, icon: Icon }) => (

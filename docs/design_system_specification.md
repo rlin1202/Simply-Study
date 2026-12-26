@@ -87,7 +87,7 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
 
 | Role | Tailwind Class | Usage |
 | :--- | :--- | :--- |
-| Timer Display | `text-5xl font-mono font-semibold tabular-nums tracking-tight` | Active Focus countdown only |
+| Timer Display | `text-5xl font-mono font-semibold tabular-nums tracking-tight` (`text-4xl` below 1024px) | Active Focus countdown only |
 | Page Title (`h1`) | `text-2xl font-semibold tracking-tight` | Exactly one `<h1>` per route |
 | Section Heading (`h2`) | `text-lg font-semibold` | Column headers, dialog titles, month header |
 | Card / Note Title (`h3`) | `text-base font-semibold` | Task titles, note/journal list titles |
@@ -128,6 +128,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
   - **Desktop (≥ 1024px):** Fixed left sidebar (`w-60 bg-sidebar border-r border-border`) with flat links (`Home`, `Tasks`, `Calendar`, `Notes`, `Journal`, `Focus`), bottom theme switcher, and sign-out menu; `<main>` is `flex-1 max-w-6xl mx-auto p-6`.
   - **Tablet (768–1023px):** Collapse sidebar into `48px` top bar with `Sheet` drawer button.
   - **Mobile (320–767px):** `48px` top bar (`<h1>` + primary action) + fixed `h-14` bottom nav (`pb-[env(safe-area-inset-bottom)]`, `min-h-11` targets). The bar holds five links: `Home`, `Tasks`, `Calendar`, `Notes`, `Focus`. `Journal` is in the drawer and on Home.
+  - **Focus mode (all sizes):** While a session is open on `/focus`, the sidebar, top bar and bottom nav are hidden (`focus-mode:` variant in `app/globals.css`). A `48px` bar holds `Leave focus` and `This week`. Leaving goes to Home and the timer keeps running.
 
 | Screen & Route | Desktop (≥ 1024px) | Mobile (320–767px) | Key Rules |
 | :--- | :--- | :--- | :--- |
@@ -137,7 +138,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 | **Taskboard** (`/tasks`) | `48px` toolbar + `grid-cols-3 gap-4` (`To-Do`, `In-Progress`, `Complete`) | `Tabs` switcher above single-column list (`gap-3`) | Max 4 elements per card: title, ≤ 3 tag badges (`+N`), checklist count (`2/5`), deadline. Card `DropdownMenu` has explicit `Move to…` actions. |
 | **Calendar** (`/calendar`) | `grid-cols-[1fr_320px] gap-6`: month grid (`min-h-[540px]`) + day agenda | Stacked month grid + day agenda | Max 2 truncated pills + `+N more` per cell. `.ics` upload opens `Dialog` with Select All, scrollable checklist (`max-h-[50vh]`), and re-upload prompt ("Update existing" vs. "Import as new"). |
 | **Notes & Journal** (`/notes`, `/journal`) | `grid-cols-[260px_1fr]`: flat list (`border-r`) + borderless editor (`max-w-[68ch]`) | Single-column list → full-height editor with `← Back` | Strictly flat list (no folders). Header shows live `role="status"` (`Saved`, `Saving…`, `Saved locally — retrying`). Per-keystroke `localStorage` backup + `800ms` debounced DB save. |
-| **Focus** (`/focus`) | Centered `max-w-3xl`: linked-task selector + timer `Card` + collapsible scratchpad | Stacked timer `Card` (`text-5xl`) + `h-11` controls + scratchpad | Modifiable intervals (25/5 default; 5–90m work / 1–30m break), wall-clock `Date.now()` math. Returning to active session prompts **"Resume or end?"**. Ending triggers Ready-to-Resume `Dialog` (2 optional fields: *Where I stopped* + *First step next time*). |
+| **Focus** (`/focus`) | **Before:** `max-w-5xl grid-cols-2 gap-6`: start form + this week's tasks, with the app's navigation. **During:** `bg-muted` page (`bg-background` in dark) with one `Card` per panel: timer and task over the scratchpad (`20rem`), the note (`max 48rem`), and on breaks this week's tasks (`15rem`). Without a note, one `40rem` column. | Sticky timer `Card` with icon + text controls, a row of buttons (`aria-pressed`) that picks Note, Scratchpad or This week, and that one panel | Task and note are both optional. The week's tasks are hidden during work unless opened with the button, and shown on breaks. On a phone the break only adds the button and never switches panels. No text sits outside a panel, and the note's fields have borders here. Modifiable intervals (25/5 default; 5–90m work / 1–30m break), wall-clock `Date.now()` math. Returning to active session prompts **"Resume or end?"**. Ending triggers Ready-to-Resume `Dialog` (2 optional fields: *Where I stopped* + *First step next time*). |
 | **Settings, v1.1** (`/settings/profile`, `/preferences`, `/tags`, `/account`) | Link above Theme in the sidebar. Centered `max-w-3xl`: tab row + one `Card` | Link in the menu, not in the bottom nav. Four tabs in one row, `min-h-11`, no sideways scroll at `320px` | Tag rows: badge, task count, icon buttons with an `aria-label` that names the tag. Deleting a tag opens an `AlertDialog` that says how many tasks use it. |
 
 ---

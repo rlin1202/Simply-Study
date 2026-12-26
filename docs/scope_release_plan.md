@@ -31,7 +31,7 @@
   - Note in UI: raw Canvas `.ics` feeds can lag up to 24h and omit ungraded To-Do items.
 - **Notes (Minimal):** Flat Markdown notes with debounced autosave ("Saving…" / "Saved") and `localStorage` backup (`content_version` optimistic concurrency).
 - **Journal (Minimal):** Auto-dated, auto-numbered entries (`Entry #1, #2, …`), total count via `COUNT(*)`, optional `entry_type` and `1–5` mood tag, reusing Notes' autosave + `localStorage` backup.
-- **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). Returning to an active session prompts **"Resume or end?"**. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`), preserving completed phase time (`actual_work_seconds`) and discarding only the unfinished phase.
+- **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). A running session is a distraction-free mode without the app's navigation: the timer, an optional task, an optional page from Notes that can be edited, and the scratchpad. Tasks due within 7 days show before starting and on breaks, and stay behind a button during work. Returning to an active session prompts **"Resume or end?"**. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`), preserving completed phase time (`actual_work_seconds`) and discarding only the unfinished phase.
 
 ---
 

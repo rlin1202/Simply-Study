@@ -166,3 +166,10 @@
 - **Count first, without a lock.** Two requests at once can go one over the limit, which harms nobody. Numbering and ordering still need their lock, because there a duplicate would be wrong.
 - **A limit on rows, not bytes.** It is easy to explain to a student and stops a script from filling the shared database, but very long notes are only limited one by one.
 - **The import checks twice:** at the preview, so nobody picks events for nothing, and again when saving, because the preview can be old.
+
+## 2026-12-26: Focus mode
+
+- **CSS decides, not state.** The session panel and the Focus page each leave a marker, and the `focus-mode:` variant hides the navigation when both exist. The session's marker alone is not enough, because Next.js keeps a page that was left in the document.
+- **The open note is remembered in the browser,** next to the session's id, so there is no migration and it never opens for another session or person.
+- **Notes load through a route handler.** Server Actions run one after another, so loading a note with one could hold up the timer.
+- **Only the timer card reads the clock.** Four ticks a second used to render the whole session, which now includes a note and long lists.

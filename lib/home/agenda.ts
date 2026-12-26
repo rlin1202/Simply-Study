@@ -7,6 +7,8 @@ import { dayIn } from "@/lib/journal/day";
 /** One line of the Home page, with everything already in words. */
 export type AgendaRow = {
   key: string;
+  /** The id of the task or event. */
+  id: string;
   kind: "task" | "event";
   title: string;
   href: string;
@@ -91,6 +93,7 @@ export function buildHomeAgenda({
         ? taskRow(item.task, dueLabel(item.task, day))
         : {
             key: item.key,
+            id: item.entry.eventId,
             kind: "event",
             title: titles.get(item.entry.eventId) ?? "",
             href: `/calendar?date=${day}`,
@@ -108,6 +111,7 @@ export function buildHomeAgenda({
 
 const taskRow = ({ id, title }: CalendarTask, when: string): AgendaRow => ({
   key: `task/${id}`,
+  id,
   kind: "task",
   title,
   href: "/tasks",

@@ -3,6 +3,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @custom-variant dark (&:is(.dark *));
+/* While a focus session is open on the Focus page. See components/shell/focus-page-marker.tsx. */
+@custom-variant focus-mode (&:is(:has(> [data-focus-page]):has([data-focus-session]) *));
 
 :root {
   --background: #FFFFFF;           --foreground: #1F2328;

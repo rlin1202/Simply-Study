@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 
 import {
   completePhase,
+  createFocusNote,
   endSession,
   linkTask,
   pauseSession,
@@ -12,6 +13,7 @@ import {
   startSession,
 } from "@/app/(app)/focus/actions";
 import { db } from "@/db";
+import { getNote } from "@/db/queries/notes";
 import { createTask } from "@/db/queries/tasks";
 import { focusSessions } from "@/db/schema";
 
@@ -66,6 +68,13 @@ describe("focus actions", () => {
     expect(await endSession(session.id, NOTES)).toMatchObject({ ended: false });
 
     expect(await row(session.id)).toEqual(before);
+  });
+
+  it("create a note that only the signed-in user has", async () => {
+    const result = await createFocusNote();
+    if ("refusal" in result) throw new Error(result.refusal);
+    expect(await getNote(userA, result.noteId)).toMatchObject({ version: 1 });
+    expect(await getNote(userB, result.noteId)).toBeNull();
   });
 
   it("do not let User B link User A's task", async () => {

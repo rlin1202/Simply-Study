@@ -45,9 +45,9 @@ export function EndSessionDialog({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="lg">
+        <Button variant="outline" size="lg" className="max-sm:w-11 max-sm:px-0">
           <SquareIcon aria-hidden />
-          End session
+          <span className="max-sm:sr-only">End session</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
