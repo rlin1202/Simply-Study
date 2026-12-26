@@ -17,11 +17,13 @@ const personName = (label: string) =>
 export const firstNameSchema = personName("first name");
 export const lastNameSchema = personName("last name");
 
+/** The form in which usernames are stored, looked up and counted. */
+export const normalizeUsername = (value: string) => value.trim().toLowerCase();
+
 /** Stored in lowercase, so "Ryan" and "ryan" are one username. Matches the database's CHECK. */
 export const usernameSchema = z
   .string()
-  .trim()
-  .toLowerCase()
+  .overwrite(normalizeUsername)
   .min(3, "Use at least 3 characters.")
   .max(30, "Use at most 30 characters.")
   .regex(/^[a-z0-9_]+$/, "Use only letters, numbers and underscores.");

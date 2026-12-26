@@ -14,6 +14,7 @@ import {
   firstNameSchema,
   fullName,
   lastNameSchema,
+  normalizeUsername,
   PASSWORD_MAX,
   PASSWORD_MIN,
   signUpSchema,
@@ -64,8 +65,13 @@ const beforeRequest = createAuthMiddleware(async (ctx) => {
   }
 
   if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") {
-    const identifier = String(ctx.body?.email ?? ctx.body?.username ?? "");
-    if (!(await takeAttempt(ACCOUNT_LIMIT, identifier))) {
+    // Read only the field that this path signs in with, in the form that it looks up. Otherwise
+    // an extra field or a space would give the same account a fresh set of attempts.
+    const account =
+      ctx.path === "/sign-in/email"
+        ? String(ctx.body?.email).toLowerCase()
+        : normalizeUsername(String(ctx.body?.username));
+    if (!(await takeAttempt(ACCOUNT_LIMIT, account))) {
       throw new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts. Try again later." });
     }
   }
@@ -192,7 +198,7 @@ export const auth = betterAuth({
   plugins: [
     username({
       displayUsername: false,
-      usernameNormalization: (value) => value.trim().toLowerCase(),
+      usernameNormalization: normalizeUsername,
       usernameValidator: (value) => usernameSchema.safeParse(value).success,
     }),
     // Lets Server Actions set auth cookies, for example to sign out. Must stay last.

@@ -266,6 +266,22 @@ describe("sign-in", () => {
     expect(statuses.filter((status) => status === 429)).toHaveLength(5);
   });
 
+  it("counts every way of writing one username together", async () => {
+    const username = newUsername();
+    const spellings = [username, ` ${username}`, `${username}\t`, username.toUpperCase()];
+    const guess = (_: unknown, i: number) =>
+      post("/sign-in/username", {
+        username: spellings[i % spellings.length],
+        // This path ignores the email, so it must not count under it either.
+        email: newEmail(),
+        password: "a wrong guess",
+      });
+
+    const statuses = (await Promise.all(Array.from({ length: 24 }, guess))).map((r) => r.status);
+
+    expect(statuses.filter((status) => status === 429)).toHaveLength(4);
+  });
+
   it("joins Google to the same account when both have confirmed the email", async () => {
     const person = await signUpAndVerify();
 
