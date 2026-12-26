@@ -160,3 +160,9 @@
 - **Changing it is one column.** Deadlines are stored as a moment or as a plain day, so there is nothing to convert.
 - **Compare clocks, not names.** Browsers disagree on names for one zone, such as Asia/Kolkata and Asia/Calcutta, so the offer to switch checks what the clocks show.
 - **The list comes from the server,** because each browser knows a slightly different one.
+
+## 2026-12-26: Storage limits
+
+- **Count first, without a lock.** Two requests at once can go one over the limit, which harms nobody. Numbering and ordering still need their lock, because there a duplicate would be wrong.
+- **A limit on rows, not bytes.** It is easy to explain to a student and stops a script from filling the shared database, but very long notes are only limited one by one.
+- **The import checks twice:** at the preview, so nobody picks events for nothing, and again when saving, because the preview can be old.

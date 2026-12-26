@@ -59,4 +59,4 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Paging** for very long lists of notes or entries.
 - **Calendar: rename or recolor** an imported calendar.
 - **Calendar: jump to the first imported event** after an import.
-- **Storage limits** for each user, including uploaded calendars.
+- **Storage limits by size.** Each user has a limit on how many tasks, notes, entries, tags and calendars they have, but not on their total size. Many very long notes, or many different files uploaded into one calendar, still take a lot of space.

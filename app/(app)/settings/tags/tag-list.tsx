@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { FormError } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/delete-button";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -30,25 +31,34 @@ export function TagList({ tags }: { tags: TagWithTaskCount[] }) {
   useFocusFallback(tags.length, listId);
   const [editing, setEditing] = useState<TagWithTaskCount | null>(null);
   const editButton = useRef<HTMLButtonElement | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [isDeleting, startDeleting] = useTransition();
-  // Next.js keeps a page that you leave, so an open dialog would still be there on return.
-  useLayoutEffect(() => () => setEditing(null), []);
+  // Next.js keeps a page that you leave, so an open dialog or an old error would still be there.
+  useLayoutEffect(
+    () => () => {
+      setEditing(null);
+      setError(null);
+    },
+    [],
+  );
 
   function remove(tag: TagWithTaskCount) {
+    setError(null);
     startDeleting(async () => {
       try {
         const result = await deleteTagAction(tag.id);
         if (result.ok) toast.success("Tag deleted");
-        else toast.error(result.error);
+        else setError(result.error);
       } catch {
-        toast.error("That tag wasn't deleted. Check your connection and try again.");
+        setError("That tag wasn't deleted. Check your connection and try again.");
       }
     });
   }
 
   return (
     // Gets the focus after a tag is deleted, also when it was the last one.
-    <div id={listId} tabIndex={-1} className="outline-none">
+    <div id={listId} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+      <FormError>{error}</FormError>
       {tags.length === 0 ? (
         <EmptyState
           icon={TagIcon}

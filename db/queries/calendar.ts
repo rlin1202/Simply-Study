@@ -12,6 +12,7 @@ import { TimeZones } from "@/lib/ics/time";
 import type { EventTiming } from "@/lib/ics/types";
 import { LIMITS } from "@/lib/tasks/limits";
 
+import { isFull } from "./storage";
 import { insertTask, type Task } from "./tasks";
 
 type EventRow = typeof calendarEvents.$inferSelect;
@@ -182,7 +183,7 @@ export async function listOpenTasksDueBy(
 export async function createTaskFromEvent(
   userId: string,
   eventId: string,
-): Promise<"created" | "exists" | "unavailable"> {
+): Promise<"created" | "exists" | "unavailable" | "full"> {
   return db.transaction(async (tx) => {
     await lockForUser(tx, "tasks", userId);
 
@@ -204,6 +205,7 @@ export async function createTaskFromEvent(
       .from(tasks)
       .where(and(eq(tasks.userId, userId), eq(tasks.sourceEventId, eventId)));
     if (existing) return "exists";
+    if (await isFull(userId, "tasks", tx)) return "full";
 
     const event = asTimed(row);
     const description = [event.description, event.url].filter(Boolean).join("\n\n");

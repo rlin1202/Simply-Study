@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
+import { isFull } from "@/db/queries/storage";
 import { createTag } from "@/db/queries/tags";
 import {
   archiveTask,
@@ -16,6 +17,7 @@ import {
   type TaskDetails,
 } from "@/db/queries/tasks";
 import { requireUserId } from "@/lib/auth/session";
+import { fullMessage } from "@/lib/storage-limits";
 import { moveSchema, tagInputSchema, taskIdSchema, taskInputSchema } from "@/lib/tasks/input";
 
 /*
@@ -44,6 +46,7 @@ export async function createTaskAction(values: unknown): Promise<ActionResult> {
   const input = taskInputSchema.safeParse(values);
   if (!input.success) return firstIssue(input.error);
 
+  if (await isFull(userId, "tasks")) return fail(fullMessage("tasks"));
   await createTask(userId, input.data);
   refresh();
   return done;
@@ -98,6 +101,7 @@ export async function createTagAction(values: unknown): Promise<ActionResult<Tag
   const input = tagInputSchema.safeParse(values);
   if (!input.success) return firstIssue(input.error);
 
+  if (await isFull(userId, "tags")) return fail(fullMessage("tags"));
   const tag = await createTag(userId, input.data);
   if (!tag) return fail("You already have a tag with this name.");
   refresh();
