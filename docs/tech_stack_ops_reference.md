@@ -1,6 +1,6 @@
 # Simply Study — Tech Stack & Ops Reference
 
-**Budget:** $0/month (permanent free tiers), plus a domain name if email moves to Resend · **Scope:** Solo coursework + friend beta.
+**Budget:** $0/month (permanent free tiers), plus a domain name if email moves to Resend · **Scope:** Any student can sign up; non-commercial.
 
 ## Stack Summary
 | Layer | Choice | Key Constraints / Notes |
