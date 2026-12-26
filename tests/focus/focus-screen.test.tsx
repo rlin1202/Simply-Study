@@ -138,6 +138,25 @@ describe("focus mode", () => {
     expect(screen.getByRole("button", { name: "Scratchpad" }).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("does not switch to the week in a later break", async () => {
+    const at = (currentPhase: "work" | "break", minutesAgo: number) => ({
+      ...session,
+      currentPhase,
+      phaseStartedAt: new Date(Date.now() - minutesAgo * MINUTE),
+    });
+    vi.mocked(actions.completePhase)
+      .mockImplementationOnce(async () => at("work", 24))
+      .mockImplementationOnce(async () => at("break", 0));
+    show(at("break", 4));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    fireEvent.click(screen.getByRole("button", { name: "This week" }));
+    await pass(MINUTE + 1_000);
+    expect(screen.getByRole("heading", { name: "Work" })).toBeDefined();
+    await pass(MINUTE + 1_000);
+    expect(screen.getByRole("heading", { name: "Break" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "This week" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("opens the chosen note, and opens it again after a reload", async () => {
     vi.useRealTimers();
     const note = { id: "n1", version: 3, draft: { title: "Chapter 4", bodyMd: "Hash tables" } };

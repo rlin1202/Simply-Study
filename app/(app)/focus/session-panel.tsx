@@ -62,6 +62,8 @@ export function SessionPanel({
   if (shownPhase !== session.currentPhase) {
     setShownPhase(session.currentPhase);
     setIsWeekOpen(false);
+    // Forgotten, or the next break would switch to the week while the student is writing.
+    if (chosenView === "week" && !isBreak) setChosenView(null);
   }
 
   // The week and its button take turns, and either can have the keyboard focus at that moment.
