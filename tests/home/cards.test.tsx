@@ -10,6 +10,7 @@ afterEach(cleanup);
 
 const row = (title: string, extra: Partial<AgendaRow> = {}): AgendaRow => ({
   key: title,
+  id: title,
   kind: "task",
   title,
   href: "/tasks",

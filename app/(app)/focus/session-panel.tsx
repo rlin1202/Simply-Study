@@ -1,125 +1,211 @@
-import { BookOpenIcon, CoffeeIcon, PauseIcon, PlayIcon } from "lucide-react";
-import { useEffect, useId } from "react";
+import { cn } from "cn";
+import { ArrowLeftIcon, CalendarDaysIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { focusRing } from "@/components/ui/styles";
 import type { ActiveFocusSession, FocusTaskOption } from "@/db/queries/focus";
-import { formatRemaining } from "@/lib/focus/display";
-import { getPhaseTiming } from "@/lib/focus/timer";
+import type { FocusNoteOption } from "@/lib/focus/note-options";
+import { rememberOpenNote, useOpenNoteId } from "@/lib/focus/open-note";
+import type { WeekGroup } from "@/lib/focus/week";
+import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 
-import { EndSessionDialog } from "./end-session-dialog";
+import { LinkSelect } from "./link-select";
+import { NotePanel } from "./note-panel";
 import { Scratchpad } from "./scratchpad";
-import { TaskSelect } from "./task-select";
+import { TimerCard } from "./timer-card";
 import type { useFocusSession } from "./use-focus-session";
-import { useNow } from "./use-now";
 import { useScratchpad } from "./use-scratchpad";
+import { WeekTasks } from "./week-tasks";
 
-const RETRY_MS = 3_000;
+/** Below 1024px there is room for one of these under the timer. */
+type View = "note" | "scratchpad" | "week";
+const VIEW_LABELS: Record<View, string> = {
+  note: "Note",
+  scratchpad: "Scratchpad",
+  week: "This week",
+};
 
+/**
+ * Focus mode: the timer, one task, one note and the scratchpad, without the app's navigation.
+ * The week's tasks stay behind a button while the student works, and come back for the break.
+ */
 export function SessionPanel({
   session,
   focus,
+  alert,
   taskOptions,
+  noteOptions,
+  week,
 }: {
   session: ActiveFocusSession;
   focus: ReturnType<typeof useFocusSession>;
+  /** A problem to show above everything else. */
+  alert: React.ReactNode;
   taskOptions: FocusTaskOption[];
+  noteOptions: FocusNoteOption[];
+  week: WeekGroup[];
 }) {
-  const { isReturning, isPending, completePhase } = focus;
   const id = useId();
-  const now = useNow();
+  const router = useRouter();
   const scratchpad = useScratchpad(session.id, session.scratchpadMd);
+  const noteId = useOpenNoteId(session.id);
+  const [chosenView, setChosenView] = useState<View | null>(null);
+  const [isWeekOpen, setIsWeekOpen] = useState(false);
 
-  const timing = now && getPhaseTiming(session, now);
-  const isPaused = session.status === "paused";
   const isBreak = session.currentPhase === "break";
-  const isOver = timing?.isComplete ?? false;
+  // Opening the week lasts for one phase, so every work phase starts without it.
+  const [shownPhase, setShownPhase] = useState(session.currentPhase);
+  if (shownPhase !== session.currentPhase) {
+    setShownPhase(session.currentPhase);
+    setIsWeekOpen(false);
+  }
 
-  // Nothing moves on while "Resume or end?" is open: the student has not said they are back.
-  const shouldComplete = isOver && !isPaused && !isReturning;
+  // The week and its button take turns, and either can have the keyboard focus at that moment.
+  const showWeek = isBreak || isWeekOpen;
+  useFocusFallback(showWeek ? 1 : 0, `${id}-week-button`, `${id}-week`, `${id}-leave`);
+  // The list came with the page, which can be hours old by the time the student looks at it.
   useEffect(() => {
-    if (!shouldComplete) return;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    let isCancelled = false;
-    const attempt = async () => {
-      const isDone = await completePhase(session);
-      if (!isDone && !isCancelled) retry = setTimeout(attempt, RETRY_MS);
-    };
-    attempt();
-    return () => {
-      isCancelled = true;
-      clearTimeout(retry);
-    };
-  }, [shouldComplete, completePhase, session]);
+    if (showWeek) router.refresh();
+  }, [showWeek, router]);
 
-  const showResume = isPaused || isReturning;
-  const PhaseIcon = isBreak ? CoffeeIcon : BookOpenIcon;
+  const defaultView = noteId ? "note" : "scratchpad";
+  const view = chosenView === "week" && !showWeek ? defaultView : (chosenView ?? defaultView);
+  const views: View[] = showWeek ? ["note", "scratchpad", "week"] : ["note", "scratchpad"];
+  // On a small screen only the chosen panel shows. On a large one they all do.
+  const inView = (panel: View) => (view === panel ? "" : "max-lg:hidden");
+
+  function toggleWeek() {
+    setIsWeekOpen(!isWeekOpen);
+    setChosenView(isWeekOpen ? null : "week");
+  }
 
   return (
-    <>
-      <TaskSelect
-        id={`${id}-task`}
-        taskId={session.taskId}
-        options={taskOptions}
-        onChange={(taskId) => focus.linkTask(session, taskId)}
-      />
-      <Card className="items-center gap-6 py-8 text-center">
-        <div className="flex flex-col items-center gap-2">
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <PhaseIcon aria-hidden className="size-4" />
-            {isBreak ? "Break" : "Work"}
-          </h2>
-          {isPaused && (
-            <Badge>
-              <PauseIcon aria-hidden />
-              Paused
-            </Badge>
-          )}
-        </div>
-        <div
-          role="timer"
-          aria-live="off"
-          aria-label="Time left"
-          className="font-mono text-5xl font-semibold tracking-tight tabular-nums"
-        >
-          {timing ? formatRemaining(timing.remainingMs ?? 0) : "--:--"}
-        </div>
-        {isReturning && (
-          <div className="flex flex-col gap-1">
-            <p className="text-base font-semibold">Resume or end?</p>
-            <p className="text-sm text-muted-foreground">
-              {isOver
-                ? `Your ${isBreak ? "break" : "work phase"} finished while you were away.`
-                : "This session is still open."}
-            </p>
-          </div>
-        )}
-        <div className="flex w-full flex-col justify-center gap-2 sm:w-auto sm:flex-row">
+    <div data-focus-session className="flex flex-1 flex-col bg-muted dark:bg-background">
+      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-2 lg:px-4">
+        <h1 className="sr-only">Focus</h1>
+        <Button variant="ghost" asChild className="px-2">
+          <Link id={`${id}-leave`} href="/">
+            <ArrowLeftIcon aria-hidden />
+            Leave focus
+          </Link>
+        </Button>
+        {!isBreak && (
           <Button
-            size="lg"
-            // Not disabled while saving: that would drop keyboard focus from the button.
-            aria-busy={isPending}
-            onClick={() => {
-              if (isPending) return;
-              if (showResume) focus.resume(session);
-              else focus.pause(session.id);
-            }}
+            id={`${id}-week-button`}
+            variant="outline"
+            aria-expanded={isWeekOpen}
+            onClick={toggleWeek}
           >
-            {showResume ? <PlayIcon aria-hidden /> : <PauseIcon aria-hidden />}
-            {showResume ? "Resume" : "Pause"}
+            <CalendarDaysIcon aria-hidden />
+            This week
           </Button>
-          <EndSessionDialog
-            isPending={isPending}
+        )}
+      </header>
+      <div
+        className={cn(
+          "flex w-full flex-1 flex-col gap-4 p-4 lg:grid lg:h-[calc(100dvh-3rem)] lg:min-h-[40rem] lg:flex-none lg:justify-center lg:gap-6 lg:p-6",
+          noteId
+            ? "lg:grid-rows-[auto_minmax(0,1fr)]"
+            : "lg:grid-rows-[auto_auto_minmax(0,1fr)]",
+          noteId &&
+            (showWeek
+              ? "lg:grid-cols-[20rem_minmax(0,48rem)_15rem]"
+              : "lg:grid-cols-[20rem_minmax(0,48rem)]"),
+          !noteId &&
+            (showWeek
+              ? "lg:grid-cols-[minmax(0,40rem)_15rem]"
+              : "lg:grid-cols-[minmax(0,40rem)]"),
+        )}
+      >
+        <div className="z-20 flex flex-col gap-4 lg:col-start-1 lg:row-start-1 [@media(max-width:1023px)_and_(min-height:600px)]:sticky [@media(max-width:1023px)_and_(min-height:600px)]:top-16">
+          {alert}
+          <TimerCard
+            session={session}
+            focus={focus}
             onEnd={(notes) => focus.end(session.id, { ...notes, scratchpad: scratchpad.text })}
-          />
+          >
+            <LinkSelect
+              id={`${id}-task`}
+              label="Task"
+              none="No task"
+              value={session.taskId}
+              options={taskOptions}
+              onChange={(taskId) => focus.linkTask(session, taskId)}
+              className="w-full border-t border-border pt-3 max-lg:flex-row max-lg:items-center max-lg:gap-3 lg:pt-4"
+            />
+          </TimerCard>
         </div>
-        <p className="text-xs font-medium text-muted-foreground tabular-nums">
-          Completed: {Math.floor(session.actualWorkSeconds / 60)} min work,{" "}
-          {Math.floor(session.actualBreakSeconds / 60)} min break
-        </p>
-      </Card>
-      <Scratchpad {...scratchpad} />
-    </>
+
+        <div
+          role="group"
+          aria-label="Show below the timer"
+          className="flex gap-1 rounded-md border border-border bg-card p-1 lg:hidden"
+        >
+          {views.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={view === option}
+              onClick={() => setChosenView(option)}
+              className={cn(
+                focusRing,
+                "min-h-11 flex-1 rounded-sm px-2 text-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground",
+              )}
+            >
+              {VIEW_LABELS[option]}
+            </button>
+          ))}
+        </div>
+
+        <NotePanel
+          noteId={noteId}
+          options={noteOptions}
+          onChange={(next) => {
+            rememberOpenNote(session.id, next);
+            setChosenView("note");
+          }}
+          className={cn(
+            inView("note"),
+            "max-lg:flex-1",
+            noteId
+              ? "lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:overflow-y-auto"
+              : "lg:col-start-1 lg:row-start-2",
+          )}
+        />
+        <Scratchpad
+          {...scratchpad}
+          className={cn(
+            inView("scratchpad"),
+            "max-lg:flex-1 lg:col-start-1 lg:overflow-y-auto",
+            noteId ? "lg:row-start-2" : "lg:row-start-3",
+          )}
+        />
+        {showWeek && (
+          <Card
+            role="region"
+            aria-labelledby={`${id}-week`}
+            className={cn(
+              inView("week"),
+              "max-lg:flex-1 lg:row-start-1 lg:overflow-y-auto",
+              noteId ? "lg:col-start-3 lg:row-span-2" : "lg:col-start-2 lg:row-span-3",
+            )}
+          >
+            <h2 id={`${id}-week`} tabIndex={-1} className="text-lg font-semibold">
+              This week
+            </h2>
+            <WeekTasks
+              week={week}
+              taskId={session.taskId}
+              chosenLabel="Working on this"
+              onChoose={(taskId) => focus.linkTask(session, taskId)}
+            />
+          </Card>
+        )}
+      </div>
+    </div>
   );
 }

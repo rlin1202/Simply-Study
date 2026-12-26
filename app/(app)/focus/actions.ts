@@ -10,6 +10,8 @@ import {
   startFocusSession,
   type FocusPlan,
 } from "@/db/queries/focus";
+import { createNote } from "@/db/queries/notes";
+import { isFull } from "@/db/queries/storage";
 import { requireUserId } from "@/lib/auth/session";
 import {
   endSessionSchema,
@@ -19,6 +21,7 @@ import {
   taskLinkSchema,
   type EndSessionInput,
 } from "@/lib/focus/input";
+import { fullMessage } from "@/lib/storage-limits";
 
 /*
  * Each action takes the user from the session cookie and checks its arguments. The screen never
@@ -61,4 +64,11 @@ export async function saveScratchpad(sessionId: string, text: string) {
 export async function linkTask(sessionId: string, taskId: string | null) {
   const userId = await requireUserId();
   return linkFocusTask(userId, idSchema.parse(sessionId), taskLinkSchema.parse(taskId));
+}
+
+/** Creates an empty note to open beside the timer, or says why there is no room for one. */
+export async function createFocusNote(): Promise<{ noteId: string } | { refusal: string }> {
+  const userId = await requireUserId();
+  if (await isFull(userId, "notes")) return { refusal: fullMessage("notes") };
+  return { noteId: await createNote(userId) };
 }

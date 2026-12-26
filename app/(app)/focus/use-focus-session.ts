@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ActiveFocusSession, FocusPlan, ReadyToResumeNote } from "@/db/queries/focus";
 import type { TimerEvent } from "@/lib/focus/display";
 import type { EndSessionInput } from "@/lib/focus/input";
+import { rememberOpenNote } from "@/lib/focus/open-note";
 import { getPhaseTiming } from "@/lib/focus/timer";
 
 import * as actions from "./actions";
@@ -67,9 +68,10 @@ export function useFocusSession(
     }
   }
 
-  const start = (plan: FocusPlan) =>
+  const start = (plan: FocusPlan, noteId: string | null) =>
     run(async () => {
       const result = await actions.startSession(plan);
+      if (result.started) rememberOpenNote(result.session.id, noteId);
       accept(result.session, result.started ? "Work phase started" : "A session is already open");
       // Another tab or device was first. Ask about that session as if the page had just loaded.
       if (!result.started) setIsReturning(true);

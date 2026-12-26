@@ -1,11 +1,9 @@
-import { ChevronDownIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import type { SaveState } from "@/lib/focus/scratchpad-saver";
 import { MAX_SCRATCHPAD_LENGTH } from "@/lib/focus/limits";
-
 
 const STATE_TEXT: Record<SaveState, string> = {
   idle: "",
@@ -19,41 +17,35 @@ export function Scratchpad({
   text,
   setText,
   state,
+  className,
 }: {
   text: string;
   setText: (text: string) => void;
   state: SaveState;
+  className?: string;
 }) {
   const id = useId();
-  const [isOpen, setIsOpen] = useState(true);
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-2">
+    <Card role="region" aria-labelledby={`${id}-heading`} className={className}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={`${id}-heading`}>
-          <Button
-            variant="ghost"
-            aria-expanded={isOpen}
-            aria-controls={`${id}-panel`}
-            onClick={() => setIsOpen((open) => !open)}
-            className="px-2 text-lg font-semibold"
-          >
-            <ChevronDownIcon aria-hidden className={isOpen ? "" : "-rotate-90"} />
-            Scratchpad
-          </Button>
+        <h2 id={`${id}-heading`} className="text-lg font-semibold">
+          Scratchpad
         </h2>
         <p role="status" className="text-xs font-medium text-muted-foreground">
           {STATE_TEXT[state]}
         </p>
       </div>
-      <div id={`${id}-panel`} hidden={!isOpen}>
-        <Textarea
-          aria-labelledby={`${id}-heading`}
-          value={text}
-          maxLength={MAX_SCRATCHPAD_LENGTH}
-          onChange={(event) => setText(event.target.value)}
-          className="min-h-48 max-w-[68ch] text-base leading-6 md:text-base"
-        />
-      </div>
-    </section>
+      <Textarea
+        aria-labelledby={`${id}-heading`}
+        aria-describedby={`${id}-help`}
+        value={text}
+        maxLength={MAX_SCRATCHPAD_LENGTH}
+        onChange={(event) => setText(event.target.value)}
+        className="min-h-48 flex-1 text-base leading-6 md:text-base lg:min-h-32"
+      />
+      <p id={`${id}-help`} className="text-xs font-medium text-muted-foreground">
+        Quick thoughts for this session only.
+      </p>
+    </Card>
   );
 }
