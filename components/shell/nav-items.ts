@@ -1,23 +1,20 @@
 import {
-  BookOpenIcon,
-  CalendarDaysIcon,
-  HouseIcon,
-  NotebookTextIcon,
-  SquareKanbanIcon,
-  TimerIcon,
-  type LucideIcon,
-} from "lucide-react";
-
-export type NavItem = { href: string; label: string; icon: LucideIcon };
+  CalendarArt,
+  FocusArt,
+  HomeArt,
+  JournalArt,
+  NotesArt,
+  TasksArt,
+} from "@/components/illustrations/section-icons";
 
 /** The sidebar and the drawer show all of these. */
 export const NAV_ITEMS = [
-  { href: "/", label: "Home", icon: HouseIcon },
-  { href: "/tasks", label: "Tasks", icon: SquareKanbanIcon },
-  { href: "/calendar", label: "Calendar", icon: CalendarDaysIcon },
-  { href: "/notes", label: "Notes", icon: NotebookTextIcon },
-  { href: "/journal", label: "Journal", icon: BookOpenIcon },
-  { href: "/focus", label: "Focus", icon: TimerIcon },
+  { href: "/", label: "Home", icon: HomeArt },
+  { href: "/tasks", label: "Tasks", icon: TasksArt },
+  { href: "/calendar", label: "Calendar", icon: CalendarArt },
+  { href: "/notes", label: "Notes", icon: NotesArt },
+  { href: "/journal", label: "Journal", icon: JournalArt },
+  { href: "/focus", label: "Focus", icon: FocusArt },
 ] as const;
 
 /** The bottom bar has room for five. The journal is in the drawer and on Home. */
