@@ -1,6 +1,6 @@
 # Simply Study — Scope & Release Plan
 
-**Goal:** Solo student study web app (+ friend beta) to track deadlines, manage tasks, focus, take notes, and journal.  
+**Goal:** Study web app that any student can sign up for, with no community features: everyone sees only their own data. Use it to track deadlines, manage tasks, focus, take notes, and journal.  
 **Budget:** $0/month on permanent free tiers, except a domain name for sending email.
 
 ## Hard Engineering Guardrails
@@ -34,12 +34,30 @@
 
 ---
 
+## v1.1 — Settings & Tags (Next)
+*Four small pull requests, in this order, after email and password sign-up. No migration.*
+
+1. **Settings with tabs, Profile and Account.** Each tab has its own address, so the back button, refresh and links work and a tab loads only its own data. `/settings` opens `/settings/profile`.
+   - **Profile:** first name, last name and username, with the same rules as at sign-up. A unique index decides who gets a username.
+   - **Account:** shows the email. "Send link" emails the same link as "Forgot password?", which also lets Google and GitHub users set a first password. "Sign out all" ends every session, including this one.
+2. **Tags tab:** rename, recolor and delete.
+   - Tasks store a tag's id, so a rename updates one row, O(log n), and every card shows it.
+   - A name that is taken in any letter case is refused. The unique index decides. Changing only the case of the tag's own name works.
+   - Deleting first says how many tasks use the tag, then removes it from them, O(k) for k tasks. The tasks stay.
+3. **Preferences tab:** the timezone, used by both the Calendar and the Taskboard. Offer to switch when the device is in another one. A change never edits a deadline: `due_at` is a moment and is only shown differently, and `due_date` stays the same day.
+4. **Storage limits per user:** refuse a new task, note, journal entry, tag or calendar past a generous limit, because everyone shares one 500 MB database. Never delete existing data. Counting before the insert can let two requests at once go one over, which is harmless, so it needs no lock.
+
+**Before sharing the app widely:** download all your data as one file, then delete your own account. Both go under Account.
+
+---
+
 ## v2 — Refined Core (Future)
-- **v1 Polish:** Fix UX/autosave friction from v1 dogfooding.
-- **Taskboard:** File/link attachments (Supabase Storage) + Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard).
-- **Calendar:** Custom recurring events, visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks, reminders.
-- **Focus:** Flowtime mode toggle + caterpillar-to-butterfly progress animation.
-- **Notes:** Flat folders (no nesting), pinning, rich-text formatting.
+- **v1 Polish:** Fix UX/autosave friction from v1 dogfooding. Color accent on the current section.
+- **Taskboard:** File/link attachments (Supabase Storage) + Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard). Filters, priority on the card, and checking off steps on the card.
+- **Calendar:** Custom recurring events, visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks, reminders. Tasks from repeating events, deleting one date of a series, renaming or recoloring a calendar, full and readable event descriptions.
+- **Focus:** Flowtime mode toggle + caterpillar-to-butterfly progress animation. Alert when a phase ends, time left in the tab's title, finishing a phase early and counting partial work, long breaks, default lengths under Preferences, session history, and a scratchpad backup.
+- **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting (also in task descriptions), search, and undo after deleting.
+- **Journal:** Link an entry to a task or focus session; search and undo as in Notes.
 - **Flashcards & Quizzes:** Basic CRUD, generate quizzes from flashcards, multiple-answer support, attempt history.
 - **Extension:** Companion browser extension site blocker synced to active Focus Session.
 

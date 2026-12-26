@@ -1,6 +1,9 @@
 # After version 1: missing features and nice-to-haves
 
-What version 1 leaves out, and ideas for later.
+What version 1 leaves out, and ideas for later. `scope_release_plan.md` says what goes into v1.1 and v2. Of the rest:
+
+- **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings, the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
+- **Not planned:** inviting people, events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
 
 ## Missing from v1
 
@@ -29,7 +32,7 @@ What version 1 leaves out, and ideas for later.
 ## Nice to have
 
 - **Settings page:** change names, username, password and timezone. The timezone is saved once and never updated.
-- **Account controls:** "Sign out everywhere", and deleting your own account.
+- **Account controls:** "Sign out everywhere", downloading your data, and deleting your own account.
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the 100 free emails a day.
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
 - **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.
@@ -56,4 +59,4 @@ What version 1 leaves out, and ideas for later.
 - **Paging** for very long lists of notes or entries.
 - **Calendar: rename or recolor** an imported calendar.
 - **Calendar: jump to the first imported event** after an import.
-- **Calendar: upload limits** for each user.
+- **Storage limits** for each user, including uploaded calendars.

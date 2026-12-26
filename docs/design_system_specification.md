@@ -115,7 +115,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 - **`Popover` + `Calendar`:** Deadline picker; resolve client timezone inside `useEffect` to avoid SSR date mismatches.
 - **`Input` / `Textarea` / `Label`:** Visible `<Label htmlFor>` required (never placeholder-only); use `border-input`.
 - **`Select` & `DropdownMenu`:** Required non-drag, keyboard-accessible status transitions on every Taskboard card (WCAG 2.5.7).
-- **`Tabs`:** Mobile Taskboard column switcher (`To-Do`, `In-Progress`, `Complete`).
+- **`Tabs`:** Mobile Taskboard column switcher (`To-Do`, `In-Progress`, `Complete`). Settings tabs look the same but are links in a `<nav>` with `aria-current="page"`, because each one opens its own address.
 - **`Skeleton`:** Co-located `loading.tsx` matching exact final geometry.
 - **`Alert`:** Inline persistent errors (`variant="destructive"`, `role="alert"`) and offline backup notices (`role="status"`).
 - **`Sonner`:** Single `<Toaster position="bottom-right" />` in `app/layout.tsx` for transient confirmations only (never blocking errors).
@@ -137,6 +137,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 | **Calendar** (`/calendar`) | `grid-cols-[1fr_320px] gap-6`: month grid (`min-h-[540px]`) + day agenda | Stacked month grid + day agenda | Max 2 truncated pills + `+N more` per cell. `.ics` upload opens `Dialog` with Select All, scrollable checklist (`max-h-[50vh]`), and re-upload prompt ("Update existing" vs. "Import as new"). |
 | **Notes & Journal** (`/notes`, `/journal`) | `grid-cols-[260px_1fr]`: flat list (`border-r`) + borderless editor (`max-w-[68ch]`) | Single-column list → full-height editor with `← Back` | Strictly flat list (no folders). Header shows live `role="status"` (`Saved`, `Saving…`, `Saved locally — retrying`). Per-keystroke `localStorage` backup + `800ms` debounced DB save. |
 | **Focus** (`/focus`) | Centered `max-w-3xl`: linked-task selector + timer `Card` + collapsible scratchpad | Stacked timer `Card` (`text-5xl`) + `h-11` controls + scratchpad | Modifiable intervals (25/5 default; 5–90m work / 1–30m break), wall-clock `Date.now()` math. Returning to active session prompts **"Resume or end?"**. Ending triggers Ready-to-Resume `Dialog` (2 optional fields: *Where I stopped* + *First step next time*). |
+| **Settings, v1.1** (`/settings/profile`, `/preferences`, `/tags`, `/account`) | Link above Theme in the sidebar. Centered `max-w-3xl`: tab row + one `Card` | Link in the menu, not in the bottom nav. Four tabs in one row, `min-h-11`, no sideways scroll at `320px` | Tag rows: badge, task count, icon buttons with an `aria-label` that names the tag. Deleting a tag opens an `AlertDialog` that says how many tasks use it. |
 
 ---
 
