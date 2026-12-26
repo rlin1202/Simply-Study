@@ -49,12 +49,13 @@ export function DayList({ rows, max, more }: ListProps) {
   return (
     <ul className="flex flex-col gap-1.5">
       {rows.slice(0, max).map((row) => (
-        <li key={row.key}>
+        // The card is the list item, so its decorative border is not the border of a control.
+        <li key={row.key} className="rounded-md border border-border bg-card text-card-foreground">
           <Link
             href={row.href}
             className={cn(
               insetFocusRing,
-              "flex min-h-11 items-center gap-3 rounded-md border border-border bg-card p-2 text-sm text-card-foreground hover:bg-accent hover:text-accent-foreground xl:flex-col xl:items-start xl:gap-1.5",
+              "flex min-h-11 items-center gap-3 rounded-md p-2 text-sm hover:bg-accent hover:text-accent-foreground xl:flex-col xl:items-start xl:gap-1.5",
             )}
           >
             <RowIcon kind={row.kind} />
