@@ -21,7 +21,7 @@ export const modalPanel =
   "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-md dark:shadow-none";
 
 export const popoverPanel =
-  "z-50 rounded-md border border-border bg-popover text-popover-foreground shadow-sm dark:shadow-none";
+  "z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-sm dark:shadow-none";
 
 export const menuItem =
-  "relative flex min-h-9 cursor-default items-center gap-2 rounded-sm px-2 text-sm select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 max-md:min-h-11 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
+  "relative flex min-h-9 cursor-default items-center gap-2 rounded-md px-2 text-sm select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 max-md:min-h-11 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";

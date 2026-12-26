@@ -83,7 +83,7 @@ export function DayAgenda({
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
-      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-lg font-semibold">
+      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-lg font-extrabold">
         {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
       </h2>
       {items.length === 0 ? (
@@ -125,7 +125,7 @@ function TaskRow({ task, timeZone }: { task: CalendarTask; timeZone: string }) {
   const status = COLUMNS.find((column) => column.status === task.status)?.label;
   return (
     <li className={rowClasses}>
-      <h3 className="text-base font-semibold break-words">{task.title}</h3>
+      <h3 className="text-base font-bold break-words">{task.title}</h3>
       <p className="text-sm text-muted-foreground tabular-nums">
         {task.dueAt ? `Due ${formatTime(task.dueAt, timeZone)}` : "Due this day"}
       </p>
@@ -163,7 +163,7 @@ function EventRow({
   const busy = { disabled: isBusy, "aria-busy": isBusy };
   return (
     <li className={rowClasses}>
-      <h3 className="text-base font-semibold break-words">{event.title}</h3>
+      <h3 className="text-base font-bold break-words">{event.title}</h3>
       <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">
         {time}
         {event.repeats && (

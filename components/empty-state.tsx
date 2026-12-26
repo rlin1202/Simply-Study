@@ -15,7 +15,7 @@ export function EmptyState({
   return (
     <div className="mx-auto flex max-w-sm flex-col items-center gap-3 py-12 text-center">
       <Icon aria-hidden className="size-8 text-muted-foreground" />
-      <h2 className="text-lg font-semibold">{heading}</h2>
+      <h2 className="text-lg font-extrabold">{heading}</h2>
       <p className="text-sm text-muted-foreground">{guidance}</p>
       {action}
     </div>

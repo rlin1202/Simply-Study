@@ -28,7 +28,7 @@ export function Scratchpad({
   return (
     <Card role="region" aria-labelledby={`${id}-heading`} className={className}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={`${id}-heading`} className="text-lg font-semibold">
+        <h2 id={`${id}-heading`} className="text-lg font-extrabold">
           Scratchpad
         </h2>
         <p role="status" className="text-xs font-medium text-muted-foreground">

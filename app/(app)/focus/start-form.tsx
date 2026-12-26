@@ -61,7 +61,7 @@ export function StartForm({
       {note && <ReadyToResumeCard note={note} />}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card>
-          <h2 className="text-lg font-semibold">Start a session</h2>
+          <h2 className="text-lg font-extrabold">Start a session</h2>
           <form noValidate onSubmit={submit} className="flex flex-col gap-4">
             <LinkSelect
               id={`${id}-task`}
@@ -109,7 +109,7 @@ export function StartForm({
         </Card>
         <Card role="region" aria-labelledby={`${id}-week`}>
           <div className="flex flex-col gap-1">
-            <h2 id={`${id}-week`} className="text-lg font-semibold">
+            <h2 id={`${id}-week`} className="text-lg font-extrabold">
               This week
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -176,7 +176,7 @@ function ReadyToResumeCard({ note }: { note: ReadyToResumeNote }) {
   ];
   return (
     <Card>
-      <h2 className="text-lg font-semibold">Pick up where you left off</h2>
+      <h2 className="text-lg font-extrabold">Pick up where you left off</h2>
       <dl className="flex flex-col gap-3 text-sm">
         {entries.map(
           ({ term, text }) =>

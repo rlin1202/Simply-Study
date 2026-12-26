@@ -61,7 +61,7 @@ export function TimerCard({
       <div className="flex w-full items-center justify-between gap-3 lg:flex-col lg:gap-4">
         <div className="flex flex-col gap-1 lg:items-center lg:gap-2">
           <div className="flex flex-wrap items-center gap-2 lg:justify-center">
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <h2 className="flex items-center gap-2 text-lg font-extrabold">
               <PhaseIcon aria-hidden className="size-4" />
               {isBreak ? "Break" : "Work"}
             </h2>
@@ -76,7 +76,7 @@ export function TimerCard({
             role="timer"
             aria-live="off"
             aria-label="Time left"
-            className="font-mono text-4xl font-semibold tracking-tight tabular-nums lg:text-5xl"
+            className="text-4xl font-extrabold tracking-tight tabular-nums lg:text-7xl"
           >
             {timing ? formatRemaining(timing.remainingMs ?? 0) : "--:--"}
           </div>
@@ -101,7 +101,7 @@ export function TimerCard({
       </div>
       {isReturning && (
         <div className="flex flex-col gap-1">
-          <p className="text-base font-semibold">Resume or end?</p>
+          <p className="text-base font-bold">Resume or end?</p>
           <p className="text-sm text-muted-foreground">
             {timing?.isComplete
               ? `Your ${isBreak ? "break" : "work phase"} finished while you were away.`

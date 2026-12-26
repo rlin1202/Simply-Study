@@ -58,7 +58,7 @@ export function TaskCard({
   return (
     <Card className="gap-2">
       <div className="flex items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-base font-semibold break-words">{task.title}</h3>
+        <h3 className="min-w-0 flex-1 text-base font-bold break-words">{task.title}</h3>
         <CardMenu task={task} moves={moves} actions={actions} />
       </div>
       {task.tags.length > 0 && (

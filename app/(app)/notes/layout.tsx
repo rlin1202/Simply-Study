@@ -56,7 +56,7 @@ async function NoteList() {
         {notes.map((note) => (
           <li key={note.id}>
             <ListLink id={note.id} href={`/notes/${note.id}`}>
-              <h3 className="truncate text-base font-semibold">{note.title || "Untitled note"}</h3>
+              <h3 className="truncate text-base font-bold">{note.title || "Untitled note"}</h3>
               {note.excerpt && (
                 <p className="truncate text-sm text-muted-foreground">{note.excerpt}</p>
               )}
