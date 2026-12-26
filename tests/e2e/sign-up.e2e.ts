@@ -74,8 +74,8 @@ test("someone signs up, confirms, signs in and changes a forgotten password", { 
     await signIn(page, username, "not the password");
     await expect(page.getByRole("alert").filter({ hasText: "isn't right" })).toBeVisible();
     await signIn(page, username, PASSWORD);
-    await expect(page).toHaveURL("/tasks");
-    await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
 
     await page.context().clearCookies();
     await page.goto("/forgot-password");
@@ -94,7 +94,7 @@ test("someone signs up, confirms, signs in and changes a forgotten password", { 
     await page.getByRole("button", { name: "Save password" }).click();
     await expect(page.getByText("Your password is changed.")).toBeVisible();
     await signIn(page, email, "a brand new password");
-    await expect(page).toHaveURL("/tasks");
+    await expect(page).toHaveURL("/");
   } finally {
     await pool.query(`DELETE FROM "user" WHERE email = $1`, [email]);
   }
@@ -128,7 +128,7 @@ test("a new Google or GitHub user chooses a username before the app opens", { ta
 
   await field(page, "Username").fill(newUsername());
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL("/tasks");
+  await expect(page).toHaveURL("/");
 });
 
 test("one network can only ask for ten password links an hour", async ({ page }) => {

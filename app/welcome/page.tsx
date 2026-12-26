@@ -25,6 +25,6 @@ export default function WelcomePage() {
 
 async function Form() {
   const { isComplete, firstName, lastName, username } = await requireAccount();
-  if (isComplete) redirect("/tasks");
+  if (isComplete) redirect("/");
   return <WelcomeForm account={{ firstName, lastName, username }} />;
 }

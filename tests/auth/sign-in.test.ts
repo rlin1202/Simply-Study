@@ -18,7 +18,7 @@ describe.each(["google", "github"] as const)("sign-in with %s", (provider) => {
 
     const { location, cookie } = await signIn(provider, person);
 
-    expect(location).toBe("/tasks");
+    expect(location).toBe("/");
     expect(cookie).toContain("session_token");
     expect(await usersWithEmail(person.email)).toHaveLength(1);
   });
@@ -45,7 +45,7 @@ describe.each(["google", "github"] as const)("sign-in with %s", (provider) => {
   it("does not let a name that is too long stop someone from signing in", async () => {
     const { location } = await signIn(provider, newProviderUser({ name: `Ada ${"x".repeat(60)}` }));
 
-    expect(location).toBe("/tasks");
+    expect(location).toBe("/");
   });
 
   it("stores no provider tokens", async () => {
