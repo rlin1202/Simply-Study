@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
-import { isActivePath, NAV_ITEMS } from "./nav-items";
+import { BOTTOM_NAV_ITEMS, isActivePath, NAV_ITEMS } from "./nav-items";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
@@ -72,7 +72,7 @@ function BottomNavList({ pathname }: { pathname: string }) {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="grid h-14 grid-cols-5">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+        {BOTTOM_NAV_ITEMS.map(({ href, label, icon: Icon }) => (
           <li key={href}>
             <Link
               href={href}

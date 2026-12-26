@@ -20,9 +20,12 @@ export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryNumber" | "entryD
   draft: JournalDraft;
 };
 
-/** The user's entries, newest first, without their text. */
-export async function listJournalEntries(userId: string): Promise<JournalListItem[]> {
-  return db
+/** The user's entries, newest first, without their text, or only the first `limit` of them. */
+export async function listJournalEntries(
+  userId: string,
+  limit?: number,
+): Promise<JournalListItem[]> {
+  const query = db
     .select({
       id: journalEntries.id,
       entryNumber: journalEntries.entryNumber,
@@ -34,6 +37,7 @@ export async function listJournalEntries(userId: string): Promise<JournalListIte
     .from(journalEntries)
     .where(eq(journalEntries.userId, userId))
     .orderBy(desc(journalEntries.entryNumber));
+  return limit === undefined ? query : query.limit(limit);
 }
 
 /** The entry and its version, or null if the user has no such entry. */

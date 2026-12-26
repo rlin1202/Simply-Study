@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, isNotNull, isNull, lt, lte, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, not, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
@@ -133,13 +133,7 @@ export async function listMonthTasks(
 ): Promise<CalendarTask[]> {
   const { start, end } = instantsOf(range, timeZone);
   return db
-    .select({
-      id: tasks.id,
-      title: tasks.title,
-      status: tasks.status,
-      dueDate: tasks.dueDate,
-      dueAt: tasks.dueAt,
-    })
+    .select(calendarTaskColumns)
     .from(tasks)
     .where(
       and(
@@ -151,7 +145,34 @@ export async function listMonthTasks(
         ),
       ),
     )
-    .orderBy(sql`${tasks.dueAt} ASC NULLS FIRST`, asc(tasks.title), asc(tasks.id));
+    .orderBy(...calendarTaskOrder);
+}
+
+/**
+ * The user's unfinished, unarchived tasks that are due by the end of `lastDay`, however long ago
+ * that was. All-day ones come first.
+ *
+ * O(the user's tasks): the unique index on (user_id, id) finds them, and the due dates are then
+ * checked one by one. That is quick for the number of tasks a person has.
+ */
+export async function listOpenTasksDueBy(
+  userId: string,
+  lastDay: string,
+  timeZone: string,
+): Promise<CalendarTask[]> {
+  const { end } = instantsOf({ from: lastDay, to: lastDay }, timeZone);
+  return db
+    .select(calendarTaskColumns)
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.userId, userId),
+        isNull(tasks.archivedAt),
+        ne(tasks.status, "done"),
+        or(lte(tasks.dueDate, lastDay), lt(tasks.dueAt, end)),
+      ),
+    )
+    .orderBy(...calendarTaskOrder);
 }
 
 /**
@@ -221,6 +242,16 @@ export async function deleteEvent(userId: string, eventId: string): Promise<bool
     return (result.rowCount ?? 0) > 0;
   });
 }
+
+const calendarTaskColumns = {
+  id: tasks.id,
+  title: tasks.title,
+  status: tasks.status,
+  dueDate: tasks.dueDate,
+  dueAt: tasks.dueAt,
+};
+
+const calendarTaskOrder = [sql`${tasks.dueAt} ASC NULLS FIRST`, asc(tasks.title), asc(tasks.id)];
 
 const ownEvent = (userId: string, eventId: string) =>
   and(eq(calendarEvents.userId, userId), eq(calendarEvents.id, eventId));

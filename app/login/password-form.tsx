@@ -24,7 +24,7 @@ export function PasswordForm() {
   const { formProps, pending, formError, fieldErrors } = useAuthForm(loginSchema, async (data) => {
     rememberTimezone();
     const error = await signIn(data);
-    if (!error) return openPage("/tasks");
+    if (!error) return openPage("/");
     if (error === "TOO_MANY_REQUESTS") return TOO_MANY_ATTEMPTS;
     if (error === "EMAIL_NOT_VERIFIED") {
       return "Confirm your email first. We've sent you a new link.";
