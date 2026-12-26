@@ -13,16 +13,16 @@ export function rememberTimezone(): void {
   document.cookie = `${TIMEZONE_COOKIE}=${encodeURIComponent(timeZone)}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
 }
 
-/**
- * Turns the cookie into a timezone that is safe to store. The visitor controls the cookie, so
- * anything that is not a real IANA name becomes "UTC".
- */
-export function parseTimezone(value: string | undefined): string {
+/** Turns text from the browser into a timezone that is safe to store. Null if it isn't one. */
+export function readTimezone(value: unknown): string | null {
   // Intl also accepts offsets such as "+05:00", which ignore daylight saving time.
-  if (!value || /^[+-]/.test(value)) return "UTC";
+  if (typeof value !== "string" || !value || /^[+-]/.test(value)) return null;
   try {
     return new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone;
   } catch {
-    return "UTC";
+    return null;
   }
 }
+
+/** Reads the cookie. The visitor controls it, so anything that isn't a timezone becomes "UTC". */
+export const parseTimezone = (value: string | undefined): string => readTimezone(value) ?? "UTC";

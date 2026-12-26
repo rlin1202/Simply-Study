@@ -31,3 +31,8 @@ export async function getOrCreateProfile(userId: string, initial: NewProfile): P
   if (!created) throw new Error("The user was deleted while their profile was being created.");
   return created;
 }
+
+/** One O(log n) update. Deadlines and events are stored without it, so nothing else changes. */
+export async function updateTimezone(userId: string, timezone: string): Promise<void> {
+  await db.update(userProfiles).set({ timezone }).where(eq(userProfiles.userId, userId));
+}

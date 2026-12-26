@@ -112,7 +112,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 - **`Dialog`:** `max-w-lg`; must include `DialogTitle` and `DialogDescription` (Task create/edit, `.ics` preview checklist, Ready-to-Resume exit prompt).
 - **`AlertDialog`:** Mandatory for all destructive actions (delete task/note/journal entry, discard `.ics` preview).
 - **`Sheet`:** Tablet/mobile nav drawer (`side="left"`) and mobile task detail slide-over.
-- **`Popover` + `Calendar`:** Deadline picker; resolve client timezone inside `useEffect` to avoid SSR date mismatches.
+- **`Popover` + `Calendar`:** Deadline picker; use the timezone saved in the profile, never the browser's, so the Taskboard and the Calendar agree.
 - **`Input` / `Textarea` / `Label`:** Visible `<Label htmlFor>` required (never placeholder-only); use `border-input`.
 - **`Select` & `DropdownMenu`:** Required non-drag, keyboard-accessible status transitions on every Taskboard card (WCAG 2.5.7).
 - **`Tabs`:** Mobile Taskboard column switcher (`To-Do`, `In-Progress`, `Complete`). Settings tabs look the same but are links in a `<nav>` with `aria-current="page"`, because each one opens its own address.

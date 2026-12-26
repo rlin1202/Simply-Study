@@ -49,7 +49,15 @@ afterEach(cleanup);
 
 function open(taskId: string | null = null) {
   const onClose = vi.fn();
-  render(<TaskDialog taskId={taskId} tags={tags} onClose={onClose} returnFocus={() => {}} />);
+  render(
+    <TaskDialog
+      taskId={taskId}
+      tags={tags}
+      timeZone="Asia/Tokyo"
+      onClose={onClose}
+      returnFocus={() => {}}
+    />,
+  );
   return { onClose, user: userEvent.setup() };
 }
 
@@ -101,6 +109,27 @@ describe("saving", () => {
       checklist: [{ title: "Outline", isCompleted: true }],
     });
     expect(mocked.createTaskAction).not.toHaveBeenCalled();
+  });
+
+  it("reads and saves a time in the saved timezone, not the device's", async () => {
+    // 9:30 AM in Tokyo, which is still the evening of the 14th in New York.
+    const dueAt = new Date("2027-01-15T00:30:00Z");
+    mocked.loadTaskAction.mockResolvedValue({ ok: true, data: { ...saved, dueDate: null, dueAt } });
+    mocked.updateTaskAction.mockResolvedValue(ok);
+    const { user, onClose } = open("task-1");
+
+    const time = await screen.findByLabelText<HTMLInputElement>("Time (optional)");
+    expect(time.value).toBe("09:30");
+    expect(screen.getByRole("button", { name: "Due date Fri, Jan 15, 2027" })).toBeTruthy();
+    await user.clear(time);
+    await user.type(time, "10:00");
+    await click(user, "Save");
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mocked.updateTaskAction).toHaveBeenCalledExactlyOnceWith(
+      "task-1",
+      expect.objectContaining({ dueDate: null, dueAt: "2027-01-15T01:00:00.000Z" }),
+    );
   });
 
   it("shows the server's message on the title and keeps the form open", async () => {
