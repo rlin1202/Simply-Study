@@ -7,12 +7,13 @@ import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth/actions";
 
+import { keepIfOffline } from "./keep-if-offline";
 import { sidebarLineIcon, sidebarRow } from "./nav-links";
 
 /** A form, so signing out works even before the page's JavaScript has loaded. */
 export function SignOutButton() {
   return (
-    <form action={signOut}>
+    <form action={signOut} onSubmit={keepIfOffline}>
       <SubmitButton />
     </form>
   );

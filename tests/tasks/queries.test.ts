@@ -81,7 +81,12 @@ describe("creating and editing", () => {
     });
     const id = await createTask(userA, saved);
 
-    expect(await getTaskDetails(userA, id)).toEqual({ id, status: "todo", ...saved });
+    expect(await getTaskDetails(userA, id)).toEqual({
+      id,
+      status: "todo",
+      version: expect.any(String),
+      ...saved,
+    });
     expect(await listBoardTasks(userA)).toMatchObject([
       { id, tags: [tag], checklistDone: 1, checklistTotal: 2, dueDate: "2027-01-15" },
     ]);
@@ -97,7 +102,7 @@ describe("creating and editing", () => {
     const other = await createTask(userA, { ...old, title: "Other" });
 
     const dueAt = new Date("2027-02-01T15:00:00Z");
-    expect(await updateTask(userA, edited, input("New", { dueAt }))).toBe(true);
+    expect(await updateTask(userA, edited, input("New", { dueAt }))).toBe("saved");
 
     expect(await getTaskDetails(userA, edited)).toMatchObject({
       title: "New",
@@ -228,7 +233,7 @@ describe("tenant isolation", () => {
     );
     const before = [await row(id), await getTaskDetails(userA, id)];
 
-    expect(await updateTask(userB, id, input("Changed"))).toBe(false);
+    expect(await updateTask(userB, id, input("Changed"))).toBe("missing");
     expect(await moveTask(userB, id, { status: "done", afterId: null })).toBe(false);
     expect(await archiveTask(userB, id)).toBe(false);
     expect(await deleteTask(userB, id)).toBe(false);

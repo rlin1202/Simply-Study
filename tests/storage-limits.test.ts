@@ -24,6 +24,7 @@ vi.mock("@/lib/storage-limits", async (importActual) => {
 // The session has its own tests. Here it only decides who is calling.
 const session = vi.hoisted(() => ({ userId: "" }));
 vi.mock("@/lib/auth/session", () => ({
+  getUserId: async () => session.userId,
   requireUserId: async () => session.userId,
   requireProfile: async () => ({ userId: session.userId, timezone: "UTC" }),
 }));

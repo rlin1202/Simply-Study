@@ -75,7 +75,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
           }}
         />
       </div>
-      <SaveProblem state={state} saver={saver} noun="entry" toText={toText} />
+      <SaveProblem state={state} saver={saver} noun="entry" toText={toText} textRef={bodyRef} />
       <div>
         <h2 className="text-lg font-extrabold tabular-nums">Entry #{entry.entryNumber}</h2>
         <p className="text-sm text-muted-foreground tabular-nums">

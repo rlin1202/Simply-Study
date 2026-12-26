@@ -12,7 +12,7 @@ import {
 } from "@/db/queries/focus";
 import { createNote } from "@/db/queries/notes";
 import { isFull } from "@/db/queries/storage";
-import { requireUserId } from "@/lib/auth/session";
+import { getUserId, requireUserId } from "@/lib/auth/session";
 import {
   endSessionSchema,
   idSchema,
@@ -21,6 +21,7 @@ import {
   taskLinkSchema,
   type EndSessionInput,
 } from "@/lib/focus/input";
+import type { ScratchpadAnswer } from "@/lib/focus/scratchpad-saver";
 import { fullMessage } from "@/lib/storage-limits";
 
 /*
@@ -45,8 +46,10 @@ export async function completePhase(sessionId: string) {
   return completeFocusPhase(await requireUserId(), idSchema.parse(sessionId));
 }
 
+/** Null for a signed-out student. Sending them to the login page would drop what they wrote. */
 export async function endSession(sessionId: string, input: EndSessionInput) {
-  const userId = await requireUserId();
+  const userId = await getUserId();
+  if (!userId) return null;
   const { stoppingPoint, nextAction, scratchpad } = endSessionSchema.parse(input);
   const notes = { stoppingPointNote: stoppingPoint, nextActionNote: nextAction };
   const ended = await endFocusSession(userId, idSchema.parse(sessionId), {
@@ -56,9 +59,11 @@ export async function endSession(sessionId: string, input: EndSessionInput) {
   return { ended, notes };
 }
 
-export async function saveScratchpad(sessionId: string, text: string) {
-  const userId = await requireUserId();
-  return saveFocusScratchpad(userId, idSchema.parse(sessionId), scratchpadSchema.parse(text));
+export async function saveScratchpad(sessionId: string, text: string): Promise<ScratchpadAnswer> {
+  const userId = await getUserId();
+  if (!userId) return "signed-out";
+  const [id, scratchpad] = [idSchema.parse(sessionId), scratchpadSchema.parse(text)];
+  return (await saveFocusScratchpad(userId, id, scratchpad)) ? "saved" : "ended";
 }
 
 export async function linkTask(sessionId: string, taskId: string | null) {

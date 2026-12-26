@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import type { NoteDraft, OpenNote } from "@/db/queries/notes";
 import type { Autosaver, AutosaveState } from "@/lib/autosave/autosaver";
 import { useAutosave } from "@/lib/autosave/use-autosave";
+import { useIsLoaded } from "@/lib/hooks/use-is-loaded";
 import { MAX_TITLE_LENGTH, noteBackupSchema } from "@/lib/notes/draft";
 
 import { BodyField } from "./body-field";
@@ -35,7 +36,9 @@ export function NoteFields({
 }) {
   const router = useRouter();
   const id = useId();
+  const isLoaded = useIsLoaded();
   const titleRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
   const { saver, ...state } = useAutosave<NoteDraft>({
     initial: note,
     url: `/api/notes/${note.id}`,
@@ -55,7 +58,7 @@ export function NoteFields({
   return (
     <div className={cn("flex flex-1 flex-col gap-4", !isBoxed && "min-h-full max-w-[68ch]")}>
       {toolbar(state, saver)}
-      <SaveProblem state={state} saver={saver} noun="note" toText={toText} />
+      <SaveProblem state={state} saver={saver} noun="note" toText={toText} textRef={bodyRef} />
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-title`} className="text-muted-foreground">
           Title
@@ -64,6 +67,7 @@ export function NoteFields({
           ref={titleRef}
           id={`${id}-title`}
           value={draft.title}
+          readOnly={!isLoaded}
           maxLength={MAX_TITLE_LENGTH}
           onChange={(event) => saver.change({ ...draft, title: event.target.value })}
           className={cn(
@@ -73,6 +77,7 @@ export function NoteFields({
         />
       </div>
       <BodyField
+        ref={bodyRef}
         id={`${id}-body`}
         label="Text"
         isBoxed={isBoxed}

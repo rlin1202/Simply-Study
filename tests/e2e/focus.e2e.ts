@@ -153,3 +153,28 @@ test("the timer fits a phone", { tag: "@phone" }, async ({ userPage: page }) => 
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 });
+
+test("signing out in another tab does not take the scratchpad away", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await startSession(page);
+  const { rows } = await pool.query(`DELETE FROM session WHERE user_id = $1 RETURNING *`, [user.id]);
+  const scratchpad = page.getByRole("textbox", { name: "Scratchpad" });
+  await scratchpad.fill("mean = 4.2");
+  await expect(page.getByText("Not saved, because you're signed out")).toBeVisible();
+  await expect(page).toHaveURL("/focus");
+  await expect(scratchpad).toHaveValue("mean = 4.2");
+  await expectAccessible(page);
+
+  // Signed in again: the next try saves it.
+  const [{ id, user_id, token, expires_at }] = rows;
+  await pool.query(`INSERT INTO session (id, user_id, token, expires_at) VALUES ($1, $2, $3, $4)`, [
+    id,
+    user_id,
+    token,
+    expires_at,
+  ]);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
+});

@@ -1,4 +1,5 @@
-export type SaveState = "idle" | "saving" | "saved" | "retrying" | "ended";
+export type ScratchpadAnswer = "saved" | "ended" | "signed-out";
+export type SaveState = "idle" | "saving" | "retrying" | ScratchpadAnswer;
 
 const SAVE_DELAY_MS = 800;
 const RETRY_DELAY_MS = 5_000;
@@ -16,8 +17,8 @@ export function createScratchpadSaver({
   save,
   onState,
 }: {
-  /** Resolves to false if the session has ended, and rejects if the server can't be reached. */
-  save: (text: string) => Promise<boolean>;
+  /** Rejects if the server can't be reached. */
+  save: (text: string) => Promise<ScratchpadAnswer>;
   onState: (state: SaveState) => void;
 }) {
   // The newest text that no save has taken yet.
@@ -40,10 +41,15 @@ export function createScratchpadSaver({
     isSaving = true;
     let nextDelay = SAVE_DELAY_MS;
     try {
-      const isActive = await save(text);
-      if (!isActive) {
+      const answer = await save(text);
+      if (answer === "ended") {
         unsaved = null;
         onState("ended");
+      } else if (answer === "signed-out") {
+        // Works again as soon as the student has signed in in another tab.
+        unsaved ??= text;
+        nextDelay = RETRY_DELAY_MS;
+        onState("signed-out");
       } else if (unsaved === null) {
         onState("saved");
       }

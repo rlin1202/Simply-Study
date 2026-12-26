@@ -234,6 +234,8 @@ export function Board({
           tags={tags}
           timeZone={timeZone}
           onClose={() => setDialog(null)}
+          // A new task goes to To-Do, which on phones may not be the open tab.
+          onCreated={() => setOpenColumn("todo")}
           returnFocus={returnFocus}
         />
       )}

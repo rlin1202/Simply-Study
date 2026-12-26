@@ -207,3 +207,11 @@
 - **Ask `Intl` once.** Converting a time zone was most of the work for repeating events. Offsets are now cached per minute, because zones have changed theirs in the middle of a quarter of an hour, such as at 00:01 in Newfoundland.
 - **A form works before its JavaScript does.** The browser then submits it by itself, and its default puts the fields into the address. Every form with a password needs `method="post"`.
 - **A library accepts more than the app sends.** Better Auth saves `name` and `image` for whoever sends them, so a hook drops the fields the app never uses.
+
+## 2026-12-26: Keeping typed text, and keyboard focus
+
+- **A redirect inside a Server Action throws the page away.** Actions behind a form with text now return "signed out" and the form shows it. Pages still redirect.
+- **Writing any cookie in an action reloads the page.** Better Auth clears the cookie of a missing session, which sent the student to the login page anyway. Only a browser test showed it, because the tests of the action replace the session.
+- **Compare what the form loaded, not a time.** A hash of the fields that the form can edit tells whether someone else changed them. `updated_at` would also refuse a save because the card was moved.
+- **A field in the server's HTML can be typed into before React runs, and React then puts the old text back.** Fields that save by themselves are read-only until then.
+- **When a button removes itself, say where the focus goes.** Otherwise it falls back to the page and a keyboard user starts from the top.
