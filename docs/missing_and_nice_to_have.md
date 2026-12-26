@@ -32,8 +32,8 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 
 ## Nice to have
 
-- **Settings page:** change names, username, password and timezone. The timezone is saved once and never updated.
-- **Account controls:** "Sign out everywhere", downloading your data, and deleting your own account.
+- **Settings: timezone.** The timezone is saved once and never updated.
+- **Account controls:** downloading your data and deleting your own account.
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
 - **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.

@@ -134,3 +134,10 @@
 - **SMTP errors can repeat the address,** so the logs get our own message and only the server's codes.
 - **Failed emails stay out of the page.** They are sent after the response, and a visible error could reveal who has an account. The pages say how to ask for a new link instead.
 - **Tests must not send real email:** the browser tests empty the email settings, because bounces to made-up addresses could get the Gmail account blocked.
+
+## 2026-12-26: Settings tabs, Profile and Account
+
+- **Tabs with addresses are links.** The ARIA tab pattern is for panels inside one page. Links give the back button, refresh and one small load per tab for free.
+- **Changing the password reuses the emailed link.** Reading the inbox proves who asks, and it also works for Google and GitHub users, who have no password to type.
+- **An expired session is not an error.** Better Auth's `revokeSessions` throws without a session, so `signOutEverywhere` checks for one first and leads to the login page.
+- **A page's title can arrive after its content,** so the accessibility check in the browser tests waits for one.
