@@ -20,6 +20,7 @@ const requiredText = (max: number, name: string) =>
 const id = z.uuid();
 
 export const taskIdSchema = id;
+export const tagIdSchema = id;
 
 export const taskInputSchema = z
   .object({

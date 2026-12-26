@@ -71,3 +71,55 @@ test("the Account tab sends a password link and signs out every device", async (
   const { rowCount } = await pool.query(`SELECT 1 FROM session WHERE user_id = $1`, [user.id]);
   expect(rowCount).toBe(0);
 });
+
+test("a renamed tag changes on the board and a deleted one leaves the task", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+  isMobile,
+}) => {
+  await pool.query(
+    `WITH task AS (
+       INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V') RETURNING id
+     ), tag AS (
+       INSERT INTO tags (user_id, name, color_token) VALUES ($1, 'Maths', 'info') RETURNING id
+     )
+     INSERT INTO task_tags (user_id, task_id, tag_id) SELECT $1, task.id, tag.id FROM task, tag`,
+    [user.id],
+  );
+  const openFromMenu = async (name: string) => {
+    if (isMobile) await page.getByRole("button", { name: "Open menu" }).filter({ visible: true }).click();
+    await page.getByRole("link", { name }).filter({ visible: true }).first().click();
+  };
+  const main = page.getByRole("main").filter({ visible: true });
+
+  await page.goto("/tasks");
+  await expect(main.getByText("Maths")).toBeVisible();
+  await openFromMenu("Settings");
+  await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Tags" }).click();
+  await expect(main.getByText("1 task")).toBeVisible();
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+
+  await page.getByRole("button", { name: "Edit Maths" }).click();
+  await expectAccessible(page);
+  await page.getByLabel("Name", { exact: true }).fill("Algebra");
+  await page.getByRole("button", { name: "Save" }).filter({ visible: true }).click();
+  await expect(page.getByRole("button", { name: "Edit Algebra" })).toBeFocused();
+
+  // The board was open before, and Next.js may still hold it.
+  await openFromMenu("Tasks");
+  await expect(main.getByText("Algebra")).toBeVisible();
+  await expect(main.getByText("Maths")).toBeHidden();
+
+  await page.goto("/settings/tags");
+  await page.getByRole("button", { name: "Delete Algebra" }).click();
+  await expect(page.getByText("will be removed from 1 task.")).toBeVisible();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No tags yet" })).toBeVisible();
+  await expectAccessible(page);
+
+  await openFromMenu("Tasks");
+  await expect(main.getByText("Essay")).toBeVisible();
+  await expect(main.getByText("Algebra")).toBeHidden();
+});

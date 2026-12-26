@@ -8,6 +8,7 @@ import { insetFocusRing } from "@/components/ui/styles";
 
 const TABS = [
   { href: "/settings/profile", label: "Profile" },
+  { href: "/settings/tags", label: "Tags" },
   { href: "/settings/account", label: "Account" },
 ] as const;
 

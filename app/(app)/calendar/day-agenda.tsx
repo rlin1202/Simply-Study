@@ -22,7 +22,7 @@ import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import { unarchiveTaskAction, type ActionResult } from "../tasks/actions";
 import { createTaskFromEventAction, deleteEventAction } from "./actions";
-import { DeleteButton } from "./delete-button";
+import { DeleteButton } from "@/components/delete-button";
 
 export const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
