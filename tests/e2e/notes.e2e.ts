@@ -56,3 +56,20 @@ test("list or note, not both, on a phone", { tag: "@phone" }, async ({ userPage:
   await expect(row).toBeVisible();
   await expect(page.getByLabel("Text", { exact: true })).toBeHidden();
 });
+
+test("a full account is told to make room", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(`INSERT INTO notes (user_id, title) SELECT $1, 'Note ' || n FROM generate_series(1, 1000) n`, [
+    user.id,
+  ]);
+  await page.goto("/notes");
+  await page.getByRole("button", { name: "New note" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("the limit of 1,000 notes");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("button", { name: "New note" })).toBeFocused();
+  await expect(page).toHaveURL("/notes");
+});
