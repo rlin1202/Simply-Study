@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
+import { StudyView } from "@/components/illustrations/study-view";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { focusRing } from "@/components/ui/styles";
@@ -11,6 +12,7 @@ import type { ActiveFocusSession, FocusTaskOption } from "@/db/queries/focus";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
 import { rememberOpenNote, useOpenNoteId } from "@/lib/focus/open-note";
 import type { WeekGroup } from "@/lib/focus/week";
+import type { PartOfDay } from "@/lib/home/greeting";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 
 import { LinkSelect } from "./link-select";
@@ -39,6 +41,7 @@ export function SessionPanel({
   alert,
   taskOptions,
   noteOptions,
+  time,
   week,
 }: {
   session: ActiveFocusSession;
@@ -47,6 +50,8 @@ export function SessionPanel({
   alert: React.ReactNode;
   taskOptions: FocusTaskOption[];
   noteOptions: FocusNoteOption[];
+  /** Which sky the view above the timer shows. */
+  time: PartOfDay;
   week: WeekGroup[];
 }) {
   const id = useId();
@@ -128,6 +133,19 @@ export function SessionPanel({
           <TimerCard
             session={session}
             focus={focus}
+            view={
+              <StudyView
+                time={time}
+                // Only where the window is tall enough to leave room for the scratchpad below. The
+                // card is twice as wide without a note, and a lower view would cut off the sun.
+                className={cn(
+                  "hidden w-full",
+                  noteId
+                    ? "h-28 [@media(min-width:1024px)_and_(min-height:820px)]:block"
+                    : "h-40 [@media(min-width:1024px)_and_(min-height:980px)]:block",
+                )}
+              />
+            }
             onEnd={(notes) => focus.end(session.id, { ...notes, scratchpad: scratchpad.text })}
           >
             <LinkSelect

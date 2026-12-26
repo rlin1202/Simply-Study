@@ -44,6 +44,7 @@ const page = (mode: "visible" | "hidden") => (
       initialNote={null}
       taskOptions={[]}
       noteOptions={[]}
+      time="evening"
       week={[]}
     />
   </Activity>
@@ -110,6 +111,7 @@ describe("focus mode", () => {
         initialNote={null}
         taskOptions={[{ id: "t1", title: "Essay" }]}
         noteOptions={[{ id: "n1", title: "Chapter 4" }]}
+        time="evening"
         week={week}
       />,
     );

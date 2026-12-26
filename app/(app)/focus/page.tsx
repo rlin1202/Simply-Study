@@ -13,6 +13,7 @@ import { requireProfile } from "@/lib/auth/session";
 import { toNoteOptions } from "@/lib/focus/note-options";
 import { buildWeek } from "@/lib/focus/week";
 import { homeRange } from "@/lib/home/agenda";
+import { partOfDay } from "@/lib/home/greeting";
 import { dayIn } from "@/lib/journal/day";
 
 import { FocusScreen } from "./focus-screen";
@@ -46,6 +47,7 @@ async function FocusContent() {
       initialNote={note}
       taskOptions={taskOptions}
       noteOptions={toNoteOptions(notes)}
+      time={partOfDay(now, timezone)}
       week={buildWeek(dueTasks, now, timezone)}
     />
   );

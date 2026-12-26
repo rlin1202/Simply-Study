@@ -13,6 +13,7 @@ import { announcement, type TimerEvent } from "@/lib/focus/display";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
 import { getPhaseTiming } from "@/lib/focus/timer";
 import type { WeekGroup } from "@/lib/focus/week";
+import type { PartOfDay } from "@/lib/home/greeting";
 
 import { SessionPanel } from "./session-panel";
 import { StartForm } from "./start-form";
@@ -24,12 +25,14 @@ export function FocusScreen({
   initialNote,
   taskOptions,
   noteOptions,
+  time,
   week,
 }: {
   initialSession: ActiveFocusSession | null;
   initialNote: ReadyToResumeNote | null;
   taskOptions: FocusTaskOption[];
   noteOptions: FocusNoteOption[];
+  time: PartOfDay;
   week: WeekGroup[];
 }) {
   const focus = useFocusSession(initialSession, initialNote);
@@ -73,6 +76,7 @@ export function FocusScreen({
             alert={alert}
             taskOptions={taskOptions}
             noteOptions={noteOptions}
+            time={time}
             week={week}
           />
         ) : (

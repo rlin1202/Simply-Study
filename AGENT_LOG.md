@@ -195,3 +195,8 @@
 
 - **A `loading.tsx` only helps below the layout two pages share.** The one for all of Settings sat above the tabs, so switching tabs had no placeholder. Each tab now has its own.
 - **The stack trace pointed at the wrong place.** Next.js named the sign-in check in the app layout, which was already inside `<Suspense>`. Seeing which pages had the error, and which did not, led to the cause.
+
+## 2026-12-26: Look 4, the other pages and focus mode
+
+- **Panels replace floating text.** The board's columns, the day's agenda and the note list each sit on a soft surface, and the open note is a card next to its list.
+- **Decoration gives way first.** The view above the timer shows only in a window tall enough to leave the scratchpad usable, which a media query on the height decides without JavaScript.

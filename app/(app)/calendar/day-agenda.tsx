@@ -82,8 +82,8 @@ export function DayAgenda({
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
-      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-lg font-extrabold">
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted p-2">
+      <h2 id={headingId} ref={heading} tabIndex={-1} className="px-2 pt-1 text-lg font-extrabold">
         {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
       </h2>
       {items.length === 0 ? (
@@ -91,7 +91,7 @@ export function DayAgenda({
           Nothing on this day
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-2">
           {items.map((item) => {
             if (item.kind === "task") {
               return <TaskRow key={item.key} task={item.task} timeZone={timeZone} />;
