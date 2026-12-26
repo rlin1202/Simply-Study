@@ -21,6 +21,8 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
+- **Calendar: adding events by hand.** Events only come from .ics files. Planned for v2, one-time events first.
+- **Calendar: week and day views.** There is only the month with a list for one day. Planned for v2.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.
 - **Calendar: deleting one date** of a repeating event. Only the whole series can be deleted.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.

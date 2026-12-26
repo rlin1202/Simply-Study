@@ -55,7 +55,11 @@
 ## v2 — Refined Core (Future)
 - **v1 Polish:** Fix UX/autosave friction from v1 dogfooding. Color accent on the current section.
 - **Taskboard:** File/link attachments (Supabase Storage) + Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard). Filters, priority on the card, and checking off steps on the card.
-- **Calendar:** Custom recurring events, visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks, reminders. Tasks from repeating events, deleting one date of a series, renaming or recoloring a calendar, full and readable event descriptions.
+- **Calendar:**
+  - Adding, editing and deleting your own events by hand: one-time first, then repeating with the same form. They go into the user's `native` calendar and need a storage limit too.
+  - Week and day views next to the month view.
+  - Visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks, reminders.
+  - Tasks from repeating events, deleting one date of a series, renaming or recoloring a calendar, full and readable event descriptions.
 - **Focus:** Flowtime mode toggle + caterpillar-to-butterfly progress animation. Alert when a phase ends, time left in the tab's title, finishing a phase early and counting partial work, long breaks, default lengths under Preferences, session history, and a scratchpad backup.
 - **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting (also in task descriptions), search, and undo after deleting.
 - **Journal:** Link an entry to a task or focus session; search and undo as in Notes.
