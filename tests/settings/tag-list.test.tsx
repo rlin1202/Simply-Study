@@ -75,3 +75,18 @@ it("explains where tags come from when there are none", () => {
 
   expect(screen.getByRole("heading", { name: "No tags yet" })).toBeTruthy();
 });
+
+it("shows why a tag wasn't deleted until the next try", async () => {
+  mocked.deleteTagAction.mockResolvedValueOnce({ ok: false, error: "It is gone." });
+  const user = userEvent.setup();
+  render(<TagList tags={[math]} />);
+
+  await user.click(button("Delete Math"));
+  await user.click(button("Delete"));
+  expect((await screen.findByRole("alert")).textContent).toBe("It is gone.");
+
+  mocked.deleteTagAction.mockResolvedValue({ ok: true });
+  await user.click(button("Delete Math"));
+  await user.click(button("Delete"));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
