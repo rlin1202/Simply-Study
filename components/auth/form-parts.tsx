@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { useId } from "react";
 
@@ -51,9 +52,17 @@ export function FormError({ children }: { children: string | null }) {
 }
 
 /** Stays enabled while it works, because disabling a button drops the keyboard focus. */
-export function SubmitButton({ pending, children }: { pending: boolean; children: string }) {
+export function SubmitButton({
+  pending,
+  className,
+  children,
+}: {
+  pending: boolean;
+  className?: string;
+  children: string;
+}) {
   return (
-    <Button type="submit" size="lg" className="w-full" aria-busy={pending}>
+    <Button type="submit" size="lg" className={cn("w-full", className)} aria-busy={pending}>
       {pending && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
       {children}
     </Button>

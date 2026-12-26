@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { BottomNav, NavLinks } from "@/components/shell/nav-links";
+import { SettingsLink } from "@/components/shell/settings-link";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { ThemeSwitcher } from "@/components/shell/theme-switcher";
 import { requireAccount } from "@/lib/auth/session";
@@ -17,6 +18,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <p className="px-3 text-base font-semibold">Simply Study</p>
         <NavLinks />
         <div className="mt-auto flex flex-col gap-1">
+          <SettingsLink />
           <ThemeSwitcher />
           <SignOutButton />
         </div>

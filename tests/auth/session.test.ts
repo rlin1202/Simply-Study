@@ -146,7 +146,7 @@ describe("requireProfile", () => {
 
 describe("requireAccount", () => {
   it("is complete once the names and username are saved", async () => {
-    const { cookie } = await signInAs();
+    const { id, cookie } = await signInAs();
     browser.cookie = cookie;
     expect(await requireAccount()).toMatchObject({ username: "", isComplete: false });
 
@@ -155,8 +155,8 @@ describe("requireAccount", () => {
     const response = await authRequest("/update-user", { cookie, body });
 
     expect(response.ok).toBe(true);
-    expect(await requireAccount()).toEqual({ ...body, isComplete: true });
-    const [saved] = await db.select().from(user).where(eq(user.username, name));
+    const [saved] = await db.select().from(user).where(eq(user.id, id));
+    expect(await requireAccount()).toEqual({ ...body, email: saved.email, isComplete: true });
     expect(saved.name).toBe("Ada Lovelace");
   });
 });

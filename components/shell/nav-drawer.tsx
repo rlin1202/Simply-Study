@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 
 import { NavLinks } from "./nav-links";
+import { SettingsLink } from "./settings-link";
 import { SignOutButton } from "./sign-out-button";
 import { ThemeSwitcher } from "./theme-switcher";
 
@@ -28,10 +29,11 @@ export function NavDrawer() {
       </SheetTrigger>
       <SheetContent side="left">
         <SheetTitle>Simply Study</SheetTitle>
-        <SheetDescription className="sr-only">Go to a section, change the theme or sign out.</SheetDescription>
+        <SheetDescription className="sr-only">Go to a section or settings, change the theme or sign out.</SheetDescription>
         {/* The layout stays mounted between pages, so the drawer has to be closed by hand. */}
         <NavLinks onNavigate={() => setOpen(false)} />
         <div className="mt-auto flex flex-col gap-1">
+          <SettingsLink onNavigate={() => setOpen(false)} />
           <ThemeSwitcher />
           <SignOutButton />
         </div>

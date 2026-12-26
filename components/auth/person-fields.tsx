@@ -6,7 +6,7 @@ interface Person {
   username: string;
 }
 
-/** Names and username, for sign-up and /welcome. */
+/** Names and username, for sign-up, /welcome and Settings. */
 export function PersonFields({
   errors,
   initial,

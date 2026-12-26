@@ -141,3 +141,10 @@
 - **No ticking on Home.** It names the time a phase ends, which stays right without a timer in the browser.
 - **One load, two cards.** Today and Next 7 days share a loader wrapped in React's `cache`, so they also agree on what "now" is.
 - **All wording is in `lib/home`** and the cards only lay it out, so a restyle doesn't touch the logic or its tests.
+
+## 2026-12-26: Settings tabs, Profile and Account
+
+- **Tabs with addresses are links.** The ARIA tab pattern is for panels inside one page. Links give the back button, refresh and one small load per tab for free.
+- **Changing the password reuses the emailed link.** Reading the inbox proves who asks, and it also works for Google and GitHub users, who have no password to type.
+- **An expired session is not an error.** Better Auth's `revokeSessions` throws without a session, so `signOutEverywhere` checks for one first and leads to the login page.
+- **A page's title can arrive after its content,** so the accessibility check in the browser tests waits for one.

@@ -5,7 +5,10 @@ import {
   NotebookTextIcon,
   SquareKanbanIcon,
   TimerIcon,
+  type LucideIcon,
 } from "lucide-react";
+
+export type NavItem = { href: string; label: string; icon: LucideIcon };
 
 /** The sidebar and the drawer show all of these. */
 export const NAV_ITEMS = [
