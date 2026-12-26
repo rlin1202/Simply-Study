@@ -1,0 +1,363 @@
+"use client";
+
+import { cn } from "cn";
+import { ArchiveIcon, CircleAlertIcon, PlusIcon, SquareKanbanIcon } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { EmptyState } from "@/components/empty-state";
+import { AppPage } from "@/components/shell/app-page";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { BoardTask, Tag, TaskStatus } from "@/db/queries/tasks";
+import { focusFirst } from "@/lib/focus-first";
+import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
+import { applyChange, COLUMNS, dropAfter, neighbourMoves, type BoardChange } from "@/lib/tasks/board";
+import type { Move } from "@/lib/tasks/input";
+
+import {
+  archiveTaskAction,
+  deleteTaskAction,
+  moveTaskAction,
+  unarchiveTaskAction,
+  type ActionResult,
+} from "./actions";
+import { DeleteDialog } from "./delete-dialog";
+import { cardMenuId, TaskCard, type CardActions } from "./task-card";
+import { TaskDialog } from "./task-dialog";
+
+const NEW_TASK_ID = "new-task";
+const UNREACHABLE = "That didn't save. Check your connection and try again.";
+
+export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: Tag[] }) {
+  // Shows a change at once. When the action ends, React drops this copy and uses `savedTasks`,
+  // so a move that the server refused goes back by itself.
+  const [tasks, showChange] = useOptimistic(savedTasks, applyChange);
+  const [, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const [dialog, setDialog] = useState<{ taskId: string | null } | null>(null);
+  const [deleting, setDeleting] = useState<BoardTask | null>(null);
+  const [openColumn, setOpenColumn] = useState<TaskStatus>("todo");
+  const [dragged, setDragged] = useState<BoardTask | null>(null);
+  const [dropTarget, setDropTarget] = useState<Move | null>(null);
+  const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
+  // What to focus when a dialog closes. The menu item that opened it is gone by then.
+  const dialogOpener = useRef(NEW_TASK_ID);
+
+  const columnTasks = (status: TaskStatus) => tasks.filter((task) => task.status === status);
+
+  // A card that changes column is drawn again as a new element, which loses keyboard focus. If
+  // the server refuses the move, that happens a second time on the way back.
+  useEffect(() => {
+    const move = lastMove.current;
+    if (move === null) return;
+    if (move.hasFocused) {
+      const isFocusLost = document.activeElement === document.body;
+      if (!isFocusLost) return;
+      lastMove.current = null;
+    }
+    move.hasFocused = true;
+    // On phones the card is now under a tab that is not open, so stay on the current tab.
+    focusFirst(cardMenuId(move.taskId), tabId(openColumn));
+  }, [tasks, openColumn]);
+
+  useFocusFallback(tasks.length, NEW_TASK_ID);
+
+  function run(change: BoardChange, action: () => Promise<ActionResult>, onDone?: () => void) {
+    setError(null);
+    startTransition(async () => {
+      showChange(change);
+      try {
+        const result = await action();
+        if (result.ok) onDone?.();
+        else setError(result.error);
+      } catch {
+        setError(UNREACHABLE);
+      }
+    });
+  }
+
+  function move(task: BoardTask, to: Move) {
+    lastMove.current = { taskId: task.id, hasFocused: false };
+    const column = applyChange(tasks, { type: "move", id: task.id, to }).filter(
+      ({ status }) => status === to.status,
+    );
+    const place = column.findIndex(({ id }) => id === task.id) + 1;
+    const label = COLUMNS.find(({ status }) => status === to.status)?.label;
+    setAnnouncement(`${task.title} moved to ${label}, ${place} of ${column.length}`);
+    run({ type: "move", id: task.id, to }, () => moveTaskAction(task.id, to), () => {
+      lastMove.current = null;
+    });
+  }
+
+  const actions: CardActions = {
+    onEdit: (task) => {
+      dialogOpener.current = cardMenuId(task.id);
+      setDialog({ taskId: task.id });
+    },
+    onMove: move,
+    onMoveToColumn: (task, status) =>
+      move(task, { status, afterId: columnTasks(status).at(-1)?.id ?? null }),
+    onArchive: (task) =>
+      run({ type: "remove", id: task.id }, () => archiveTaskAction(task.id), () =>
+        toast.success("Task archived", {
+          action: { label: "Undo", onClick: () => undoArchive(task) },
+        }),
+      ),
+    onDelete: (task) => {
+      dialogOpener.current = cardMenuId(task.id);
+      setDeleting(task);
+    },
+  };
+
+  function undoArchive(task: BoardTask) {
+    startTransition(async () => {
+      try {
+        const result = await unarchiveTaskAction(task.id);
+        if (!result.ok) setError(result.error);
+      } catch {
+        setError(UNREACHABLE);
+      }
+    });
+  }
+
+  const drag: ColumnDrag = {
+    dragged,
+    onStart: setDragged,
+    onOver: (to) => {
+      // This fires many times a second. Returning the same object skips the render.
+      setDropTarget((current) =>
+        current?.status === to.status && current.afterId === to.afterId ? current : to,
+      );
+    },
+    onLeave: () => setDropTarget(null),
+    onDrop: (to) => {
+      if (!dragged) return;
+      const column = columnTasks(to.status);
+      const at = column.findIndex(({ id }) => id === dragged.id);
+      // Dropping a card where it already is should not write to the database.
+      if (at === -1 || (column[at - 1]?.id ?? null) !== to.afterId) move(dragged, to);
+    },
+    onEnd: () => {
+      setDragged(null);
+      setDropTarget(null);
+    },
+  };
+
+  const returnFocus = () => focusFirst(dialogOpener.current, NEW_TASK_ID);
+
+  const newTaskButton = (
+    <Button
+      id={NEW_TASK_ID}
+      onClick={() => {
+        dialogOpener.current = NEW_TASK_ID;
+        setDialog({ taskId: null });
+      }}
+    >
+      <PlusIcon aria-hidden />
+      New task
+    </Button>
+  );
+
+  return (
+    <AppPage title="Tasks" action={tasks.length > 0 && newTaskButton}>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      {error && (
+        <Alert variant="destructive" className="mb-3">
+          <CircleAlertIcon aria-hidden />
+          {error}
+        </Alert>
+      )}
+      {tasks.length === 0 ? (
+        <EmptyState
+          icon={SquareKanbanIcon}
+          heading="No tasks yet"
+          guidance="Add your first task, then move it across the board as you work."
+          action={newTaskButton}
+        />
+      ) : (
+        <Tabs value={openColumn} onValueChange={(value) => setOpenColumn(value as TaskStatus)}>
+          <TabsList aria-label="Columns" className="mb-3 md:hidden">
+            {COLUMNS.map(({ status, label }) => (
+              <TabsTrigger key={status} id={tabId(status)} value={status}>
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <div className="grid items-start gap-4 md:grid-cols-3">
+            {COLUMNS.map(({ status, label }) => (
+              // Always rendered: phones show one column at a time and larger screens show all.
+              <TabsContent
+                key={status}
+                value={status}
+                forceMount
+                aria-labelledby={`column-${status}`}
+                tabIndex={-1}
+                className="min-w-0 data-[state=inactive]:max-md:hidden"
+              >
+                <Column
+                  status={status}
+                  label={label}
+                  tasks={columnTasks(status)}
+                  actions={actions}
+                  drag={drag}
+                  dropAfterId={dropTarget?.status === status ? dropTarget.afterId : undefined}
+                />
+              </TabsContent>
+            ))}
+          </div>
+        </Tabs>
+      )}
+      <Link href="/tasks/archived" className={cn(buttonVariants({ variant: "ghost" }), "mt-6 self-start")}>
+        <ArchiveIcon aria-hidden />
+        Archived tasks
+      </Link>
+      {dialog && (
+        <TaskDialog
+          key={dialog.taskId ?? "new"}
+          taskId={dialog.taskId}
+          tags={tags}
+          onClose={() => setDialog(null)}
+          returnFocus={returnFocus}
+        />
+      )}
+      <DeleteDialog
+        task={deleting}
+        onCancel={() => setDeleting(null)}
+        onConfirm={(task) => {
+          setDeleting(null);
+          run({ type: "remove", id: task.id }, () => deleteTaskAction(task.id), () =>
+            toast.success("Task deleted"),
+          );
+        }}
+        returnFocus={returnFocus}
+      />
+    </AppPage>
+  );
+}
+
+const tabId = (status: TaskStatus) => `tab-${status}`;
+
+interface ColumnDrag {
+  dragged: BoardTask | null;
+  onStart: (task: BoardTask) => void;
+  onOver: (to: Move) => void;
+  onLeave: () => void;
+  onDrop: (to: Move) => void;
+  onEnd: () => void;
+}
+
+function Column({
+  status,
+  label,
+  tasks,
+  actions,
+  drag,
+  dropAfterId,
+}: {
+  status: TaskStatus;
+  label: string;
+  tasks: BoardTask[];
+  actions: CardActions;
+  /** Dragging is an extra for a mouse. Every move is also in the card's menu. */
+  drag: ColumnDrag;
+  /** The card that a drop would go below, null for the top, undefined when not over this column. */
+  dropAfterId: string | null | undefined;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  const headingId = `column-${status}`;
+
+  function targetAt(y: number): Move {
+    const items = Array.from(list.current?.children ?? []) as HTMLElement[];
+    const cards = items
+      // Its own place does not count, or a card could be dropped below itself.
+      .filter((item) => item.dataset.taskId !== drag.dragged?.id)
+      .map((item) => {
+        const { top, height } = item.getBoundingClientRect();
+        return { id: item.dataset.taskId!, top, height };
+      });
+    return { status, afterId: dropAfter(cards, y) };
+  }
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="flex min-h-40 flex-col gap-3"
+      onDragOver={(event) => {
+        // Files and text dragged in from elsewhere are not cards.
+        if (!drag.dragged) return;
+        event.preventDefault();
+        drag.onOver(targetAt(event.clientY));
+      }}
+      onDragLeave={({ currentTarget, clientX, clientY }) => {
+        // This also fires when the pointer moves onto a card inside the column. Browsers don't
+        // reliably say where the pointer went, so compare its position instead.
+        const { left, right, top, bottom } = currentTarget.getBoundingClientRect();
+        const isInside =
+          clientX > left && clientX < right && clientY > top && clientY < bottom;
+        if (!isInside) drag.onLeave();
+      }}
+      onDrop={(event) => {
+        if (!drag.dragged) return;
+        event.preventDefault();
+        drag.onDrop(targetAt(event.clientY));
+        // The card may be drawn anew in its new column before the browser sends "dragend", and
+        // then nothing receives it. So the drag ends here too.
+        drag.onEnd();
+      }}
+    >
+      <h2 id={headingId} className="flex items-baseline gap-2 text-lg font-semibold">
+        {label}
+        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+          {tasks.length}
+          <span className="sr-only"> tasks</span>
+        </span>
+      </h2>
+      {tasks.length === 0 ? (
+        <p
+          className={cn(
+            "rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground",
+            dropAfterId !== undefined && "border-primary",
+          )}
+        >
+          {dropAfterId === undefined ? "Nothing here" : "Drop here"}
+        </p>
+      ) : (
+        <ul ref={list} className="flex flex-col gap-3">
+          {tasks.map((task, index) => (
+            <li
+              key={task.id}
+              data-task-id={task.id}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = "move";
+                // Firefox starts a drag only when there is data.
+                event.dataTransfer.setData("text/plain", task.title);
+                drag.onStart(task);
+              }}
+              onDragEnd={drag.onEnd}
+              className={cn(
+                "relative md:cursor-grab",
+                drag.dragged?.id === task.id && "opacity-50",
+              )}
+            >
+              {index === 0 && dropAfterId === null && <DropLine className="-top-2" />}
+              <TaskCard task={task} moves={neighbourMoves(tasks, task.id)} actions={actions} />
+              {dropAfterId === task.id && <DropLine className="-bottom-2" />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Drawn over the gap between cards, so nothing shifts while dragging. */
+function DropLine({ className }: { className: string }) {
+  return <div aria-hidden className={cn("absolute inset-x-0 h-1 rounded-sm bg-primary", className)} />;
+}

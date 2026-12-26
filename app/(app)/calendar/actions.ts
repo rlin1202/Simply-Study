@@ -1,0 +1,177 @@
+"use server";
+
+import { refresh } from "next/cache";
+
+import { createTaskFromEvent, deleteEvent } from "@/db/queries/calendar";
+import {
+  deleteCalendar,
+  getImportedEvents,
+  importNewCalendar,
+  listUploadedCalendars,
+  setCalendarVisible,
+  updateCalendar,
+} from "@/db/queries/calendar-import";
+import { requireProfile, requireUserId } from "@/lib/auth/session";
+import { calendarIdSchema, eventIdSchema, importSchema, previewSchema, visibleSchema } from "@/lib/calendar/input";
+import {
+  describeProblems,
+  FILE_ERRORS,
+  toPreviewRows,
+  type UploadPreview,
+} from "@/lib/calendar/upload-preview";
+import { groupChanges } from "@/lib/ics/changes";
+import { compareIcsEvents } from "@/lib/ics/compare";
+import { MAX_CALENDAR_NAME_LENGTH } from "@/lib/ics/limits";
+import { parseIcsFile } from "@/lib/ics/parse";
+import { truncate } from "@/lib/ics/text";
+import type { ParsedIcsFile } from "@/lib/ics/types";
+
+import type { ActionError, ActionResult } from "../tasks/actions";
+
+/*
+ * Every action takes the user from the session and treats its arguments as unknown. An expected
+ * problem is returned as a message, because Next.js hides the text of thrown errors in production.
+ */
+
+const NOT_FOUND = {
+  ok: false,
+  error: "This event is no longer there. It may have been changed in another tab.",
+} as const;
+const DONE = { ok: true, data: undefined } as const;
+
+/** If the event already has a task, that is a success: a second click asked for the same thing. */
+export async function createTaskFromEventAction(eventId: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const id = eventIdSchema.safeParse(eventId);
+  if (!id.success) return NOT_FOUND;
+
+  const outcome = await createTaskFromEvent(userId, id.data);
+  refresh();
+  return outcome === "unavailable" ? NOT_FOUND : DONE;
+}
+
+export async function deleteEventAction(eventId: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const id = eventIdSchema.safeParse(eventId);
+  if (!id.success) return NOT_FOUND;
+
+  const deleted = await deleteEvent(userId, id.data);
+  refresh();
+  return deleted ? DONE : NOT_FOUND;
+}
+
+const fail = (error: string): ActionError => ({ ok: false, error });
+const CALENDAR_GONE = fail("This calendar is no longer there. It may have been deleted in another tab.");
+
+/**
+ * Reads the file and lists what an import would do. Nothing is saved, and `importUploadAction`
+ * reads the file again, so what the browser does with this answer can't change what is imported.
+ */
+export async function previewUploadAction(form: unknown): Promise<ActionResult<UploadPreview>> {
+  const userId = await requireUserId();
+  const input = previewSchema.safeParse(fieldsOf(form));
+  if (!input.success) return fail(input.error.issues[0].message);
+  const { file, calendarId } = input.data;
+
+  const { timezone } = await requireProfile();
+  const parsed = await readFile(file, timezone);
+  if (!parsed.ok) return parsed;
+  const existing = calendarId === null ? [] : await getImportedEvents(userId, calendarId);
+  if (!existing) return CALENDAR_GONE;
+
+  const changes = groupChanges(compareIcsEvents(existing, parsed.data, new Date()));
+  return {
+    ok: true,
+    data: {
+      name: parsed.data.name ?? nameOf(file),
+      rows: toPreviewRows(changes, timezone),
+      problems: describeProblems(parsed.data.issues),
+    },
+  };
+}
+
+/** Saves the ticked events. The browser sends the file again with only the ids of the rows. */
+export async function importUploadAction(form: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const input = importSchema.safeParse(fieldsOf(form));
+  if (!input.success) return fail(input.error.issues[0].message);
+  const { file, calendarId, name, update, restore } = input.data;
+
+  const { timezone } = await requireProfile();
+  const parsed = await readFile(file, timezone);
+  if (!parsed.ok) return parsed;
+
+  if (calendarId !== null) {
+    const isUpdated = await updateCalendar(userId, calendarId, parsed.data, { update, restore });
+    refresh();
+    return isUpdated ? DONE : CALENDAR_GONE;
+  }
+
+  const events = parsed.data.events.filter(({ icsUid }) => update.has(icsUid));
+  if (events.length === 0) return fail("Choose at least one event.");
+  const { length: count } = await listUploadedCalendars(userId);
+  await importNewCalendar(
+    userId,
+    { name: name || nameOf(file), colorToken: CALENDAR_COLORS[count % CALENDAR_COLORS.length] },
+    events,
+  );
+  refresh();
+  return DONE;
+}
+
+export async function setCalendarVisibleAction(
+  calendarId: unknown,
+  isVisible: unknown,
+): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const id = calendarIdSchema.safeParse(calendarId);
+  const visible = visibleSchema.safeParse(isVisible);
+  if (!id.success || !visible.success) return CALENDAR_GONE;
+
+  const isSaved = await setCalendarVisible(userId, id.data, visible.data);
+  refresh();
+  return isSaved ? DONE : CALENDAR_GONE;
+}
+
+export async function deleteCalendarAction(calendarId: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const id = calendarIdSchema.safeParse(calendarId);
+  if (!id.success) return CALENDAR_GONE;
+
+  const isDeleted = await deleteCalendar(userId, id.data);
+  refresh();
+  return isDeleted ? DONE : CALENDAR_GONE;
+}
+
+/** Without "danger", which would make a whole calendar look overdue. */
+const CALENDAR_COLORS = ["info", "success", "warning", "neutral"];
+
+const fieldsOf = (form: unknown) => (form instanceof FormData ? readForm(form) : null);
+
+/** An empty field means that there is no calendar yet. */
+const readForm = (form: FormData) => ({
+  ...Object.fromEntries(form),
+  calendarId: form.get("calendarId") || null,
+});
+
+async function readFile(file: File, timezone: string): Promise<ActionResult<ParsedIcsFile>> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const parsed = parseIcsFile(bytes, { defaultTimeZone: timezone });
+  if (!parsed.ok) return fail(FILE_ERRORS[parsed.error]);
+  // Updating a calendar from an empty file would remove everything in it.
+  if (parsed.events.length === 0) {
+    return fail(
+      parsed.issues.length === 0
+        ? "This file has no events."
+        : "None of the events in this file can be read.",
+    );
+  }
+  return { ok: true, data: parsed };
+}
+
+/** The name of the file without its ending. */
+const nameOf = (file: File) =>
+  truncate(
+    file.name.replaceAll("\0", "").replace(/\.ics$/i, "").trim() || "Imported calendar",
+    MAX_CALENDAR_NAME_LENGTH,
+  );

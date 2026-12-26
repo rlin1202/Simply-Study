@@ -10,19 +10,32 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.31",
     "better-auth": "^1.7.31",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.96.0",
     "next": "16.5.3",
+    "next-themes": "0.4.6",
     "pg": "^8.23.1",
+    "radix-ui": "^1.9.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-day-picker": "^10.0.3",
+    "react-dom": "19.3.1",
+    "sonner": "^2.0.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
@@ -30,8 +43,11 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "jsdom": "^31.3.0",
+    "shadcn": "^4.24.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
+    "tw-animate-css": "^1.5.0",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

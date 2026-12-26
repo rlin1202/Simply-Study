@@ -1,0 +1,51 @@
+"use client";
+
+import * as React from "react";
+import { cn } from "cn";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { DayPicker } from "react-day-picker";
+
+import { buttonVariants } from "./button";
+import { focusRing } from "./styles";
+
+/** A month for picking a date. DayPicker supplies the grid roles and arrow-key movement. */
+function Calendar({ className, classNames, ...props }: React.ComponentProps<typeof DayPicker>) {
+  return (
+    <DayPicker
+      showOutsideDays
+      className={cn("w-fit", className)}
+      classNames={{
+        months: "relative",
+        month: "flex flex-col gap-3",
+        nav: "absolute inset-x-0 top-0 z-10 flex justify-between",
+        button_previous: buttonVariants({ variant: "ghost", size: "icon" }),
+        button_next: buttonVariants({ variant: "ghost", size: "icon" }),
+        month_caption: "flex h-9 items-center justify-center max-md:h-11",
+        caption_label: "text-sm font-semibold",
+        weekday: "size-9 text-xs font-medium text-muted-foreground",
+        day: "p-0 text-center",
+        day_button: cn(
+          "size-9 rounded-md text-sm tabular-nums hover:bg-accent hover:text-accent-foreground",
+          focusRing,
+        ),
+        outside: "text-muted-foreground",
+        disabled: "opacity-50",
+        today: "[&>button]:font-semibold [&>button]:underline [&>button]:underline-offset-4",
+        selected:
+          "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover [&>button]:hover:text-primary-foreground",
+        ...classNames,
+      }}
+      components={{
+        Chevron: ({ orientation }) =>
+          orientation === "left" ? (
+            <ChevronLeftIcon aria-hidden />
+          ) : (
+            <ChevronRightIcon aria-hidden />
+          ),
+      }}
+      {...props}
+    />
+  );
+}
+
+export { Calendar };

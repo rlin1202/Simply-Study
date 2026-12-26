@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as actions from "@/app/(app)/calendar/actions";
+import { CalendarScreen } from "@/app/(app)/calendar/calendar-screen";
+import type { CalendarEvent } from "@/app/(app)/calendar/day-agenda";
+import * as taskActions from "@/app/(app)/tasks/actions";
+import { monthGrid, type EventEntry } from "@/lib/calendar/month";
+
+// The actions have their own tests against the database. Here only the screen is under test.
+vi.mock("@/app/(app)/calendar/actions", () => ({
+  createTaskFromEventAction: vi.fn(),
+  deleteEventAction: vi.fn(),
+  setCalendarVisibleAction: vi.fn(),
+  deleteCalendarAction: vi.fn(),
+}));
+vi.mock("@/app/(app)/tasks/actions", () => ({ unarchiveTaskAction: vi.fn() }));
+// The page frame has the navigation, which needs a running Next.js router.
+vi.mock("@/components/shell/app-page", () => ({
+  AppPage: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
+}));
+const router = vi.hoisted(() => ({ push: vi.fn(), search: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(router.search),
+}));
+
+const ok = { ok: true, data: undefined } as const;
+const event = (id: string, extra: Partial<CalendarEvent> = {}): CalendarEvent => ({
+  id,
+  title: id,
+  description: null,
+  url: null,
+  repeats: false,
+  calendarName: "Canvas",
+  colorToken: "info",
+  canBecomeTask: true,
+  linkedTask: null,
+  ...extra,
+});
+const entry = (eventId: string, day = "2025-03-14"): EventEntry => ({
+  eventId,
+  key: `${eventId}/${day}`,
+  firstDay: day,
+  lastDay: day,
+  startsAt: null,
+  endsAt: null,
+});
+
+function show(events: CalendarEvent[] = [], extra: Partial<React.ComponentProps<typeof CalendarScreen>> = {}) {
+  render(
+    <CalendarScreen
+      days={monthGrid("2025-03-14").days}
+      today="2025-03-10"
+      timeZone="America/New_York"
+      events={events}
+      entries={events.map(({ id }) => entry(id))}
+      tasks={[]}
+      calendars={[]}
+      {...extra}
+    />,
+  );
+  return userEvent.setup();
+}
+const day = (name: RegExp) => screen.getByRole("gridcell", { name });
+const agenda = () => within(screen.getByRole("region", { name: "Friday, March 14" }));
+
+beforeAll(() => {
+  // Radix measures elements, which jsdom does not support.
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+});
+beforeEach(() => {
+  vi.resetAllMocks();
+  router.search = "date=2025-03-14";
+});
+afterEach(cleanup);
+
+describe("the month grid", () => {
+  it("shows two items a day and counts the rest", () => {
+    show([event("A"), event("B"), event("C"), event("D")]);
+    const cell = day(/Friday, March 14, 4 items/);
+    expect(within(cell).queryAllByText(/^[A-D]$/)).toHaveLength(2);
+    expect(cell.textContent).toContain("+2 more");
+  });
+
+  it("has one Tab stop, on the selected day", () => {
+    show();
+    const stops = screen.getAllByRole("gridcell").filter((cell) => cell.tabIndex === 0);
+    expect(stops).toEqual([day(/March 14/)]);
+    expect(day(/March 14/).getAttribute("aria-selected")).toBe("true");
+    expect(day(/March 10/).getAttribute("aria-current")).toBe("date");
+  });
+
+  it("moves within the month without asking the server, and loads another month", async () => {
+    const replace = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+    const user = show();
+    day(/March 14/).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(day(/March 15/));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/calendar?date=2025-03-15");
+    expect(router.push).not.toHaveBeenCalled();
+
+    await user.keyboard("{PageDown}");
+    expect(router.push).toHaveBeenLastCalledWith("/calendar?date=2025-04-15", { scroll: false });
+    replace.mockRestore();
+  });
+
+  it.each(["", "date=2025-13-99", "date=2024-01-01"])("falls back to today for ?%s", (search) => {
+    router.search = search;
+    show();
+    expect(day(/March 10/).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("the agenda", () => {
+  it("shows a task with its status and time", () => {
+    show([], {
+      tasks: [
+        { id: "t", title: "Essay", status: "done", dueDate: null, dueAt: new Date("2025-03-15T03:59:00Z") },
+      ],
+    });
+    expect(agenda().getByText("Due 11:59 PM")).toBeDefined();
+    expect(agenda().getByText("Task · Complete")).toBeDefined();
+    expect(agenda().getByRole("link", { name: "Open tasks: Essay" }).getAttribute("href")).toBe("/tasks");
+  });
+
+  it("adds an event to the tasks, and says why if that fails", async () => {
+    vi.mocked(actions.createTaskFromEventAction).mockResolvedValue({ ok: false, error: "It is gone." });
+    const user = show([event("Essay")]);
+    await user.click(agenda().getByRole("button", { name: "Add to tasks: Essay" }));
+    expect(actions.createTaskFromEventAction).toHaveBeenCalledExactlyOnceWith("Essay");
+    expect((await screen.findByRole("alert")).textContent).toContain("It is gone.");
+  });
+
+  it("offers what fits the linked task", async () => {
+    vi.mocked(taskActions.unarchiveTaskAction).mockResolvedValue(ok);
+    const user = show([
+      event("Lecture", { repeats: true, canBecomeTask: false }),
+      event("Quiz", { linkedTask: { id: "quiz-task", isArchived: true } }),
+      event("Lab", { linkedTask: { id: "lab-task", isArchived: false } }),
+    ]);
+    expect(screen.queryByRole("button", { name: /^Add to tasks/ })).toBeNull();
+    expect(agenda().getByText("Repeats")).toBeDefined();
+    expect(agenda().getByRole("link", { name: "In your tasks: Lab" })).toBeDefined();
+    await user.click(agenda().getByRole("button", { name: "Restore task: Quiz" }));
+    expect(taskActions.unarchiveTaskAction).toHaveBeenCalledExactlyOnceWith("quiz-task");
+  });
+
+  it("asks before it deletes an event", async () => {
+    vi.mocked(actions.deleteEventAction).mockResolvedValue(ok);
+    const user = show([event("Lecture", { repeats: true })]);
+    const remove = agenda().getByRole("button", { name: "Delete Lecture" });
+
+    await user.click(remove);
+    expect(screen.getByRole("alertdialog").textContent).toContain("every date it repeats");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(actions.deleteEventAction).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(remove));
+
+    await user.click(remove);
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture");
+  });
+});
+
+describe("the imported calendars", () => {
+  const calendars = [
+    { id: "1", name: "Biology", colorToken: "info", isVisible: true },
+    { id: "2", name: "Sports", colorToken: "success", isVisible: false },
+  ];
+
+  it("shows and hides one, and puts it back when that fails", async () => {
+    vi.mocked(actions.setCalendarVisibleAction).mockResolvedValue({ ok: false, error: "It is gone." });
+    const user = show([], { calendars });
+    const biology = screen.getByRole("checkbox", { name: "Show Biology" });
+    expect(screen.getByRole("checkbox", { name: "Show Sports" }).getAttribute("aria-checked")).toBe("false");
+
+    await user.click(biology);
+    expect(actions.setCalendarVisibleAction).toHaveBeenCalledExactlyOnceWith("1", false);
+    expect((await screen.findByRole("alert")).textContent).toContain("It is gone.");
+    await waitFor(() => expect(biology.getAttribute("aria-checked")).toBe("true"));
+  });
+
+  it("asks before it deletes one", async () => {
+    vi.mocked(actions.deleteCalendarAction).mockResolvedValue(ok);
+    const user = show([], { calendars });
+    await user.click(screen.getByRole("button", { name: "Delete Sports" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("all its events");
+    expect(actions.deleteCalendarAction).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(actions.deleteCalendarAction).toHaveBeenCalledExactlyOnceWith("2");
+  });
+});

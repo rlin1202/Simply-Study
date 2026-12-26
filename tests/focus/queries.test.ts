@@ -1,0 +1,297 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { db } from "@/db";
+import {
+  completeFocusPhase,
+  endFocusSession,
+  getActiveFocusSession,
+  getReadyToResumeNote,
+  linkFocusTask,
+  listFocusTaskOptions,
+  pauseFocusSession,
+  resumeFocusSession,
+  saveFocusScratchpad,
+  startFocusSession,
+} from "@/db/queries/focus";
+import { archiveTask, createTask, moveTask } from "@/db/queries/tasks";
+import { focusSessions, tasks } from "@/db/schema";
+
+import { testUserFactory } from "../users";
+import { at } from "./helpers";
+
+const createUser = testUserFactory();
+let userA: string;
+let userB: string;
+
+beforeEach(async () => {
+  [userA, userB] = [await createUser(), await createUser()];
+});
+
+const PLAN = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5 };
+const NO_NOTES = { stoppingPointNote: null, nextActionNote: null, scratchpadMd: "" };
+const HOUR = 60;
+
+const newTask = (userId: string, title: string) =>
+  createTask(userId, {
+    title,
+    descriptionMd: "",
+    priority: "none",
+    dueDate: null,
+    dueAt: null,
+    tagIds: [],
+    checklist: [],
+  });
+
+/** Starts a session at `at(0)` and returns its id. */
+const start = async (userId: string, plan = {}) =>
+  (await startFocusSession(userId, { ...PLAN, ...plan }, at(0))).session.id;
+
+const row = async (id: string) =>
+  (await db.select().from(focusSessions).where(eq(focusSessions.id, id)))[0];
+
+describe("starting", () => {
+  it("starts a work phase with the chosen lengths and task", async () => {
+    const taskId = await newTask(userA, "Essay");
+    const plan = { taskId, plannedWorkMinutes: 50, plannedBreakMinutes: 10 };
+
+    const { started, session } = await startFocusSession(userA, plan, at(0));
+
+    expect(started).toBe(true);
+    expect(session).toMatchObject({
+      ...plan,
+      status: "running",
+      currentPhase: "work",
+      phaseStartedAt: at(0),
+    });
+    expect((await row(session.id)).mode).toBe("custom");
+    expect((await row(await start(userB))).mode).toBe("pomodoro");
+  });
+
+  it("returns the active session instead of starting a second one", async () => {
+    const id = await start(userA);
+    const second = await startFocusSession(userA, PLAN, at(5));
+    expect(second).toMatchObject({ started: false, session: { id } });
+  });
+
+  it("gives both of two simultaneous starts the same session", async () => {
+    const results = await Promise.all([
+      startFocusSession(userA, PLAN, at(0)),
+      startFocusSession(userA, PLAN, at(0)),
+    ]);
+    expect(results.filter((result) => result.started)).toHaveLength(1);
+    expect(results[0].session.id).toBe(results[1].session.id);
+  });
+
+  it("clears a stale session out of the way", async () => {
+    const stale = await start(userA);
+    const { started } = await startFocusSession(userA, PLAN, at(13 * HOUR));
+    expect(started).toBe(true);
+    expect((await row(stale)).status).toBe("abandoned");
+  });
+});
+
+describe("running a session", () => {
+  it("saves pause, resume and the move to the break", async () => {
+    const id = await start(userA);
+
+    expect(await pauseFocusSession(userA, id, at(10))).toMatchObject({ status: "paused" });
+    expect(await resumeFocusSession(userA, id, at(40))).toMatchObject({
+      status: "running",
+      phaseStartedAt: at(30),
+    });
+    expect(await completeFocusPhase(userA, id, at(55))).toMatchObject({
+      currentPhase: "break",
+      phaseStartedAt: at(55),
+      actualWorkSeconds: 25 * 60,
+    });
+    expect(await getActiveFocusSession(userA, at(56))).toMatchObject({ currentPhase: "break" });
+  });
+
+  it("counts a phase once when two tabs complete it together", async () => {
+    const id = await start(userA);
+    const results = await Promise.all([
+      completeFocusPhase(userA, id, at(25)),
+      completeFocusPhase(userA, id, at(25)),
+    ]);
+    for (const session of results) {
+      expect(session).toMatchObject({ currentPhase: "break", actualWorkSeconds: 25 * 60 });
+    }
+  });
+
+  it("changes nothing when an action no longer applies", async () => {
+    const id = await start(userA);
+    expect(await resumeFocusSession(userA, id, at(5))).toMatchObject({ phaseStartedAt: at(0) });
+    expect(await completeFocusPhase(userA, id, at(24))).toMatchObject({ currentPhase: "work" });
+    await pauseFocusSession(userA, id, at(10));
+    expect(await pauseFocusSession(userA, id, at(20))).toMatchObject({ pausedAt: at(10) });
+    expect(await completeFocusPhase(userA, id, at(90))).toMatchObject({ status: "paused" });
+  });
+
+  it("abandons a session after 12 hours and keeps completed time", async () => {
+    const id = await start(userA);
+    await completeFocusPhase(userA, id, at(25));
+    await completeFocusPhase(userA, id, at(30));
+
+    expect(await getActiveFocusSession(userA, at(12 * HOUR))).toMatchObject({ id });
+    expect(await getActiveFocusSession(userA, at(13 * HOUR))).toBeNull();
+    expect(await row(id)).toMatchObject({
+      status: "abandoned",
+      actualWorkSeconds: 25 * 60,
+      actualBreakSeconds: 5 * 60,
+      endedAt: at(55),
+    });
+  });
+
+  it("does not resume a stale session", async () => {
+    const id = await start(userA);
+    await pauseFocusSession(userA, id, at(10));
+    expect(await resumeFocusSession(userA, id, at(13 * HOUR))).toBeNull();
+    expect((await row(id)).status).toBe("abandoned");
+  });
+});
+
+describe("ending", () => {
+  const notes = {
+    stoppingPointNote: "Question 4",
+    nextActionNote: "Draw the diagram",
+    scratchpadMd: "x = 2",
+  };
+
+  it("saves the notes and offers the latest ones next time", async () => {
+    expect(await getReadyToResumeNote(userA)).toBeNull();
+
+    const first = await start(userA);
+    expect(await endFocusSession(userA, first, notes, at(25))).toBe(true);
+    expect(await row(first)).toMatchObject({
+      ...notes,
+      status: "completed",
+      endedAt: at(25),
+      actualWorkSeconds: 25 * 60,
+    });
+
+    const { session } = await startFocusSession(userA, PLAN, at(60));
+    await endFocusSession(userA, session.id, { ...NO_NOTES, nextActionNote: "Revise" }, at(70));
+    expect(await getReadyToResumeNote(userA)).toEqual({
+      stoppingPointNote: null,
+      nextActionNote: "Revise",
+    });
+  });
+
+  it("does not end a session twice", async () => {
+    const id = await start(userA);
+    await endFocusSession(userA, id, notes, at(10));
+    expect(await endFocusSession(userA, id, NO_NOTES, at(20))).toBe(false);
+    expect(await row(id)).toMatchObject({ ...notes, endedAt: at(10) });
+  });
+
+  it("keeps the notes of a session that went stale", async () => {
+    const id = await start(userA);
+    expect(await endFocusSession(userA, id, notes, at(13 * HOUR))).toBe(true);
+    expect(await row(id)).toMatchObject({ ...notes, status: "abandoned", actualWorkSeconds: 0 });
+  });
+});
+
+describe("linked tasks", () => {
+  it("lists open tasks, in-progress ones first", async () => {
+    const ids: Record<string, string> = {};
+    for (const title of ["later", "next", "started", "finished", "archived"]) {
+      ids[title] = await newTask(userA, title);
+    }
+    await moveTask(userA, ids.started, { status: "in_progress", afterId: null });
+    await moveTask(userA, ids.finished, { status: "done", afterId: null });
+    await archiveTask(userA, ids.archived);
+
+    const titles = (await listFocusTaskOptions(userA)).map((task) => task.title);
+    expect(titles).toEqual(["started", "next", "later"]);
+
+    const withLinked = await listFocusTaskOptions(userA, ids.finished);
+    expect(withLinked.map((task) => task.title)).toContain("finished");
+    expect(await listFocusTaskOptions(userB, ids.finished)).toEqual([]);
+  });
+
+  it("changes and removes the link", async () => {
+    const id = await start(userA);
+    const taskId = await newTask(userA, "Essay");
+    expect(await linkFocusTask(userA, id, taskId)).toBe(true);
+    expect((await row(id)).taskId).toBe(taskId);
+    expect(await linkFocusTask(userA, id, null)).toBe(true);
+    expect((await row(id)).taskId).toBeNull();
+  });
+});
+
+describe("a task that is being deleted", () => {
+  /** Runs `write` while a delete of the task is still uncommitted, then lets the delete finish. */
+  async function duringDelete<T>(taskId: string, write: () => Promise<T>): Promise<T> {
+    let pending: Promise<T> | undefined;
+    await db.transaction(async (tx) => {
+      await tx.delete(tasks).where(eq(tasks.id, taskId));
+      pending = write();
+      pending.catch(() => {});
+      // Long enough for the write to reach the row that the delete has locked.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    return pending!;
+  }
+
+  it("does not stop a session from starting", async () => {
+    const taskId = await newTask(userA, "Essay");
+    const { session } = await duringDelete(taskId, () =>
+      startFocusSession(userA, { ...PLAN, taskId }, at(0)),
+    );
+    expect(session.taskId).toBeNull();
+  });
+
+  it("is reported when linking", async () => {
+    const id = await start(userA);
+    const taskId = await newTask(userA, "Essay");
+    expect(await duringDelete(taskId, () => linkFocusTask(userA, id, taskId))).toBe(false);
+  });
+});
+
+describe("tenant isolation", () => {
+  it("hides User A's session, notes and tasks from User B", async () => {
+    await newTask(userA, "Private");
+    const ended = await start(userA);
+    await endFocusSession(userA, ended, { ...NO_NOTES, nextActionNote: "Private" }, at(5));
+    await start(userA);
+
+    expect(await getActiveFocusSession(userB, at(1))).toBeNull();
+    expect(await getReadyToResumeNote(userB)).toBeNull();
+    expect(await listFocusTaskOptions(userB)).toEqual([]);
+  });
+
+  it("does not let User B change User A's session", async () => {
+    const id = await start(userA);
+    const before = await row(id);
+
+    expect(await pauseFocusSession(userB, id, at(30))).toBeNull();
+    expect(await resumeFocusSession(userB, id, at(30))).toBeNull();
+    expect(await completeFocusPhase(userB, id, at(30))).toBeNull();
+    expect(await saveFocusScratchpad(userB, id, "changed")).toBe(false);
+    expect(await linkFocusTask(userB, id, null)).toBe(false);
+    expect(await endFocusSession(userB, id, NO_NOTES, at(30))).toBe(false);
+    // Past 12 hours, reading as User B must not abandon it either.
+    expect(await getActiveFocusSession(userB, at(13 * HOUR))).toBeNull();
+
+    expect(await row(id)).toEqual(before);
+  });
+
+  it("does not let User B link User A's task", async () => {
+    const taskId = await newTask(userA, "Private");
+    const id = await start(userB, { taskId });
+    expect((await row(id)).taskId).toBeNull();
+    expect(await linkFocusTask(userB, id, taskId)).toBe(false);
+    expect((await row(id)).taskId).toBeNull();
+  });
+});
+
+describe("saveFocusScratchpad", () => {
+  it("saves while the session is active and not afterwards", async () => {
+    const id = await start(userA);
+    expect(await saveFocusScratchpad(userA, id, "draft")).toBe(true);
+    await endFocusSession(userA, id, { ...NO_NOTES, scratchpadMd: "final" }, at(5));
+    expect(await saveFocusScratchpad(userA, id, "late")).toBe(false);
+    expect((await row(id)).scratchpadMd).toBe("final");
+  });
+});

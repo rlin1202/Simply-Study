@@ -1,0 +1,59 @@
+# After version 1: missing features and nice-to-haves
+
+What version 1 leaves out, and ideas for later.
+
+## Missing from v1
+
+- **Real sign-in is untested:** Google and GitHub sign-in needs OAuth apps that only Ryan can create.
+- **Inviting people:** there is no admin screen. It takes a SQL insert into `allowed_emails`.
+- **Removing an invitation:** it doesn't sign out or block someone who already has an account.
+- **Tags:** they can be created but not renamed or deleted in the app.
+- **Markdown in task descriptions:** it is saved, but shown as plain text in the form.
+- **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
+- **.ics: "this and all later occurrences" changes:** skipped and reported.
+- **.ics: custom time zones:** zones that only the file defines are skipped and reported. IANA and common Windows names work.
+- **.ics: events without a UID:** skipped, because a re-upload couldn't match them.
+- **.ics: events that repeat more than once a day:** refused on purpose, because expanding them could take too long.
+- **Notes and Journal: Markdown** is saved, but shown as typed.
+- **Focus: the scratchpad in two tabs:** the last save wins, without a warning. Notes and Journal do warn.
+- **Notes can't be archived,** only deleted.
+- **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
+- **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
+- **Calendar: repeating events can't become tasks.** Only an event that happens once can.
+- **Calendar: deleting one date** of a repeating event. Only the whole series can be deleted.
+- **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
+- **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
+- **Calendar: week-number rules** that name no weekday are reported as unsupported.
+- **Calendar: full descriptions:** the agenda shows the first 1,000 characters.
+- **Calendar and Taskboard time zones can differ:** the Calendar uses the one saved at first sign-in, the Taskboard the browser's.
+
+## Nice to have
+
+- **Settings page:** change timezone and display name. The timezone is saved once and never updated.
+- **Account controls:** "Sign out everywhere", and deleting your own account.
+- **Shared rate limits:** they are kept in memory, so on Vercel they apply per server instance rather than overall.
+- **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.
+- **Focus: finish early:** skip a break or end a work phase early. The docs don't mention it, so it is refused.
+- **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only".
+- **Focus: long break:** a longer break after every fourth work phase.
+- **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v2.
+- **Focus: alert when a phase ends:** a sound or a browser notification.
+- **Priority on the card:** the design spec allows four things on a card, and priority isn't one of them. It only shows in the form.
+- **Taskboard filters:** by tag, priority or due date.
+- **Check off steps on the card:** without opening the form.
+- **.ics: test with real exports** from Ryan's Canvas, Google and Outlook calendars. The tests use files written to match those formats.
+- **.ics: HTML descriptions** as plain text or Markdown.
+- **.ics: zipped exports,** which is how Google Calendar provides them.
+- **Focus: local backup for the scratchpad,** as in Notes. It only retries while the page is open.
+- **Focus: remember the last work and break lengths.** The form always starts at 25/5.
+- **Focus: change the lengths during a session.**
+- **Focus: time left in the browser tab's title.**
+- **Focus: history of past sessions** with their notes and total study time. The data is saved, but only the latest note is shown.
+- **Focus: correct the display when the device's clock is wrong.** Saved times are right either way.
+- **Search** in notes and journal.
+- **Undo** after deleting a note or entry.
+- **Merge two versions** of a note after a conflict, instead of choosing one.
+- **Paging** for very long lists of notes or entries.
+- **Calendar: rename or recolor** an imported calendar.
+- **Calendar: jump to the first imported event** after an import.
+- **Calendar: upload limits** for each user.
