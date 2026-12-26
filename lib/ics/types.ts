@@ -15,6 +15,10 @@ export type IcsIssueCode =
   | "unknown_time_zone"
   | "invalid_recurrence"
   | "unsupported_recurrence"
+  // Past MAX_SERIES. The other repeating events in the file are imported.
+  | "too_many_series"
+  // Another event in the file has the same UID and no higher SEQUENCE, but starts at another time.
+  | "duplicate_uid"
   // The only code where the event is still imported: its extra RDATE dates are left out.
   | "extra_dates_ignored";
 

@@ -173,13 +173,18 @@ export const auth = betterAuth({
               message: "Verify your email with Google or GitHub, then try again.",
             });
           }
+          return { data: { image: null } };
         },
       },
       update: {
-        /** Keeps the full name in step with its parts. */
+        /**
+         * Keeps the full name in step with its parts. Better Auth also accepts `name` and `image`
+         * by themselves, of any length, so those are dropped.
+         */
         before: async (user) => {
           const { firstName, lastName } = user as { firstName?: string; lastName?: string };
-          if (firstName && lastName) return { data: { name: fullName(firstName, lastName) } };
+          const name = firstName && lastName ? fullName(firstName, lastName) : undefined;
+          return { data: { name, image: undefined } };
         },
       },
     },
@@ -199,6 +204,8 @@ export const auth = betterAuth({
       "/sign-in/*": { window: 5 * 60, max: 20 },
       "/sign-up/*": { window: HOUR_SECONDS, max: 10 },
       "/request-password-reset": { window: HOUR_SECONDS, max: 10 },
+      // Saving a profile says whether a username is taken, like sign-up does.
+      "/update-user": { window: 5 * 60, max: 20 },
     },
   },
 

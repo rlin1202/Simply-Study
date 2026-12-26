@@ -130,14 +130,17 @@ const withDurationDays = (rrule: string, days: number): string =>
 /** COUNT is turned into an end once, on import, so showing a month doesn't count again. */
 function lastCountedInstant(rrule: string, start: IcsMoment, zones: TimeZones): Date | null {
   if (start.isDate) {
-    const day = lastCountedDay(rrule, toDayNumber(start.date));
+    const day = lastCountedDay(rrule, toDayNumber(start.date), undefined, zones.countDay);
     return day === null ? null : new Date(`${toDate(day)}T23:59:59Z`);
   }
   const { timeZone } = start;
   const startDay = dayOfWallTime(start.wallTime);
   const timeOfDay = start.wallTime - toWallTime(startDay);
-  const day = lastCountedDay(rrule, startDay, (candidate) =>
-    zones.isSkippedWithinBudget(toWallTime(candidate) + timeOfDay, timeZone),
+  const day = lastCountedDay(
+    rrule,
+    startDay,
+    (candidate) => zones.isSkippedWithinBudget(toWallTime(candidate) + timeOfDay, timeZone),
+    zones.countDay,
   );
   if (day === null) return null;
   return zones.toInstant(toWallTime(day) + timeOfDay, start.timeZone);
