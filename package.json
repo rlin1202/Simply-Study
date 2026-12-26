@@ -2,6 +2,9 @@
   "name": "simply-study",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,11 +14,13 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:migrate:live": "node --env-file=.env.deploy node_modules/drizzle-kit/bin.cjs migrate",
     "test:e2e": "playwright test",
     "email:test": "tsx scripts/send-test-email.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.31",
+    "@vercel/functions": "^4.0.8",
     "better-auth": "^1.7.31",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
