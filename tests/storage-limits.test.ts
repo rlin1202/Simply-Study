@@ -94,6 +94,13 @@ it("counts a task made from an event", async () => {
   });
 });
 
+it("still accepts a second click on an event whose task was the last that fits", async () => {
+  const { idOf } = await insertCalendar(userA, [essay]);
+  expect(await createTaskFromEventAction(idOf("essay"))).toMatchObject({ ok: true });
+  expect(await isFull(userA, "tasks")).toBe(true);
+  expect(await createTaskFromEventAction(idOf("essay"))).toMatchObject({ ok: true });
+});
+
 it("stops a new calendar at the preview but still updates the one that is there", async () => {
   const { calendarId } = await insertCalendar(userA, [essay]);
 

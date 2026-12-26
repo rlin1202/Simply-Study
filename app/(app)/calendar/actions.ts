@@ -47,9 +47,9 @@ export async function createTaskFromEventAction(eventId: unknown): Promise<Actio
   const id = eventIdSchema.safeParse(eventId);
   if (!id.success) return NOT_FOUND;
 
-  if (await isFull(userId, "tasks")) return fail(fullMessage("tasks"));
   const outcome = await createTaskFromEvent(userId, id.data);
   refresh();
+  if (outcome === "full") return fail(fullMessage("tasks"));
   return outcome === "unavailable" ? NOT_FOUND : DONE;
 }
 
