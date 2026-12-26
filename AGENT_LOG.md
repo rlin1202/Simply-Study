@@ -190,3 +190,8 @@
 - **The time of day is an attribute, not three drawings.** `data-scene` swaps the color tokens under one SVG, and the dark theme can overrule it in CSS without knowing the time.
 - **One list for two layouts.** Each day is one section that turns from a row into a column at 1280px, so the reading order never differs from what is on screen.
 - **Past due is there twice.** Phones need it before the week and computers after it. CSS `order` would leave the keyboard order behind, so one of the two copies is always `display: none`, which also hides it from screen readers. Both share one cached query.
+
+## 2026-12-26: Loading placeholder for each Settings tab
+
+- **A `loading.tsx` only helps below the layout two pages share.** The one for all of Settings sat above the tabs, so switching tabs had no placeholder. Each tab now has its own.
+- **The stack trace pointed at the wrong place.** Next.js named the sign-in check in the app layout, which was already inside `<Suspense>`. Seeing which pages had the error, and which did not, led to the cause.
