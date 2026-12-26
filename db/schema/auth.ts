@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, pgTable, text, unique } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, integer, pgTable, text, unique } from "drizzle-orm/pg-core";
 
 import { instant, isOneOf, timestamps } from "./helpers";
 
@@ -7,14 +7,31 @@ import { instant, isOneOf, timestamps } from "./helpers";
 // Its Drizzle adapter looks fields up by property name (`emailVerified`, `userId`, ...),
 // so keep the property names and rename only the SQL columns if you ever need to.
 
-export const user = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  ...timestamps(),
-});
+export const user = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    /** "First Last". Better Auth requires it, so `lib/auth` derives it from the two below. */
+    name: text("name").notNull(),
+    // These three stay NULL after a first Google or GitHub sign-in, until /welcome is filled in.
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    username: text("username").unique(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    ...timestamps(),
+  },
+  (t) => [
+    // Lowercase only, so the unique constraint also covers "Ryan" and "ryan". No "@", so login can
+    // tell a username from an email.
+    check("user_username_check", sql`${t.username} ~ '^[a-z0-9_]{3,30}$'`),
+    // Finds sign-ups that were never verified, without reading everyone else.
+    index("user_unverified_created_at_idx")
+      .on(t.createdAt)
+      .where(sql`NOT ${t.emailVerified}`),
+  ],
+);
 
 export const session = pgTable(
   "session",
@@ -69,6 +86,19 @@ export const verification = pgTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
+/**
+ * Counts attempts per window. Better Auth adds one row per network and path, and
+ * `db/queries/rate-limits.ts` one per account or inbox. It has no owner, so no `user_id`.
+ */
+export const rateLimit = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  /** Milliseconds since 1970, which is what Better Auth reads and writes. */
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
+/** Not used since sign-up opened to everyone. Kept so that it can be closed again. */
 export const allowedEmails = pgTable(
   "allowed_emails",
   {

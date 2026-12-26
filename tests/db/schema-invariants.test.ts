@@ -20,7 +20,7 @@ const PG = {
 
 const PARALLEL_WRITERS = 8;
 
-const V1_TABLES = [
+const PUBLIC_TABLES = [
   "account",
   "allowed_emails",
   "calendar_events",
@@ -28,6 +28,7 @@ const V1_TABLES = [
   "focus_sessions",
   "journal_entries",
   "notes",
+  "rate_limit",
   "session",
   "tags",
   "task_subtasks",
@@ -569,12 +570,12 @@ describe("concurrent journal numbering", () => {
 });
 
 describe("row level security lockdown", () => {
-  it("is enabled on exactly the 15 v1 tables", async () => {
+  it("is enabled on exactly the 16 public tables", async () => {
     const { rows } = await pool.query<{ tablename: string; rowsecurity: boolean }>(
       `SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public'`,
     );
     const actual = Object.fromEntries(rows.map((r) => [r.tablename, r.rowsecurity]));
-    expect(actual).toEqual(Object.fromEntries(V1_TABLES.map((table) => [table, true])));
+    expect(actual).toEqual(Object.fromEntries(PUBLIC_TABLES.map((table) => [table, true])));
   });
 
   it("has no policies, so non-owner roles can read nothing", async () => {

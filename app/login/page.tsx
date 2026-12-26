@@ -1,41 +1,40 @@
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { AuthCard } from "@/components/auth/auth-card";
+import { EmailAccounts } from "@/components/auth/email-accounts";
 import { Alert } from "@/components/ui/alert";
-import { Card } from "@/components/ui/card";
 import { getUserId } from "@/lib/auth/session";
 
-import { loginErrorMessage } from "./error-message";
+import { loginMessage } from "./message";
+import { PasswordForm } from "./password-form";
 import { SignInButtons } from "./sign-in-buttons";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-type SearchParams = PageProps<"/login">["searchParams"];
-
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="flex min-h-dvh flex-col items-center justify-center px-4"
+    <AuthCard
+      title="Sign in to Simply Study"
+      description="Track deadlines, manage tasks, focus, take notes and journal in one place."
     >
-      <Card className="w-full max-w-[400px] rounded-lg p-6">
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Sign in to Simply Study</h1>
-          <p className="text-sm text-muted-foreground">
-            Track deadlines, manage tasks, focus, take notes and journal in one place.
-          </p>
+      {/* These need the request, so they stream in and the rest of the page is static. */}
+      <Suspense fallback={null}>
+        <RedirectIfSignedIn />
+        <Message searchParams={searchParams} />
+      </Suspense>
+      <EmailAccounts>
+        <PasswordForm />
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span aria-hidden className="flex-1 border-t border-border" />
+          or
+          <span aria-hidden className="flex-1 border-t border-border" />
         </div>
-        {/* These need the request, so they stream in and the rest of the page is static. */}
-        <Suspense fallback={null}>
-          <RedirectIfSignedIn />
-          <LoginError searchParams={searchParams} />
-        </Suspense>
-        <SignInButtons />
-      </Card>
-    </main>
+      </EmailAccounts>
+      <SignInButtons />
+    </AuthCard>
   );
 }
 
@@ -44,13 +43,13 @@ async function RedirectIfSignedIn() {
   return null;
 }
 
-async function LoginError({ searchParams }: { searchParams: SearchParams }) {
-  const message = loginErrorMessage((await searchParams).error);
+async function Message({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
+  const message = loginMessage(await searchParams);
   if (!message) return null;
   return (
-    <Alert variant="destructive">
-      <CircleAlertIcon aria-hidden />
-      {message}
+    <Alert variant={message.isError ? "destructive" : "default"}>
+      {message.isError ? <CircleAlertIcon aria-hidden /> : <CircleCheckIcon aria-hidden />}
+      {message.text}
     </Alert>
   );
 }

@@ -1,18 +1,19 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 
 import { db } from "./index";
-import { account, session, user, verification } from "./schema";
+import { account, rateLimit, session, user, verification } from "./schema";
 
 /**
- * Better Auth's access to its own four tables. It lives here so that `lib/auth` never holds
+ * Better Auth's access to its own five tables. It lives here so that `lib/auth` never holds
  * the raw database client.
  *
- * Keep `transaction` off (the default). The sign-up hook in `lib/auth` queries the allowlist
- * on its own connection. Inside a transaction, two sign-ups at once would hold both production
- * connections (`max: 2`) and then wait forever for a third. If a sign-up stops halfway, the
- * next sign-in finds the user by verified email and links the account.
+ * Keep `transaction` off (the default). The hooks in `lib/auth` can query on their
+ * own connection. Inside a transaction, two sign-ups at once would hold both production
+ * connections (`max: 2`) and then wait forever for a third. A sign-up that stops halfway repairs
+ * itself: Google and GitHub link the account at the next sign-in, and a new sign-up by email
+ * replaces the unverified one.
  */
 export const authDatabase = drizzleAdapter(db, {
   provider: "pg",
-  schema: { user, session, account, verification },
+  schema: { user, session, account, verification, rateLimit },
 });

@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { session, user } from "@/db/schema";
 import { signOut } from "@/lib/auth/actions";
 
-import { deleteTestUsers, invite, newProviderUser, signIn } from "./oauth-harness";
+import { deleteTestUsers, newProviderUser, signIn } from "./oauth-harness";
 
 // Next only provides these inside a request.
 const browser = vi.hoisted(() => ({ cookie: "" }));
@@ -21,7 +21,6 @@ afterEach(deleteTestUsers);
 
 async function signInNewUser() {
   const person = newProviderUser();
-  await invite(person.email);
   const { cookie } = await signIn("github", person);
   const [{ id }] = await db.select().from(user).where(eq(user.email, person.email));
   return { id, cookie };

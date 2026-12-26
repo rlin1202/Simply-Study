@@ -118,3 +118,12 @@
 
 - **Retries outlive their page.** Work that a hidden page keeps trying can overwrite newer text from another tab, so every retry loop needs a `stop` that its effect cleanup calls.
 - **State outlives its page too.** Next.js hides a page that was left and keeps its state, so "just opened" is not the same as "just mounted". A layout effect's cleanup is the place to reset what must be asked again.
+
+## 2026-12-26: Email and password accounts
+
+- **Changing a request in a Better Auth hook:** assigning to `ctx.body` is ignored without an error. Return `{ context: { body } }`, which is merged over the original.
+- **Whoever signs up first may not own the inbox:** a newer sign-up, or Google and GitHub, replaces an unverified account. Otherwise an attacker could wait inside it for the owner.
+- **Forms post to `/api/auth`, not to a Server Action,** because Better Auth's rate limits only run for those requests.
+- **Limits in one statement:** `INSERT … ON CONFLICT DO UPDATE … WHERE` checks and counts together, so parallel attempts cannot pass on the same old count.
+- **Emails go to strangers:** they never contain the typed names, which could carry an advert.
+- **Hidden pages in browser tests:** Next.js keeps the previous page in the document, so filter fields by `visible`.

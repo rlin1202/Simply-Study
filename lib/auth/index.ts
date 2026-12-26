@@ -1,12 +1,35 @@
 import { APIError, betterAuth } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { username } from "better-auth/plugins/username";
+import { after } from "next/server";
 
 import { authDatabase } from "@/db/auth-adapter";
-import { isEmailInvited } from "@/db/queries/allowed-emails";
+import { deletePendingSignUps } from "@/db/queries/pending-sign-ups";
+import { takeAttempt } from "@/db/queries/rate-limits";
+import { canSendEmail } from "@/lib/email/send";
 
-import { isAdminEmail } from "./admin";
+import { sendAlreadyRegistered, sendPasswordResetLink, sendVerificationLink } from "./emails";
+import {
+  firstNameSchema,
+  fullName,
+  lastNameSchema,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  signUpSchema,
+  usernameSchema,
+} from "./input";
+import { providerNames, splitName } from "./provider-names";
 
-const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
+const HOUR_SECONDS = 60 * 60;
+const THIRTY_DAYS_SECONDS = HOUR_SECONDS * 24 * 30;
+
+/**
+ * Per account, on top of the limit per network. Someone who guesses from many networks at once
+ * still gets only this many tries. They can also use them up and block password sign-in for the
+ * real owner for a while, so it is not lower.
+ */
+const ACCOUNT_LIMIT = { action: "sign-in", max: 20, windowMs: 15 * 60 * 1000 };
 
 /** A provider without credentials is switched off, so one can be set up before the other. */
 function provider(clientId: string | undefined, clientSecret: string | undefined) {
@@ -25,15 +48,82 @@ const dropProviderTokens = async () => ({
   data: { accessToken: null, refreshToken: null, idToken: null },
 });
 
+/** Checks sign-up and sign-in requests before Better Auth handles them. */
+const beforeRequest = createAuthMiddleware(async (ctx) => {
+  if (ctx.path === "/sign-up/email") {
+    const input = signUpSchema.safeParse(ctx.body);
+    if (!input.success) {
+      throw new APIError("BAD_REQUEST", {
+        code: "INVALID_SIGN_UP",
+        message: input.error.issues[0].message,
+      });
+    }
+    await deletePendingSignUps(input.data.email);
+    const { firstName, lastName } = input.data;
+    return { context: { body: { ...input.data, name: fullName(firstName, lastName) } } };
+  }
+
+  if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") {
+    const identifier = String(ctx.body?.email ?? ctx.body?.username ?? "");
+    if (!(await takeAttempt(ACCOUNT_LIMIT, identifier))) {
+      throw new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts. Try again later." });
+    }
+  }
+});
+
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   database: authDatabase,
 
-  // Email and password sign-in is off by default, so these are the only ways in.
+  emailAndPassword: {
+    enabled: canSendEmail(),
+    // Until the link in the email is opened, the password does not work. This also makes sign-up
+    // answer the same for a new and a known email, so it does not reveal who has an account.
+    requireEmailVerification: true,
+    minPasswordLength: PASSWORD_MIN,
+    maxPasswordLength: PASSWORD_MAX,
+    onExistingUserSignUp: ({ user }) => sendAlreadyRegistered(user.email),
+    sendResetPassword: ({ user, token }) => sendPasswordResetLink(user.email, token),
+    resetPasswordTokenExpiresIn: HOUR_SECONDS,
+    // A new password should also lock out whoever knew the old one.
+    revokeSessionsOnPasswordReset: true,
+  },
+
+  emailVerification: {
+    sendVerificationEmail: ({ user, url }) =>
+      sendVerificationLink(user.email, (user as { username?: string }).username ?? "", url),
+    expiresIn: HOUR_SECONDS,
+    // The right password on an unverified account sends a new link.
+    sendOnSignIn: true,
+    // Opening the link only proves who owns the inbox. Signing in still takes the password.
+    autoSignInAfterVerification: false,
+  },
+
+  // `mapProfileToUser` runs before Better Auth looks for a user with this email. Clearing an
+  // unverified sign-up there lets the inbox's real owner in, instead of refusing to link.
   socialProviders: {
-    google: provider(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET),
-    github: provider(process.env.GITHUB_CLIENT_ID, process.env.GITHUB_CLIENT_SECRET),
+    google: {
+      ...provider(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET),
+      mapProfileToUser: async (profile) => {
+        await deletePendingSignUps(profile.email);
+        return providerNames(profile.given_name, profile.family_name);
+      },
+    },
+    github: {
+      ...provider(process.env.GITHUB_CLIENT_ID, process.env.GITHUB_CLIENT_SECRET),
+      mapProfileToUser: async (profile) => {
+        if (profile.email) await deletePendingSignUps(profile.email);
+        return splitName(profile.name);
+      },
+    },
+  },
+
+  user: {
+    additionalFields: {
+      firstName: { type: "string", required: false, validator: { input: firstNameSchema } },
+      lastName: { type: "string", required: false, validator: { input: lastNameSchema } },
+    },
   },
 
   session: {
@@ -48,21 +138,22 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        /** The gate: nobody gets a user row without a verified and invited email. */
-        before: async (user) => {
+        /** Google and GitHub must have verified the email. Sign-up by email verifies it later. */
+        before: async (user, ctx) => {
           // An unverified email proves nothing: anyone can type someone else's address.
-          if (!user.emailVerified) {
+          if (!user.emailVerified && ctx?.path !== "/sign-up/email") {
             throw new APIError("FORBIDDEN", {
               code: "email_not_verified",
               message: "Verify your email with Google or GitHub, then try again.",
             });
           }
-          if (!isAdminEmail(user.email) && !(await isEmailInvited(user.email))) {
-            throw new APIError("FORBIDDEN", {
-              code: "email_not_allowed",
-              message: "This email has not been invited.",
-            });
-          }
+        },
+      },
+      update: {
+        /** Keeps the full name in step with its parts. */
+        before: async (user) => {
+          const { firstName, lastName } = user as { firstName?: string; lastName?: string };
+          if (firstName && lastName) return { data: { name: fullName(firstName, lastName) } };
         },
       },
     },
@@ -72,9 +163,39 @@ export const auth = betterAuth({
     },
   },
 
+  hooks: { before: beforeRequest },
+
+  // Per network (IP address) and path. On top of these, `takeAttempt` limits each account and
+  // inbox. Kept in Postgres, because every server instance on Vercel has its own memory.
+  rateLimit: {
+    storage: "database",
+    customRules: {
+      "/sign-in/*": { window: 5 * 60, max: 20 },
+      "/sign-up/*": { window: HOUR_SECONDS, max: 10 },
+      "/request-password-reset": { window: HOUR_SECONDS, max: 10 },
+    },
+  },
+
+  advanced: {
+    // Sends email after the response. It is not slower for an email that has an account, so the
+    // time does not reveal it either.
+    backgroundTasks: { handler: (task) => after(task) },
+  },
+
+  // Sign-up already says when a username is taken. This would let bots check them in bulk, and
+  // the other would send verification emails without a password.
+  disabledPaths: ["/is-username-available", "/send-verification-email"],
+
   // The login page reads `?error=<code>` and shows the matching message.
   onAPIError: { errorURL: "/login" },
 
-  // Lets Server Actions set auth cookies, for example to sign out. Must stay last.
-  plugins: [nextCookies()],
+  plugins: [
+    username({
+      displayUsername: false,
+      usernameNormalization: (value) => value.trim().toLowerCase(),
+      usernameValidator: (value) => usernameSchema.safeParse(value).success,
+    }),
+    // Lets Server Actions set auth cookies, for example to sign out. Must stay last.
+    nextCookies(),
+  ],
 });

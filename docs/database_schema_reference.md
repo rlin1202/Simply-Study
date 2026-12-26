@@ -11,16 +11,17 @@
 
 ---
 
-## v1 Tables (15 Tables)
+## v1 Tables (16 Tables)
 
-### Auth & Identity (6)
+### Auth & Identity (7)
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `user` | `id` text PK, `name`, `email` unique, `email_verified`, `image`, timestamps | Better Auth core |
+| `user` | `id` text PK, `name`, `first_name`, `last_name`, `username` unique (`CHECK (username ~ '^[a-z0-9_]{3,30}$')`), `email` unique, `email_verified`, `image`, timestamps | Better Auth core. `name` is derived from first and last name. `first_name`, `last_name` and `username` can be NULL until `/welcome`. Partial index on `created_at` `WHERE NOT email_verified` for deleting old unverified sign-ups |
 | `session` | `id` text PK, `user_id` FK→`user.id` (cascade), `token` unique, `expires_at` | Better Auth |
-| `account` | `id` text PK, `user_id` FK→`user.id` (cascade), `provider_id`, `account_id`, `UNIQUE(provider_id, account_id)` | Google/GitHub OAuth |
+| `account` | `id` text PK, `user_id` FK→`user.id` (cascade), `provider_id`, `account_id`, `UNIQUE(provider_id, account_id)` | Google, GitHub, or `credential` with a scrypt hash in `password` |
 | `verification` | `id` text PK, `identifier`, `value`, `expires_at` | Better Auth |
-| `allowed_emails` | `email` text PK `CHECK (email = lower(email))`, `invited_by_user_id` FK→`user.id` (set null), `created_at` | Checked in `user.create.before` (require verified OAuth email) |
+| `allowed_emails` | `email` text PK `CHECK (email = lower(email))`, `invited_by_user_id` FK→`user.id` (set null), `created_at` | Unused since sign-up opened to everyone. Kept so that it can be closed again |
+| `rate_limit` | `id` text PK, `key` text unique, `count` int, `last_request` bigint (ms) | No owner. Better Auth counts per network and path, `db/queries/rate-limits.ts` per account and inbox (hashed) |
 | `user_profiles` | `user_id` PK FK→`user.id` (cascade), `role` (`student`\|`admin`), `timezone`, `display_name` | Lazy upsert via `ON CONFLICT DO NOTHING` |
 
 ### Taskboard (4)

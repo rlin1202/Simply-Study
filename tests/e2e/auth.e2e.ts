@@ -9,9 +9,9 @@ test("a signed-out visitor is sent to the login page", { tag: "@phone" }, async 
 });
 
 test("the login page explains why an email was refused", async ({ page }) => {
-  await page.goto("/login?error=email_not_allowed");
+  await page.goto("/login?error=email_not_verified");
 
-  await expect(page.getByRole("alert").filter({ hasText: "invited" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "isn't verified" })).toBeVisible();
 });
 
 test("signing out ends the session", async ({ userPage: page }) => {

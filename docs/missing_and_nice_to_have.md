@@ -5,8 +5,7 @@ What version 1 leaves out, and ideas for later.
 ## Missing from v1
 
 - **Real sign-in is untested:** Google and GitHub sign-in needs OAuth apps that only Ryan can create.
-- **Inviting people:** there is no admin screen. It takes a SQL insert into `allowed_emails`.
-- **Removing an invitation:** it doesn't sign out or block someone who already has an account.
+- **Email and password accounts online:** they stay off until Ryan has a domain verified with Resend and sets `RESEND_API_KEY` and `EMAIL_FROM`. They work locally.
 - **Tags:** they can be created but not renamed or deleted in the app.
 - **Markdown in task descriptions:** it is saved, but shown as plain text in the form.
 - **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
@@ -29,9 +28,10 @@ What version 1 leaves out, and ideas for later.
 
 ## Nice to have
 
-- **Settings page:** change timezone and display name. The timezone is saved once and never updated.
+- **Settings page:** change names, username, password and timezone. The timezone is saved once and never updated.
 - **Account controls:** "Sign out everywhere", and deleting your own account.
-- **Shared rate limits:** they are kept in memory, so on Vercel they apply per server instance rather than overall.
+- **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the 100 free emails a day.
+- **Refuse leaked passwords** by checking them against Have I Been Pwned.
 - **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.
 - **Focus: finish early:** skip a break or end a work phase early. The docs don't mention it, so it is refused.
 - **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only".

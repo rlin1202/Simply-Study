@@ -1,9 +1,10 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { BottomNav, NavLinks } from "@/components/shell/nav-links";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { ThemeSwitcher } from "@/components/shell/theme-switcher";
-import { requireUserId } from "@/lib/auth/session";
+import { requireAccount } from "@/lib/auth/session";
 
 /** The shell around every signed-in page. The (app) folder groups routes without changing URLs. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -30,11 +31,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 }
 
 /**
- * Sends signed-out visitors to the login page. This does not protect data: a layout is not
+ * Sends signed-out visitors to the login page, and people without a username to /welcome. This does not protect data: a layout is not
  * rendered again when you move between its pages, so every page and action also calls
  * requireUserId() before it touches the database.
  */
 async function SignInCheck() {
-  await requireUserId();
+  const { isComplete } = await requireAccount();
+  if (!isComplete) redirect("/welcome");
   return null;
 }
