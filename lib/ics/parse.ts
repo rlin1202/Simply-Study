@@ -2,6 +2,7 @@ import { readCalendars, type IcsCalendar, type IcsProperty } from "./content-lin
 import {
   MAX_CALENDAR_NAME_LENGTH,
   MAX_DESCRIPTION_LENGTH,
+  MAX_SERIES,
   MAX_TITLE_LENGTH,
   MAX_UID_LENGTH,
 } from "./limits";
@@ -80,6 +81,10 @@ function readFile(calendars: IcsCalendar[], context: Context): ParsedIcsFile {
         const candidate = identify(properties, calendarContext, isCancellation);
         const key = `${candidate.recurrenceId}|${candidate.icsUid}`;
         const current = newest.get(key);
+        if (current && isOtherEvent(current, candidate)) {
+          const title = readTitle(current.properties);
+          issues.push({ code: "duplicate_uid", title, isImported: false });
+        }
         if (!current || candidate.sequence >= current.sequence) newest.set(key, candidate);
       });
     }
@@ -87,6 +92,7 @@ function readFile(calendars: IcsCalendar[], context: Context): ParsedIcsFile {
 
   const series: IcsEvent[] = [];
   const occurrences: IcsEvent[] = [];
+  let seriesCount = 0;
   const cancelledDates = new Map<string, string[]>();
   const cancelledUids = new Set<string>();
   for (const { icsUid, recurrenceId, isCancelled } of newest.values()) {
@@ -106,6 +112,7 @@ function readFile(calendars: IcsCalendar[], context: Context): ParsedIcsFile {
     if (candidate.isCancelled || cancelledUids.has(icsUid)) continue;
     attempt(properties, () => {
       const event = readEvent(candidate);
+      if (event.rrule && ++seriesCount > MAX_SERIES) throw new IcsEventError("too_many_series");
       (recurrenceId ? occurrences : series).push(event);
       if (find(properties, "RDATE")) {
         issues.push({ code: "extra_dates_ignored", title: event.title, isImported: true });
@@ -129,6 +136,16 @@ function readFile(calendars: IcsCalendar[], context: Context): ParsedIcsFile {
     unreadableUids: [...unreadableUids],
   };
 }
+
+/**
+ * Whether two entries with one UID look like different events and not two versions of one. A newer
+ * version has a higher SEQUENCE, and a repeated copy has the same start.
+ */
+const isOtherEvent = (a: Candidate, b: Candidate): boolean =>
+  a.sequence === b.sequence &&
+  !a.isCancelled &&
+  !b.isCancelled &&
+  find(a.properties, "DTSTART")?.value !== find(b.properties, "DTSTART")?.value;
 
 const find = (properties: IcsProperty[], name: string): IcsProperty | undefined =>
   properties.find((property) => property.name === name);

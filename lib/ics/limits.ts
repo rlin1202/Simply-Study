@@ -5,6 +5,8 @@
  */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_EVENTS = 5_000;
+/** Repeating events cost time on every visit to Home and Calendar, not only on import. */
+export const MAX_SERIES = 1_000;
 export const MAX_EXDATES_PER_EVENT = 500;
 
 // A UID is part of a unique index, and Postgres refuses index rows over about 2,700 bytes.

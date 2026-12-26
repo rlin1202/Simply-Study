@@ -200,3 +200,10 @@
 
 - **Panels replace floating text.** The board's columns, the day's agenda and the note list each sit on a soft surface, and the open note is a card next to its list.
 - **Decoration gives way first.** The view above the timer shows only in a window tall enough to leave the scratchpad usable, which a media query on the height decides without JavaScript.
+
+## 2026-12-26: Limits for calendar files, sign-in and headers
+
+- **A limit on each item needs a limit on the total too.** One repeat rule was cheap to read and a file could hold 5,000 events, but nothing capped the two multiplied. Counting now has one budget per file, and a file can have 1,000 repeating events.
+- **Ask `Intl` once.** Converting a time zone was most of the work for repeating events. Offsets are now cached per minute, because zones have changed theirs in the middle of a quarter of an hour, such as at 00:01 in Newfoundland.
+- **A form works before its JavaScript does.** The browser then submits it by itself, and its default puts the fields into the address. Every form with a password needs `method="post"`.
+- **A library accepts more than the app sends.** Better Auth saves `name` and `image` for whoever sends them, so a hook drops the fields the app never uses.

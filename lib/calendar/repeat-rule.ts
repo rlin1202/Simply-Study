@@ -39,6 +39,13 @@ export function compileRule(rrule: string, startDay: DayNumber): DayTest {
     .get("BYDAY")
     ?.split(",")
     .map((item) => ({ weekday: toWeekday(item.slice(-2)), position: Number(item.slice(0, -2)) }));
+  // Grouped, so a day is looked up once however many days the rule lists. Position 0 means "every".
+  const positionsByWeekday = new Map<Weekday, Set<number>>();
+  for (const { weekday, position } of byDay ?? []) {
+    const positions = positionsByWeekday.get(weekday);
+    if (positions) positions.add(position);
+    else positionsByWeekday.set(weekday, new Set([position]));
+  }
   const bySetPosition = listOf("BYSETPOS");
 
   const start = partsOf(startDay);
@@ -86,18 +93,18 @@ export function compileRule(rrule: string, startDay: DayNumber): DayTest {
       // A weekly rule that names no day repeats on the weekday it started on.
       return frequency !== "WEEKLY" || weekday === weekdayOf(startDay);
     }
-    return byDay.some((item) => {
-      if (item.weekday !== weekday) return false;
-      if (item.position === 0) return true;
-      // "2MO" counts Mondays within the month, or within the year if the rule names no month.
-      const { year, month } = partsOf(day);
-      const isWithinMonth = frequency === "MONTHLY" || byMonth !== undefined;
-      const first = dayNumberOf(year, isWithinMonth ? month : 1, 1);
-      const last = isWithinMonth ? dayNumberOf(year, month + 1, 0) : dayNumberOf(year, 12, 31);
-      return item.position > 0
-        ? Math.floor((day - first) / 7) + 1 === item.position
-        : -Math.floor((last - day) / 7) - 1 === item.position;
-    });
+    const positions = positionsByWeekday.get(weekday);
+    if (!positions) return false;
+    if (positions.has(0)) return true;
+    // "2MO" counts Mondays within the month, or within the year if the rule names no month.
+    const { year, month } = partsOf(day);
+    const isWithinMonth = frequency === "MONTHLY" || byMonth !== undefined;
+    const first = dayNumberOf(year, isWithinMonth ? month : 1, 1);
+    const last = isWithinMonth ? dayNumberOf(year, month + 1, 0) : dayNumberOf(year, 12, 31);
+    return (
+      positions.has(Math.floor((day - first) / 7) + 1) ||
+      positions.has(-Math.floor((last - day) / 7) - 1)
+    );
   }
 
   const namesDate = byMonth || byMonthDay || byYearDay || byWeekNumber;
@@ -157,12 +164,14 @@ export function compileRule(rrule: string, startDay: DayNumber): DayTest {
 /**
  * The day of the last occurrence of a rule with COUNT. Null if the rule has no COUNT, or if the
  * series is still going after ten years. The start always counts as the first occurrence, and
- * days on which the time does not exist (`isSkipped`) don't count.
+ * days on which the time does not exist (`isSkipped`) don't count. `onDay` runs for every day
+ * looked at, so that a caller can stop the search by throwing.
  */
 export function lastCountedDay(
   rrule: string,
   startDay: DayNumber,
   isSkipped: DayTest = () => false,
+  onDay: () => void = () => {},
 ): DayNumber | null {
   const count = Number(readParts(rrule).get("COUNT") ?? 0);
   if (count === 0) return null;
@@ -172,6 +181,7 @@ export function lastCountedDay(
   for (let found = 1; found < count; ) {
     day++;
     if (day - startDay > MAX_COUNTED_DAYS) return null;
+    onDay();
     if (isOccurrence(day) && !isSkipped(day)) found++;
   }
   return day;

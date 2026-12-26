@@ -333,6 +333,20 @@ describe("password reset", () => {
   });
 });
 
+describe("fields that the app does not use", () => {
+  it("ignores a picture and a separate full name, at sign-up and later", async () => {
+    const image = "x".repeat(100_000);
+    const { email } = await signUpAndVerify({ image });
+    const before = await findUser(email);
+    expect(before!.image).toBeNull();
+
+    const cookie = cookieHeader(await post("/sign-in/email", { email, password: PASSWORD }));
+    const body = { image, name: "x".repeat(100_000) };
+    expect((await authRequest("/update-user", { cookie, body })).ok).toBe(true);
+    expect(await findUser(email)).toMatchObject({ image: null, name: before!.name });
+  });
+});
+
 describe("tenant isolation", () => {
   it("does not let User B take User A's username or change User A", async () => {
     const userA = await signUpAndVerify();
