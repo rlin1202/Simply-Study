@@ -1,16 +1,19 @@
+import { gmail } from "./gmail";
+import { resend } from "./resend";
+import type { Email, EmailService } from "./types";
+
+export type { Email };
+
 /**
- * Sends email through Resend's HTTP API. It is one request, so it needs no package, and changing
- * the service means changing only this file.
+ * The service whose settings are filled in, or null. Resend comes first, so moving from Gmail to
+ * Resend only takes adding its two settings.
  */
-
-export interface Email {
-  to: string;
-  subject: string;
-  /** Plain text only. HTML would need escaping, because some of it comes from strangers. */
-  text: string;
+export function emailService(): EmailService | null {
+  const { RESEND_API_KEY, EMAIL_FROM, GMAIL_USER, GMAIL_APP_PASSWORD } = process.env;
+  if (RESEND_API_KEY && EMAIL_FROM) return resend(RESEND_API_KEY, EMAIL_FROM);
+  if (GMAIL_USER && GMAIL_APP_PASSWORD) return gmail(GMAIL_USER, GMAIL_APP_PASSWORD);
+  return null;
 }
-
-const TIMEOUT_MS = 10_000;
 
 function isLocalServer(): boolean {
   // Vercel always sets VERCEL, so a wrong BETTER_AUTH_URL there cannot turn on printing links.
@@ -24,24 +27,14 @@ function isLocalServer(): boolean {
  * nobody would get the link that makes their account work.
  */
 export function canSendEmail(): boolean {
-  return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) || isLocalServer();
+  return emailService() !== null || isLocalServer();
 }
 
-export async function sendEmail({ to, subject, text }: Email): Promise<void> {
-  const { RESEND_API_KEY: apiKey, EMAIL_FROM: from } = process.env;
-  if (!apiKey || !from) {
-    // Never print a link online: anyone who can read the logs could use it.
-    if (!isLocalServer()) throw new Error("RESEND_API_KEY and EMAIL_FROM are not set.");
-    console.info(`\n--- Email to ${to} ---\n${subject}\n\n${text}\n---\n`);
-    return;
-  }
+export async function sendEmail(email: Email): Promise<void> {
+  const service = emailService();
+  if (service) return service.send(email);
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, text }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  // The response can repeat the address, so only the status goes into the logs.
-  if (!response.ok) throw new Error(`Resend refused the email (${response.status}).`);
+  // Never print a link online: anyone who can read the logs could use it.
+  if (!isLocalServer()) throw new Error("The settings for Gmail or Resend are not set.");
+  console.info(`\n--- Email to ${email.to} ---\n${email.subject}\n\n${email.text}\n---\n`);
 }
