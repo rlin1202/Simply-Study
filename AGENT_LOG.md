@@ -179,3 +179,8 @@
 - **Tokens made a new look a small change.** Components name a color's job, such as `bg-muted`, so the values in `app/globals.css` restyle every page at once.
 - **Pink for actions, orange-red for problems.** With both close to red, a mistake would read as a normal button, so past due and errors also keep their icon and text.
 - **One font file instead of two.** Nunito's `tabular-nums` digits all have the same width, so the timer does not jump and needs no monospaced font.
+
+## 2026-12-26: Loading placeholder for each Settings tab
+
+- **A `loading.tsx` only helps below the layout two pages share.** The one for all of Settings sat above the tabs, so switching tabs had no placeholder. Each tab now has its own.
+- **The stack trace pointed at the wrong place.** Next.js named the sign-in check in the app layout, which was already inside `<Suspense>`. Seeing which pages had the error, and which did not, led to the cause.
