@@ -60,3 +60,5 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Calendar: rename or recolor** an imported calendar.
 - **Calendar: jump to the first imported event** after an import.
 - **Storage limits by size.** Each user has a limit on how many tasks, notes, entries, tags and calendars they have, but not on their total size. Many very long notes, or many different files uploaded into one calendar, still take a lot of space.
+- **Notes and Journal: unsaved text of something deleted elsewhere.** It can be copied until the page is reloaded. After that the copy in the browser can't be opened.
+- **Calendar: faster checklist for huge files.** With 5,000 events in the preview, ticking one takes almost a second.

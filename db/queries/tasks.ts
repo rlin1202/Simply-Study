@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -20,7 +21,12 @@ export type BoardTask = Pick<Task, "id" | "title" | "status" | "priority" | "due
 export type TaskDetails = Pick<
   Task,
   "id" | "title" | "descriptionMd" | "status" | "priority" | "dueDate" | "dueAt"
-> & { tagIds: string[]; checklist: ChecklistItem[] };
+> & {
+  tagIds: string[];
+  checklist: ChecklistItem[];
+  /** Changes with everything the form can edit. `updateTask` compares it. */
+  version: string;
+};
 
 export type TaskInput = Pick<Task, "title" | "descriptionMd" | "priority" | "dueDate" | "dueAt"> & {
   tagIds: string[];
@@ -85,8 +91,13 @@ export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
 }
 
 /** Everything the edit form needs, or null if the user has no such task. */
-export async function getTaskDetails(userId: string, taskId: string): Promise<TaskDetails | null> {
-  const [task] = await db
+export async function getTaskDetails(
+  userId: string,
+  taskId: string,
+  // Inside a transaction, pass it: a query on another connection would not see its changes.
+  connection: typeof db | Transaction = db,
+): Promise<TaskDetails | null> {
+  const [task] = await connection
     .select({
       id: tasks.id,
       title: tasks.title,
@@ -100,19 +111,23 @@ export async function getTaskDetails(userId: string, taskId: string): Promise<Ta
     .where(ownTask(userId, taskId));
   if (!task) return null;
 
-  const [links, checklist] = await Promise.all([
-    db
-      .select({ tagId: taskTags.tagId })
-      .from(taskTags)
-      .where(and(eq(taskTags.userId, userId), eq(taskTags.taskId, taskId))),
-    db
-      .select({ title: taskSubtasks.title, isCompleted: taskSubtasks.isCompleted })
-      .from(taskSubtasks)
-      .where(and(eq(taskSubtasks.userId, userId), eq(taskSubtasks.taskId, taskId)))
-      .orderBy(checklistPosition, asc(taskSubtasks.id)),
-  ]);
-  return { ...task, tagIds: links.map((link) => link.tagId), checklist };
+  const links = await connection
+    .select({ tagId: taskTags.tagId })
+    .from(taskTags)
+    .where(and(eq(taskTags.userId, userId), eq(taskTags.taskId, taskId)))
+    .orderBy(taskTags.tagId);
+  const checklist = await connection
+    .select({ title: taskSubtasks.title, isCompleted: taskSubtasks.isCompleted })
+    .from(taskSubtasks)
+    .where(and(eq(taskSubtasks.userId, userId), eq(taskSubtasks.taskId, taskId)))
+    .orderBy(checklistPosition, asc(taskSubtasks.id));
+  const { status, ...fields } = task;
+  const form = { ...fields, tagIds: links.map((link) => link.tagId), checklist };
+  return { ...form, status, version: hash(form) };
 }
+
+/** Moving a card doesn't count as a change, because the form can't undo a move. */
+const hash = (form: object) => createHash("sha256").update(JSON.stringify(form)).digest("hex");
 
 /** Adds a task at the top of To-Do and returns its id. */
 export async function createTask(userId: string, input: TaskInput): Promise<string> {
@@ -141,20 +156,35 @@ export async function insertTask(
   return id;
 }
 
-/** Saves the edit form. Returns false if the user has no such task. */
+/**
+ * Saves the edit form. Without `version`, whatever is saved now is replaced. With it, nothing is
+ * saved if the task is no longer as it was when the form loaded it, because the form replaces every
+ * field and would undo the other change.
+ */
 export async function updateTask(
   userId: string,
   taskId: string,
   input: TaskInput,
-): Promise<boolean> {
+  version?: string,
+): Promise<"saved" | "missing" | "changed"> {
   const { tagIds, checklist, ...fields } = input;
   return db.transaction(async (tx) => {
-    // The update locks the row, so two saves of one task cannot mix their tags or checklists.
-    const updated = await tx.update(tasks).set(fields).where(ownTask(userId, taskId));
-    if (updated.rowCount === 0) return false;
+    // The lock keeps two saves of one task from mixing their tags or checklists, and from both
+    // finding the version they expect.
+    const [row] = await tx
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(ownTask(userId, taskId))
+      .for("update");
+    if (!row) return "missing";
+    if (version !== undefined) {
+      const current = await getTaskDetails(userId, taskId, tx);
+      if (current?.version !== version) return "changed";
+    }
+    await tx.update(tasks).set(fields).where(ownTask(userId, taskId));
     await replaceTags(tx, userId, taskId, tagIds);
     await replaceChecklist(tx, userId, taskId, checklist);
-    return true;
+    return "saved";
   });
 }
 

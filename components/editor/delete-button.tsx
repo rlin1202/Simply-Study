@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircleIcon, Trash2Icon } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import {
@@ -29,6 +29,7 @@ export function DeleteButton({
   const [open, setOpen] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const [isDeleting, startDeleting] = useTransition();
+  const isDeleted = useRef(false);
 
   function confirm(event: React.MouseEvent) {
     // The dialog would close before the answer is known.
@@ -36,6 +37,7 @@ export function DeleteButton({
     startDeleting(async () => {
       try {
         await onDelete();
+        isDeleted.current = true;
         setOpen(false);
       } catch {
         setHasFailed(true);
@@ -56,7 +58,14 @@ export function DeleteButton({
           <Trash2Icon aria-hidden />
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          // After a delete, this button goes away together with the page it is on.
+          if (!isDeleted.current) return;
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this {noun}?</AlertDialogTitle>
           <AlertDialogDescription>This can&apos;t be undone.</AlertDialogDescription>

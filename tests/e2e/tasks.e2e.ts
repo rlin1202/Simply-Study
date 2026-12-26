@@ -85,3 +85,19 @@ test("one column at a time on a phone", { tag: "@phone" }, async ({ userPage: pa
   await page.getByRole("tab", { name: "Complete" }).click();
   await expect(page.getByRole("heading", { level: 3, name: "Essay" })).toBeVisible();
 });
+
+test("signing out in another tab does not take a new task away", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).first().click();
+  await page.getByLabel("Title").fill("Lab report");
+  await pool.query(`DELETE FROM session WHERE user_id = $1`, [user.id]);
+  await page.getByRole("button", { name: "Add task" }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "signed out" })).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveValue("Lab report");
+  await expect(page).toHaveURL("/tasks");
+});

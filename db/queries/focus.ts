@@ -169,8 +169,9 @@ export function completeFocusPhase(userId: string, sessionId: string, now = new 
 }
 
 /**
- * Ends the session and saves what the student wrote. Returns false if it was no longer active.
- * A session past the 12-hour limit is saved as abandoned, but still keeps the notes.
+ * Ends the session and saves what the student wrote. A session past the 12-hour limit is saved as
+ * abandoned, but still keeps the notes. If it already ended in another tab, only what was written
+ * here is saved. Returns false if the user has no such session.
  */
 export async function endFocusSession(
   userId: string,
@@ -181,7 +182,21 @@ export async function endFocusSession(
   return db.transaction(async (tx) => {
     const own = ownActiveSession(userId, sessionId);
     const [session] = await tx.select(sessionColumns).from(focusSessions).where(own).for("update");
-    if (!session) return false;
+    if (!session) {
+      const { stoppingPointNote, nextActionNote, scratchpadMd } = notes;
+      const saved = await tx
+        .update(focusSessions)
+        .set({
+          // Drizzle leaves out what is undefined.
+          stoppingPointNote: stoppingPointNote ?? undefined,
+          nextActionNote: nextActionNote ?? undefined,
+          scratchpadMd: scratchpadMd || undefined,
+          // Changes nothing, but an update without any column is an error.
+          id: sessionId,
+        })
+        .where(and(eq(focusSessions.userId, userId), eq(focusSessions.id, sessionId)));
+      return saved.rowCount === 1;
+    }
 
     const ended = abandonIfStale(session, now) ?? endSession(session, now);
     await tx

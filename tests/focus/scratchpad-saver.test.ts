@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createScratchpadSaver, type SaveState } from "@/lib/focus/scratchpad-saver";
+import { createScratchpadSaver, type SaveState, type ScratchpadAnswer } from "@/lib/focus/scratchpad-saver";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -9,7 +9,7 @@ afterEach(() => void vi.useRealTimers());
 function setUp() {
   const sent: string[] = [];
   const states: SaveState[] = [];
-  const answers: { resolve: (isActive: boolean) => void; reject: () => void }[] = [];
+  const answers: { resolve: (answer: ScratchpadAnswer) => void; reject: () => void }[] = [];
   const saver = createScratchpadSaver({
     save: (text) => {
       sent.push(text);
@@ -32,7 +32,7 @@ describe("createScratchpadSaver", () => {
     await wait(1);
     expect(sent).toEqual(["ab"]);
 
-    answers[0].resolve(true);
+    answers[0].resolve("saved");
     await wait(0);
     expect(states.at(-1)).toBe("saved");
   });
@@ -50,7 +50,7 @@ describe("createScratchpadSaver", () => {
     await wait(0);
     expect(states.at(-1)).toBe("retrying");
     await wait(5_000);
-    answers[1].resolve(true);
+    answers[1].resolve("saved");
     await wait(60_000);
     expect(sent).toEqual(["old", "new"]);
     expect(states.at(-1)).toBe("saved");
@@ -72,7 +72,7 @@ describe("createScratchpadSaver", () => {
     void flush();
     change("a");
     void flush();
-    answers[0].resolve(true);
+    answers[0].resolve("saved");
     await wait(60_000);
     void flush();
     expect(sent).toEqual(["a"]);
@@ -83,10 +83,24 @@ describe("createScratchpadSaver", () => {
     change("a");
     await wait(800);
     change("ab");
-    answers[0].resolve(false);
+    answers[0].resolve("ended");
     await wait(60_000);
     expect(states.at(-1)).toBe("ended");
     expect(sent).toEqual(["a"]);
+  });
+
+  it("keeps the text while the student is signed out, and saves it once they are back", async () => {
+    const { change, sent, states, answers, wait } = setUp();
+    change("a");
+    await wait(800);
+    answers[0].resolve("signed-out");
+    await wait(0);
+    expect(states.at(-1)).toBe("signed-out");
+    await wait(5_000);
+    answers[1].resolve("saved");
+    await wait(60_000);
+    expect(sent).toEqual(["a", "a"]);
+    expect(states.at(-1)).toBe("saved");
   });
 
   it("tries once more when stopped, and does not retry", async () => {

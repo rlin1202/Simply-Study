@@ -64,10 +64,21 @@ export function DueField({
               {label ?? "Choose a day"}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" aria-labelledby={`${id}-day`}>
+          <PopoverContent
+            align="start"
+            aria-labelledby={`${id}-day`}
+            // The day that Tab leads to: the chosen one or today. Otherwise the button for the
+            // previous month gets the focus, and the arrow keys do nothing.
+            onOpenAutoFocus={(event) => {
+              const content = event.currentTarget as HTMLElement;
+              const day = content.querySelector<HTMLElement>('[role="grid"] button[tabindex="0"]');
+              if (!day) return;
+              event.preventDefault();
+              day.focus();
+            }}
+          >
             <Calendar
               mode="single"
-              autoFocus
               today={today}
               selected={selected}
               defaultMonth={selected}

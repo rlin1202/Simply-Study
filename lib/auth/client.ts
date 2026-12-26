@@ -4,6 +4,8 @@ type AuthErrorCode =
   | "EMAIL_NOT_VERIFIED"
   | "INVALID_TOKEN"
   | "TOO_MANY_REQUESTS"
+  /** Offline, or the server is having a problem. The input may be fine. */
+  | "UNREACHABLE"
   | "OTHER";
 
 const KNOWN = new Set<string>(["USERNAME_IS_ALREADY_TAKEN", "EMAIL_NOT_VERIFIED", "INVALID_TOKEN"]);
@@ -21,11 +23,12 @@ export async function postAuth(path: string, body: object): Promise<AuthErrorCod
     });
     if (response.ok) return null;
     if (response.status === 429) return "TOO_MANY_REQUESTS";
+    if (response.status >= 500) return "UNREACHABLE";
     const { code } = (await response.json()) as { code?: string };
     return code && KNOWN.has(code) ? (code as AuthErrorCode) : "OTHER";
   } catch {
     // Offline, or an answer that is not JSON.
-    return "OTHER";
+    return "UNREACHABLE";
   }
 }
 

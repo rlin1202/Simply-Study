@@ -31,11 +31,13 @@ export function LinkSelect({
   onChange: (id: string | null) => void;
   className?: string;
 }) {
+  // It may have been deleted on another page. Radix would show an empty box for it.
+  const isListed = options.some((option) => option.id === value);
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5 text-left", className)}>
       <Label htmlFor={id}>{label}</Label>
       <Select
-        value={value ?? NONE}
+        value={isListed && value !== null ? value : NONE}
         onValueChange={(next) => onChange(next === NONE ? null : next)}
       >
         <SelectTrigger id={id}>

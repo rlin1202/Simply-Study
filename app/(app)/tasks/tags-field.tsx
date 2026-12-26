@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircleIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { TagColorSelect } from "@/components/tag-color-select";
 import { Badge } from "@/components/ui/badge";
@@ -19,20 +19,33 @@ export function TagsField({
   tags,
   selected,
   onChange,
+  name,
+  onNameChange: setName,
+  nameError,
   isAdding,
   startAdding,
 }: {
   tags: Tag[];
   selected: string[];
   onChange: React.Dispatch<React.SetStateAction<string[]>>;
+  /** The name of a tag that is not added yet. The form has it, so it can't be forgotten on saving. */
+  name: string;
+  onNameChange: (name: string) => void;
+  /** What the form says about that name. */
+  nameError: string | null;
   /** From useTransition in the form, which must not save while a new tag is on its way. */
   isAdding: boolean;
   startAdding: React.TransitionStartFunction;
 }) {
   const id = useId();
-  const [name, setName] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
   const [color, setColor] = useState<TagColor>("neutral");
-  const [error, setError] = useState<string | null>(null);
+  const [addError, setError] = useState<string | null>(null);
+  const error = addError ?? nameError;
+
+  useEffect(() => {
+    if (nameError) nameInput.current?.focus();
+  }, [nameError]);
 
   function add() {
     setError(null);
@@ -44,6 +57,8 @@ export function TagsField({
         // The selection may have changed while waiting, so add to the current one.
         onChange((current) => [...current, result.data.id]);
         setName("");
+        // The button turns off without a name, which would drop the keyboard focus.
+        nameInput.current?.focus();
       } catch {
         setError("That tag didn't save. Check your connection and try again.");
       }
@@ -81,6 +96,7 @@ export function TagsField({
         <div className="flex min-w-32 flex-1 flex-col gap-2">
           <Label htmlFor={`${id}-name`}>New tag</Label>
           <Input
+            ref={nameInput}
             id={`${id}-name`}
             value={name}
             onChange={(event) => setName(event.target.value)}

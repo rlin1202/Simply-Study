@@ -60,7 +60,7 @@ export function DayList({ rows, max, more }: ListProps) {
           >
             <RowIcon kind={row.kind} />
             <span className="w-full min-w-0 wrap-anywhere">
-              <span className="block font-bold">{row.title}</span>{" "}
+              <span className="block font-bold xl:line-clamp-4 xl:hyphens-auto">{row.title}</span>{" "}
               <span className="block text-xs font-medium text-muted-foreground tabular-nums">
                 {row.when}
               </span>

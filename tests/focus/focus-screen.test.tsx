@@ -10,6 +10,8 @@ import type { ActiveFocusSession } from "@/db/queries/focus";
 
 vi.mock("@/app/(app)/focus/actions", () => ({
   startSession: vi.fn(),
+  resumeSession: vi.fn(),
+  endSession: vi.fn(),
   completePhase: vi.fn(),
   linkTask: vi.fn(),
   createFocusNote: vi.fn(),
@@ -54,6 +56,8 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: START });
+  // By default the server can't be reached, and a running session goes on without it.
+  vi.mocked(actions.resumeSession).mockReset().mockRejectedValue(new Error("offline"));
   Element.prototype.scrollIntoView = vi.fn();
   vi.mocked(actions.completePhase).mockReset().mockImplementation(async () => ({
     ...session,
@@ -100,6 +104,21 @@ it("also asks when the session started after the student had left", async () => 
   expect(actions.completePhase).not.toHaveBeenCalled();
 });
 
+it("does not resume a session that has ended in another tab", async () => {
+  vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
+  const { rerender } = render(page("visible"));
+  fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+  await pass(0);
+  rerender(page("hidden"));
+  rerender(page("visible"));
+
+  vi.mocked(actions.resumeSession).mockResolvedValue(null);
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  await pass(0);
+  expect(screen.getByRole("alert").textContent).toContain("no longer active");
+  expect(screen.getByRole("button", { name: "Start focusing" })).toBeDefined();
+});
+
 describe("focus mode", () => {
   const week = [
     { label: "Today", tasks: [{ id: "t1", title: "Essay", when: "Due today", isPastDue: false }] },
@@ -117,6 +136,24 @@ describe("focus mode", () => {
     );
   const essay = () => screen.queryByRole("button", { name: /^Essay/ });
   const weekButton = () => screen.getByRole("button", { name: "This week", expanded: false });
+
+  it("keeps the notes for a signed-out student who ends the session", async () => {
+    vi.mocked(actions.endSession).mockResolvedValue(null);
+    show(session);
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    const stopped = screen.getByLabelText<HTMLTextAreaElement>("Where I stopped");
+    fireEvent.change(stopped, { target: { value: "Question 4" } });
+    fireEvent.submit(stopped);
+    await pass(0);
+
+    expect(screen.getByRole("alert").textContent).toContain("signed out");
+    expect(stopped.value).toBe("Question 4");
+  });
+
+  it("shows no task when the linked one was deleted", () => {
+    show({ ...session, taskId: "deleted" });
+    expect(screen.getByRole("combobox", { name: "Task" }).textContent).toBe("No task");
+  });
 
   it("keeps the week behind a button during work, and links the task that is chosen", async () => {
     vi.mocked(actions.linkTask).mockResolvedValue(true);

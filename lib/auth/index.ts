@@ -77,6 +77,26 @@ const beforeRequest = createAuthMiddleware(async (ctx) => {
   }
 });
 
+/**
+ * `nextCookies`, except while the session is being looked up. If that one is gone, Better Auth
+ * clears its cookie, and any cookie that a Server Action writes makes Next.js load the page again.
+ * That leads to the login page and takes away what the student was typing. Sessions have a fixed
+ * length, so a lookup has no other cookie to write.
+ */
+function cookiesForActions() {
+  const plugin = nextCookies();
+  const [after] = plugin.hooks.after;
+  return {
+    ...plugin,
+    hooks: {
+      ...plugin.hooks,
+      after: [
+        { ...after, matcher: (ctx: { path?: string }) => ctx.path !== "/get-session" },
+      ],
+    },
+  };
+}
+
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
@@ -202,6 +222,6 @@ export const auth = betterAuth({
       usernameValidator: (value) => usernameSchema.safeParse(value).success,
     }),
     // Lets Server Actions set auth cookies, for example to sign out. Must stay last.
-    nextCookies(),
+    cookiesForActions(),
   ],
 });

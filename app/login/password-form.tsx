@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Field, FormError, SubmitButton } from "@/components/auth/form-parts";
 import { TextLink } from "@/components/auth/text-link";
 import { useAuthForm } from "@/components/auth/use-auth-form";
-import { openPage, postAuth, TOO_MANY_ATTEMPTS } from "@/lib/auth/client";
+import { openPage, postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
 import { rememberTimezone } from "@/lib/auth/timezone";
 
 const loginSchema = z.object({
@@ -26,6 +26,7 @@ export function PasswordForm() {
     const error = await signIn(data);
     if (!error) return openPage("/");
     if (error === "TOO_MANY_REQUESTS") return TOO_MANY_ATTEMPTS;
+    if (error === "UNREACHABLE") return TRY_AGAIN;
     if (error === "EMAIL_NOT_VERIFIED") {
       return "Confirm your email first. We've sent you a new link.";
     }

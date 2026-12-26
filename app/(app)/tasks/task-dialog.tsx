@@ -33,12 +33,14 @@ export function TaskDialog({
   tags,
   timeZone,
   onClose,
+  onCreated,
   returnFocus,
 }: {
   taskId: string | null;
   tags: Tag[];
   timeZone: string;
   onClose: () => void;
+  onCreated: () => void;
   /** Called after closing. */
   returnFocus: () => void;
 }) {
@@ -63,7 +65,14 @@ export function TaskDialog({
             <DialogDescription>Only the title is required.</DialogDescription>
           </DialogHeader>
           {taskId === null ? (
-            <TaskForm task={null} {...formProps} />
+            <TaskForm
+              task={null}
+              {...formProps}
+              onSaved={() => {
+                onCreated();
+                onClose();
+              }}
+            />
           ) : (
             <EditForm taskId={taskId} {...formProps} />
           )}
@@ -89,6 +98,9 @@ export function TaskDialog({
     </>
   );
 }
+
+/** When the dialog opened, only its Close button was there, so it has the focus. */
+const focusTitle = (input: HTMLInputElement | null) => input?.focus();
 
 function EditForm({
   taskId,
@@ -132,5 +144,5 @@ function EditForm({
       </Alert>
     );
   }
-  return <TaskForm task={result.data} {...formProps} />;
+  return <TaskForm task={result.data} titleRef={focusTitle} {...formProps} />;
 }

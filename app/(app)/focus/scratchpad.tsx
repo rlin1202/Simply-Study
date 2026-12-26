@@ -4,12 +4,14 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import type { SaveState } from "@/lib/focus/scratchpad-saver";
 import { MAX_SCRATCHPAD_LENGTH } from "@/lib/focus/limits";
+import { useIsLoaded } from "@/lib/hooks/use-is-loaded";
 
 const STATE_TEXT: Record<SaveState, string> = {
   idle: "",
   saving: "Saving…",
   saved: "Saved",
   retrying: "Not saved yet. Retrying…",
+  "signed-out": "Not saved, because you're signed out. Sign in in another tab to save it.",
   ended: "Not saved, because this session has ended. Copy your text to keep it.",
 };
 
@@ -25,6 +27,7 @@ export function Scratchpad({
   className?: string;
 }) {
   const id = useId();
+  const isLoaded = useIsLoaded();
   return (
     <Card role="region" aria-labelledby={`${id}-heading`} className={className}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -39,6 +42,7 @@ export function Scratchpad({
         aria-labelledby={`${id}-heading`}
         aria-describedby={`${id}-help`}
         value={text}
+        readOnly={!isLoaded}
         maxLength={MAX_SCRATCHPAD_LENGTH}
         onChange={(event) => setText(event.target.value)}
         className="min-h-48 flex-1 text-base leading-6 md:text-base lg:min-h-32"

@@ -15,6 +15,7 @@ export function SaveProblem<Draft>({
   saver,
   noun,
   toText,
+  textRef,
 }: {
   state: AutosaveState<Draft>;
   saver: Autosaver<Draft>;
@@ -22,11 +23,18 @@ export function SaveProblem<Draft>({
   noun: string;
   /** The whole draft as plain text, to compare or copy. */
   toText: (draft: Draft) => string;
+  /** Where the focus goes once a version is chosen, because the buttons are gone by then. */
+  textRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const { status, theirs, hasBackup, draft } = state;
   const whereItIs = hasBackup
     ? "Your changes are kept in this browser."
     : "This browser could not keep a copy, so leave this page open.";
+
+  function choose(version: "mine" | "theirs") {
+    saver.resolve(version);
+    textRef.current?.focus();
+  }
 
   switch (status) {
     case "saved":
@@ -89,10 +97,10 @@ export function SaveProblem<Draft>({
             title={`This ${noun} was changed somewhere else`}
             text="Nothing is saved until you choose which version to keep. The other one is lost."
           >
-            <Button variant="outline" onClick={() => saver.resolve("mine")}>
+            <Button variant="outline" onClick={() => choose("mine")}>
               Keep the text below
             </Button>
-            <Button variant="outline" onClick={() => saver.resolve("theirs")}>
+            <Button variant="outline" onClick={() => choose("theirs")}>
               Use the other version
             </Button>
             <details className="w-full">
