@@ -19,6 +19,7 @@
   - Everyone has a first name, last name and unique username. Google and GitHub users choose theirs at `/welcome` after their first sign-in.
   - No account works before its email is verified. Unverified sign-ups are deleted after 24 hours or when the same email signs up again.
   - Errors never reveal whether an email has an account. Attempts are limited per network, account and inbox, and counted in Postgres.
+- **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks and today, the next 7 days, the 3 newest notes and the newest journal entry. It only reads, except for the "New entry" button.
 - **Taskboard:** Cards (title, Markdown description, color-token tags, optional `due_date`/`due_at`), `todo` → `in_progress` → `done` workflow, optional sub-task checklists.
 - **Calendar & `.ics` Upload:**
   - Pulls dated tasks + one-time `.ics` file upload with preview checklist.

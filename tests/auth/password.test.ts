@@ -192,7 +192,7 @@ describe("a sign-up that was never confirmed", () => {
 
     const { location } = await signIn("google", newProviderUser({ email: attacker.email }));
 
-    expect(location).toBe("/tasks");
+    expect(location).toBe("/");
     const { email, password } = attacker;
     expect((await post("/sign-in/email", { email, password })).status).toBe(401);
   });

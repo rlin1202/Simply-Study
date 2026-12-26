@@ -17,9 +17,12 @@ const openNoteColumns = {
   bodyMd: notes.bodyMd,
 };
 
-/** The user's notes, last edited first. The body is left out, because it can be long. */
-export async function listNotes(userId: string): Promise<NoteListItem[]> {
-  return db
+/**
+ * The user's notes, last edited first, or only the first `limit` of them. The body is left out,
+ * because it can be long.
+ */
+export async function listNotes(userId: string, limit?: number): Promise<NoteListItem[]> {
+  const query = db
     .select({
       id: notes.id,
       title: notes.title,
@@ -29,6 +32,7 @@ export async function listNotes(userId: string): Promise<NoteListItem[]> {
     .from(notes)
     .where(and(eq(notes.userId, userId), isNull(notes.archivedAt)))
     .orderBy(desc(notes.lastEditedAt), asc(notes.id));
+  return limit === undefined ? query : query.limit(limit);
 }
 
 /** The note and its version, or null if the user has no such note. */

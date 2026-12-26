@@ -125,14 +125,15 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 
 ## 4. Responsive Shell & v1 Screens
 - **Global Shell:** Top chrome strictly capped at `h-12` (48px). Zero horizontal scroll at `320px` width.
-  - **Desktop (≥ 1024px):** Fixed left sidebar (`w-60 bg-sidebar border-r border-border`) with flat links (`Tasks`, `Calendar`, `Notes`, `Journal`, `Focus`), bottom theme switcher, and sign-out menu; `<main>` is `flex-1 max-w-6xl mx-auto p-6`.
+  - **Desktop (≥ 1024px):** Fixed left sidebar (`w-60 bg-sidebar border-r border-border`) with flat links (`Home`, `Tasks`, `Calendar`, `Notes`, `Journal`, `Focus`), bottom theme switcher, and sign-out menu; `<main>` is `flex-1 max-w-6xl mx-auto p-6`.
   - **Tablet (768–1023px):** Collapse sidebar into `48px` top bar with `Sheet` drawer button.
-  - **Mobile (320–767px):** `48px` top bar (`<h1>` + primary action) + fixed `h-14` bottom nav (`pb-[env(safe-area-inset-bottom)]`, `min-h-11` targets).
+  - **Mobile (320–767px):** `48px` top bar (`<h1>` + primary action) + fixed `h-14` bottom nav (`pb-[env(safe-area-inset-bottom)]`, `min-h-11` targets). The bar holds five links: `Home`, `Tasks`, `Calendar`, `Notes`, `Focus`. `Journal` is in the drawer and on Home.
 
 | Screen & Route | Desktop (≥ 1024px) | Mobile (320–767px) | Key Rules |
 | :--- | :--- | :--- | :--- |
 | **Login** (`/login`) | Centered `Card` (`max-w-[400px] p-6`), no shell | Full-width `px-4` centered card, `min-h-dvh` | Username or email, password, `Sign in`, links to sign-up and forgotten password, then two full-width `h-11` OAuth buttons (Google, GitHub). Errors show in an inline `Alert` (`variant="destructive"`) and never say whether the account exists. |
 | **Sign-up, passwords, welcome** (`/sign-up`, `/forgot-password`, `/reset-password`, `/welcome`) | Same card as Login (`components/auth/auth-card.tsx`) | Same as Login, name fields stacked | Errors sit under their field and focus moves to the first one. Submit buttons stay enabled with `aria-busy`, so focus is not lost. |
+| **Home** (`/`) | Focus `Card`, then `grid-cols-2 gap-6`: Today, Next 7 days, Recent notes, Journal | The same cards in one column | Signing in leads here. Each card has its own `Suspense` and error boundary instead of `loading.tsx`, so one slow or failed query never blocks the rest. Past due tasks come first in Today, as the badge in section 5. |
 | **Taskboard** (`/tasks`) | `48px` toolbar + `grid-cols-3 gap-4` (`To-Do`, `In-Progress`, `Complete`) | `Tabs` switcher above single-column list (`gap-3`) | Max 4 elements per card: title, ≤ 3 tag badges (`+N`), checklist count (`2/5`), deadline. Card `DropdownMenu` has explicit `Move to…` actions. |
 | **Calendar** (`/calendar`) | `grid-cols-[1fr_320px] gap-6`: month grid (`min-h-[540px]`) + day agenda | Stacked month grid + day agenda | Max 2 truncated pills + `+N more` per cell. `.ics` upload opens `Dialog` with Select All, scrollable checklist (`max-h-[50vh]`), and re-upload prompt ("Update existing" vs. "Import as new"). |
 | **Notes & Journal** (`/notes`, `/journal`) | `grid-cols-[260px_1fr]`: flat list (`border-r`) + borderless editor (`max-w-[68ch]`) | Single-column list → full-height editor with `← Back` | Strictly flat list (no folders). Header shows live `role="status"` (`Saved`, `Saving…`, `Saved locally — retrying`). Per-keystroke `localStorage` backup + `800ms` debounced DB save. |

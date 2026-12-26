@@ -13,7 +13,7 @@ export function WelcomeForm({
 }) {
   const { formProps, pending, formError, fieldErrors } = useAuthForm(personSchema, async (data) => {
     const error = await postAuth("/update-user", data);
-    if (!error) return openPage("/tasks");
+    if (!error) return openPage("/");
     if (error === "USERNAME_IS_ALREADY_TAKEN") {
       return { username: "This username is taken. Try another." };
     }

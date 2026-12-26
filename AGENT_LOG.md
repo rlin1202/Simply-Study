@@ -134,3 +134,10 @@
 - **SMTP errors can repeat the address,** so the logs get our own message and only the server's codes.
 - **Failed emails stay out of the page.** They are sent after the response, and a visible error could reveal who has an account. The pages say how to ask for a new link instead.
 - **Tests must not send real email:** the browser tests empty the email settings, because bounces to made-up addresses could get the Gmail account blocked.
+
+## 2026-12-26: Home page
+
+- **`loading.tsx` in a route group covers every page below it.** Home is at `/`, so its cards use their own Suspense instead.
+- **No ticking on Home.** It names the time a phase ends, which stays right without a timer in the browser.
+- **One load, two cards.** Today and Next 7 days share a loader wrapped in React's `cache`, so they also agree on what "now" is.
+- **All wording is in `lib/home`** and the cards only lay it out, so a restyle doesn't touch the logic or its tests.

@@ -19,7 +19,7 @@ async function requestSignInUrl(provider: ProviderId): Promise<string> {
   const response = await fetch("/api/auth/sign-in/social", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ provider, callbackURL: "/tasks", errorCallbackURL: "/login" }),
+    body: JSON.stringify({ provider, callbackURL: "/", errorCallbackURL: "/login" }),
   });
   if (!response.ok) throw new Error(`Sign-in could not start (${response.status})`);
   const { url } = (await response.json()) as { url: string };
