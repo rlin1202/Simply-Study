@@ -13,7 +13,8 @@ const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 export function connectionSettings(databaseUrl: string, caCert: string | undefined) {
   const url = parse(databaseUrl);
   return {
-    host: url.hostname,
+    // An IPv6 address has brackets in a URL, but not as a host.
+    host: url.hostname.replace(/^\[|\]$/g, ""),
     port: Number(url.port || 5432),
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),

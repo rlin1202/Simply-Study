@@ -37,6 +37,11 @@ describe("connectionSettings", () => {
     expect(connectionSettings(url, undefined).ssl).toBe(false);
   });
 
+  it("drops the brackets of an IPv6 address, which pg would look up as a name", () => {
+    const url = "postgresql://postgres:postgres@[::1]:55432/study_tool";
+    expect(connectionSettings(url, undefined).host).toBe("::1");
+  });
+
   it("is not fooled by a host that only starts with localhost", () => {
     const url = "postgresql://postgres:postgres@localhost.example.com/study_tool";
     expect(() => connectionSettings(url, undefined)).toThrow("DATABASE_CA_CERT");
