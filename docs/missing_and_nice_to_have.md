@@ -8,7 +8,8 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 ## Missing from v1
 
 - **Real sign-in is untested:** Google and GitHub sign-in needs OAuth apps that only Ryan can create.
-- **Email and password accounts online:** they stay off until Ryan has a domain verified with Resend and sets `RESEND_API_KEY` and `EMAIL_FROM`. They work locally.
+- **Email and password accounts online:** they stay off until the server has the settings for Gmail or Resend. They work locally.
+- **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
 - **Tags:** they can be created but not renamed or deleted in the app.
 - **Markdown in task descriptions:** it is saved, but shown as plain text in the form.
 - **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
@@ -33,7 +34,7 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 
 - **Settings page:** change names, username, password and timezone. The timezone is saved once and never updated.
 - **Account controls:** "Sign out everywhere", downloading your data, and deleting your own account.
-- **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the 100 free emails a day.
+- **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
 - **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.
 - **Focus: finish early:** skip a break or end a work phase early. The docs don't mention it, so it is refused.

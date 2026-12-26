@@ -127,3 +127,10 @@
 - **Limits in one statement:** `INSERT … ON CONFLICT DO UPDATE … WHERE` checks and counts together, so parallel attempts cannot pass on the same old count.
 - **Emails go to strangers:** they never contain the typed names, which could carry an advert.
 - **Hidden pages in browser tests:** Next.js keeps the previous page in the document, so filter fields by `visible`.
+
+## 2026-12-26: Sending email through Gmail
+
+- **A service is an object with `send`:** `emailService()` picks Gmail or Resend from the settings, so sign-in code never knows which one it is.
+- **SMTP errors can repeat the address,** so the logs get our own message and only the server's codes.
+- **Failed emails stay out of the page.** They are sent after the response, and a visible error could reveal who has an account. The pages say how to ask for a new link instead.
+- **Tests must not send real email:** the browser tests empty the email settings, because bounces to made-up addresses could get the Gmail account blocked.

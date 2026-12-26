@@ -23,6 +23,10 @@ export function ForgotPasswordForm() {
     return (
       <CheckEmail>
         <p>If that address has an account, a link to set a new password is on its way.</p>
+        <p className="text-muted-foreground">
+          Nothing there after a few minutes? Look in your spam folder, or reload this page to ask
+          for a new link.
+        </p>
       </CheckEmail>
     );
   }
