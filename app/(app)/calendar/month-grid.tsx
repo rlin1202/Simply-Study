@@ -123,7 +123,7 @@ function DayCell({
       <span
         aria-hidden
         className={cn(
-          "grid size-6 place-content-center rounded-sm text-xs font-medium tabular-nums",
+          "grid size-6 place-content-center rounded-full text-xs font-medium tabular-nums",
           isSelected && "border border-input",
           isToday && "bg-primary text-primary-foreground",
         )}

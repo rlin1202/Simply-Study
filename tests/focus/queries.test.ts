@@ -181,8 +181,19 @@ describe("ending", () => {
   it("does not end a session twice", async () => {
     const id = await start(userA);
     await endFocusSession(userA, id, notes, at(10));
-    expect(await endFocusSession(userA, id, NO_NOTES, at(20))).toBe(false);
+    expect(await endFocusSession(userA, id, NO_NOTES, at(20))).toBe(true);
     expect(await row(id)).toMatchObject({ ...notes, endedAt: at(10) });
+  });
+
+  it("keeps a note written for a session that another tab has ended", async () => {
+    const id = await start(userA);
+    await endFocusSession(userA, id, { ...notes, nextActionNote: null }, at(10));
+    const late = { ...NO_NOTES, nextActionNote: "Revise" };
+
+    expect(await endFocusSession(userB, id, late, at(20))).toBe(false);
+    expect((await row(id)).nextActionNote).toBeNull();
+    expect(await endFocusSession(userA, id, late, at(20))).toBe(true);
+    expect(await row(id)).toMatchObject({ ...notes, nextActionNote: "Revise", endedAt: at(10) });
   });
 
   it("keeps the notes of a session that went stale", async () => {

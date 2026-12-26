@@ -1,7 +1,7 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, count, DrizzleQueryError, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { tags } from "@/db/schema";
+import { tags, taskTags } from "@/db/schema";
 
 import type { Tag } from "./tasks";
 
@@ -13,6 +13,22 @@ export async function listTags(userId: string): Promise<Tag[]> {
     .from(tags)
     .where(eq(tags.userId, userId))
     .orderBy(asc(sql`lower(${tags.name})`));
+}
+
+export type TagWithTaskCount = Tag & { taskCount: number };
+
+/** The user's tags, each with the number of tasks that use it, archived ones included. */
+export async function listTagsWithTaskCounts(userId: string): Promise<TagWithTaskCount[]> {
+  return (
+    db
+      .select({ ...tagColumns, taskCount: count(taskTags.taskId) })
+      .from(tags)
+      // A left join keeps tags that no task uses.
+      .leftJoin(taskTags, and(eq(taskTags.userId, tags.userId), eq(taskTags.tagId, tags.id)))
+      .where(eq(tags.userId, userId))
+      .groupBy(tags.id)
+      .orderBy(asc(sql`lower(${tags.name})`))
+  );
 }
 
 /**
@@ -29,6 +45,31 @@ export async function createTag(
     .onConflictDoNothing()
     .returning(tagColumns);
   return tag ?? null;
+}
+
+const UNIQUE_VIOLATION = "23505";
+
+/**
+ * Renames and recolors a tag. Tasks refer to its id, so this changes one row however many use it.
+ * As in createTag, the unique index decides whether the name is free. A SELECT first could miss a
+ * tag that another request is adding.
+ */
+export async function updateTag(
+  userId: string,
+  tagId: string,
+  input: Pick<Tag, "name" | "colorToken">,
+): Promise<"saved" | "name-taken" | "not-found"> {
+  try {
+    const result = await db
+      .update(tags)
+      .set({ name: input.name, colorToken: input.colorToken })
+      .where(and(eq(tags.userId, userId), eq(tags.id, tagId)));
+    return result.rowCount === 1 ? "saved" : "not-found";
+  } catch (error) {
+    const cause = error instanceof DrizzleQueryError ? error.cause : null;
+    if (cause && "code" in cause && cause.code === UNIQUE_VIOLATION) return "name-taken";
+    throw error;
+  }
 }
 
 /** Deletes a tag and removes it from every task. Returns false if the user has no such tag. */

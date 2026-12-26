@@ -12,7 +12,7 @@ import { toTagColor } from "@/lib/tasks/tag-colors";
 import type { ActionResult } from "../tasks/actions";
 import { deleteCalendarAction, setCalendarVisibleAction } from "./actions";
 import { UNREACHABLE } from "./day-agenda";
-import { DeleteButton } from "./delete-button";
+import { DeleteButton } from "@/components/delete-button";
 
 type Change = { type: "show"; id: string; isVisible: boolean } | { type: "delete"; id: string };
 
@@ -61,18 +61,18 @@ export function CalendarList({
   }
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="mt-6 flex max-w-lg flex-col gap-3">
-      <h2 id={`${id}-heading`} ref={heading} tabIndex={-1} className="text-lg font-semibold">
+    <section aria-labelledby={`${id}-heading`} className="mt-6 flex max-w-lg flex-col gap-2 rounded-lg bg-muted p-2">
+      <h2 id={`${id}-heading`} ref={heading} tabIndex={-1} className="px-2 pt-1 text-lg font-extrabold">
         Imported calendars
       </h2>
       {calendars.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="px-2 pb-2 text-sm text-muted-foreground">
           None yet. Import an .ics file to see its events next to your tasks.
         </p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
+        <ul className="divide-y divide-border rounded-md border border-border bg-card px-3">
           {calendars.map((calendar) => (
-            <li key={calendar.id} className="flex items-center gap-3">
+            <li key={calendar.id} className="flex items-center gap-3 py-1.5">
               <Checkbox
                 id={`${id}-${calendar.id}`}
                 aria-label={`Show ${calendar.name}`}

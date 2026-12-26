@@ -118,3 +118,100 @@
 
 - **Retries outlive their page.** Work that a hidden page keeps trying can overwrite newer text from another tab, so every retry loop needs a `stop` that its effect cleanup calls.
 - **State outlives its page too.** Next.js hides a page that was left and keeps its state, so "just opened" is not the same as "just mounted". A layout effect's cleanup is the place to reset what must be asked again.
+
+## 2026-12-26: Email and password accounts
+
+- **Changing a request in a Better Auth hook:** assigning to `ctx.body` is ignored without an error. Return `{ context: { body } }`, which is merged over the original.
+- **Whoever signs up first may not own the inbox:** a newer sign-up, or Google and GitHub, replaces an unverified account. Otherwise an attacker could wait inside it for the owner.
+- **Forms post to `/api/auth`, not to a Server Action,** because Better Auth's rate limits only run for those requests.
+- **Limits in one statement:** `INSERT … ON CONFLICT DO UPDATE … WHERE` checks and counts together, so parallel attempts cannot pass on the same old count.
+- **Emails go to strangers:** they never contain the typed names, which could carry an advert.
+- **Hidden pages in browser tests:** Next.js keeps the previous page in the document, so filter fields by `visible`.
+
+## 2026-12-26: Sending email through Gmail
+
+- **A service is an object with `send`:** `emailService()` picks Gmail or Resend from the settings, so sign-in code never knows which one it is.
+- **SMTP errors can repeat the address,** so the logs get our own message and only the server's codes.
+- **Failed emails stay out of the page.** They are sent after the response, and a visible error could reveal who has an account. The pages say how to ask for a new link instead.
+- **Tests must not send real email:** the browser tests empty the email settings, because bounces to made-up addresses could get the Gmail account blocked.
+
+## 2026-12-26: Home page
+
+- **`loading.tsx` in a route group covers every page below it.** Home is at `/`, so its cards use their own Suspense instead.
+- **No ticking on Home.** It names the time a phase ends, which stays right without a timer in the browser.
+- **One load, two cards.** Today and Next 7 days share a loader wrapped in React's `cache`, so they also agree on what "now" is.
+- **All wording is in `lib/home`** and the cards only lay it out, so a restyle doesn't touch the logic or its tests.
+
+## 2026-12-26: Settings tabs, Profile and Account
+
+- **Tabs with addresses are links.** The ARIA tab pattern is for panels inside one page. Links give the back button, refresh and one small load per tab for free.
+- **Changing the password reuses the emailed link.** Reading the inbox proves who asks, and it also works for Google and GitHub users, who have no password to type.
+- **An expired session is not an error.** Better Auth's `revokeSessions` throws without a session, so `signOutEverywhere` checks for one first and leads to the login page.
+- **A page's title can arrive after its content,** so the accessibility check in the browser tests waits for one.
+
+## 2026-12-26: Tags tab
+
+- **Let the index refuse, then translate the error.** A rename catches Postgres error 23505 instead of looking for the name first, which could miss a tag that another request is adding.
+- **An id makes a rename O(log n).** Tasks point at the tag's id, so one row changes however many tasks show it.
+
+## 2026-12-26: Preferences tab and one timezone
+
+- **One saved timezone, passed down as a prop.** Reading the browser's in some places and the profile's in others put one deadline on two different days.
+- **Changing it is one column.** Deadlines are stored as a moment or as a plain day, so there is nothing to convert.
+- **Compare clocks, not names.** Browsers disagree on names for one zone, such as Asia/Kolkata and Asia/Calcutta, so the offer to switch checks what the clocks show.
+- **The list comes from the server,** because each browser knows a slightly different one.
+
+## 2026-12-26: Storage limits
+
+- **Count first, without a lock.** Two requests at once can go one over the limit, which harms nobody. Numbering and ordering still need their lock, because there a duplicate would be wrong.
+- **A limit on rows, not bytes.** It is easy to explain to a student and stops a script from filling the shared database, but very long notes are only limited one by one.
+- **The import checks twice:** at the preview, so nobody picks events for nothing, and again when saving, because the preview can be old.
+
+## 2026-12-26: Focus mode
+
+- **CSS decides, not state.** The session panel and the Focus page each leave a marker, and the `focus-mode:` variant hides the navigation when both exist. The session's marker alone is not enough, because Next.js keeps a page that was left in the document.
+- **The open note is remembered in the browser,** next to the session's id, so there is no migration and it never opens for another session or person.
+- **Notes load through a route handler.** Server Actions run one after another, so loading a note with one could hold up the timer.
+- **Only the timer card reads the clock.** Four ticks a second used to render the whole session, which now includes a note and long lists.
+
+## 2026-12-26: Look 4, colors and font
+
+- **Tokens made a new look a small change.** Components name a color's job, such as `bg-muted`, so the values in `app/globals.css` restyle every page at once.
+- **Pink for actions, orange-red for problems.** With both close to red, a mistake would read as a normal button, so past due and errors also keep their icon and text.
+- **One font file instead of two.** Nunito's `tabular-nums` digits all have the same width, so the timer does not jump and needs no monospaced font.
+
+## 2026-12-26: Look 4, sidebar and section icons
+
+- **The drawings are components, not image files.** Their fills are tokens, so the lint and review rules on raw colors still hold and no extra request loads them.
+- **A drawing is never the only label.** It sits next to the section's name and is hidden from screen readers, so its colors do not need to meet a contrast rule.
+
+## 2026-12-26: Look 4, Home
+
+- **The time of day is an attribute, not three drawings.** `data-scene` swaps the color tokens under one SVG, and the dark theme can overrule it in CSS without knowing the time.
+- **One list for two layouts.** Each day is one section that turns from a row into a column at 1280px, so the reading order never differs from what is on screen.
+- **Past due is there twice.** Phones need it before the week and computers after it. CSS `order` would leave the keyboard order behind, so one of the two copies is always `display: none`, which also hides it from screen readers. Both share one cached query.
+
+## 2026-12-26: Loading placeholder for each Settings tab
+
+- **A `loading.tsx` only helps below the layout two pages share.** The one for all of Settings sat above the tabs, so switching tabs had no placeholder. Each tab now has its own.
+- **The stack trace pointed at the wrong place.** Next.js named the sign-in check in the app layout, which was already inside `<Suspense>`. Seeing which pages had the error, and which did not, led to the cause.
+
+## 2026-12-26: Look 4, the other pages and focus mode
+
+- **Panels replace floating text.** The board's columns, the day's agenda and the note list each sit on a soft surface, and the open note is a card next to its list.
+- **Decoration gives way first.** The view above the timer shows only in a window tall enough to leave the scratchpad usable, which a media query on the height decides without JavaScript.
+
+## 2026-12-26: Limits for calendar files, sign-in and headers
+
+- **A limit on each item needs a limit on the total too.** One repeat rule was cheap to read and a file could hold 5,000 events, but nothing capped the two multiplied. Counting now has one budget per file, and a file can have 1,000 repeating events.
+- **Ask `Intl` once.** Converting a time zone was most of the work for repeating events. Offsets are now cached per minute, because zones have changed theirs in the middle of a quarter of an hour, such as at 00:01 in Newfoundland.
+- **A form works before its JavaScript does.** The browser then submits it by itself, and its default puts the fields into the address. Every form with a password needs `method="post"`.
+- **A library accepts more than the app sends.** Better Auth saves `name` and `image` for whoever sends them, so a hook drops the fields the app never uses.
+
+## 2026-12-26: Keeping typed text, and keyboard focus
+
+- **A redirect inside a Server Action throws the page away.** Actions behind a form with text now return "signed out" and the form shows it. Pages still redirect.
+- **Writing any cookie in an action reloads the page.** Better Auth clears the cookie of a missing session, which sent the student to the login page anyway. Only a browser test showed it, because the tests of the action replace the session.
+- **Compare what the form loaded, not a time.** A hash of the fields that the form can edit tells whether someone else changed them. `updated_at` would also refuse a save because the card was moved.
+- **A field in the server's HTML can be typed into before React runs, and React then puts the old text back.** Fields that save by themselves are read-only until then.
+- **When a button removes itself, say where the focus goes.** Otherwise it falls back to the page and a keyboard user starts from the top.

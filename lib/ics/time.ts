@@ -23,6 +23,13 @@ export const toDateString = (ms: number): string => new Date(ms).toISOString().s
 export const addDays = (date: string, days: number): string =>
   toDateString(Date.parse(date) + days * DAY);
 
+/** Since 1973, every zone has changed its offset at the start of a minute. */
+const OFFSET_STEP = 60_000;
+const FIRST_CACHED_INSTANT = Date.UTC(1973, 0, 1);
+
+/** About a thousand series of a semester, or a hundred that run for ten years. */
+const MAX_COUNTED_DAYS_PER_FILE = 400_000;
+
 /**
  * Finds time zones and converts wall times to instants. Create one per file: it caches a
  * formatter per zone, and a shared cache would let uploads grow the server's memory.
@@ -30,7 +37,10 @@ export const addDays = (date: string, days: number): string =>
 export class TimeZones {
   private readonly names = new Map<string, string | null>();
   private skipChecksLeft = 50_000;
+  private countedDaysLeft = MAX_COUNTED_DAYS_PER_FILE;
   private readonly formatters = new Map<string, Intl.DateTimeFormat>();
+  /** Offsets by zone and minute. Asking a formatter is about 100 times slower. */
+  private readonly offsets = new Map<string, Map<number, number>>();
 
   /**
    * Turns a TZID into an IANA name. Also accepts Windows names and prefixed ones such as
@@ -81,6 +91,15 @@ export class TimeZones {
     return this.isSkipped(wallTime, timeZone);
   }
 
+  /**
+   * Call for each day that is looked at to find the end of a COUNT. One rule is quick, but a file
+   * can hold thousands, and the server answers nobody else while it counts.
+   */
+  countDay = (): void => {
+    if (this.countedDaysLeft === 0) throw new IcsEventError("unsupported_recurrence");
+    this.countedDaysLeft--;
+  };
+
   private lookUp(tzid: string): string | null {
     if (tzid.length > 255) return null;
     const windowsName = WINDOWS_ZONES.get(tzid);
@@ -92,7 +111,8 @@ export class TimeZones {
       // Skip offsets such as "+05:00", which Intl accepts but Postgres reads with the sign flipped.
       if (!/^[A-Za-z]/.test(candidate)) continue;
       try {
-        return this.formatter(candidate).resolvedOptions().timeZone;
+        // Intl ignores case. Without this, every spelling would keep a formatter of its own.
+        return this.formatter(candidate.toLowerCase()).resolvedOptions().timeZone;
       } catch {
         // Not a zone. Try a shorter name.
       }
@@ -123,6 +143,19 @@ export class TimeZones {
   /** How far the zone's wall clock is ahead of UTC at an instant, in milliseconds. */
   private offsetAt(instant: number, timeZone: string): number {
     if (timeZone === "UTC") return 0;
+    if (instant < FIRST_CACHED_INSTANT) return this.readOffset(instant, timeZone);
+    let offsets = this.offsets.get(timeZone);
+    if (!offsets) this.offsets.set(timeZone, (offsets = new Map()));
+    const step = Math.floor(instant / OFFSET_STEP);
+    let offset = offsets.get(step);
+    if (offset === undefined) {
+      offset = this.readOffset(step * OFFSET_STEP, timeZone);
+      offsets.set(step, offset);
+    }
+    return offset;
+  }
+
+  private readOffset(instant: number, timeZone: string): number {
     const parts: Record<string, number> = {};
     for (const { type, value } of this.formatter(timeZone).formatToParts(instant)) {
       parts[type] = Number(value);

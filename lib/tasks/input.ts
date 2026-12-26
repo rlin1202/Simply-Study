@@ -20,13 +20,14 @@ const requiredText = (max: number, name: string) =>
 const id = z.uuid();
 
 export const taskIdSchema = id;
+export const tagIdSchema = id;
 
 export const taskInputSchema = z
   .object({
     title: requiredText(LIMITS.title, "a title"),
     descriptionMd: plainText.max(
       LIMITS.description,
-      `Keep it to ${LIMITS.description.toLocaleString("en-US")} characters`,
+      `Keep the description to ${LIMITS.description.toLocaleString("en-US")} characters`,
     ),
     priority: z.enum(["none", "low", "medium", "high"]),
     // A day with no time, such as "2027-01-15". It is the same day in every timezone.
@@ -35,6 +36,10 @@ export const taskInputSchema = z
     dueAt: z.iso
       .datetime({ offset: true })
       .transform((text) => new Date(text))
+      // The same years as in a calendar file. Postgres refuses the year 0.
+      .refine((date) => date.getUTCFullYear() >= 1900 && date.getUTCFullYear() < 2200, {
+        message: "Choose a year from 1900 to 2199",
+      })
       .nullable(),
     tagIds: z
       .array(id)

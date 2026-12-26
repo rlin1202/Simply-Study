@@ -61,6 +61,8 @@ const ISSUE_MESSAGES: Record<IcsIssueCode, string> = {
   unknown_time_zone: "Its time zone is unknown.",
   invalid_recurrence: "Its repeat rule has a mistake.",
   unsupported_recurrence: "It repeats in a way that isn't supported yet.",
+  too_many_series: "This file has more than 1,000 repeating events, which is the most it can have.",
+  duplicate_uid: "Another event in the file has the same ID, and only the last one can be imported.",
   extra_dates_ignored: "It will be imported, but without its extra dates.",
 };
 

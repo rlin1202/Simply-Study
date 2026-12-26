@@ -18,6 +18,23 @@ beforeEach(async () => {
 const draft = (title: string, bodyMd = "") => ({ title, bodyMd });
 const row = async (id: string) => (await db.select().from(notes).where(eq(notes.id, id)))[0];
 
+describe("listing", () => {
+  it("returns only the user's last edited notes when limited", async () => {
+    const [first, second, third] = [
+      await createNote(userA),
+      await createNote(userA),
+      await createNote(userA),
+    ];
+    await createNote(userB);
+    await saveNote(userA, first, 1, draft("Edited last"));
+
+    const ids = (await listNotes(userA, 2)).map((note) => note.id);
+    expect(ids[0]).toBe(first);
+    expect(ids).toHaveLength(2);
+    expect([second, third]).toContain(ids[1]);
+  });
+});
+
 describe("saving", () => {
   it("stores the text with its excerpt and word count, and moves the version on", async () => {
     const id = await createNote(userA);

@@ -1,0 +1,70 @@
+"use client";
+
+import { cn } from "cn";
+import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
+import { useId } from "react";
+
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+/** A text field with its label, hint and error, tied together for screen readers. */
+export function Field({
+  label,
+  hint,
+  error,
+  ...input
+}: { label: string; hint?: string; error?: string } & React.ComponentProps<"input">) {
+  const id = useId();
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy || undefined}
+        {...input}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-status-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function FormError({ children }: { children: string | null }) {
+  if (!children) return null;
+  return (
+    <Alert variant="destructive">
+      <CircleAlertIcon aria-hidden />
+      {children}
+    </Alert>
+  );
+}
+
+/** Stays enabled while it works, because disabling a button drops the keyboard focus. */
+export function SubmitButton({
+  pending,
+  className,
+  children,
+}: {
+  pending: boolean;
+  className?: string;
+  children: string;
+}) {
+  return (
+    <Button type="submit" size="lg" className={cn("w-full", className)} aria-busy={pending}>
+      {pending && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
+      {children}
+    </Button>
+  );
+}

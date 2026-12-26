@@ -4,12 +4,15 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createNote, deleteNote } from "@/db/queries/notes";
+import { isFull } from "@/db/queries/storage";
 import { requireUserId } from "@/lib/auth/session";
 import { noteIdSchema } from "@/lib/notes/draft";
+import { fullMessage } from "@/lib/storage-limits";
 
-/** Creates an empty note and opens it. */
-export async function createNoteAction(): Promise<void> {
+/** Creates an empty note and opens it. Returns a message if there is no room for one. */
+export async function createNoteAction(): Promise<string> {
   const userId = await requireUserId();
+  if (await isFull(userId, "notes")) return fullMessage("notes");
   const id = await createNote(userId);
   // The list is in the layout, which would otherwise stay as it is.
   refresh();

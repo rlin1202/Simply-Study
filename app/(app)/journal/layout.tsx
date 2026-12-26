@@ -1,4 +1,3 @@
-import { BookOpenIcon } from "lucide-react";
 import { Suspense } from "react";
 
 import { CreateButton } from "@/components/editor/create-button";
@@ -7,6 +6,7 @@ import { ListLink } from "@/components/editor/list-link";
 import { ListErrorBoundary } from "@/components/editor/load-error";
 import { ListSkeleton } from "@/components/editor/skeletons";
 import { EmptyState } from "@/components/empty-state";
+import { JournalArt } from "@/components/illustrations/section-icons";
 import { AppPage } from "@/components/shell/app-page";
 import { listJournalEntries, type JournalListItem } from "@/db/queries/journal";
 import { requireUserId } from "@/lib/auth/session";
@@ -42,7 +42,7 @@ async function EntryList() {
   if (entries.length === 0) {
     return (
       <EmptyState
-        icon={BookOpenIcon}
+        icon={JournalArt}
         heading="No entries yet"
         guidance="Write down how your day or your studying went. Only you can see it."
         action={<CreateButton action={createJournalEntryAction} label="New entry" />}
@@ -53,14 +53,14 @@ async function EntryList() {
   return (
     <section aria-labelledby="entry-list-heading" className="flex flex-col gap-3">
       {/* Not the highest number, which stays higher after an entry is deleted. */}
-      <h2 id="entry-list-heading" className="px-3 text-lg font-semibold tabular-nums">
+      <h2 id="entry-list-heading" className="px-3 text-lg font-extrabold tabular-nums">
         {entries.length} {entries.length === 1 ? "entry" : "entries"}
       </h2>
       <ul className="flex flex-col gap-1">
         {entries.map((entry) => (
           <li key={entry.id}>
             <ListLink id={entry.id} href={`/journal/${entry.id}`}>
-              <h3 className="text-base font-semibold tabular-nums">Entry #{entry.entryNumber}</h3>
+              <h3 className="text-base font-bold tabular-nums">Entry #{entry.entryNumber}</h3>
               <p className="text-sm text-muted-foreground">
                 <time dateTime={entry.entryDate} className="tabular-nums">
                   {formatDay(entry.entryDate)}

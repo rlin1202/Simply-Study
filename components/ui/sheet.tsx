@@ -56,7 +56,7 @@ function SheetContent({
 }
 
 function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {
-  return <SheetPrimitive.Title className={cn("text-lg font-semibold", className)} {...props} />;
+  return <SheetPrimitive.Title className={cn("text-lg font-extrabold", className)} {...props} />;
 }
 
 function SheetDescription({

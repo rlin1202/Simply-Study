@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Activity } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/focus/actions";
 import { FocusScreen } from "@/app/(app)/focus/focus-screen";
@@ -9,9 +10,16 @@ import type { ActiveFocusSession } from "@/db/queries/focus";
 
 vi.mock("@/app/(app)/focus/actions", () => ({
   startSession: vi.fn(),
+  resumeSession: vi.fn(),
+  endSession: vi.fn(),
   completePhase: vi.fn(),
+  linkTask: vi.fn(),
+  createFocusNote: vi.fn(),
   saveScratchpad: vi.fn(),
 }));
+
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const MINUTE = 60_000;
 const START = new Date("2027-03-10T12:00:00Z");
@@ -33,7 +41,14 @@ const session: ActiveFocusSession = {
 /** Next.js shows and hides a page this way when the student goes to another one and back. */
 const page = (mode: "visible" | "hidden") => (
   <Activity mode={mode}>
-    <FocusScreen initialSession={null} initialNote={null} taskOptions={[]} />
+    <FocusScreen
+      initialSession={null}
+      initialNote={null}
+      taskOptions={[]}
+      noteOptions={[]}
+      time="evening"
+      week={[]}
+    />
   </Activity>
 );
 
@@ -41,6 +56,8 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: START });
+  // By default the server can't be reached, and a running session goes on without it.
+  vi.mocked(actions.resumeSession).mockReset().mockRejectedValue(new Error("offline"));
   Element.prototype.scrollIntoView = vi.fn();
   vi.mocked(actions.completePhase).mockReset().mockImplementation(async () => ({
     ...session,
@@ -85,4 +102,118 @@ it("also asks when the session started after the student had left", async () => 
   await pass(1_000);
   expect(screen.getByText("Resume or end?")).toBeDefined();
   expect(actions.completePhase).not.toHaveBeenCalled();
+});
+
+it("does not resume a session that has ended in another tab", async () => {
+  vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
+  const { rerender } = render(page("visible"));
+  fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+  await pass(0);
+  rerender(page("hidden"));
+  rerender(page("visible"));
+
+  vi.mocked(actions.resumeSession).mockResolvedValue(null);
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  await pass(0);
+  expect(screen.getByRole("alert").textContent).toContain("no longer active");
+  expect(screen.getByRole("button", { name: "Start focusing" })).toBeDefined();
+});
+
+describe("focus mode", () => {
+  const week = [
+    { label: "Today", tasks: [{ id: "t1", title: "Essay", when: "Due today", isPastDue: false }] },
+  ];
+  const show = (initialSession: ActiveFocusSession) =>
+    render(
+      <FocusScreen
+        initialSession={initialSession}
+        initialNote={null}
+        taskOptions={[{ id: "t1", title: "Essay" }]}
+        noteOptions={[{ id: "n1", title: "Chapter 4" }]}
+        time="evening"
+        week={week}
+      />,
+    );
+  const essay = () => screen.queryByRole("button", { name: /^Essay/ });
+  const weekButton = () => screen.getByRole("button", { name: "This week", expanded: false });
+
+  it("keeps the notes for a signed-out student who ends the session", async () => {
+    vi.mocked(actions.endSession).mockResolvedValue(null);
+    show(session);
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    const stopped = screen.getByLabelText<HTMLTextAreaElement>("Where I stopped");
+    fireEvent.change(stopped, { target: { value: "Question 4" } });
+    fireEvent.submit(stopped);
+    await pass(0);
+
+    expect(screen.getByRole("alert").textContent).toContain("signed out");
+    expect(stopped.value).toBe("Question 4");
+  });
+
+  it("shows no task when the linked one was deleted", () => {
+    show({ ...session, taskId: "deleted" });
+    expect(screen.getByRole("combobox", { name: "Task" }).textContent).toBe("No task");
+  });
+
+  it("keeps the week behind a button during work, and links the task that is chosen", async () => {
+    vi.mocked(actions.linkTask).mockResolvedValue(true);
+    show(session);
+    expect(essay()).toBeNull();
+
+    fireEvent.click(weekButton());
+    fireEvent.click(essay()!);
+    await pass(0);
+    expect(actions.linkTask).toHaveBeenCalledWith("session", "t1");
+    expect(essay()!.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("brings the week back for the break without changing what is on screen", async () => {
+    show({ ...session, phaseStartedAt: new Date(START.getTime() - 24 * MINUTE) });
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    fireEvent.click(screen.getByRole("button", { name: "Scratchpad" }));
+    await pass(MINUTE + 1_000);
+    expect(screen.getByRole("heading", { name: "Break" })).toBeDefined();
+    expect(essay()).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Scratchpad" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("does not switch to the week in a later break", async () => {
+    const at = (currentPhase: "work" | "break", minutesAgo: number) => ({
+      ...session,
+      currentPhase,
+      phaseStartedAt: new Date(Date.now() - minutesAgo * MINUTE),
+    });
+    vi.mocked(actions.completePhase)
+      .mockImplementationOnce(async () => at("work", 24))
+      .mockImplementationOnce(async () => at("break", 0));
+    show(at("break", 4));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    fireEvent.click(screen.getByRole("button", { name: "This week" }));
+    await pass(MINUTE + 1_000);
+    expect(screen.getByRole("heading", { name: "Work" })).toBeDefined();
+    await pass(MINUTE + 1_000);
+    expect(screen.getByRole("heading", { name: "Break" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "This week" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("opens the chosen note, and opens it again after a reload", async () => {
+    vi.useRealTimers();
+    const note = { id: "n1", version: 3, draft: { title: "Chapter 4", bodyMd: "Hash tables" } };
+    const fetchNote = vi.fn(async () => Response.json(note));
+    vi.stubGlobal("fetch", fetchNote);
+    Element.prototype.hasPointerCapture = () => false;
+    const user = userEvent.setup();
+    show(session);
+    await user.click(screen.getByRole("combobox", { name: "Note" }));
+    await user.click(screen.getByRole("option", { name: "Chapter 4" }));
+    expect((await screen.findByLabelText<HTMLTextAreaElement>("Text")).value).toBe("Hash tables");
+
+    cleanup();
+    show(session);
+    expect(await screen.findByLabelText("Text")).toBeDefined();
+    cleanup();
+    show({ ...session, id: "another session" });
+    expect(screen.queryByLabelText("Text")).toBeNull();
+    vi.unstubAllGlobals();
+  });
 });

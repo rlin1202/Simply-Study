@@ -22,7 +22,7 @@ import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import { unarchiveTaskAction, type ActionResult } from "../tasks/actions";
 import { createTaskFromEventAction, deleteEventAction } from "./actions";
-import { DeleteButton } from "./delete-button";
+import { DeleteButton } from "@/components/delete-button";
 
 export const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
@@ -82,8 +82,8 @@ export function DayAgenda({
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
-      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-lg font-semibold">
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted p-2">
+      <h2 id={headingId} ref={heading} tabIndex={-1} className="px-2 pt-1 text-lg font-extrabold">
         {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
       </h2>
       {items.length === 0 ? (
@@ -91,7 +91,7 @@ export function DayAgenda({
           Nothing on this day
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-2">
           {items.map((item) => {
             if (item.kind === "task") {
               return <TaskRow key={item.key} task={item.task} timeZone={timeZone} />;
@@ -125,7 +125,7 @@ function TaskRow({ task, timeZone }: { task: CalendarTask; timeZone: string }) {
   const status = COLUMNS.find((column) => column.status === task.status)?.label;
   return (
     <li className={rowClasses}>
-      <h3 className="text-base font-semibold break-words">{task.title}</h3>
+      <h3 className="text-base font-bold break-words">{task.title}</h3>
       <p className="text-sm text-muted-foreground tabular-nums">
         {task.dueAt ? `Due ${formatTime(task.dueAt, timeZone)}` : "Due this day"}
       </p>
@@ -163,7 +163,7 @@ function EventRow({
   const busy = { disabled: isBusy, "aria-busy": isBusy };
   return (
     <li className={rowClasses}>
-      <h3 className="text-base font-semibold break-words">{event.title}</h3>
+      <h3 className="text-base font-bold break-words">{event.title}</h3>
       <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">
         {time}
         {event.repeats && (

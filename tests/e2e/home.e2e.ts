@@ -1,0 +1,80 @@
+import type { Page } from "@playwright/test";
+
+import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+
+const WEEK = "Today and the next 7 days";
+const card = (page: Page, name: string) => page.getByRole("region", { name });
+
+test("a new student sees an empty home page and can start from it", { tag: "@phone" }, async ({
+  userPage: page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  await expect(page.getByText(/^Good (morning|afternoon|evening), Test$/)).toBeVisible();
+  await expect(card(page, WEEK).getByText("Nothing today.")).toBeVisible();
+  await expect(card(page, "Past due")).toHaveCount(0);
+  await expect(card(page, "Recent notes").getByText("No notes yet.")).toBeVisible();
+  await expect(card(page, "Focus").getByRole("link", { name: "Start focus" })).toBeVisible();
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+
+  await card(page, "Journal").getByRole("button", { name: "New entry" }).click();
+  await expect(page).toHaveURL(/\/journal\/.+/);
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`home brings everything together in the ${colorScheme} theme`, { tag: "@phone" }, async ({
+    userPage: page,
+    user,
+    pool,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await pool.query(
+      `INSERT INTO tasks (user_id, title, position, due_date)
+       VALUES ($1, 'Return books', 'a1', '2020-01-15'), ($1, 'Lab report', 'a2', current_date + 3)`,
+      [user.id],
+    );
+    await pool.query(`INSERT INTO notes (user_id, title, excerpt) VALUES ($1, 'Enzymes', 'Km')`, [
+      user.id,
+    ]);
+    await pool.query(
+      `INSERT INTO journal_entries (user_id, entry_number, entry_date) VALUES ($1, 12, '2020-01-15')`,
+      [user.id],
+    );
+    await pool.query(
+      `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at)
+       VALUES ($1, 'pomodoro', 'running', 'work', now())`,
+      [user.id],
+    );
+
+    await page.goto("/");
+    await expect(
+      card(page, "Past due").getByRole("link", { name: /Return books.*Past due · Jan 15, 2020/ }),
+    ).toBeVisible();
+    await expect(card(page, WEEK).getByRole("link", { name: /Lab report/ })).toBeVisible();
+    await expect(card(page, "Recent notes").getByRole("link", { name: /Enzymes/ })).toBeVisible();
+    await expect(card(page, "Journal").getByRole("link", { name: /Entry #12/ })).toBeVisible();
+    await expect(card(page, "Focus").getByText(/^Work until/)).toBeVisible();
+    await expectAccessible(page);
+    // The columns are tightest right where they start.
+    for (const width of [320, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expectNoSidewaysScroll(page);
+    }
+  });
+}
+
+test("a task that is added shows up when coming back to home", async ({ userPage: page, user, pool }) => {
+  await page.goto("/");
+  await expect(card(page, WEEK).getByText("Nothing today.")).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Tasks" }).click();
+  await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_date) VALUES ($1, 'Essay', 'a1', '2020-01-15')`,
+    [user.id],
+  );
+
+  await nav.getByRole("link", { name: "Home" }).click();
+  await expect(card(page, "Past due").getByRole("link", { name: /Essay/ })).toBeVisible();
+});

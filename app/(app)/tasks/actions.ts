@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
+import { isFull } from "@/db/queries/storage";
 import { createTag } from "@/db/queries/tags";
 import {
   archiveTask,
@@ -15,7 +16,8 @@ import {
   type Tag,
   type TaskDetails,
 } from "@/db/queries/tasks";
-import { requireUserId } from "@/lib/auth/session";
+import { getUserId, requireUserId } from "@/lib/auth/session";
+import { fullMessage } from "@/lib/storage-limits";
 import { moveSchema, tagInputSchema, taskIdSchema, taskInputSchema } from "@/lib/tasks/input";
 
 /*
@@ -34,31 +36,45 @@ export type ActionResult<T = undefined> = { ok: true; data: T } | ActionError;
 const fail = (error: string): ActionError => ({ ok: false, error });
 const done = { ok: true, data: undefined } as const;
 
+// A form with text in it must stay open, so these actions don't send the student to the login page.
+const SIGNED_OUT = "You're signed out. Sign in again in another tab, then come back and save.";
+const CHANGED =
+  "This task was changed in another tab or on another device. Copy what you need, then close this and open the task again.";
 const NOT_FOUND = "This task is no longer there. It may have been changed in another tab.";
 function firstIssue({ issues: [issue] }: z.ZodError): ActionError {
   return { ok: false, error: issue.message, field: issue.path[0]?.toString() };
 }
 
 export async function createTaskAction(values: unknown): Promise<ActionResult> {
-  const userId = await requireUserId();
+  const userId = await getUserId();
+  if (!userId) return fail(SIGNED_OUT);
   const input = taskInputSchema.safeParse(values);
   if (!input.success) return firstIssue(input.error);
 
+  if (await isFull(userId, "tasks")) return fail(fullMessage("tasks"));
   await createTask(userId, input.data);
   refresh();
   return done;
 }
 
-export async function updateTaskAction(taskId: unknown, values: unknown): Promise<ActionResult> {
-  const userId = await requireUserId();
+/** `version` comes from `loadTaskAction`. */
+export async function updateTaskAction(
+  taskId: unknown,
+  values: unknown,
+  version: unknown,
+): Promise<ActionResult> {
+  const userId = await getUserId();
+  if (!userId) return fail(SIGNED_OUT);
   const id = taskIdSchema.safeParse(taskId);
   if (!id.success) return fail(NOT_FOUND);
   const input = taskInputSchema.safeParse(values);
   if (!input.success) return firstIssue(input.error);
 
-  const updated = await updateTask(userId, id.data, input.data);
+  // Anything that is not a version matches none, so it can't be used to skip the check.
+  const outcome = await updateTask(userId, id.data, input.data, String(version));
+  if (outcome === "changed") return fail(CHANGED);
   refresh();
-  return updated ? done : fail(NOT_FOUND);
+  return outcome === "saved" ? done : fail(NOT_FOUND);
 }
 
 /** On failure the board is refreshed too, so it shows where the cards really are. */
@@ -94,10 +110,12 @@ export async function loadTaskAction(taskId: unknown): Promise<ActionResult<Task
 }
 
 export async function createTagAction(values: unknown): Promise<ActionResult<Tag>> {
-  const userId = await requireUserId();
+  const userId = await getUserId();
+  if (!userId) return fail(SIGNED_OUT);
   const input = tagInputSchema.safeParse(values);
   if (!input.success) return firstIssue(input.error);
 
+  if (await isFull(userId, "tags")) return fail(fullMessage("tags"));
   const tag = await createTag(userId, input.data);
   if (!tag) return fail("You already have a tag with this name.");
   refresh();

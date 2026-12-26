@@ -66,7 +66,7 @@ describe("moving", () => {
   it("shows the move before the server answers, and sends where the card should go", async () => {
     let answer!: (value: typeof ok) => void;
     mocked.moveTaskAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    render(<Board tasks={tasks} tags={[]} />);
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
 
     await choose("A", "Move to In-Progress");
 
@@ -82,7 +82,7 @@ describe("moving", () => {
 
   it("puts the card back and says why when the server refuses", async () => {
     mocked.moveTaskAction.mockResolvedValue({ ok: false, error: "The board changed." });
-    render(<Board tasks={tasks} tags={[]} />);
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
 
     await choose("A", "Move down");
 
@@ -112,7 +112,7 @@ describe("dragging", () => {
 
   it("moves a card to the column it is dropped on", () => {
     mocked.moveTaskAction.mockResolvedValue(ok);
-    render(<Board tasks={tasks} tags={[]} />);
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
 
     dragOnto("A", "in_progress");
 
@@ -125,7 +125,7 @@ describe("dragging", () => {
   });
 
   it("saves nothing when a card is dropped where it was", () => {
-    render(<Board tasks={tasks} tags={[]} />);
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
 
     dragOnto("B", "todo");
 
@@ -145,7 +145,7 @@ describe("keyboard focus", () => {
   it("follows a card to its new column, and back when the server refuses", async () => {
     let answer!: (value: actions.ActionResult) => void;
     mocked.moveTaskAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    render(<Board tasks={tasks} tags={[]} />);
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
 
     await choose("A", "Move to In-Progress");
     await waitFor(() => expect(column("In-Progress")).toEqual(["C", "A"]));
@@ -159,7 +159,7 @@ describe("keyboard focus", () => {
   const newTask = () => screen.getByRole("button", { name: "New task" });
 
   it("returns to the button that opened a dialog", async () => {
-    render(<Board tasks={tasks} tags={[]} />);
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
     let user = userEvent.setup();
     await user.click(newTask());
     await user.keyboard("{Escape}");
@@ -175,7 +175,7 @@ describe("keyboard focus", () => {
     const answer = new Promise<typeof ok>(() => {});
     mocked.archiveTaskAction.mockReturnValue(answer);
     mocked.deleteTaskAction.mockReturnValue(answer);
-    render(<Board tasks={tasks} tags={[]} />);
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
 
     const user = await choose("A", item);
     if (item === "Delete") await user.click(await screen.findByRole("button", { name: "Delete" }));
@@ -188,7 +188,7 @@ describe("keyboard focus", () => {
 describe("removing", () => {
   it("deletes only after the student confirms", async () => {
     mocked.deleteTaskAction.mockResolvedValue(ok);
-    render(<Board tasks={tasks} tags={[]} />);
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
 
     let user = await choose("B", "Delete");
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
@@ -201,10 +201,17 @@ describe("removing", () => {
 
   it("archives without asking, because it can be undone", async () => {
     mocked.archiveTaskAction.mockResolvedValue(ok);
-    render(<Board tasks={tasks} tags={[]} />);
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
 
     await choose("B", "Archive");
 
     expect(mocked.archiveTaskAction).toHaveBeenCalledExactlyOnceWith("B");
   });
+});
+
+it("shows a deadline in the saved timezone", () => {
+  const dueAt = new Date("2020-01-15T00:30:00Z");
+  render(<Board tasks={[{ ...task("Essay"), dueAt }]} tags={[]} timeZone="Asia/Tokyo" />);
+
+  expect(screen.getByText("Past due · Jan 15, 2020, 9:30 AM")).toBeTruthy();
 });

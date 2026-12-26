@@ -25,6 +25,38 @@ test("write a note, find it again and delete it", async ({ userPage: page }) => 
   await page.getByRole("button", { name: "Delete note" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No notes yet")).toBeVisible();
+  // The button that was pressed is gone, so the keyboard continues from the top of the page.
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
+test("text can't be typed into a note before the page can save it", async ({ userPage: page }) => {
+  await page.goto("/notes");
+  await writeNote(page, "Lecture 3", "Hash tables");
+  const text = page.getByLabel("Text", { exact: true });
+
+  let load = () => {};
+  const scripts = new Promise<void>((resolve) => (load = resolve));
+  await page.route("**/*.js*", (route) => scripts.then(() => route.continue()));
+  await page.reload({ waitUntil: "commit" });
+  await expect(text).toHaveAttribute("readonly");
+  load();
+  await expect(text).not.toHaveAttribute("readonly");
+  await text.fill("Hash tables and trees");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+});
+
+test("the keyboard continues in the text after a conflict", async ({ userPage: page, pool, user }) => {
+  await page.goto("/notes");
+  await writeNote(page, "Lecture 3", "Mine");
+  await pool.query(
+    `UPDATE notes SET body_md = 'Theirs', content_version = content_version + 1 WHERE user_id = $1`,
+    [user.id],
+  );
+  const text = page.getByLabel("Text", { exact: true });
+  await text.fill("Mine, changed");
+  await page.getByRole("button", { name: "Keep the text below" }).click();
+  await expect(text).toBeFocused();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 });
 
 test("typing offline is kept and saved after a reload", async ({ userPage: page }) => {
@@ -55,4 +87,21 @@ test("list or note, not both, on a phone", { tag: "@phone" }, async ({ userPage:
   await page.getByRole("link", { name: "Back" }).click();
   await expect(row).toBeVisible();
   await expect(page.getByLabel("Text", { exact: true })).toBeHidden();
+});
+
+test("a full account is told to make room", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(`INSERT INTO notes (user_id, title) SELECT $1, 'Note ' || n FROM generate_series(1, 1000) n`, [
+    user.id,
+  ]);
+  await page.goto("/notes");
+  await page.getByRole("button", { name: "New note" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("the limit of 1,000 notes");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("button", { name: "New note" })).toBeFocused();
+  await expect(page).toHaveURL("/notes");
 });

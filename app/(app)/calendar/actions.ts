@@ -11,6 +11,7 @@ import {
   setCalendarVisible,
   updateCalendar,
 } from "@/db/queries/calendar-import";
+import { isFull } from "@/db/queries/storage";
 import { requireProfile, requireUserId } from "@/lib/auth/session";
 import { calendarIdSchema, eventIdSchema, importSchema, previewSchema, visibleSchema } from "@/lib/calendar/input";
 import {
@@ -25,6 +26,7 @@ import { MAX_CALENDAR_NAME_LENGTH } from "@/lib/ics/limits";
 import { parseIcsFile } from "@/lib/ics/parse";
 import { truncate } from "@/lib/ics/text";
 import type { ParsedIcsFile } from "@/lib/ics/types";
+import { fullMessage } from "@/lib/storage-limits";
 
 import type { ActionError, ActionResult } from "../tasks/actions";
 
@@ -47,6 +49,7 @@ export async function createTaskFromEventAction(eventId: unknown): Promise<Actio
 
   const outcome = await createTaskFromEvent(userId, id.data);
   refresh();
+  if (outcome === "full") return fail(fullMessage("tasks"));
   return outcome === "unavailable" ? NOT_FOUND : DONE;
 }
 
@@ -72,6 +75,10 @@ export async function previewUploadAction(form: unknown): Promise<ActionResult<U
   const input = previewSchema.safeParse(fieldsOf(form));
   if (!input.success) return fail(input.error.issues[0].message);
   const { file, calendarId } = input.data;
+  // Say so before the student picks events for a calendar that can't be saved.
+  if (calendarId === null && (await isFull(userId, "calendars"))) {
+    return fail(fullMessage("calendars"));
+  }
 
   const { timezone } = await requireProfile();
   const parsed = await readFile(file, timezone);
@@ -109,6 +116,7 @@ export async function importUploadAction(form: unknown): Promise<ActionResult> {
 
   const events = parsed.data.events.filter(({ icsUid }) => update.has(icsUid));
   if (events.length === 0) return fail("Choose at least one event.");
+  if (await isFull(userId, "calendars")) return fail(fullMessage("calendars"));
   const { length: count } = await listUploadedCalendars(userId);
   await importNewCalendar(
     userId,

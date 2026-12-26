@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { Pool } from "pg";
 
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
@@ -57,9 +58,10 @@ test("a phase that ended while away waits for an answer", async ({ userPage: pag
 test("coming back from another page asks before the timer moves on", async ({ userPage: page, user, pool }) => {
   await startSession(page);
   // A link keeps the Focus page in memory. Loading an address would start it from scratch.
-  await page.getByRole("link", { name: "Notes" }).click();
+  await page.getByRole("link", { name: "Leave focus" }).click();
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
-  await page.getByRole("link", { name: "Focus" }).click();
+  await page.getByRole("link", { name: "Focus", exact: true }).click();
   await expect(page.getByText("This session is still open.")).toBeVisible();
 
   await page.getByRole("button", { name: "Resume" }).click();
@@ -68,8 +70,111 @@ test("coming back from another page asks before the timer moves on", async ({ us
   expect(rows).toEqual([{ current_phase: "work" }]);
 });
 
+async function addNote(pool: Pool, userId: string, title: string) {
+  await pool.query(`INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, $2, 'Buckets', 2)`, [
+    userId,
+    title,
+  ]);
+}
+
+const addTaskDueToday = (pool: Pool, userId: string, title: string) =>
+  pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_date)
+     VALUES ($1, $2, 'V', (now() AT TIME ZONE 'America/New_York')::date)`,
+    [userId, title],
+  );
+
+const navigation = (page: Page) => page.getByRole("navigation", { name: "Main" });
+
+test("study with a note, and leave while the timer runs", async ({ userPage: page, user, pool }) => {
+  await addNote(pool, user.id, "Chapter 4");
+  await page.goto("/focus");
+  await expect(navigation(page)).toBeVisible();
+  await page.getByLabel("Note (optional)").click();
+  await page.getByRole("option", { name: "Chapter 4" }).click();
+  await page.getByRole("button", { name: "Start focusing" }).click();
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toHaveValue("Buckets");
+  await expect(navigation(page)).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Focus");
+  await expectAccessible(page);
+
+  await text.fill("Buckets and chaining");
+  await expect
+    .poll(async () => (await pool.query(`SELECT body_md FROM notes WHERE user_id = $1`, [user.id])).rows)
+    .toEqual([{ body_md: "Buckets and chaining" }]);
+
+  await page.reload();
+  await expect(text).toHaveValue("Buckets and chaining");
+  await expect(navigation(page)).toBeHidden();
+
+  await page.getByRole("link", { name: "Leave focus" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect(navigation(page)).toBeVisible();
+  await expect(page.getByText("Focus session running")).toBeVisible();
+});
+
+test("the week waits behind a button until the break", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await addTaskDueToday(pool, user.id, "Essay");
+  await startSession(page);
+  const essay = page.getByRole("button", { name: /^Essay/ });
+  await expect(essay).toBeHidden();
+  await page.getByRole("button", { name: "This week", expanded: false }).click();
+  await essay.click();
+  await expect(page.getByRole("combobox", { name: "Task" })).toHaveText("Essay");
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "This week", expanded: true }).click();
+  await expect(essay).toBeHidden();
+
+  await pool.query(
+    `UPDATE focus_sessions SET phase_started_at = now() - interval '26 minutes' WHERE user_id = $1`,
+    [user.id],
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page.getByRole("heading", { name: "Break" })).toBeVisible();
+  // On a phone the student opens it. It must not push away what they are writing.
+  const tab = page.getByRole("group", { name: "Show below the timer" }).getByRole("button", { name: "This week" });
+  if (await tab.isVisible()) await tab.click();
+  await expect(essay).toBeVisible();
+});
+
 test("the timer fits a phone", { tag: "@phone" }, async ({ userPage: page }) => {
   await startSession(page);
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
+  // A large screen shows every panel at once and has no buttons to switch between them.
+  const note = page.getByRole("button", { name: "Note", exact: true });
+  if (await note.isVisible()) await note.click();
+  await page.getByRole("button", { name: "New note" }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Lecture 5");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+});
+
+test("signing out in another tab does not take the scratchpad away", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await startSession(page);
+  const { rows } = await pool.query(`DELETE FROM session WHERE user_id = $1 RETURNING *`, [user.id]);
+  const scratchpad = page.getByRole("textbox", { name: "Scratchpad" });
+  await scratchpad.fill("mean = 4.2");
+  await expect(page.getByText("Not saved, because you're signed out")).toBeVisible();
+  await expect(page).toHaveURL("/focus");
+  await expect(scratchpad).toHaveValue("mean = 4.2");
+  await expectAccessible(page);
+
+  // Signed in again: the next try saves it.
+  const [{ id, user_id, token, expires_at }] = rows;
+  await pool.query(`INSERT INTO session (id, user_id, token, expires_at) VALUES ($1, $2, $3, $4)`, [
+    id,
+    user_id,
+    token,
+    expires_at,
+  ]);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
 });

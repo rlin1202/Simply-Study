@@ -23,12 +23,12 @@ export function EndSessionDialog({
   onEnd,
 }: {
   isPending: boolean;
-  /** Resolves to false if the session could not be saved. */
-  onEnd: (notes: { stoppingPoint: string; nextAction: string }) => Promise<boolean>;
+  /** Resolves to what went wrong, or null. */
+  onEnd: (notes: { stoppingPoint: string; nextAction: string }) => Promise<string | null>;
 }) {
   const id = useId();
   const [isOpen, setIsOpen] = useState(false);
-  const [hasFailed, setHasFailed] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [stoppingPoint, setStoppingPoint] = useState("");
   const [nextAction, setNextAction] = useState("");
 
@@ -38,16 +38,16 @@ export function EndSessionDialog({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (isPending) return;
-    setHasFailed(false);
-    if (!(await onEnd({ stoppingPoint, nextAction }))) setHasFailed(true);
+    setProblem(null);
+    setProblem(await onEnd({ stoppingPoint, nextAction }));
   }
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="lg">
+        <Button variant="outline" size="lg" className="max-sm:w-11 max-sm:px-0">
           <SquareIcon aria-hidden />
-          End session
+          <span className="max-sm:sr-only">End session</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -58,10 +58,10 @@ export function EndSessionDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4">
-          {hasFailed && (
+          {problem && (
             <Alert variant="destructive">
               <CircleAlertIcon aria-hidden />
-              The session couldn&apos;t be saved. Check your connection and try again.
+              {problem}
             </Alert>
           )}
           <div className="flex flex-col gap-1.5">

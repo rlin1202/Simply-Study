@@ -34,6 +34,16 @@ const numbers = async (userId: string) =>
 const row = async (id: string) =>
   (await db.select().from(journalEntries).where(eq(journalEntries.id, id)))[0];
 
+describe("listing", () => {
+  it("returns only the user's newest entry when limited to one", async () => {
+    await createJournalEntry(userA, DAY);
+    const newest = await createJournalEntry(userA, DAY);
+    await createJournalEntry(userB, DAY);
+
+    expect((await listJournalEntries(userA, 1)).map(({ id }) => id)).toEqual([newest]);
+  });
+});
+
 describe("numbering", () => {
   it("counts from 1 for each user and lists the newest first", async () => {
     await createJournalEntry(userA, DAY);

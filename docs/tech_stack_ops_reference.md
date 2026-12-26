@@ -1,6 +1,6 @@
 # Simply Study — Tech Stack & Ops Reference
 
-**Budget:** $0/month (permanent free tiers) · **Scope:** Solo coursework + friend beta.
+**Budget:** $0/month (permanent free tiers), plus a domain name if email moves to Resend · **Scope:** Any student can sign up; non-commercial.
 
 ## Stack Summary
 | Layer | Choice | Key Constraints / Notes |
@@ -10,7 +10,8 @@
 | **Prod DB** | Supabase Free Postgres | 500 MB DB, 5 GB egress, pauses after 7 days idle (1-click restore) |
 | **Local/CI DB** | Local Docker Postgres 16 | Port `55432` locally; isolated from production |
 | **ORM / Driver** | Drizzle ORM + `pg` driver | Interactive transactions + versioned SQL migrations (`generate` + `migrate`) |
-| **Auth** | Self-hosted Better Auth (`@better-auth/drizzle-adapter`) | Lives in Postgres; Google/GitHub OAuth only + `allowed_emails` hook in `user.create.before` |
+| **Auth** | Self-hosted Better Auth (`@better-auth/drizzle-adapter`) | Lives in Postgres; Google, GitHub, or email and password with a username. Open sign-up, verified email required |
+| **Email** | Gmail over SMTP (`nodemailer`), or Resend (HTTP API) | Gmail: free, no domain, 500 recipients per 24 hours, may block servers. Resend: free for 3,000/month and 100/day, needs a verified domain, and wins when both are set. With neither, links are printed locally, and email and password accounts are off online |
 | **Storage (v2+)** | Supabase Storage | 1 GB free, 50 MB max file size; single server-only storage module |
 | **Testing** | Vitest + Playwright + ESLint + TS strict | CI merge gate against Docker Postgres |
 | **Backups** | Daily `pg_dump` (GitHub Actions) | Covers Supabase Free's lack of automatic backups |

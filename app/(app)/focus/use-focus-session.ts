@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ActiveFocusSession, FocusPlan, ReadyToResumeNote } from "@/db/queries/focus";
 import type { TimerEvent } from "@/lib/focus/display";
 import type { EndSessionInput } from "@/lib/focus/input";
+import { rememberOpenNote } from "@/lib/focus/open-note";
 import { getPhaseTiming } from "@/lib/focus/timer";
 
 import * as actions from "./actions";
@@ -67,9 +68,10 @@ export function useFocusSession(
     }
   }
 
-  const start = (plan: FocusPlan) =>
+  const start = (plan: FocusPlan, noteId: string | null) =>
     run(async () => {
       const result = await actions.startSession(plan);
+      if (result.started) rememberOpenNote(result.session.id, noteId);
       accept(result.session, result.started ? "Work phase started" : "A session is already open");
       // Another tab or device was first. Ask about that session as if the page had just loaded.
       if (!result.started) setIsReturning(true);
@@ -79,19 +81,30 @@ export function useFocusSession(
     run(async () => accept(await actions.pauseSession(id), "Timer paused"));
 
   const resume = (current: ActiveFocusSession) =>
-    current.status === "paused"
-      ? run(async () => accept(await actions.resumeSession(current.id), "Timer resumed"))
-      : // The clock never stopped, so there is nothing to save.
-        accept(current, "Timer resumed");
-
-  const end = (id: string, input: EndSessionInput) =>
     run(async () => {
-      const { ended, notes } = await actions.endSession(id, input);
+      const request = actions.resumeSession(current.id);
+      // The clock of a running session never stopped, so it goes on offline too. The server is only
+      // asked because the session may have ended in another tab while this page was hidden.
+      const next = await (current.status === "paused" ? request : request.catch(() => current));
+      accept(next, "Timer resumed");
+    });
+
+  /** Resolves to what went wrong, or null. */
+  async function end(id: string, input: EndSessionInput): Promise<string | null> {
+    let isSignedOut = false;
+    const isReached = await run(async () => {
+      const result = await actions.endSession(id, input);
+      isSignedOut = result === null;
+      if (!result) return;
+      const { ended, notes } = result;
       accept(null, "");
       if (!ended) return;
       setError(null);
       if (notes.stoppingPointNote || notes.nextActionNote) setNote(notes);
     });
+    if (isSignedOut) return "You're signed out. Sign in again in another tab, then come back and try again.";
+    return isReached ? null : "The session couldn't be saved. Check your connection and try again.";
+  }
 
   const linkTask = (current: ActiveFocusSession, taskId: string | null) =>
     run(async () => {

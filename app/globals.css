@@ -3,46 +3,83 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @custom-variant dark (&:is(.dark *));
+/* While a focus session is open on the Focus page. See components/shell/focus-page-marker.tsx. */
+@custom-variant focus-mode (&:is(:has(> [data-focus-page]):has([data-focus-session]) *));
 
 :root {
-  --background: #FFFFFF;           --foreground: #1F2328;
-  --card: #FFFFFF;                 --card-foreground: #1F2328;
-  --popover: #FFFFFF;              --popover-foreground: #1F2328;
-  --secondary: #F6F8FA;            --secondary-foreground: #1F2328;
-  --muted: #F6F8FA;                --muted-foreground: #59636E;
-  --accent: #EAEEF2;               --accent-foreground: #1F2328;
-  --primary: #0969DA;              --primary-foreground: #FFFFFF;
-  --destructive: #CF222E;          --destructive-foreground: #FFFFFF;
-  --border: #D1D9E0;               /* Decorative hairlines only */
-  --input: #6E7781;                /* Interactive control borders */
-  --ring: #0969DA;                 /* Focus rings */
+  --background: #FFFFFF;           --foreground: #262124;
+  --card: #FFFFFF;                 --card-foreground: #262124;
+  --popover: #FFFFFF;              --popover-foreground: #262124;
+  --secondary: #F8F5F5;            --secondary-foreground: #262124;
+  --muted: #F8F5F5;                --muted-foreground: #665D62;
+  --accent: #EFE9EA;               --accent-foreground: #262124;
+  --primary: #A8326F;              --primary-foreground: #FFFFFF;
+  --highlight: #FBEAF2;            /* Today. Text on it: foreground, muted or primary */
+  --destructive: #A62A12;          --destructive-foreground: #FFFFFF;
+  --border: #EAE4E5;               /* Decorative hairlines only */
+  --input: #83797E;                /* Interactive control borders */
+  --ring: #A8326F;                 /* Focus rings */
+  --sidebar: #F8F5F5;
   --status-success: #1A7F37;       --status-success-bg: #DAFBE1;
   --status-warning: #8A5300;       --status-warning-bg: #FFF8C5;
-  --status-danger: #B61825;        --status-danger-bg: #FFEBE9;
+  --status-danger: #A62A12;        --status-danger-bg: #FDEAE4;
   --status-info: #0969DA;          --status-info-bg: #DDF4FF;
-  --radius: 0.375rem;              /* 6px default */
+  --radius: 0.75rem;               /* 12px default */
+  /* Fills of the illustrated icons, the same in both themes. Never for text or controls. */
+  --art-coral: #F0957A; --art-coral-dark: #8C2F1C; --art-cream: #FFE1A6;
+  --art-green: #3F9C86; --art-green-dark: #1D5F50; --art-green-light: #F3FBF8;
+  --art-blue: #3D5BC9; --art-blue-dark: #1F3283; --art-blue-medium: #8FA2E4;
+  --art-blue-light: #E8EDFB; --art-yellow: #F2BE4B; --art-yellow-dark: #A86A08;
+  --art-purple: #7B5AA6; --art-purple-light: #F5EFFB;
 }
 
 .dark {
-  --background: #0D1117;           --foreground: #F0F6FC;
-  --card: #151B23;                 --card-foreground: #F0F6FC;
-  --popover: #1C2128;              --popover-foreground: #F0F6FC;
-  --secondary: #151B23;            --secondary-foreground: #F0F6FC;
-  --muted: #151B23;                --muted-foreground: #9198A1;
-  --accent: #262C36;               --accent-foreground: #F0F6FC;
-  --primary: #4493F8;              --primary-foreground: #0D1117;
-  --destructive: #F85149;          --destructive-foreground: #0D1117;
-  --border: #30363D;               /* Decorative hairlines only */
-  --input: #7D8590;                /* Interactive control borders */
-  --ring: #58A6FF;                 /* Focus rings */
+  --background: #1A161D;           --foreground: #F4EFF1;
+  --card: #1A161D;                 --card-foreground: #F4EFF1;
+  --popover: #25202A;              --popover-foreground: #F4EFF1;
+  --secondary: #25202A;            --secondary-foreground: #F4EFF1;
+  --muted: #25202A;                --muted-foreground: #B0A5AA;
+  --accent: #322B38;               --accent-foreground: #F4EFF1;
+  --primary: #F29AC4;              --primary-foreground: #33101F;
+  --highlight: #432640;
+  --destructive: #FFA48C;          --destructive-foreground: #431D14;
+  --border: #38313F;               /* Decorative hairlines only */
+  --input: #8D8086;                /* Interactive control borders */
+  --ring: #F29AC4;                 /* Focus rings */
+  --sidebar: #141117;
   --status-success: #3FB950;       --status-success-bg: #12261E;
   --status-warning: #E3B341;       --status-warning-bg: #2B210B;
-  --status-danger: #FF7B72;        --status-danger-bg: #311417;
+  --status-danger: #FFA48C;        --status-danger-bg: #431D14;
   --status-info: #58A6FF;          --status-info-bg: #12243B;
 }
 
+/* The illustrated view. The evening is also what the dark theme shows at any time of day. */
+[data-scene] {
+  --scene-sky-top: #2A2A5E; --scene-sky-middle: #7E4A82; --scene-sky-bottom: #F5A79B;
+  --scene-light: #FFE9B8; --scene-hill-back: #6B4F84; --scene-hill-middle: #43407A;
+  --scene-hill-front: #2A2F63; --scene-tree: #1C2350; --scene-trunk: #141A3C;
+  --scene-roof: #1C2350; --scene-wall: #5B4A86; --scene-window: #FFD27A;
+  --scene-door: #2E2657; --scene-foreground: #FFFFFF;
+}
+
+html:not(.dark) [data-scene="morning"] {
+  --scene-sky-top: #FBD3C0; --scene-sky-middle: #FCE3CF; --scene-sky-bottom: #FFF1DC;
+  --scene-light: #F7A94B; --scene-hill-back: #E9A9A0; --scene-hill-middle: #C77E8E;
+  --scene-hill-front: #8E5378; --scene-tree: #5B3358; --scene-trunk: #3F2340;
+  --scene-roof: #7A3558; --scene-wall: #F6E3D3; --scene-window: #F2B04E;
+  --scene-door: #5B2A45; --scene-foreground: #3B2036;
+}
+
+html:not(.dark) [data-scene="afternoon"] {
+  --scene-sky-top: #A9D3EA; --scene-sky-middle: #CBE5F0; --scene-sky-bottom: #F3EBDD;
+  --scene-light: #FFD76A; --scene-hill-back: #9CC3B0; --scene-hill-middle: #6FA58F;
+  --scene-hill-front: #3F7D6C; --scene-tree: #24574C; --scene-trunk: #4A3428;
+  --scene-roof: #A8503F; --scene-wall: #FBF1E2; --scene-window: #7FB5D6;
+  --scene-door: #6B3B2A; --scene-foreground: #1D2F45;
+}
+
 @theme inline {
-  --font-sans: var(--font-inter); --font-mono: var(--font-jetbrains-mono);
+  --font-sans: var(--font-nunito);
   --color-background: var(--background); --color-foreground: var(--foreground);
   --color-card: var(--card); --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
@@ -56,14 +93,29 @@
   --color-status-warning: var(--status-warning); --color-status-warning-bg: var(--status-warning-bg);
   --color-status-danger: var(--status-danger); --color-status-danger-bg: var(--status-danger-bg);
   --color-status-info: var(--status-info); --color-status-info-bg: var(--status-info-bg);
-  --color-sidebar: var(--secondary); --color-sidebar-foreground: var(--foreground);
+  --color-art-coral: var(--art-coral); --color-art-coral-dark: var(--art-coral-dark);
+  --color-art-cream: var(--art-cream); --color-art-green: var(--art-green);
+  --color-art-green-dark: var(--art-green-dark); --color-art-green-light: var(--art-green-light);
+  --color-art-blue: var(--art-blue); --color-art-blue-dark: var(--art-blue-dark);
+  --color-art-blue-medium: var(--art-blue-medium); --color-art-blue-light: var(--art-blue-light);
+  --color-art-yellow: var(--art-yellow); --color-art-yellow-dark: var(--art-yellow-dark);
+  --color-art-purple: var(--art-purple); --color-art-purple-light: var(--art-purple-light);
+  --color-highlight: var(--highlight);
+  --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
+  --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
+  --color-scene-hill-back: var(--scene-hill-back); --color-scene-hill-middle: var(--scene-hill-middle);
+  --color-scene-hill-front: var(--scene-hill-front); --color-scene-tree: var(--scene-tree);
+  --color-scene-trunk: var(--scene-trunk); --color-scene-roof: var(--scene-roof);
+  --color-scene-wall: var(--scene-wall); --color-scene-window: var(--scene-window);
+  --color-scene-door: var(--scene-door); --color-scene-foreground: var(--scene-foreground);
+  --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--foreground);
   --color-sidebar-primary: var(--primary); --color-sidebar-primary-foreground: var(--primary-foreground);
   --color-sidebar-accent: var(--accent); --color-sidebar-accent-foreground: var(--accent-foreground);
   --color-sidebar-border: var(--border); --color-sidebar-ring: var(--ring);
   /* Mixed toward the text color, so contrast grows in both themes. Opacity would lower it. */
   --color-primary-hover: color-mix(in oklab, var(--primary) 90%, var(--foreground));
   --color-destructive-hover: color-mix(in oklab, var(--destructive) 90%, var(--foreground));
-  --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 0.75rem;
+  --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 1rem; --radius-xl: 1.25rem;
 }
 
 @layer base {

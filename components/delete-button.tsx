@@ -22,6 +22,7 @@ export function DeleteButton({
   question,
   explanation,
   disabled,
+  className = "ml-auto",
   onConfirm,
 }: {
   /** What it deletes, for a screen reader. */
@@ -29,6 +30,7 @@ export function DeleteButton({
   question: string;
   explanation: string;
   disabled: boolean;
+  className?: string;
   onConfirm: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -42,7 +44,7 @@ export function DeleteButton({
           variant="ghost"
           size="icon"
           aria-label={`Delete ${name}`}
-          className="ml-auto"
+          className={className}
           disabled={disabled}
         >
           <Trash2Icon aria-hidden />

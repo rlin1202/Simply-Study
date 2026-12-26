@@ -1,27 +1,32 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { FocusPageMarker } from "@/components/shell/focus-page-marker";
 import { BottomNav, NavLinks } from "@/components/shell/nav-links";
+import { SettingsLink } from "@/components/shell/settings-link";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { ThemeSwitcher } from "@/components/shell/theme-switcher";
-import { requireUserId } from "@/lib/auth/session";
+import { requireAccount } from "@/lib/auth/session";
 
 /** The shell around every signed-in page. The (app) folder groups routes without changing URLs. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex flex-1">
+      <FocusPageMarker />
       <Suspense fallback={null}>
         <SignInCheck />
       </Suspense>
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground lg:flex">
-        <p className="px-3 text-base font-semibold">Simply Study</p>
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 overflow-y-auto bg-sidebar p-4 text-sidebar-foreground lg:flex focus-mode:hidden">
+        <p className="px-3 text-lg font-extrabold tracking-tight">Simply Study</p>
         <NavLinks />
         <div className="mt-auto flex flex-col gap-1">
+          <SettingsLink />
           <ThemeSwitcher />
           <SignOutButton />
         </div>
       </aside>
       {/* The bottom padding keeps the end of the page clear of the fixed bar on phones. */}
-      <div className="flex min-w-0 flex-1 flex-col max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+      <div className="flex min-w-0 flex-1 flex-col max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] focus-mode:pb-0">
         {children}
       </div>
       <BottomNav />
@@ -30,11 +35,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 }
 
 /**
- * Sends signed-out visitors to the login page. This does not protect data: a layout is not
+ * Sends signed-out visitors to the login page, and people without a username to /welcome. This does not protect data: a layout is not
  * rendered again when you move between its pages, so every page and action also calls
  * requireUserId() before it touches the database.
  */
 async function SignInCheck() {
-  await requireUserId();
+  const { isComplete } = await requireAccount();
+  if (!isComplete) redirect("/welcome");
   return null;
 }

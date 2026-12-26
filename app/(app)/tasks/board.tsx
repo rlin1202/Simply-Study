@@ -1,12 +1,13 @@
 "use client";
 
 import { cn } from "cn";
-import { ArchiveIcon, CircleAlertIcon, PlusIcon, SquareKanbanIcon } from "lucide-react";
+import { ArchiveIcon, CircleAlertIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/empty-state";
+import { TasksArt } from "@/components/illustrations/section-icons";
 import { AppPage } from "@/components/shell/app-page";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -31,7 +32,15 @@ import { TaskDialog } from "./task-dialog";
 const NEW_TASK_ID = "new-task";
 const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
-export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: Tag[] }) {
+export function Board({
+  tasks: savedTasks,
+  tags,
+  timeZone,
+}: {
+  tasks: BoardTask[];
+  tags: Tag[];
+  timeZone: string;
+}) {
   // Shows a change at once. When the action ends, React drops this copy and uses `savedTasks`,
   // so a move that the server refused goes back by itself.
   const [tasks, showChange] = useOptimistic(savedTasks, applyChange);
@@ -175,7 +184,7 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
       )}
       {tasks.length === 0 ? (
         <EmptyState
-          icon={SquareKanbanIcon}
+          icon={TasksArt}
           heading="No tasks yet"
           guidance="Add your first task, then move it across the board as you work."
           action={newTaskButton}
@@ -205,6 +214,7 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
                   label={label}
                   tasks={columnTasks(status)}
                   actions={actions}
+                  timeZone={timeZone}
                   drag={drag}
                   dropAfterId={dropTarget?.status === status ? dropTarget.afterId : undefined}
                 />
@@ -222,7 +232,10 @@ export function Board({ tasks: savedTasks, tags }: { tasks: BoardTask[]; tags: T
           key={dialog.taskId ?? "new"}
           taskId={dialog.taskId}
           tags={tags}
+          timeZone={timeZone}
           onClose={() => setDialog(null)}
+          // A new task goes to To-Do, which on phones may not be the open tab.
+          onCreated={() => setOpenColumn("todo")}
           returnFocus={returnFocus}
         />
       )}
@@ -257,6 +270,7 @@ function Column({
   label,
   tasks,
   actions,
+  timeZone,
   drag,
   dropAfterId,
 }: {
@@ -264,6 +278,7 @@ function Column({
   label: string;
   tasks: BoardTask[];
   actions: CardActions;
+  timeZone: string;
   /** Dragging is an extra for a mouse. Every move is also in the card's menu. */
   drag: ColumnDrag;
   /** The card that a drop would go below, null for the top, undefined when not over this column. */
@@ -287,7 +302,7 @@ function Column({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex min-h-40 flex-col gap-3"
+      className="flex min-h-40 flex-col gap-2 rounded-lg bg-muted p-2"
       onDragOver={(event) => {
         // Files and text dragged in from elsewhere are not cards.
         if (!drag.dragged) return;
@@ -311,7 +326,7 @@ function Column({
         drag.onEnd();
       }}
     >
-      <h2 id={headingId} className="flex items-baseline gap-2 text-lg font-semibold">
+      <h2 id={headingId} className="flex items-baseline gap-2 px-2 pt-1 text-lg font-extrabold">
         {label}
         <span className="text-xs font-medium text-muted-foreground tabular-nums">
           {tasks.length}
@@ -328,7 +343,7 @@ function Column({
           {dropAfterId === undefined ? "Nothing here" : "Drop here"}
         </p>
       ) : (
-        <ul ref={list} className="flex flex-col gap-3">
+        <ul ref={list} className="flex flex-col gap-2">
           {tasks.map((task, index) => (
             <li
               key={task.id}
@@ -346,9 +361,14 @@ function Column({
                 drag.dragged?.id === task.id && "opacity-50",
               )}
             >
-              {index === 0 && dropAfterId === null && <DropLine className="-top-2" />}
-              <TaskCard task={task} moves={neighbourMoves(tasks, task.id)} actions={actions} />
-              {dropAfterId === task.id && <DropLine className="-bottom-2" />}
+              {index === 0 && dropAfterId === null && <DropLine className="-top-1.5" />}
+              <TaskCard
+                task={task}
+                moves={neighbourMoves(tasks, task.id)}
+                actions={actions}
+                timeZone={timeZone}
+              />
+              {dropAfterId === task.id && <DropLine className="-bottom-1.5" />}
             </li>
           ))}
         </ul>

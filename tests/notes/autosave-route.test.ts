@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNoteAction, deleteNoteAction } from "@/app/(app)/notes/actions";
-import { PUT } from "@/app/api/notes/[noteId]/route";
+import { GET, PUT } from "@/app/api/notes/[noteId]/route";
 import { createNote, getNote, listNotes } from "@/db/queries/notes";
 import { MAX_TITLE_LENGTH, noteBackupSchema, noteDraftSchema } from "@/lib/notes/draft";
 import { MAX_BODY_LENGTH } from "@/lib/text/schema";
@@ -39,6 +39,30 @@ const put = (noteId: string, body: unknown) =>
   );
 
 const save = (title: string, baseVersion = 1) => ({ baseVersion, draft: { title, bodyMd: "" } });
+
+const get = (noteId: string) =>
+  GET(new Request("http://localhost/api/notes"), { params: Promise.resolve({ noteId }) });
+
+describe("GET /api/notes/[noteId]", () => {
+  it("gives the note and its version to its owner only", async () => {
+    const id = await createNote(userA);
+    await put(id, save("Private"));
+    const mine = await get(id);
+    expect(mine.headers.get("cache-control")).toBe("private, no-store");
+    expect(await mine.json()).toEqual({ id, version: 2, draft: { title: "Private", bodyMd: "" } });
+
+    session.userId = userB;
+    const theirs = await get(id);
+    expect(theirs.status).toBe(404);
+    expect(await theirs.text()).toBe("");
+    session.userId = null;
+    expect((await get(id)).status).toBe(401);
+  });
+
+  it("answers 404 for an id that is not an id", async () => {
+    expect((await get("1 OR 1=1")).status).toBe(404);
+  });
+});
 
 describe("PUT /api/notes/[noteId]", () => {
   it("saves, and answers a conflict with the newer text", async () => {

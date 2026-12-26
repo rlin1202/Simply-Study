@@ -31,6 +31,7 @@ const saved: TaskDetails = {
   dueAt: null,
   tagIds: ["tag-math"],
   checklist: [{ title: "Outline", isCompleted: true }],
+  version: "v1",
 };
 
 /** A promise that the test settles by hand, to stand in for a slow server. */
@@ -48,9 +49,18 @@ beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
 function open(taskId: string | null = null) {
-  const onClose = vi.fn();
-  render(<TaskDialog taskId={taskId} tags={tags} onClose={onClose} returnFocus={() => {}} />);
-  return { onClose, user: userEvent.setup() };
+  const [onClose, onCreated] = [vi.fn(), vi.fn()];
+  render(
+    <TaskDialog
+      taskId={taskId}
+      tags={tags}
+      timeZone="Asia/Tokyo"
+      onClose={onClose}
+      onCreated={onCreated}
+      returnFocus={() => {}}
+    />,
+  );
+  return { onClose, onCreated, user: userEvent.setup() };
 }
 
 const title = () => screen.findByLabelText<HTMLInputElement>("Title");
@@ -60,7 +70,7 @@ const click = async (user: ReturnType<typeof userEvent.setup>, name: string, rol
 describe("saving", () => {
   it("creates a task and leaves out empty checklist rows", async () => {
     mocked.createTaskAction.mockResolvedValue(ok);
-    const { user, onClose } = open();
+    const { user, onClose, onCreated } = open();
 
     await user.type(await title(), "Lab report");
     await click(user, "Math", "checkbox");
@@ -70,6 +80,7 @@ describe("saving", () => {
     await click(user, "Add task");
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onCreated).toHaveBeenCalled();
     expect(mocked.createTaskAction).toHaveBeenCalledExactlyOnceWith({
       title: "Lab report",
       descriptionMd: "",
@@ -99,8 +110,30 @@ describe("saving", () => {
       dueAt: null,
       tagIds: ["tag-math"],
       checklist: [{ title: "Outline", isCompleted: true }],
-    });
+    }, "v1");
     expect(mocked.createTaskAction).not.toHaveBeenCalled();
+  });
+
+  it("reads and saves a time in the saved timezone, not the device's", async () => {
+    // 9:30 AM in Tokyo, which is still the evening of the 14th in New York.
+    const dueAt = new Date("2027-01-15T00:30:00Z");
+    mocked.loadTaskAction.mockResolvedValue({ ok: true, data: { ...saved, dueDate: null, dueAt } });
+    mocked.updateTaskAction.mockResolvedValue(ok);
+    const { user, onClose } = open("task-1");
+
+    const time = await screen.findByLabelText<HTMLInputElement>("Time (optional)");
+    expect(time.value).toBe("09:30");
+    expect(screen.getByRole("button", { name: "Due date Fri, Jan 15, 2027" })).toBeTruthy();
+    await user.clear(time);
+    await user.type(time, "10:00");
+    await click(user, "Save");
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mocked.updateTaskAction).toHaveBeenCalledExactlyOnceWith(
+      "task-1",
+      expect.objectContaining({ dueDate: null, dueAt: "2027-01-15T01:00:00.000Z" }),
+      "v1",
+    );
   });
 
   it("shows the server's message on the title and keeps the form open", async () => {
@@ -169,7 +202,51 @@ describe("closing", () => {
   });
 });
 
+it("starts in the title of a task that took a moment to load", async () => {
+  const response = deferred<{ ok: true; data: TaskDetails }>();
+  mocked.loadTaskAction.mockReturnValue(response.promise);
+  open("task-1");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" }));
+
+  response.resolve({ ok: true, data: saved });
+  const input = await title();
+  expect(document.activeElement).toBe(input);
+});
+
+it("opens the calendar on a day, so the arrow keys work", async () => {
+  const { user } = open();
+  await title();
+  screen.getByRole("button", { name: /Due date/ }).focus();
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(document.activeElement?.closest("[role=grid]")).toBeTruthy());
+});
+
 describe("tags", () => {
+  it("does not save while a new tag is typed but not added", async () => {
+    const { user, onClose } = open();
+    await user.type(await title(), "Lab report");
+    await user.type(screen.getByLabelText("New tag"), "Bio");
+    await click(user, "Add task");
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Add tag");
+    expect(document.activeElement).toBe(screen.getByLabelText("New tag"));
+    expect(mocked.createTaskAction).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    expect(screen.getByText("Discard your changes?")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps the keyboard focus after a tag is added with its button", async () => {
+    mocked.createTagAction.mockResolvedValue({ ok: true, data: { id: "b", name: "Bio", colorToken: "info" } });
+    const { user } = open();
+    const name = screen.getByLabelText<HTMLInputElement>("New tag");
+    await user.type(name, "Bio");
+    await click(user, "Add tag");
+    await waitFor(() => expect(name.value).toBe(""));
+    expect(document.activeElement).toBe(name);
+  });
+
   it("keeps a selection made while a new tag is being added", async () => {
     const response = deferred<Awaited<ReturnType<typeof actions.createTagAction>>>();
     mocked.createTagAction.mockReturnValue(response.promise);

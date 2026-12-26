@@ -1,52 +1,51 @@
 "use client";
 
 import { LoaderCircleIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
+import { TagColorSelect } from "@/components/tag-color-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { Tag } from "@/db/queries/tasks";
 import { LIMITS } from "@/lib/tasks/limits";
-import { TAG_COLORS, toTagColor, type TagColor } from "@/lib/tasks/tag-colors";
+import { toTagColor, type TagColor } from "@/lib/tasks/tag-colors";
 
 import { createTagAction } from "./actions";
-
-const COLOR_LABELS: Record<TagColor, string> = {
-  neutral: "Gray",
-  info: "Blue",
-  success: "Green",
-  warning: "Yellow",
-  danger: "Red",
-};
 
 export function TagsField({
   tags,
   selected,
   onChange,
+  name,
+  onNameChange: setName,
+  nameError,
   isAdding,
   startAdding,
 }: {
   tags: Tag[];
   selected: string[];
   onChange: React.Dispatch<React.SetStateAction<string[]>>;
+  /** The name of a tag that is not added yet. The form has it, so it can't be forgotten on saving. */
+  name: string;
+  onNameChange: (name: string) => void;
+  /** What the form says about that name. */
+  nameError: string | null;
   /** From useTransition in the form, which must not save while a new tag is on its way. */
   isAdding: boolean;
   startAdding: React.TransitionStartFunction;
 }) {
   const id = useId();
-  const [name, setName] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
   const [color, setColor] = useState<TagColor>("neutral");
-  const [error, setError] = useState<string | null>(null);
+  const [addError, setError] = useState<string | null>(null);
+  const error = addError ?? nameError;
+
+  useEffect(() => {
+    if (nameError) nameInput.current?.focus();
+  }, [nameError]);
 
   function add() {
     setError(null);
@@ -58,6 +57,8 @@ export function TagsField({
         // The selection may have changed while waiting, so add to the current one.
         onChange((current) => [...current, result.data.id]);
         setName("");
+        // The button turns off without a name, which would drop the keyboard focus.
+        nameInput.current?.focus();
       } catch {
         setError("That tag didn't save. Check your connection and try again.");
       }
@@ -95,6 +96,7 @@ export function TagsField({
         <div className="flex min-w-32 flex-1 flex-col gap-2">
           <Label htmlFor={`${id}-name`}>New tag</Label>
           <Input
+            ref={nameInput}
             id={`${id}-name`}
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -112,18 +114,7 @@ export function TagsField({
         </div>
         <div className="flex w-28 flex-col gap-2">
           <Label htmlFor={`${id}-color`}>Color</Label>
-          <Select value={color} onValueChange={(value) => setColor(value as TagColor)}>
-            <SelectTrigger id={`${id}-color`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TAG_COLORS.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {COLOR_LABELS[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <TagColorSelect id={`${id}-color`} value={color} onChange={setColor} />
         </div>
         <Button
           type="button"

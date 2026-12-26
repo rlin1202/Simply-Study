@@ -2,7 +2,13 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { createTag, deleteTag, listTags } from "@/db/queries/tags";
+import {
+  createTag,
+  deleteTag,
+  listTags,
+  listTagsWithTaskCounts,
+  updateTag,
+} from "@/db/queries/tags";
 import {
   archiveTask,
   createTask,
@@ -75,7 +81,12 @@ describe("creating and editing", () => {
     });
     const id = await createTask(userA, saved);
 
-    expect(await getTaskDetails(userA, id)).toEqual({ id, status: "todo", ...saved });
+    expect(await getTaskDetails(userA, id)).toEqual({
+      id,
+      status: "todo",
+      version: expect.any(String),
+      ...saved,
+    });
     expect(await listBoardTasks(userA)).toMatchObject([
       { id, tags: [tag], checklistDone: 1, checklistTotal: 2, dueDate: "2027-01-15" },
     ]);
@@ -91,7 +102,7 @@ describe("creating and editing", () => {
     const other = await createTask(userA, { ...old, title: "Other" });
 
     const dueAt = new Date("2027-02-01T15:00:00Z");
-    expect(await updateTask(userA, edited, input("New", { dueAt }))).toBe(true);
+    expect(await updateTask(userA, edited, input("New", { dueAt }))).toBe("saved");
 
     expect(await getTaskDetails(userA, edited)).toMatchObject({
       title: "New",
@@ -210,6 +221,7 @@ describe("tenant isolation", () => {
 
     expect(await listBoardTasks(userB)).toEqual([]);
     expect(await listTags(userB)).toEqual([]);
+    expect(await listTagsWithTaskCounts(userB)).toEqual([]);
     expect(await getTaskDetails(userB, id)).toBeNull();
   });
 
@@ -221,13 +233,17 @@ describe("tenant isolation", () => {
     );
     const before = [await row(id), await getTaskDetails(userA, id)];
 
-    expect(await updateTask(userB, id, input("Changed"))).toBe(false);
+    expect(await updateTask(userB, id, input("Changed"))).toBe("missing");
     expect(await moveTask(userB, id, { status: "done", afterId: null })).toBe(false);
     expect(await archiveTask(userB, id)).toBe(false);
     expect(await deleteTask(userB, id)).toBe(false);
     expect(await deleteTag(userB, tag!.id)).toBe(false);
+    expect(await updateTag(userB, tag!.id, { name: "Changed", colorToken: "danger" })).toBe(
+      "not-found",
+    );
 
     expect([await row(id), await getTaskDetails(userA, id)]).toEqual(before);
+    expect(await listTags(userA)).toEqual([tag]);
   });
 
   it("does not let User B use User A's tag or anchor", async () => {
@@ -238,5 +254,60 @@ describe("tenant isolation", () => {
 
     expect((await getTaskDetails(userB, id))?.tagIds).toEqual([]);
     expect(await moveTask(userB, id, { status: "todo", afterId: anchor })).toBe(false);
+  });
+});
+
+describe("changing tags", () => {
+  const math = { name: "Math", colorToken: "info" };
+
+  it("shows a new name and color on every task, and counts the tasks", async () => {
+    const tag = await createTag(userA, math);
+    const unused = await createTag(userA, { name: "art", colorToken: "neutral" });
+    await createTask(userA, input("One", { tagIds: [tag!.id] }));
+    const second = await createTask(userA, input("Two", { tagIds: [tag!.id] }));
+    await archiveTask(userA, second);
+
+    const changed = { name: "Calculus", colorToken: "danger" };
+    expect(await updateTag(userA, tag!.id, changed)).toBe("saved");
+
+    expect(await listTagsWithTaskCounts(userA)).toEqual([
+      { ...unused, taskCount: 0 },
+      { id: tag!.id, ...changed, taskCount: 2 },
+    ]);
+    expect((await listBoardTasks(userA))[0].tags).toEqual([{ id: tag!.id, ...changed }]);
+  });
+
+  it("refuses a name that another tag has in any case, but allows a new case of its own", async () => {
+    const tag = await createTag(userA, math);
+    await createTag(userA, { name: "Art", colorToken: "neutral" });
+    await createTag(userB, { name: "Physics", colorToken: "neutral" });
+
+    expect(await updateTag(userA, tag!.id, { ...math, name: "ART" })).toBe("name-taken");
+    expect(await updateTag(userA, tag!.id, { ...math, name: "MATH" })).toBe("saved");
+    // Another user's tags do not matter.
+    expect(await updateTag(userA, tag!.id, { ...math, name: "Physics" })).toBe("saved");
+  });
+
+  it("gives a name to only one of two tags that ask at once", async () => {
+    const ids = [
+      (await createTag(userA, math))!.id,
+      (await createTag(userA, { ...math, name: "Art" }))!.id,
+    ];
+
+    const outcomes = await Promise.all(
+      ids.map((id) => updateTag(userA, id, { ...math, name: "Shared" })),
+    );
+
+    expect(outcomes.toSorted()).toEqual(["name-taken", "saved"]);
+  });
+
+  it("deletes a tag without its tasks", async () => {
+    const tag = await createTag(userA, math);
+    const id = await createTask(userA, input("Essay", { tagIds: [tag!.id] }));
+
+    expect(await deleteTag(userA, tag!.id)).toBe(true);
+
+    expect(await listTags(userA)).toEqual([]);
+    expect(await getTaskDetails(userA, id)).toMatchObject({ title: "Essay", tagIds: [] });
   });
 });

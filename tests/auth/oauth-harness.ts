@@ -5,7 +5,7 @@ import { like } from "drizzle-orm";
 import { vi } from "vitest";
 
 import { db } from "@/db";
-import { allowedEmails, user } from "@/db/schema";
+import { user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 
 /**
@@ -19,6 +19,7 @@ export interface ProviderUser {
   id: number;
   email: string;
   verified: boolean;
+  name: string;
 }
 
 export const newEmail = () => `${randomUUID()}@${EMAIL_DOMAIN}`;
@@ -27,22 +28,18 @@ export const newProviderUser = (overrides: Partial<ProviderUser> = {}): Provider
   id: Math.floor(Math.random() * 1e12),
   email: newEmail(),
   verified: true,
+  name: "Test User",
   ...overrides,
 });
 
-export async function invite(...emails: string[]) {
-  await db.insert(allowedEmails).values(emails.map((email) => ({ email })));
-}
-
 export async function deleteTestUsers() {
-  const pattern = `%@${EMAIL_DOMAIN}`;
-  await db.delete(user).where(like(user.email, pattern));
-  await db.delete(allowedEmails).where(like(allowedEmails.email, pattern));
+  await db.delete(user).where(like(user.email, `%@${EMAIL_DOMAIN}`));
 }
 
 /** Unsigned: Better Auth trusts it because it comes straight from Google over TLS. */
-function googleIdToken({ id, email, verified }: ProviderUser) {
+function googleIdToken({ id, email, verified, name }: ProviderUser) {
   const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString("base64url");
+  const [given_name, family_name] = name.split(" ");
   const claims = {
     iss: "https://accounts.google.com",
     aud: process.env.GOOGLE_CLIENT_ID,
@@ -50,7 +47,9 @@ function googleIdToken({ id, email, verified }: ProviderUser) {
     sub: String(id),
     email,
     email_verified: verified,
-    name: "Test User",
+    name,
+    given_name,
+    family_name,
   };
   return `${encode({ alg: "RS256" })}.${encode(claims)}.signature`;
 }
@@ -58,13 +57,13 @@ function googleIdToken({ id, email, verified }: ProviderUser) {
 function fakeProviderServers(person: ProviderUser) {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = input instanceof Request ? input.url : String(input);
-    const { id, email, verified } = person;
+    const { id, email, verified, name } = person;
     const tokens = { access_token: "provider-token", token_type: "bearer" };
     switch (url) {
       case "https://github.com/login/oauth/access_token":
         return Response.json(tokens);
       case "https://api.github.com/user":
-        return Response.json({ id, login: "test-user", email });
+        return Response.json({ id, login: "test-user", name, email });
       case "https://api.github.com/user/emails":
         return Response.json([{ email, verified, primary: true }]);
       case "https://oauth2.googleapis.com/token":
@@ -76,7 +75,7 @@ function fakeProviderServers(person: ProviderUser) {
 }
 
 /** Turns Set-Cookie headers into the Cookie header a browser would send next. */
-const cookieHeader = (response: Response) =>
+export const cookieHeader = (response: Response) =>
   response.headers
     .getSetCookie()
     .map((cookie) => cookie.split(";")[0])
@@ -101,7 +100,7 @@ export async function signIn(provider: "google" | "github", person: ProviderUser
   fakeProviderServers(person);
   try {
     const start = await authRequest("/sign-in/social", {
-      body: { provider, callbackURL: "/tasks" },
+      body: { provider, callbackURL: "/" },
     });
     const { url } = (await start.json()) as { url: string };
     const state = new URL(url).searchParams.get("state");

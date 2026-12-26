@@ -1,0 +1,102 @@
+"use client";
+
+import { LoaderCircleIcon } from "lucide-react";
+import { useId, useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { TagColorSelect } from "@/components/tag-color-select";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { Tag } from "@/db/queries/tasks";
+import { LIMITS } from "@/lib/tasks/limits";
+import { toTagColor } from "@/lib/tasks/tag-colors";
+
+import { updateTagAction } from "./actions";
+
+export function EditTagDialog({
+  tag,
+  onClose,
+  returnFocus,
+}: {
+  tag: Tag;
+  onClose: () => void;
+  /** Called after closing. */
+  returnFocus: () => void;
+}) {
+  const id = useId();
+  const [name, setName] = useState(tag.name);
+  const [color, setColor] = useState(toTagColor(tag.colorToken));
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, startSaving] = useTransition();
+
+  function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (isSaving) return;
+    setError(null);
+    startSaving(async () => {
+      try {
+        const result = await updateTagAction(tag.id, { name, colorToken: color });
+        if (result.ok) {
+          toast.success("Tag saved");
+          return onClose();
+        }
+        setError(result.error);
+      } catch {
+        setError("That tag didn't save. Check your connection and try again.");
+      }
+      document.getElementById(`${id}-name`)?.focus();
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent onCloseAutoFocus={returnFocus}>
+        <DialogHeader>
+          <DialogTitle>Edit tag</DialogTitle>
+          <DialogDescription>Every task with this tag shows the change.</DialogDescription>
+        </DialogHeader>
+        <form noValidate onSubmit={save} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-name`}>Name</Label>
+            <Input
+              id={`${id}-name`}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={LIMITS.tagName}
+              autoComplete="off"
+              aria-invalid={error !== null}
+              aria-describedby={error ? `${id}-error` : undefined}
+            />
+            {error && (
+              <p id={`${id}-error`} role="alert" className="text-sm text-status-danger">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-color`}>Color</Label>
+            <TagColorSelect id={`${id}-color`} value={color} onChange={setColor} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" aria-busy={isSaving}>
+              {isSaving && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

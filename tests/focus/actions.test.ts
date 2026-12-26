@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 
 import {
   completePhase,
+  createFocusNote,
   endSession,
   linkTask,
   pauseSession,
@@ -12,6 +13,7 @@ import {
   startSession,
 } from "@/app/(app)/focus/actions";
 import { db } from "@/db";
+import { getNote } from "@/db/queries/notes";
 import { createTask } from "@/db/queries/tasks";
 import { focusSessions } from "@/db/schema";
 
@@ -19,7 +21,10 @@ import { testUserFactory } from "../users";
 
 // The cookie check has its own tests. Here the signed-in user is whoever the test says.
 const signedIn = vi.hoisted(() => ({ userId: "" }));
-vi.mock("@/lib/auth/session", () => ({ requireUserId: async () => signedIn.userId }));
+vi.mock("@/lib/auth/session", () => ({
+  requireUserId: async () => signedIn.userId,
+  getUserId: async () => signedIn.userId || null,
+}));
 
 const createUser = testUserFactory();
 let userA: string;
@@ -43,7 +48,7 @@ describe("focus actions", () => {
 
     expect(await pauseSession(session.id)).toMatchObject({ status: "paused" });
     expect(await resumeSession(session.id)).toMatchObject({ status: "running" });
-    expect(await saveScratchpad(session.id, "x = 2\0")).toBe(true);
+    expect(await saveScratchpad(session.id, "x = 2\0")).toBe("saved");
     expect((await row(session.id)).scratchpadMd).toBe("x = 2");
     const input = { stoppingPoint: "  Question 4 ", nextAction: "   ", scratchpad: "x = 3" };
     expect(await endSession(session.id, input)).toEqual({
@@ -61,11 +66,29 @@ describe("focus actions", () => {
     expect(await pauseSession(session.id)).toBeNull();
     expect(await resumeSession(session.id)).toBeNull();
     expect(await completePhase(session.id)).toBeNull();
-    expect(await saveScratchpad(session.id, "changed")).toBe(false);
+    expect(await saveScratchpad(session.id, "changed")).toBe("ended");
     expect(await linkTask(session.id, null)).toBe(false);
     expect(await endSession(session.id, NOTES)).toMatchObject({ ended: false });
 
     expect(await row(session.id)).toEqual(before);
+  });
+
+  it("answer a signed-out student instead of leaving the page with their text", async () => {
+    const { session } = await startSession(PLAN);
+    const before = await row(session.id);
+
+    signedIn.userId = "";
+    expect(await saveScratchpad(session.id, "typed")).toBe("signed-out");
+    expect(await endSession(session.id, { ...NOTES, nextAction: "typed" })).toBeNull();
+
+    expect(await row(session.id)).toEqual(before);
+  });
+
+  it("create a note that only the signed-in user has", async () => {
+    const result = await createFocusNote();
+    if ("refusal" in result) throw new Error(result.refusal);
+    expect(await getNote(userA, result.noteId)).toMatchObject({ version: 1 });
+    expect(await getNote(userB, result.noteId)).toBeNull();
   });
 
   it("do not let User B link User A's task", async () => {

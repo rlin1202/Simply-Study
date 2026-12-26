@@ -1,4 +1,3 @@
-import { NotebookTextIcon } from "lucide-react";
 import { Suspense } from "react";
 
 import { CreateButton } from "@/components/editor/create-button";
@@ -7,6 +6,7 @@ import { ListLink } from "@/components/editor/list-link";
 import { ListErrorBoundary } from "@/components/editor/load-error";
 import { ListSkeleton } from "@/components/editor/skeletons";
 import { EmptyState } from "@/components/empty-state";
+import { NotesArt } from "@/components/illustrations/section-icons";
 import { AppPage } from "@/components/shell/app-page";
 import { listNotes } from "@/db/queries/notes";
 import { requireProfile } from "@/lib/auth/session";
@@ -38,7 +38,7 @@ async function NoteList() {
   if (notes.length === 0) {
     return (
       <EmptyState
-        icon={NotebookTextIcon}
+        icon={NotesArt}
         heading="No notes yet"
         guidance="Write down what you want to remember. It saves while you type."
         action={<CreateButton action={createNoteAction} label="New note" />}
@@ -56,7 +56,7 @@ async function NoteList() {
         {notes.map((note) => (
           <li key={note.id}>
             <ListLink id={note.id} href={`/notes/${note.id}`}>
-              <h3 className="truncate text-base font-semibold">{note.title || "Untitled note"}</h3>
+              <h3 className="truncate text-base font-bold">{note.title || "Untitled note"}</h3>
               {note.excerpt && (
                 <p className="truncate text-sm text-muted-foreground">{note.excerpt}</p>
               )}

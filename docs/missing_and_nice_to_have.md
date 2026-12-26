@@ -1,13 +1,15 @@
 # After version 1: missing features and nice-to-haves
 
-What version 1 leaves out, and ideas for later.
+What version 1 leaves out, and ideas for later. `scope_release_plan.md` says what goes into v1.1 and v2. Of the rest:
+
+- **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings, the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
+- **Not planned:** inviting people, events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
 
 ## Missing from v1
 
 - **Real sign-in is untested:** Google and GitHub sign-in needs OAuth apps that only Ryan can create.
-- **Inviting people:** there is no admin screen. It takes a SQL insert into `allowed_emails`.
-- **Removing an invitation:** it doesn't sign out or block someone who already has an account.
-- **Tags:** they can be created but not renamed or deleted in the app.
+- **Email and password accounts online:** they stay off until the server has the settings for Gmail or Resend. They work locally.
+- **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
 - **Markdown in task descriptions:** it is saved, but shown as plain text in the form.
 - **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
 - **.ics: "this and all later occurrences" changes:** skipped and reported.
@@ -19,19 +21,20 @@ What version 1 leaves out, and ideas for later.
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
+- **Calendar: adding events by hand.** Events only come from .ics files. Planned for v2, one-time events first.
+- **Calendar: week and day views.** There is only the month with a list for one day. Planned for v2.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.
 - **Calendar: deleting one date** of a repeating event. Only the whole series can be deleted.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.
 - **Calendar: full descriptions:** the agenda shows the first 1,000 characters.
-- **Calendar and Taskboard time zones can differ:** the Calendar uses the one saved at first sign-in, the Taskboard the browser's.
 
 ## Nice to have
 
-- **Settings page:** change timezone and display name. The timezone is saved once and never updated.
-- **Account controls:** "Sign out everywhere", and deleting your own account.
-- **Shared rate limits:** they are kept in memory, so on Vercel they apply per server instance rather than overall.
+- **Account controls:** downloading your data and deleting your own account.
+- **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
+- **Refuse leaked passwords** by checking them against Have I Been Pwned.
 - **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.
 - **Focus: finish early:** skip a break or end a work phase early. The docs don't mention it, so it is refused.
 - **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only".
@@ -56,4 +59,6 @@ What version 1 leaves out, and ideas for later.
 - **Paging** for very long lists of notes or entries.
 - **Calendar: rename or recolor** an imported calendar.
 - **Calendar: jump to the first imported event** after an import.
-- **Calendar: upload limits** for each user.
+- **Storage limits by size.** Each user has a limit on how many tasks, notes, entries, tags and calendars they have, but not on their total size. Many very long notes, or many different files uploaded into one calendar, still take a lot of space.
+- **Notes and Journal: unsaved text of something deleted elsewhere.** It can be copied until the page is reloaded. After that the copy in the browser can't be opened.
+- **Calendar: faster checklist for huge files.** With 5,000 events in the preview, ticking one takes almost a second.

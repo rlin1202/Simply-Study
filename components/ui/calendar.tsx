@@ -21,7 +21,7 @@ function Calendar({ className, classNames, ...props }: React.ComponentProps<type
         button_previous: buttonVariants({ variant: "ghost", size: "icon" }),
         button_next: buttonVariants({ variant: "ghost", size: "icon" }),
         month_caption: "flex h-9 items-center justify-center max-md:h-11",
-        caption_label: "text-sm font-semibold",
+        caption_label: "text-sm font-bold",
         weekday: "size-9 text-xs font-medium text-muted-foreground",
         day: "p-0 text-center",
         day_button: cn(
@@ -30,7 +30,7 @@ function Calendar({ className, classNames, ...props }: React.ComponentProps<type
         ),
         outside: "text-muted-foreground",
         disabled: "opacity-50",
-        today: "[&>button]:font-semibold [&>button]:underline [&>button]:underline-offset-4",
+        today: "[&>button]:font-bold [&>button]:underline [&>button]:underline-offset-4",
         selected:
           "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover [&>button]:hover:text-primary-foreground",
         ...classNames,

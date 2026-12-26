@@ -12,6 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+import { sidebarLineIcon, sidebarRow } from "./nav-links";
+
 /**
  * The server does not know the saved theme, so the button never shows it. The menu does, and
  * it renders only after a click, when the browser's value is available.
@@ -21,8 +23,8 @@ export function ThemeSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="w-full justify-start px-3">
-          <SunMoonIcon aria-hidden />
+        <Button variant="ghost" className={sidebarRow}>
+          <SunMoonIcon aria-hidden className={sidebarLineIcon} />
           Theme
         </Button>
       </DropdownMenuTrigger>

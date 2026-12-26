@@ -33,23 +33,30 @@ const PRIORITIES = [
   { value: "high", label: "High" },
 ] as const;
 
+const NEW_TAG = "newTag";
+
 export function TaskForm({
   task,
   tags,
+  timeZone,
   onDirty,
   onSaved,
+  titleRef,
 }: {
   task: TaskDetails | null;
   tags: Tag[];
+  timeZone: string;
   onDirty: (isDirty: boolean) => void;
   onSaved: () => void;
+  titleRef?: React.Ref<HTMLInputElement>;
 }) {
   const id = useId();
   const [title, setTitle] = useState(task?.title ?? "");
   const [descriptionMd, setDescriptionMd] = useState(task?.descriptionMd ?? "");
   const [priority, setPriority] = useState(task?.priority ?? "none");
-  const [due, setDue] = useState(() => dueToForm(task));
+  const [due, setDue] = useState(() => dueToForm(task, timeZone));
   const [tagIds, setTagIds] = useState(task?.tagIds ?? []);
+  const [newTagName, setNewTagName] = useState("");
   const [checklist, setChecklist] = useState<ChecklistDraft[]>(() =>
     toDrafts(task?.checklist ?? []),
   );
@@ -69,11 +76,15 @@ export function TaskForm({
     event.preventDefault();
     // Saving now would leave out the tag that is still being created.
     if (isAddingTag) return;
+    if (newTagName.trim() !== "") {
+      setError({ ok: false, field: NEW_TAG, error: "Press “Add tag” to use this tag, or clear it." });
+      return;
+    }
     const values: TaskFormValues = {
       title,
       descriptionMd,
       priority,
-      ...formToDue(due, task),
+      ...formToDue(due, task, timeZone),
       tagIds,
       // An empty row is one the student started and left, not a mistake to report.
       checklist: checklist
@@ -84,7 +95,7 @@ export function TaskForm({
     startSaving(async () => {
       try {
         const result = task
-          ? await updateTaskAction(task.id, values)
+          ? await updateTaskAction(task.id, values, task.version)
           : await createTaskAction(values);
         if (result.ok) {
           toast.success(task ? "Task saved" : "Task added");
@@ -99,6 +110,7 @@ export function TaskForm({
   }
 
   const titleError = error?.field === "title" ? error.error : null;
+  const newTagError = error?.field === NEW_TAG ? error.error : null;
 
   useEffect(() => {
     // A disabled field cannot take focus, so wait until saving has ended.
@@ -113,6 +125,7 @@ export function TaskForm({
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-title`}>Title</Label>
           <Input
+            ref={titleRef}
             id={`${id}-title`}
             value={title}
             onChange={(event) => edit(setTitle)(event.target.value)}
@@ -142,7 +155,7 @@ export function TaskForm({
           </p>
         </div>
 
-        <DueField value={due} onChange={edit(setDue)} />
+        <DueField value={due} timeZone={timeZone} onChange={edit(setDue)} />
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-priority`}>Priority</Label>
@@ -167,12 +180,15 @@ export function TaskForm({
           tags={tags}
           selected={tagIds}
           onChange={edit(setTagIds)}
+          name={newTagName}
+          onNameChange={edit(setNewTagName)}
+          nameError={newTagError}
           isAdding={isAddingTag}
           startAdding={startAddingTag}
         />
         <ChecklistField items={checklist} onChange={edit(setChecklist)} />
 
-        {error && !titleError && (
+        {error && !titleError && !newTagError && (
           <Alert variant="destructive">
             <CircleAlertIcon aria-hidden />
             {error.error}

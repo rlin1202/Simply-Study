@@ -1,13 +1,14 @@
 import { ADMIN_EMAIL } from "./env";
 
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
 import { session, user, userProfiles } from "@/db/schema";
-import { getUserId, requireProfile, requireUserId } from "@/lib/auth/session";
+import { getUserId, requireAccount, requireProfile, requireUserId } from "@/lib/auth/session";
 
-import { authRequest, deleteTestUsers, invite, newProviderUser, signIn } from "./oauth-harness";
+import { authRequest, deleteTestUsers, newProviderUser, signIn } from "./oauth-harness";
 
 // Next only provides headers() and cookies() inside a request, so the test supplies the browser's.
 const browser = vi.hoisted(() => ({ cookie: "", timezone: undefined as string | undefined }));
@@ -28,7 +29,6 @@ afterEach(deleteTestUsers);
 
 async function signInAs(email?: string) {
   const person = newProviderUser(email ? { email } : {});
-  if (!email) await invite(person.email);
   const { cookie } = await signIn("github", person);
   const [{ id }] = await db.select().from(user).where(eq(user.email, person.email));
   return { id, cookie };
@@ -141,5 +141,22 @@ describe("requireProfile", () => {
     expect(
       await db.select().from(userProfiles).where(eq(userProfiles.userId, id)),
     ).toHaveLength(1);
+  });
+});
+
+describe("requireAccount", () => {
+  it("is complete once the names and username are saved", async () => {
+    const { id, cookie } = await signInAs();
+    browser.cookie = cookie;
+    expect(await requireAccount()).toMatchObject({ username: "", isComplete: false });
+
+    const name = `u_${randomUUID().slice(0, 8)}`;
+    const body = { firstName: "Ada", lastName: "Lovelace", username: name };
+    const response = await authRequest("/update-user", { cookie, body });
+
+    expect(response.ok).toBe(true);
+    const [saved] = await db.select().from(user).where(eq(user.id, id));
+    expect(await requireAccount()).toEqual({ ...body, email: saved.email, isComplete: true });
+    expect(saved.name).toBe("Ada Lovelace");
   });
 });

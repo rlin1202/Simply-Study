@@ -23,6 +23,7 @@ vi.mock("@/lib/auth/session", () => ({
     if (!session.userId) throw new Error("redirect to /login");
     return session.userId;
   },
+  getUserId: async () => session.userId,
 }));
 // refresh() only works inside a request to Next.js.
 vi.mock("next/cache", () => ({ refresh: () => {} }));
@@ -35,6 +36,13 @@ beforeEach(async () => {
   [userA, userB] = [await createUser(), await createUser()];
   session.userId = userA;
 });
+
+/** What the form gets with the task and sends back. */
+async function versionOf(id: string) {
+  const task = await loadTaskAction(id);
+  if (!task.ok) throw new Error(task.error);
+  return task.data.version;
+}
 
 const form = (extra: object = {}): TaskFormValues => ({
   title: "Essay",
@@ -57,12 +65,13 @@ describe("tenant isolation", () => {
   it("gives User B no way to read or change User A's task", async () => {
     const id = await createForA({ descriptionMd: "Private" });
     const before = await loadTaskAction(id);
+    const version = await versionOf(id);
     const boardBefore = await listBoardTasks(userA);
 
     session.userId = userB;
     const attempts = [
       await loadTaskAction(id),
-      await updateTaskAction(id, form({ title: "Changed" })),
+      await updateTaskAction(id, form({ title: "Changed" }), version),
       await moveTaskAction(id, { status: "done", afterId: null }),
       await archiveTaskAction(id),
       await unarchiveTaskAction(id),
@@ -88,8 +97,53 @@ describe("tenant isolation", () => {
 
   it("does nothing for a signed-out visitor", async () => {
     session.userId = null;
-    await expect(createTaskAction(form())).rejects.toThrow("/login");
     await expect(loadTaskAction("anything")).rejects.toThrow("/login");
+  });
+});
+
+describe("saving from a form that is out of date", () => {
+  it("answers a signed-out student instead of leaving the page with their text", async () => {
+    const id = await createForA();
+    const version = await versionOf(id);
+    const before = await listBoardTasks(userA);
+
+    session.userId = null;
+    const signedOut = { ok: false, error: expect.stringContaining("signed out") };
+    expect(await createTaskAction(form())).toEqual(signedOut);
+    expect(await updateTaskAction(id, form({ title: "Changed" }), version)).toEqual(signedOut);
+    expect(await createTagAction({ name: "Math", colorToken: "info" })).toEqual(signedOut);
+
+    expect(await listBoardTasks(userA)).toEqual(before);
+  });
+
+  it.each([
+    ["the description", { descriptionMd: "From tab A" }],
+    ["the checklist", { checklist: [{ title: "From tab A", isCompleted: false }] }],
+  ])("does not undo a change to %s from another tab", async (_, change) => {
+    const id = await createForA();
+    const version = await versionOf(id);
+    expect(await updateTaskAction(id, form(change), version)).toMatchObject({ ok: true });
+
+    const late = await updateTaskAction(id, form({ title: "From tab B" }), version);
+    expect(late).toEqual({ ok: false, error: expect.stringContaining("changed in another tab") });
+    expect(await updateTaskAction(id, form(), undefined)).toMatchObject({ ok: false });
+    expect(await loadTaskAction(id)).toMatchObject({ data: { title: "Essay", ...change } });
+  });
+
+  it("lets only one of two saves at once win", async () => {
+    const id = await createForA();
+    const version = await versionOf(id);
+    const results = await Promise.all(
+      ["A", "B"].map((title) => updateTaskAction(id, form({ title }), version)),
+    );
+    expect(results.map(({ ok }) => ok).sort()).toEqual([false, true]);
+  });
+
+  it("still saves after the card was moved", async () => {
+    const id = await createForA();
+    const version = await versionOf(id);
+    await moveTaskAction(id, { status: "done", afterId: null });
+    expect(await updateTaskAction(id, form({ title: "New" }), version)).toMatchObject({ ok: true });
   });
 });
 
@@ -101,6 +155,7 @@ describe("checking arguments", () => {
     ["an unknown priority", { priority: "urgent" }],
     ["a day that does not exist", { dueDate: "2027-02-30" }],
     ["a time without a timezone", { dueAt: "2027-02-01T10:00:00" }],
+    ["the year 0", { dueAt: "0000-06-01T00:00:00Z" }],
     ["both kinds of due date", { dueDate: "2027-02-01", dueAt: "2027-02-01T10:00:00Z" }],
     ["a tag id that is not an id", { tagIds: ["1; DROP TABLE tasks"] }],
     ["an empty checklist step", { checklist: [{ title: "", isCompleted: false }] }],
@@ -111,7 +166,7 @@ describe("checking arguments", () => {
 
   it("refuses arguments of the wrong shape without failing", async () => {
     expect(await createTaskAction(null)).toMatchObject({ ok: false });
-    expect(await updateTaskAction("not-an-id", form())).toMatchObject({ ok: false });
+    expect(await updateTaskAction("not-an-id", form(), "")).toMatchObject({ ok: false });
     expect(await moveTaskAction(await createForA(), { status: "gone" })).toMatchObject({
       ok: false,
     });

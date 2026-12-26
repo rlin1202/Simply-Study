@@ -10,7 +10,10 @@ import type {
   ReadyToResumeNote,
 } from "@/db/queries/focus";
 import { announcement, type TimerEvent } from "@/lib/focus/display";
+import type { FocusNoteOption } from "@/lib/focus/note-options";
 import { getPhaseTiming } from "@/lib/focus/timer";
+import type { WeekGroup } from "@/lib/focus/week";
+import type { PartOfDay } from "@/lib/home/greeting";
 
 import { SessionPanel } from "./session-panel";
 import { StartForm } from "./start-form";
@@ -21,10 +24,16 @@ export function FocusScreen({
   initialSession,
   initialNote,
   taskOptions,
+  noteOptions,
+  time,
+  week,
 }: {
   initialSession: ActiveFocusSession | null;
   initialNote: ReadyToResumeNote | null;
   taskOptions: FocusTaskOption[];
+  noteOptions: FocusNoteOption[];
+  time: PartOfDay;
+  week: WeekGroup[];
 }) {
   const focus = useFocusSession(initialSession, initialNote);
   const { session, error } = focus;
@@ -40,34 +49,48 @@ export function FocusScreen({
     panel.current?.scrollIntoView({ block: "start" });
   }, [session?.id]);
 
+  const alert = error && (
+    <Alert variant="destructive">
+      <CircleAlertIcon aria-hidden />
+      {error}
+    </Alert>
+  );
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex flex-1 flex-col">
       {/* Always present, because screen readers ignore the first text of a new live region. */}
       <p aria-live="polite" aria-atomic="true" className="sr-only">
         {session && focus.event && <Announcement session={session} event={focus.event} />}
       </p>
-      {error && (
-        <Alert variant="destructive">
-          <CircleAlertIcon aria-hidden />
-          {error}
-        </Alert>
-      )}
       <div
         ref={panel}
         tabIndex={-1}
         role="group"
         aria-label={session ? "Focus session" : "New focus session"}
-        className="flex scroll-mt-16 flex-col gap-6 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex flex-1 scroll-mt-16 flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         {session ? (
-          <SessionPanel key={session.id} session={session} focus={focus} taskOptions={taskOptions} />
-        ) : (
-          <StartForm
-            note={focus.note}
+          <SessionPanel
+            key={session.id}
+            session={session}
+            focus={focus}
+            alert={alert}
             taskOptions={taskOptions}
-            isPending={focus.isPending}
-            onStart={focus.start}
+            noteOptions={noteOptions}
+            time={time}
+            week={week}
           />
+        ) : (
+          <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            {alert}
+            <StartForm
+              note={focus.note}
+              taskOptions={taskOptions}
+              noteOptions={noteOptions}
+              week={week}
+              isPending={focus.isPending}
+              onStart={focus.start}
+            />
+          </div>
         )}
       </div>
     </div>
