@@ -10,6 +10,8 @@ beforeEach(() => {
   printed = vi.spyOn(console, "info").mockImplementation(() => {});
   vi.stubEnv("RESEND_API_KEY", "");
   vi.stubEnv("EMAIL_FROM", "");
+  vi.stubEnv("GMAIL_USER", "");
+  vi.stubEnv("GMAIL_APP_PASSWORD", "");
   vi.stubEnv("VERCEL", "");
   vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
 });
@@ -66,7 +68,7 @@ describe("without email settings", () => {
   });
 });
 
-describe("with email settings", () => {
+describe("with Resend settings", () => {
   const request = vi.fn();
   beforeEach(() => {
     vi.stubEnv("RESEND_API_KEY", "key");
@@ -84,6 +86,14 @@ describe("with email settings", () => {
     expect(init.headers.authorization).toBe("Bearer key");
     expect(JSON.parse(init.body)).toMatchObject({ to: [EMAIL.to], text: EMAIL.text });
     expect(printed).not.toHaveBeenCalled();
+  });
+
+  it("is used before Gmail", async () => {
+    vi.stubEnv("GMAIL_USER", "app@gmail.example");
+    vi.stubEnv("GMAIL_APP_PASSWORD", "abcd");
+    request.mockResolvedValue(Response.json({ id: "1" }));
+    await sendEmail(EMAIL);
+    expect(request).toHaveBeenCalledOnce();
   });
 
   it("reports a refusal without the address", async () => {
