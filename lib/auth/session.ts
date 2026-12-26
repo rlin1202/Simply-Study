@@ -40,16 +40,17 @@ export const requireProfile = cache(async (): Promise<Profile> => {
   });
 });
 
-/** Names and username for /welcome. Google and GitHub accounts start without a username. */
+/** Names, username and email, for /welcome and Settings. Google and GitHub accounts start without a username. */
 export async function requireAccount() {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const { firstName, lastName, username } = session.user;
+  const { firstName, lastName, username, email } = session.user;
   return {
     firstName: firstName ?? "",
     lastName: lastName ?? "",
     username: username ?? "",
+    email,
     isComplete: Boolean(firstName && lastName && username),
   };
 }

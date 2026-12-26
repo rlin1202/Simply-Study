@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
-import { isActivePath, NAV_ITEMS } from "./nav-items";
+import { isActivePath, NAV_ITEMS, type NavItem } from "./nav-items";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
@@ -14,7 +14,7 @@ const focusRing =
  * On pages such as /notes/123 the path is not known while Next.js builds the page. Until it is,
  * the links show without marking the current one.
  */
-function WithPathname({ children }: { children: (pathname: string) => React.ReactNode }) {
+export function WithPathname({ children }: { children: (pathname: string) => React.ReactNode }) {
   return (
     <Suspense fallback={children("")}>
       <ReadPathname>{children}</ReadPathname>
@@ -39,24 +39,39 @@ function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
   return (
     <nav aria-label="Main">
       <ul className="flex flex-col gap-1">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
-          <li key={href}>
-            <Link
-              href={href}
-              onClick={onNavigate}
-              aria-current={isActivePath(pathname, href) ? "page" : undefined}
-              className={cn(
-                "flex min-h-9 items-center gap-2 rounded-md px-3 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold max-lg:min-h-11",
-                focusRing,
-              )}
-            >
-              <Icon aria-hidden className="size-4 shrink-0" />
-              {label}
-            </Link>
+        {NAV_ITEMS.map((item) => (
+          <li key={item.href}>
+            <NavLink item={item} pathname={pathname} onNavigate={onNavigate} />
           </li>
         ))}
       </ul>
     </nav>
+  );
+}
+
+/** One link in the sidebar or the drawer. */
+export function NavLink({
+  item: { href, label, icon: Icon },
+  pathname,
+  onNavigate,
+}: {
+  item: NavItem;
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      aria-current={isActivePath(pathname, href) ? "page" : undefined}
+      className={cn(
+        "flex min-h-9 items-center gap-2 rounded-md px-3 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold max-lg:min-h-11",
+        focusRing,
+      )}
+    >
+      <Icon aria-hidden className="size-4 shrink-0" />
+      {label}
+    </Link>
   );
 }
 

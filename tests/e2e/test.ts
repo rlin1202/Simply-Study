@@ -85,6 +85,8 @@ async function finishAnimations(page: Page) {
 /** Fails on any WCAG A or AA problem that axe can detect. It cannot detect all of them. */
 export async function expectAccessible(page: Page) {
   await finishAnimations(page);
+  // Next.js can send the title just after the page. A page that never gets one still fails.
+  await expect(page).toHaveTitle(/./);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
