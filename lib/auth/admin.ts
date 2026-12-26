@@ -1,6 +1,6 @@
 /**
- * The owner's email from ADMIN_EMAIL. It skips the allowlist, because an empty allowlist would
- * otherwise lock everyone out of a new deployment.
+ * Whether this is the owner's email from ADMIN_EMAIL, which gets the admin role. Only ask it about
+ * someone who is signed in, because by then the email is verified.
  */
 export function isAdminEmail(email: string): boolean {
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();

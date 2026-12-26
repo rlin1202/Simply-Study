@@ -39,3 +39,17 @@ export const requireProfile = cache(async (): Promise<Profile> => {
     timezone: parseTimezone(timezone),
   });
 });
+
+/** Names and username for /welcome. Google and GitHub accounts start without a username. */
+export async function requireAccount() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const { firstName, lastName, username } = session.user;
+  return {
+    firstName: firstName ?? "",
+    lastName: lastName ?? "",
+    username: username ?? "",
+    isComplete: Boolean(firstName && lastName && username),
+  };
+}

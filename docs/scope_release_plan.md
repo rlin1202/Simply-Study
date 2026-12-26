@@ -1,7 +1,7 @@
 # Simply Study — Scope & Release Plan
 
 **Goal:** Solo student study web app (+ friend beta) to track deadlines, manage tasks, focus, take notes, and journal.  
-**Budget:** $0/month on permanent free tiers.
+**Budget:** $0/month on permanent free tiers, except a domain name for sending email.
 
 ## Hard Engineering Guardrails
 - **Data Access:** All Drizzle queries live in `db/queries/` and require `userId`. ESLint blocks raw `db` imports outside `db/**` and `tests/**`.
@@ -14,7 +14,11 @@
 ## v1 — Barebones Test (Current Target)
 *Ship a reliable daily loop: import deadlines → manage tasks → focus → take notes/journal.*
 
-- **Auth & Allowlist:** Self-hosted Better Auth (`@better-auth/drizzle-adapter`), Google/GitHub OAuth only, `allowed_emails` check in `user.create.before`, lazy `user_profiles` upsert.
+- **Auth:** Self-hosted Better Auth (`@better-auth/drizzle-adapter`), lazy `user_profiles` upsert. Anyone can sign up.
+  - Google, GitHub, or email and password. Signing in with a password takes the username or the email.
+  - Everyone has a first name, last name and unique username. Google and GitHub users choose theirs at `/welcome` after their first sign-in.
+  - No account works before its email is verified. Unverified sign-ups are deleted after 24 hours or when the same email signs up again.
+  - Errors never reveal whether an email has an account. Attempts are limited per network, account and inbox, and counted in Postgres.
 - **Taskboard:** Cards (title, Markdown description, color-token tags, optional `due_date`/`due_at`), `todo` → `in_progress` → `done` workflow, optional sub-task checklists.
 - **Calendar & `.ics` Upload:**
   - Pulls dated tasks + one-time `.ics` file upload with preview checklist.

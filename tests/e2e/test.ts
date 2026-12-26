@@ -30,6 +30,8 @@ function sessionCookie(token: string) {
 
 type TestUser = { id: string; sessionToken: string };
 
+export const newUsername = () => `e2e_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+
 /**
  * `user` is new for every test and is deleted afterwards with all their rows. Google and GitHub
  * cannot be used in a test, so the session is written straight to the database. `userPage` is a
@@ -48,8 +50,9 @@ export const test = base.extend<{ user: TestUser; userPage: Page }, { pool: Pool
     const id = `e2e-${randomUUID()}`;
     const sessionToken = randomUUID();
     await pool.query(
-      `INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, 'Test User', $2, true)`,
-      [id, `${id}@example.test`],
+      `INSERT INTO "user" (id, name, first_name, last_name, username, email, email_verified)
+       VALUES ($1, 'Test User', 'Test', 'User', $2, $3, true)`,
+      [id, newUsername(), `${id}@example.test`],
     );
     await pool.query(
       `INSERT INTO session (id, user_id, token, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')`,
