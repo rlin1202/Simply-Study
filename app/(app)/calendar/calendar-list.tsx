@@ -12,7 +12,7 @@ import { toTagColor } from "@/lib/tasks/tag-colors";
 import type { ActionResult } from "../tasks/actions";
 import { deleteCalendarAction, setCalendarVisibleAction } from "./actions";
 import { UNREACHABLE } from "./day-agenda";
-import { DeleteButton } from "./delete-button";
+import { DeleteButton } from "@/components/delete-button";
 
 type Change = { type: "show"; id: string; isVisible: boolean } | { type: "delete"; id: string };
 

@@ -148,3 +148,8 @@
 - **Changing the password reuses the emailed link.** Reading the inbox proves who asks, and it also works for Google and GitHub users, who have no password to type.
 - **An expired session is not an error.** Better Auth's `revokeSessions` throws without a session, so `signOutEverywhere` checks for one first and leads to the login page.
 - **A page's title can arrive after its content,** so the accessibility check in the browser tests waits for one.
+
+## 2026-12-26: Tags tab
+
+- **Let the index refuse, then translate the error.** A rename catches Postgres error 23505 instead of looking for the name first, which could miss a tag that another request is adding.
+- **An id makes a rename O(log n).** Tasks point at the tag's id, so one row changes however many tasks show it.

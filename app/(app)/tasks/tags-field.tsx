@@ -3,31 +3,17 @@
 import { LoaderCircleIcon } from "lucide-react";
 import { useId, useState } from "react";
 
+import { TagColorSelect } from "@/components/tag-color-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { Tag } from "@/db/queries/tasks";
 import { LIMITS } from "@/lib/tasks/limits";
-import { TAG_COLORS, toTagColor, type TagColor } from "@/lib/tasks/tag-colors";
+import { toTagColor, type TagColor } from "@/lib/tasks/tag-colors";
 
 import { createTagAction } from "./actions";
-
-const COLOR_LABELS: Record<TagColor, string> = {
-  neutral: "Gray",
-  info: "Blue",
-  success: "Green",
-  warning: "Yellow",
-  danger: "Red",
-};
 
 export function TagsField({
   tags,
@@ -112,18 +98,7 @@ export function TagsField({
         </div>
         <div className="flex w-28 flex-col gap-2">
           <Label htmlFor={`${id}-color`}>Color</Label>
-          <Select value={color} onValueChange={(value) => setColor(value as TagColor)}>
-            <SelectTrigger id={`${id}-color`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TAG_COLORS.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {COLOR_LABELS[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <TagColorSelect id={`${id}-color`} value={color} onChange={setColor} />
         </div>
         <Button
           type="button"
