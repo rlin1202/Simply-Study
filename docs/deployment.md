@@ -1,0 +1,100 @@
+# Simply Study: Deployment Guide
+
+How the app goes online, and how to update it. Everything here is free. Ryan does the steps with accounts and passwords. Agents never get the live database's password.
+
+## Design
+
+```
+browser --HTTPS--> Vercel (Next.js, Washington D.C.) --verified TLS--> Supabase pooler :6543 --> Postgres
+your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> Postgres
+```
+
+| Choice | Why |
+| :--- | :--- |
+| **Separate live database** | Local work and tests keep using Docker. Nothing on your computer connects to the live database except `pnpm db:migrate:live`. |
+| **Transaction pooler (6543) for the app** | Vercel starts more servers under load, and each opens its own connections. The pooler lends a real connection for one transaction at a time, so many servers can share a few. |
+| **Session pooler (5432) for migrations** | A migration should keep one connection from start to end. Supabase's direct address is IPv6 only on the free plan, which many home networks don't have. |
+| **Verified TLS** | `pg` connects in plain text unless told otherwise. The app refuses a remote database without `DATABASE_CA_CERT`, the certificate that proves the server is Supabase. |
+| **Same region for both** | One page makes several queries, and each one waits for a round trip. Vercel runs in `iad1` (`vercel.json`), so the database belongs in `us-east-1`. |
+| **Only `main` is deployed** | `vercel.json` turns off preview deployments. A preview of unreviewed code would need live secrets or a third database. |
+| **Migrations by hand** | If the build did it, a build that fails later would leave the live database a version ahead of the live code, and nobody would have looked first. |
+
+## First deployment
+
+### 1. Create the database
+
+1. At [supabase.com/dashboard](https://supabase.com/dashboard), create a project on the Free plan. Choose the region **East US (North Virginia)**, `us-east-1`.
+2. Let it generate the database password and save it in a password manager. If you make your own, use only letters and digits, because other characters must be percent-encoded in a URL.
+3. Turn the **Data API** off (Integrations, Data API). The app doesn't use it. Every table also has row level security without policies, so this is a second lock.
+4. In the project's Database Settings, under SSL Configuration, turn on **Enforce SSL** and download the certificate, `prod-ca-2021.crt`.
+
+### 2. Create the tables
+
+1. Press **Connect** in Supabase and copy the **Session pooler** string (port 5432).
+2. Create a file named `.env.deploy` next to `package.json`. Git ignores it, and neither Next.js nor the tests read it. Never put these values in `.env` or `.env.local`: the app and the tests on your computer would then use the live database.
+
+   ```
+   DATABASE_URL="postgresql://postgres.<project>:<password>@<pooler host>:5432/postgres"
+   DATABASE_CA_CERT="-----BEGIN CERTIFICATE-----
+   ...the whole content of prod-ca-2021.crt...
+   -----END CERTIFICATE-----"
+   ```
+3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 16 tables.
+
+### 3. Create the project on Vercel
+
+1. At [vercel.com/new](https://vercel.com/new), sign in with GitHub on the Hobby plan and import `Simply-Study`. Don't deploy before the variables are in.
+2. Add these environment variables for **Production** only:
+
+   | Name | Value |
+   | :--- | :--- |
+   | `DATABASE_URL` | The **Transaction pooler** string (port **6543**), with the password filled in |
+   | `DATABASE_CA_CERT` | The whole content of `prod-ca-2021.crt` |
+   | `BETTER_AUTH_SECRET` | A new one, not the local one: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+   | `BETTER_AUTH_URL` | `https://<project name>.vercel.app`, corrected in step 4 if needed |
+   | `ADMIN_EMAIL` | Your email |
+   | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | The app's Gmail account, with a new app password for the live app |
+   | `ENABLE_EXPERIMENTAL_COREPACK` | `1`, so that Vercel uses the pnpm version from `package.json` |
+
+3. Deploy.
+
+### 4. Connect the real address
+
+1. Look up the address under the project's Domains. Vercel changes the name if someone else already has it. If it differs from `BETTER_AUTH_URL`, correct the variable. No slash at the end.
+2. **Google:** in the [Google console](https://console.developers.google.com/auth/clients), create a second OAuth client for the live app with the redirect URI `https://<address>/api/auth/callback/google`. Under Audience, press **Publish app** so it isn't left in testing.
+3. **GitHub:** [register a second OAuth app](https://github.com/settings/applications/new) with the callback URL `https://<address>/api/auth/callback/github`.
+4. Add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on Vercel, for Production only.
+5. Redeploy from the Deployments page. Changed variables only reach new deployments.
+
+### 5. Check it
+
+- [ ] Signing up by email delivers the email, and its link opens the live address. If Gmail refuses the server, Vercel's log says so. Then move to Resend (`.env.example`).
+- [ ] Google and GitHub sign-in work.
+- [ ] A task, a note and an uploaded .ics file are still there after a reload.
+- [ ] In Supabase's Table Editor, `rate_limit` has keys that start with your own IP address, not `no-trusted-ip`. The sign-in limits per network depend on it.
+
+## Updating the live app
+
+Merging `dev` into `main` deploys within minutes. If it contains new files in `drizzle/`:
+
+1. Run `pnpm db:migrate:live` from the `dev` branch **before** merging. The old code keeps running against the new tables for a moment, so a migration may add things but not remove or rename what the old code uses.
+2. Merge.
+3. Remove old columns in a later release.
+
+To undo a bad release, use Instant Rollback on Vercel. It brings back the old code, not the old database.
+
+## Limits to know
+
+- **Supabase pauses a free project** after about a week with little use. The app then shows errors until you press Resume in the dashboard. Supabase emails a warning first.
+- **There are no automatic backups** on the free plan yet. This repository is public, and so are the files its workflows save, so a backup job must encrypt the dump or store it somewhere else.
+- **Vercel Hobby** is for non-commercial use and keeps logs for one hour.
+
+## When something fails
+
+| Message in the log | Fix |
+| :--- | :--- |
+| `DATABASE_CA_CERT is not set` | Add the certificate for Production and redeploy. |
+| `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `self-signed certificate in certificate chain` | The certificate is cut off or from another project. Paste the whole file again. |
+| `timeout exceeded when trying to connect` | Check whether Supabase is paused. |
+| `password authentication failed` | Use the pooler's user, `postgres.<project>`, and percent-encode special characters. |
+| `redirect_uri_mismatch` | The address at Google or GitHub must match `BETTER_AUTH_URL` exactly. |
