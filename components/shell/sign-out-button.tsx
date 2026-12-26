@@ -1,10 +1,13 @@
 "use client";
 
+import { cn } from "cn";
 import { LoaderCircleIcon, LogOutIcon } from "lucide-react";
 import { useFormStatus } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth/actions";
+
+import { sidebarLineIcon, sidebarRow } from "./nav-links";
 
 /** A form, so signing out works even before the page's JavaScript has loaded. */
 export function SignOutButton() {
@@ -21,14 +24,14 @@ function SubmitButton() {
     <Button
       type="submit"
       variant="ghost"
-      className="w-full justify-start px-3 font-normal"
+      className={sidebarRow}
       disabled={pending}
       aria-busy={pending}
     >
       {pending ? (
-        <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />
+        <LoaderCircleIcon aria-hidden className={cn(sidebarLineIcon, "motion-safe:animate-spin")} />
       ) : (
-        <LogOutIcon aria-hidden />
+        <LogOutIcon aria-hidden className={sidebarLineIcon} />
       )}
       Sign out
     </Button>

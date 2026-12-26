@@ -2,7 +2,7 @@
 
 import { SettingsIcon } from "lucide-react";
 
-import { NavLink, WithPathname } from "./nav-links";
+import { NavLink, sidebarLineIcon, WithPathname } from "./nav-links";
 
 /** Sits with Theme and Sign out, because the bottom bar on phones has no room for a sixth link. */
 export function SettingsLink({ onNavigate }: { onNavigate?: () => void }) {
@@ -11,6 +11,7 @@ export function SettingsLink({ onNavigate }: { onNavigate?: () => void }) {
       {(pathname) => (
         <NavLink
           item={{ href: "/settings", label: "Settings", icon: SettingsIcon }}
+          iconClassName={sidebarLineIcon}
           pathname={pathname}
           onNavigate={onNavigate}
         />

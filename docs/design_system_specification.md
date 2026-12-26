@@ -35,6 +35,12 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --status-danger: #A62A12;        --status-danger-bg: #FDEAE4;
   --status-info: #0969DA;          --status-info-bg: #DDF4FF;
   --radius: 0.75rem;               /* 12px default */
+  /* Fills of the illustrated icons, the same in both themes. Never for text or controls. */
+  --art-coral: #F0957A; --art-coral-dark: #8C2F1C; --art-cream: #FFE1A6;
+  --art-green: #3F9C86; --art-green-dark: #1D5F50; --art-green-light: #F3FBF8;
+  --art-blue: #3D5BC9; --art-blue-dark: #1F3283; --art-blue-medium: #8FA2E4;
+  --art-blue-light: #E8EDFB; --art-yellow: #F2BE4B; --art-yellow-dark: #A86A08;
+  --art-purple: #7B5AA6; --art-purple-light: #F5EFFB;
 }
 
 .dark {
@@ -70,6 +76,13 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --color-status-warning: var(--status-warning); --color-status-warning-bg: var(--status-warning-bg);
   --color-status-danger: var(--status-danger); --color-status-danger-bg: var(--status-danger-bg);
   --color-status-info: var(--status-info); --color-status-info-bg: var(--status-info-bg);
+  --color-art-coral: var(--art-coral); --color-art-coral-dark: var(--art-coral-dark);
+  --color-art-cream: var(--art-cream); --color-art-green: var(--art-green);
+  --color-art-green-dark: var(--art-green-dark); --color-art-green-light: var(--art-green-light);
+  --color-art-blue: var(--art-blue); --color-art-blue-dark: var(--art-blue-dark);
+  --color-art-blue-medium: var(--art-blue-medium); --color-art-blue-light: var(--art-blue-light);
+  --color-art-yellow: var(--art-yellow); --color-art-yellow-dark: var(--art-yellow-dark);
+  --color-art-purple: var(--art-purple); --color-art-purple-light: var(--art-purple-light);
   --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--foreground);
   --color-sidebar-primary: var(--primary); --color-sidebar-primary-foreground: var(--primary-foreground);
   --color-sidebar-accent: var(--accent); --color-sidebar-accent-foreground: var(--accent-foreground);
@@ -103,7 +116,7 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
 - **Radius:** `rounded-sm` (4px: checkboxes, focus rings on text links), `rounded-md` (12px: buttons, inputs, cards, rows, menu items, alerts), `rounded-lg` (16px: menus, Dialog, AlertDialog, auth card, a row of buttons that holds `rounded-md` items), `rounded-full` (badges, tags, avatars, today in the month grid).
 - **Elevation:** Default containers use `shadow-none border border-border`. Popovers/menus use `shadow-sm border border-border dark:shadow-none dark:bg-popover`. Modals/Sheets use `shadow-md dark:shadow-none dark:bg-popover`.
 - **Motion:** Max `150ms` (`ease-out` enter, `ease-in` exit), always prefixed with `motion-safe:`.
-- **Icons:** `lucide-react` only (`14px` badges, `16px` buttons/nav, `32px` empty states).
+- **Icons:** `lucide-react` (`14px` badges, `16px` buttons, `18px` Settings, Theme and Sign out, `32px` empty states). The six sections have one illustrated set, `components/illustrations/section-icons.tsx` (`26px` in the navigation), drawn with the `--art-*` tokens. They are `aria-hidden`, always sit next to the section's name, and never stand for an action or a status.
 
 ---
 
@@ -129,7 +142,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 
 ## 4. Responsive Shell & v1 Screens
 - **Global Shell:** Top chrome strictly capped at `h-12` (48px). Zero horizontal scroll at `320px` width.
-  - **Desktop (≥ 1024px):** Fixed left sidebar (`w-60 bg-sidebar border-r border-border`) with flat links (`Home`, `Tasks`, `Calendar`, `Notes`, `Journal`, `Focus`), bottom theme switcher, and sign-out menu; `<main>` is `flex-1 max-w-6xl mx-auto p-6`.
+  - **Desktop (≥ 1024px):** Fixed left sidebar (`w-60 bg-sidebar`, no border) with flat links (`Home`, `Tasks`, `Calendar`, `Notes`, `Journal`, `Focus`), bottom theme switcher, and sign-out menu. Every row is `min-h-11`, and the current link has `bg-sidebar-accent`; `<main>` is `flex-1 max-w-6xl mx-auto p-6`.
   - **Tablet (768–1023px):** Collapse sidebar into `48px` top bar with `Sheet` drawer button.
   - **Mobile (320–767px):** `48px` top bar (`<h1>` + primary action) + fixed `h-14` bottom nav (`pb-[env(safe-area-inset-bottom)]`, `min-h-11` targets). The bar holds five links: `Home`, `Tasks`, `Calendar`, `Notes`, `Focus`. `Journal` is in the drawer and on Home.
   - **Focus mode (all sizes):** While a session is open on `/focus`, the sidebar, top bar and bottom nav are hidden (`focus-mode:` variant in `app/globals.css`). A `48px` bar holds `Leave focus` and `This week`. Leaving goes to Home and the timer keeps running.

@@ -179,3 +179,8 @@
 - **Tokens made a new look a small change.** Components name a color's job, such as `bg-muted`, so the values in `app/globals.css` restyle every page at once.
 - **Pink for actions, orange-red for problems.** With both close to red, a mistake would read as a normal button, so past due and errors also keep their icon and text.
 - **One font file instead of two.** Nunito's `tabular-nums` digits all have the same width, so the timer does not jump and needs no monospaced font.
+
+## 2026-12-26: Look 4, sidebar and section icons
+
+- **The drawings are components, not image files.** Their fills are tokens, so the lint and review rules on raw colors still hold and no extra request loads them.
+- **A drawing is never the only label.** It sits next to the section's name and is hidden from screen readers, so its colors do not need to meet a contrast rule.

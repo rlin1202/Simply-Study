@@ -1,11 +1,14 @@
 "use client";
 
 import { cn } from "cn";
+import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
-import { BOTTOM_NAV_ITEMS, isActivePath, NAV_ITEMS, type NavItem } from "./nav-items";
+import type { SectionIcon } from "@/components/illustrations/section-icons";
+
+import { BOTTOM_NAV_ITEMS, isActivePath, NAV_ITEMS } from "./nav-items";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
@@ -49,13 +52,22 @@ function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
   );
 }
 
+/** For everything in the sidebar and the drawer, so links and buttons line up. */
+export const sidebarRow =
+  "flex min-h-11 w-full items-center justify-start gap-3 rounded-md px-3 text-base font-semibold text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
+
+/** A line icon as wide, with its margin, as the illustrated ones. */
+export const sidebarLineIcon = "mx-1 size-4.5 shrink-0";
+
 /** One link in the sidebar or the drawer. */
 export function NavLink({
   item: { href, label, icon: Icon },
+  iconClassName,
   pathname,
   onNavigate,
 }: {
-  item: NavItem;
+  item: { href: string; label: string; icon: SectionIcon | LucideIcon };
+  iconClassName?: string;
   pathname: string;
   onNavigate?: () => void;
 }) {
@@ -65,11 +77,12 @@ export function NavLink({
       onClick={onNavigate}
       aria-current={isActivePath(pathname, href) ? "page" : undefined}
       className={cn(
-        "flex min-h-9 items-center gap-2 rounded-md px-3 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-bold max-lg:min-h-11",
+        sidebarRow,
+        "aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-extrabold aria-[current=page]:text-sidebar-accent-foreground",
         focusRing,
       )}
     >
-      <Icon aria-hidden className="size-4 shrink-0" />
+      <Icon aria-hidden className={iconClassName} />
       {label}
     </Link>
   );
@@ -93,11 +106,11 @@ function BottomNavList({ pathname }: { pathname: string }) {
               href={href}
               aria-current={isActivePath(pathname, href) ? "page" : undefined}
               className={cn(
-                "flex h-full min-h-11 flex-col items-center justify-center gap-1 text-sm text-muted-foreground aria-[current=page]:font-bold aria-[current=page]:text-foreground",
+                "flex h-full min-h-11 flex-col items-center justify-center gap-1 text-sm text-muted-foreground aria-[current=page]:font-extrabold aria-[current=page]:text-foreground",
                 focusRing,
               )}
             >
-              <Icon aria-hidden className="size-4" />
+              <Icon aria-hidden />
               {label}
             </Link>
           </li>
