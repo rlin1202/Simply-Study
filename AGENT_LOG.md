@@ -185,6 +185,12 @@
 - **The drawings are components, not image files.** Their fills are tokens, so the lint and review rules on raw colors still hold and no extra request loads them.
 - **A drawing is never the only label.** It sits next to the section's name and is hidden from screen readers, so its colors do not need to meet a contrast rule.
 
+## 2026-12-26: Look 4, Home
+
+- **The time of day is an attribute, not three drawings.** `data-scene` swaps the color tokens under one SVG, and the dark theme can overrule it in CSS without knowing the time.
+- **One list for two layouts.** Each day is one section that turns from a row into a column at 1280px, so the reading order never differs from what is on screen.
+- **Past due is there twice.** Phones need it before the week and computers after it. CSS `order` would leave the keyboard order behind, so one of the two copies is always `display: none`, which also hides it from screen readers. Both share one cached query.
+
 ## 2026-12-26: Loading placeholder for each Settings tab
 
 - **A `loading.tsx` only helps below the layout two pages share.** The one for all of Settings sat above the tabs, so switching tabs had no placeholder. Each tab now has its own.

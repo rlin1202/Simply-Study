@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { AgendaList } from "@/app/(app)/(home)/agenda-list";
+import { DayList, PastDueList } from "@/app/(app)/(home)/agenda-list";
 import { FocusCard } from "@/app/(app)/(home)/focus-card";
 import type { AgendaRow } from "@/lib/home/agenda";
 
@@ -21,23 +21,31 @@ const row = (title: string, extra: Partial<AgendaRow> = {}): AgendaRow => ({
 const more = { href: "/calendar", label: "today" };
 const links = () => screen.getAllByRole("link").map((link) => link.textContent);
 
-describe("AgendaList", () => {
-  it("says in words what is a task, what is an event and what is past due", () => {
+describe("PastDueList", () => {
+  it("says in words that a task is past due, and links to the rest", () => {
+    const rows = [row("Books", { isPastDue: true, when: "Dec 23" }), row("Quiz", { isPastDue: true })];
+    render(<PastDueList rows={rows} max={1} more={{ href: "/tasks", label: "past due" }} />);
+    expect(links()).toEqual(["Books Past due · Dec 23", "1 more past due"]);
+  });
+});
+
+describe("DayList", () => {
+  it("says in words what is a task and what is an event", () => {
     render(
-      <AgendaList
+      <DayList
         rows={[
-          row("Books", { isPastDue: true, when: "Dec 23" }),
+          row("Books"),
           row("Study group", { kind: "event", when: "2:00 PM" }),
         ]}
         max={5}
         more={more}
       />,
     );
-    expect(links()).toEqual(["Task:Books Past due · Dec 23", "Event:Study group 2:00 PM"]);
+    expect(links()).toEqual(["Task:Books Due today", "Event:Study group 2:00 PM"]);
   });
 
   it("links to the rest when there are more than fit", () => {
-    render(<AgendaList rows={[row("A"), row("B"), row("C")]} max={2} more={more} />);
+    render(<DayList rows={[row("A"), row("B"), row("C")]} max={2} more={more} />);
     expect(screen.queryByText("C")).toBeNull();
     expect(screen.getByRole("link", { name: "1 more today" }).getAttribute("href")).toBe("/calendar");
   });

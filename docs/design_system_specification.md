@@ -25,6 +25,7 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --muted: #F8F5F5;                --muted-foreground: #665D62;
   --accent: #EFE9EA;               --accent-foreground: #262124;
   --primary: #A8326F;              --primary-foreground: #FFFFFF;
+  --highlight: #FBEAF2;            /* Today. Text on it: foreground, muted or primary */
   --destructive: #A62A12;          --destructive-foreground: #FFFFFF;
   --border: #EAE4E5;               /* Decorative hairlines only */
   --input: #83797E;                /* Interactive control borders */
@@ -51,6 +52,7 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --muted: #25202A;                --muted-foreground: #B0A5AA;
   --accent: #322B38;               --accent-foreground: #F4EFF1;
   --primary: #F29AC4;              --primary-foreground: #33101F;
+  --highlight: #432640;
   --destructive: #FFA48C;          --destructive-foreground: #431D14;
   --border: #38313F;               /* Decorative hairlines only */
   --input: #8D8086;                /* Interactive control borders */
@@ -60,6 +62,31 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --status-warning: #E3B341;       --status-warning-bg: #2B210B;
   --status-danger: #FFA48C;        --status-danger-bg: #431D14;
   --status-info: #58A6FF;          --status-info-bg: #12243B;
+}
+
+/* The illustrated view. The evening is also what the dark theme shows at any time of day. */
+[data-scene] {
+  --scene-sky-top: #2A2A5E; --scene-sky-middle: #7E4A82; --scene-sky-bottom: #F5A79B;
+  --scene-light: #FFE9B8; --scene-hill-back: #6B4F84; --scene-hill-middle: #43407A;
+  --scene-hill-front: #2A2F63; --scene-tree: #1C2350; --scene-trunk: #141A3C;
+  --scene-roof: #1C2350; --scene-wall: #5B4A86; --scene-window: #FFD27A;
+  --scene-door: #2E2657; --scene-foreground: #FFFFFF;
+}
+
+html:not(.dark) [data-scene="morning"] {
+  --scene-sky-top: #FBD3C0; --scene-sky-middle: #FCE3CF; --scene-sky-bottom: #FFF1DC;
+  --scene-light: #F7A94B; --scene-hill-back: #E9A9A0; --scene-hill-middle: #C77E8E;
+  --scene-hill-front: #8E5378; --scene-tree: #5B3358; --scene-trunk: #3F2340;
+  --scene-roof: #7A3558; --scene-wall: #F6E3D3; --scene-window: #F2B04E;
+  --scene-door: #5B2A45; --scene-foreground: #3B2036;
+}
+
+html:not(.dark) [data-scene="afternoon"] {
+  --scene-sky-top: #A9D3EA; --scene-sky-middle: #CBE5F0; --scene-sky-bottom: #F3EBDD;
+  --scene-light: #FFD76A; --scene-hill-back: #9CC3B0; --scene-hill-middle: #6FA58F;
+  --scene-hill-front: #3F7D6C; --scene-tree: #24574C; --scene-trunk: #4A3428;
+  --scene-roof: #A8503F; --scene-wall: #FBF1E2; --scene-window: #7FB5D6;
+  --scene-door: #6B3B2A; --scene-foreground: #1D2F45;
 }
 
 @theme inline {
@@ -83,6 +110,14 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --color-art-blue-medium: var(--art-blue-medium); --color-art-blue-light: var(--art-blue-light);
   --color-art-yellow: var(--art-yellow); --color-art-yellow-dark: var(--art-yellow-dark);
   --color-art-purple: var(--art-purple); --color-art-purple-light: var(--art-purple-light);
+  --color-highlight: var(--highlight);
+  --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
+  --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
+  --color-scene-hill-back: var(--scene-hill-back); --color-scene-hill-middle: var(--scene-hill-middle);
+  --color-scene-hill-front: var(--scene-hill-front); --color-scene-tree: var(--scene-tree);
+  --color-scene-trunk: var(--scene-trunk); --color-scene-roof: var(--scene-roof);
+  --color-scene-wall: var(--scene-wall); --color-scene-window: var(--scene-window);
+  --color-scene-door: var(--scene-door); --color-scene-foreground: var(--scene-foreground);
   --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--foreground);
   --color-sidebar-primary: var(--primary); --color-sidebar-primary-foreground: var(--primary-foreground);
   --color-sidebar-accent: var(--accent); --color-sidebar-accent-foreground: var(--accent-foreground);
@@ -90,11 +125,11 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   /* Mixed toward the text color, so contrast grows in both themes. Opacity would lower it. */
   --color-primary-hover: color-mix(in oklab, var(--primary) 90%, var(--foreground));
   --color-destructive-hover: color-mix(in oklab, var(--destructive) 90%, var(--foreground));
-  --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 1rem;
+  --radius-sm: 0.25rem; --radius-md: var(--radius); --radius-lg: 1rem; --radius-xl: 1.25rem;
 }
 ```
 
-- **One pink:** `primary` marks the main action, links and the current choice. It never means an error. Errors and past due use the orange-red `status-danger`, always with an icon and text.
+- **One pink:** `primary` marks the main action, links, today and the current choice. It never means an error. Errors and past due use the orange-red `status-danger`, always with an icon and text.
 
 ---
 
@@ -106,6 +141,8 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
 | :--- | :--- | :--- |
 | Timer Display | `text-7xl font-extrabold tabular-nums tracking-tight` (`text-4xl` below 1024px) | Active Focus countdown only |
 | Page Title (`h1`) | `text-3xl font-extrabold tracking-tight` (`text-xl` in the top bar below 1024px, `text-2xl` on the login and sign-up cards on phones) | Exactly one `<h1>` per route |
+| Greeting | `text-4xl font-extrabold tracking-tight` (`text-3xl` below 1024px) | Over the view on Home |
+| Day Number | `text-2xl font-extrabold tabular-nums` | Home's week |
 | Section Heading (`h2`) | `text-lg font-extrabold` | Column headers, dialog titles, month header |
 | Card / Note Title (`h3`) | `text-base font-bold` | Task titles, note/journal list titles |
 | UI Body | `text-sm` (`font-bold` on buttons) | Buttons, inputs, checklists, calendar rows |
@@ -113,17 +150,19 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
 | Metadata / Badge | `text-xs font-medium` (`font-bold` in badges) | Tags, timestamps, autosave status, helpers |
 
 - **Spacing (4px grid):** Only Tailwind steps `1, 1.5, 2, 3, 4, 5, 6, 8, 12` (no arbitrary `p-[13px]`). Rhythms: `gap-2` (inside buttons/badges), `gap-3` (stacked cards/fields), `p-4` (cards/panels), `p-4 md:p-6` (page containers), `gap-6` (top-level regions).
-- **Radius:** `rounded-sm` (4px: checkboxes, focus rings on text links), `rounded-md` (12px: buttons, inputs, cards, rows, menu items, alerts), `rounded-lg` (16px: menus, Dialog, AlertDialog, auth card, a row of buttons that holds `rounded-md` items), `rounded-full` (badges, tags, avatars, today in the month grid).
+- **Radius:** `rounded-sm` (4px: checkboxes, focus rings on text links), `rounded-md` (12px: buttons, inputs, cards, rows, menu items, alerts), `rounded-lg` (16px: menus, Dialog, AlertDialog, auth card, panels, a row of buttons that holds `rounded-md` items), `rounded-xl` (20px: the view on Home), `rounded-full` (badges, tags, avatars, today in the month grid).
+- **Panels:** A `Panel` (`components/ui/panel.tsx`) is a soft `bg-muted` surface with a heading and one or more `Card`s. Use it to group content instead of leaving text on the page background. Page titles and the heading above Home's week may stand on their own.
 - **Elevation:** Default containers use `shadow-none border border-border`. Popovers/menus use `shadow-sm border border-border dark:shadow-none dark:bg-popover`. Modals/Sheets use `shadow-md dark:shadow-none dark:bg-popover`.
+- **The view:** One illustration of a house in the hills (`components/illustrations/study-view.tsx`), `aria-hidden` and drawn with the `--scene-*` tokens. It shows the morning, afternoon or evening of the profile's timezone, like the greeting. The dark theme always shows the evening, so nothing glares. It appears only on Home, never moves and never shows progress. Text on it uses `text-scene-foreground` in the upper half, where contrast is at least 4.5:1. Everything else sits in a `Card`.
 - **Motion:** Max `150ms` (`ease-out` enter, `ease-in` exit), always prefixed with `motion-safe:`.
-- **Icons:** `lucide-react` (`14px` badges, `16px` buttons, `18px` Settings, Theme and Sign out, `32px` empty states). The six sections have one illustrated set, `components/illustrations/section-icons.tsx` (`26px` in the navigation), drawn with the `--art-*` tokens. They are `aria-hidden`, always sit next to the section's name, and never stand for an action or a status.
+- **Icons:** `lucide-react` (`14px` badges, `16px` buttons, `18px` Settings, Theme and Sign out, `32px` empty states). The six sections have one illustrated set, `components/illustrations/section-icons.tsx` (`26px` in the navigation and in rows, `20px` in Home's day columns), drawn with the `--art-*` tokens. They are `aria-hidden`, always sit next to a text label, and never stand for an action or a status.
 
 ---
 
 ## 3. `shadcn/ui` Component Contract
 Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, toasts, or `window.confirm()`):
 - **`Button`:** `h-9` desktop, `min-h-11 min-w-11` mobile touch; outline uses `border-input`; icon-only requires `aria-label`.
-- **`Card`:** Flat `shadow-none border border-border`; never nest `Card` inside `Card`.
+- **`Card`:** Flat `shadow-none border border-border`; never nest `Card` inside `Card`. A `Panel` is not a `Card`, so it can hold them.
 - **`Badge`:** `rounded-full`; overdue/status pills must pair color + icon + text.
 - **`Checkbox`:** Paired with `<Label htmlFor>`; hit target ≥ 24×24px desktop / ≥ 44×44px mobile.
 - **`Dialog`:** `max-w-lg`; must include `DialogTitle` and `DialogDescription` (Task create/edit, `.ics` preview checklist, Ready-to-Resume exit prompt).
@@ -151,7 +190,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 | :--- | :--- | :--- | :--- |
 | **Login** (`/login`) | Centered `Card` (`max-w-[400px] p-6`), no shell | Full-width `px-4` centered card, `min-h-dvh` | Username or email, password, `Sign in`, links to sign-up and forgotten password, then two full-width `h-11` OAuth buttons (Google, GitHub). Errors show in an inline `Alert` (`variant="destructive"`) and never say whether the account exists. |
 | **Sign-up, passwords, welcome** (`/sign-up`, `/forgot-password`, `/reset-password`, `/welcome`) | Same card as Login (`components/auth/auth-card.tsx`) | Same as Login, name fields stacked | Errors sit under their field and focus moves to the first one. Submit buttons stay enabled with `aria-busy`, so focus is not lost. |
-| **Home** (`/`) | Focus `Card`, then `grid-cols-2 gap-6`: Today, Next 7 days, Recent notes, Journal | The same cards in one column | Signing in leads here. Each card has its own `Suspense` and error boundary instead of `loading.tsx`, so one slow or failed query never blocks the rest. Past due tasks come first in Today, as the badge in section 5. |
+| **Home** (`/`) | The view with the greeting, the date and the Focus `Card`. Then today and the next 7 days in eight columns (from 1280px; below that one row per day, without empty days). Then `grid-cols-2 gap-6`: Recent notes, and Past due over Journal | The view from edge to edge with the Focus `Card` over its lower end, then Past due, the week as rows, Recent notes, Journal | Signing in leads here. Each part has its own `Suspense` and error boundary instead of `loading.tsx`, so one slow or failed query never blocks the rest. Today has `bg-highlight` and the word `Today`. The Past due panel uses the badge in section 5 and is left out when nothing is past due. The `<h1>` is `Home`, which only screen readers get from 1024px, because the greeting stands there. |
 | **Taskboard** (`/tasks`) | `48px` toolbar + `grid-cols-3 gap-4` (`To-Do`, `In-Progress`, `Complete`) | `Tabs` switcher above single-column list (`gap-3`) | Max 4 elements per card: title, ≤ 3 tag badges (`+N`), checklist count (`2/5`), deadline. Card `DropdownMenu` has explicit `Move to…` actions. |
 | **Calendar** (`/calendar`) | `grid-cols-[1fr_320px] gap-6`: month grid (`min-h-[540px]`) + day agenda | Stacked month grid + day agenda | Max 2 truncated pills + `+N more` per cell. `.ics` upload opens `Dialog` with Select All, scrollable checklist (`max-h-[50vh]`), and re-upload prompt ("Update existing" vs. "Import as new"). |
 | **Notes & Journal** (`/notes`, `/journal`) | `grid-cols-[260px_1fr]`: flat list (`border-r`) + borderless editor (`max-w-[68ch]`) | Single-column list → full-height editor with `← Back` | Strictly flat list (no folders). Header shows live `role="status"` (`Saved`, `Saving…`, `Saved locally — retrying`). Per-keystroke `localStorage` backup + `800ms` debounced DB save. |

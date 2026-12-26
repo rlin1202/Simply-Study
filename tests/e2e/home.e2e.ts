@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
+const WEEK = "Today and the next 7 days";
 const card = (page: Page, name: string) => page.getByRole("region", { name });
 
 test("a new student sees an empty home page and can start from it", { tag: "@phone" }, async ({
@@ -9,8 +10,9 @@ test("a new student sees an empty home page and can start from it", { tag: "@pho
 }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
-  await expect(card(page, "Today").getByText("Nothing due today.")).toBeVisible();
-  await expect(card(page, "Next 7 days").getByText("Nothing in the next 7 days.")).toBeVisible();
+  await expect(page.getByText(/^Good (morning|afternoon|evening), Test$/)).toBeVisible();
+  await expect(card(page, WEEK).getByText("Nothing today.")).toBeVisible();
+  await expect(card(page, "Past due")).toHaveCount(0);
   await expect(card(page, "Recent notes").getByText("No notes yet.")).toBeVisible();
   await expect(card(page, "Focus").getByRole("link", { name: "Start focus" })).toBeVisible();
   await expectAccessible(page);
@@ -47,21 +49,24 @@ for (const colorScheme of ["light", "dark"] as const) {
 
     await page.goto("/");
     await expect(
-      card(page, "Today").getByRole("link", { name: /Return books.*Past due · Jan 15, 2020/ }),
+      card(page, "Past due").getByRole("link", { name: /Return books.*Past due · Jan 15, 2020/ }),
     ).toBeVisible();
-    await expect(card(page, "Next 7 days").getByRole("link", { name: /Lab report/ })).toBeVisible();
+    await expect(card(page, WEEK).getByRole("link", { name: /Lab report/ })).toBeVisible();
     await expect(card(page, "Recent notes").getByRole("link", { name: /Enzymes/ })).toBeVisible();
     await expect(card(page, "Journal").getByRole("link", { name: /Entry #12/ })).toBeVisible();
     await expect(card(page, "Focus").getByText(/^Work until/)).toBeVisible();
     await expectAccessible(page);
-    await page.setViewportSize({ width: 320, height: 640 });
-    await expectNoSidewaysScroll(page);
+    // The columns are tightest right where they start.
+    for (const width of [320, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expectNoSidewaysScroll(page);
+    }
   });
 }
 
 test("a task that is added shows up when coming back to home", async ({ userPage: page, user, pool }) => {
   await page.goto("/");
-  await expect(card(page, "Today").getByText("Nothing due today.")).toBeVisible();
+  await expect(card(page, WEEK).getByText("Nothing today.")).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Tasks" }).click();
   await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
@@ -71,5 +76,5 @@ test("a task that is added shows up when coming back to home", async ({ userPage
   );
 
   await nav.getByRole("link", { name: "Home" }).click();
-  await expect(card(page, "Today").getByRole("link", { name: /Essay/ })).toBeVisible();
+  await expect(card(page, "Past due").getByRole("link", { name: /Essay/ })).toBeVisible();
 });

@@ -18,9 +18,11 @@ export type AgendaRow = {
 };
 
 export type HomeAgenda = {
+  /** Today's date, which `today` belongs to. */
+  day: string;
   pastDue: AgendaRow[];
   today: AgendaRow[];
-  /** Only the days that have something on them. */
+  /** Each of the seven days after today, also when nothing is on it. */
   upcoming: { day: string; rows: AgendaRow[] }[];
 };
 
@@ -102,11 +104,12 @@ export function buildHomeAgenda({
           },
     );
 
-  const upcoming = Array.from({ length: UPCOMING_DAYS }, (_, i) => toDate(toDayNumber(today) + 1 + i))
-    .map((day) => ({ day, rows: rowsOn(day) }))
-    .filter(({ rows }) => rows.length > 0);
+  const upcoming = Array.from({ length: UPCOMING_DAYS }, (_, i) => {
+    const day = toDate(toDayNumber(today) + 1 + i);
+    return { day, rows: rowsOn(day) };
+  });
 
-  return { pastDue, today: rowsOn(today), upcoming };
+  return { day: today, pastDue, today: rowsOn(today), upcoming };
 }
 
 const taskRow = ({ id, title }: CalendarTask, when: string): AgendaRow => ({

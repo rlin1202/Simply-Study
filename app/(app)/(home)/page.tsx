@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { cn } from "cn";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 
 import { CreateButton } from "@/components/editor/create-button";
 import { ListErrorBoundary } from "@/components/editor/load-error";
+import { JournalArt, NotesArt } from "@/components/illustrations/section-icons";
+import { StudyView } from "@/components/illustrations/study-view";
 import { AppPage } from "@/components/shell/app-page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { insetFocusRing } from "@/components/ui/styles";
 import { listMonthEvents, listOpenTasksDueBy } from "@/db/queries/calendar";
 import { getActiveFocusSession, getReadyToResumeNote } from "@/db/queries/focus";
 import { listJournalEntries } from "@/db/queries/journal";
@@ -14,15 +16,15 @@ import { listNotes } from "@/db/queries/notes";
 import { requireAccount, requireProfile } from "@/lib/auth/session";
 import { formatDate } from "@/lib/calendar/agenda";
 import { placeEvents } from "@/lib/calendar/month";
-import { buildHomeAgenda, homeRange, type HomeAgenda } from "@/lib/home/agenda";
+import { buildHomeAgenda, homeRange, type AgendaRow, type HomeAgenda } from "@/lib/home/agenda";
 import { describeSession } from "@/lib/home/focus";
-import { greeting } from "@/lib/home/greeting";
+import { greeting, partOfDay } from "@/lib/home/greeting";
 import { dayIn, formatDay } from "@/lib/journal/day";
 
 import { createJournalEntryAction } from "../journal/actions";
-import { AgendaList } from "./agenda-list";
+import { cardRow, DayList, PastDueList } from "./agenda-list";
 import { FocusCard } from "./focus-card";
-import { CardEmpty, HomeCard } from "./home-card";
+import { CardEmpty, HomePanel, LoadsAlone, SectionHeader } from "./home-card";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -31,59 +33,71 @@ const MAX_TODAY = 8;
 const MAX_PAST_DUE = 5;
 const MAX_PER_DAY = 4;
 
-/** Every card is its own async component, so they load side by side and appear when ready. */
+/** Every part is its own async component, so they load side by side and appear when ready. */
 export default function HomePage() {
   return (
-    <AppPage title="Home">
+    <AppPage title="Home" hideTitleOnDesktop>
       <div className="flex flex-col gap-6">
-        <Suspense fallback={<Skeleton className="h-12 w-60" />}>
-          <Greeting />
+        <Suspense fallback={<Skeleton className="h-72 rounded-xl" />}>
+          <Banner>
+            <ListErrorBoundary what="your focus session">
+              <Suspense fallback={<Skeleton className="h-24" />}>
+                <Focus />
+              </Suspense>
+            </ListErrorBoundary>
+          </Banner>
         </Suspense>
-        <ListErrorBoundary what="your focus session">
-          <Suspense fallback={<Skeleton className="h-24" />}>
-            <Focus />
-          </Suspense>
-        </ListErrorBoundary>
+        {/* On a phone past due tasks come before the week. Moving one copy with CSS would leave
+            the keyboard order behind, so there are two and one is always hidden. */}
+        <div className="empty:hidden lg:hidden">
+          <PastDue />
+        </div>
+        <Week />
         <div className="grid items-start gap-6 lg:grid-cols-2">
-          <HomeCard title="Today" link={{ href: "/tasks", label: "All tasks" }} what="today">
-            <Today />
-          </HomeCard>
-          <HomeCard
-            title="Next 7 days"
-            link={{ href: "/calendar", label: "Calendar" }}
-            what="the next 7 days"
-          >
-            <Upcoming />
-          </HomeCard>
-          <HomeCard
-            title="Recent notes"
-            link={{ href: "/notes", label: "All notes" }}
-            what="your notes"
-          >
-            <RecentNotes />
-          </HomeCard>
-          <HomeCard
-            title="Journal"
-            link={{ href: "/journal", label: "All entries" }}
-            what="your journal"
-          >
-            <Journal />
-          </HomeCard>
+          <HomePanel title="Recent notes" link={{ href: "/notes", label: "All notes" }}>
+            <LoadsAlone what="your notes">
+              <RecentNotes />
+            </LoadsAlone>
+          </HomePanel>
+          <div className="flex min-w-0 flex-col gap-6">
+            <div className="empty:hidden max-lg:hidden">
+              <PastDue />
+            </div>
+            <HomePanel title="Journal" link={{ href: "/journal", label: "All entries" }}>
+              <LoadsAlone what="your journal">
+                <Journal />
+              </LoadsAlone>
+            </HomePanel>
+          </div>
         </div>
       </div>
     </AppPage>
   );
 }
 
-async function Greeting() {
+/**
+ * The view with the greeting on it. On a phone it runs from edge to edge and the focus card
+ * overlaps its lower end. From 768px the card sits inside it.
+ */
+async function Banner({ children }: { children: React.ReactNode }) {
   const [{ firstName }, { timezone }] = await Promise.all([requireAccount(), requireProfile()]);
   const now = new Date();
+  const time = partOfDay(now, timezone);
   return (
-    <div>
-      <p className="text-lg font-extrabold break-words">{greeting(firstName, now, timezone)}</p>
-      <p className="text-sm text-muted-foreground tabular-nums">
-        {formatDate(dayIn(timezone, now), { weekday: "long", month: "long", day: "numeric" })}
-      </p>
+    <div className="relative -mx-4 -mt-4 flex flex-col gap-6 md:mx-0 md:mt-0 md:min-h-72 md:justify-between md:p-6">
+      <StudyView time={time} className="absolute inset-x-0 top-0 h-68 w-full md:h-full md:rounded-xl" />
+      <div
+        data-scene={time}
+        className="relative min-h-52 px-4 pt-6 text-scene-foreground md:min-h-0 md:p-0"
+      >
+        <p className="line-clamp-2 text-3xl font-extrabold tracking-tight break-words lg:text-4xl">
+          {greeting(firstName, now, timezone)}
+        </p>
+        <p className="text-base font-semibold tabular-nums">
+          {formatDate(dayIn(timezone, now), { weekday: "long", month: "long", day: "numeric" })}
+        </p>
+      </div>
+      <div className="relative px-4 md:w-full md:max-w-xl md:px-0">{children}</div>
     </div>
   );
 }
@@ -98,7 +112,7 @@ async function Focus() {
   return <FocusCard session={session && describeSession(session, now, timezone)} note={note} />;
 }
 
-/** Two cards show parts of this. `cache` makes them share one load. */
+/** Past due and the week show parts of this. `cache` makes them share one load. */
 const loadAgenda = cache(async (): Promise<HomeAgenda> => {
   const { userId, timezone: timeZone } = await requireProfile();
   const now = new Date();
@@ -116,43 +130,105 @@ const loadAgenda = cache(async (): Promise<HomeAgenda> => {
   });
 });
 
-async function Today() {
-  const { pastDue, today } = await loadAgenda();
-  if (pastDue.length + today.length === 0) return <CardEmpty>Nothing due today.</CardEmpty>;
+/** Nothing at all when nothing is past due, so the panel never scolds anyone for no reason. */
+function PastDue() {
   return (
-    <div className="divide-y divide-border">
-      {pastDue.length > 0 && (
-        <AgendaList
-          rows={pastDue}
-          max={MAX_PAST_DUE}
-          more={{ href: "/tasks", label: "past due" }}
-        />
-      )}
-      {today.length > 0 && (
-        <AgendaList rows={today} max={MAX_TODAY} more={{ href: "/calendar", label: "today" }} />
-      )}
+    <ListErrorBoundary what="your past due tasks">
+      <Suspense fallback={null}>
+        <PastDuePanel />
+      </Suspense>
+    </ListErrorBoundary>
+  );
+}
+
+async function PastDuePanel() {
+  const { pastDue } = await loadAgenda();
+  if (pastDue.length === 0) return null;
+  return (
+    <HomePanel title="Past due" link={{ href: "/tasks", label: "All tasks" }}>
+      <PastDueList
+        rows={pastDue}
+        max={MAX_PAST_DUE}
+        more={{ href: "/tasks", label: "past due" }}
+      />
+    </HomePanel>
+  );
+}
+
+function Week() {
+  return (
+    <section aria-labelledby="home-week" className="flex flex-col gap-2">
+      <SectionHeader
+        id="home-week"
+        title="Today and the next 7 days"
+        link={{ href: "/calendar", label: "Calendar" }}
+      />
+      <ListErrorBoundary what="your week">
+        <Suspense fallback={<Skeleton className="h-44 rounded-lg" />}>
+          <Days />
+        </Suspense>
+      </ListErrorBoundary>
+    </section>
+  );
+}
+
+/** Eight columns from 1280px. Below that one row per day, without the empty days. */
+async function Days() {
+  const { day: today, today: rows, upcoming } = await loadAgenda();
+  return (
+    <div className="grid gap-2 xl:grid-cols-8">
+      <Day day={today} rows={rows} isToday />
+      {upcoming.map(({ day, rows }) => (
+        <Day key={day} day={day} rows={rows} />
+      ))}
     </div>
   );
 }
 
-async function Upcoming() {
-  const { upcoming } = await loadAgenda();
-  if (upcoming.length === 0) return <CardEmpty>Nothing in the next 7 days.</CardEmpty>;
+function Day({ day, rows, isToday = false }: { day: string; rows: AgendaRow[]; isToday?: boolean }) {
+  const id = `home-${day}`;
+  const isFirstOfMonth = day.endsWith("-01");
   return (
-    <div className="flex flex-col gap-3">
-      {upcoming.map(({ day, rows }) => (
-        <section key={day} aria-labelledby={`home-${day}`}>
-          <h3 id={`home-${day}`} className="text-xs font-medium text-muted-foreground tabular-nums">
-            {formatDate(day, { weekday: "long", month: "short", day: "numeric" })}
-          </h3>
-          <AgendaList
+    <section
+      aria-labelledby={id}
+      className={cn(
+        "flex min-w-0 gap-2 rounded-lg p-2 xl:min-h-36 xl:flex-col xl:p-1.5",
+        isToday ? "bg-highlight" : "bg-muted",
+        rows.length === 0 && !isToday && "max-xl:hidden",
+      )}
+    >
+      <h3 id={id} className={cn("w-14 shrink-0 xl:w-full", isToday && "text-primary")}>
+        <span className="sr-only">
+          {isToday && "Today, "}
+          {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
+        </span>
+        <span
+          aria-hidden
+          className="flex flex-col items-center xl:flex-row xl:items-baseline xl:justify-between xl:px-1.5"
+        >
+          <span className={cn("text-sm font-bold", !isToday && "text-muted-foreground")}>
+            {isToday
+              ? "Today"
+              : formatDate(day, { weekday: "short" }) +
+                (isFirstOfMonth ? `, ${formatDate(day, { month: "short" })}` : "")}
+          </span>
+          <span className="text-2xl font-extrabold tabular-nums">{Number(day.slice(-2))}</span>
+        </span>
+      </h3>
+      <div className="min-w-0 flex-1">
+        {rows.length > 0 ? (
+          <DayList
             rows={rows}
-            max={MAX_PER_DAY}
-            more={{ href: `/calendar?date=${day}`, label: "on this day" }}
+            max={isToday ? MAX_TODAY : MAX_PER_DAY}
+            more={{ href: `/calendar?date=${day}`, label: isToday ? "today" : "on this day" }}
           />
-        </section>
-      ))}
-    </div>
+        ) : (
+          <p className={isToday ? "p-1.5 text-sm text-muted-foreground" : "sr-only"}>
+            {isToday ? "Nothing today." : "Nothing on this day."}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -166,8 +242,9 @@ async function RecentNotes() {
         <li key={note.id}>
           <Link
             href={`/notes/${note.id}`}
-            className={`${insetFocusRing} flex min-h-11 items-center gap-3 rounded-md py-2 hover:bg-accent hover:text-accent-foreground`}
+            className={cardRow}
           >
+            <NotesArt />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-bold">
                 {note.title || "Untitled note"}
@@ -194,12 +271,13 @@ async function Journal() {
   const [latest] = await listJournalEntries(userId, 1);
   const wroteToday = latest?.entryDate === dayIn(timezone, new Date());
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div className="divide-y divide-border">
       {latest ? (
         <Link
           href={`/journal/${latest.id}`}
-          className={`${insetFocusRing} flex min-h-9 w-full items-center gap-3 rounded-md py-1.5 text-sm hover:bg-accent hover:text-accent-foreground max-md:min-h-11`}
+          className={cardRow}
         >
+          <JournalArt />
           <span className="flex-1 font-bold tabular-nums">Entry #{latest.entryNumber}</span>{" "}
           <time
             dateTime={latest.entryDate}
@@ -211,7 +289,9 @@ async function Journal() {
       ) : (
         <CardEmpty>No entries yet.</CardEmpty>
       )}
-      <CreateButton action={createJournalEntryAction} label="New entry" variant="outline" />
+      <div className="p-3">
+        <CreateButton action={createJournalEntryAction} label="New entry" variant="outline" />
+      </div>
     </div>
   );
 }
