@@ -165,3 +165,14 @@ it("costs the same for an old series as for a new one", () => {
   // Going through three centuries of days 200 times would take far longer.
   expect(performance.now() - startedAt).toBeLessThan(2_000);
 });
+
+it("shows a month with a thousand daily series quickly", () => {
+  const event = parseEvent("DTSTART;TZID=America/New_York:20250101T090000", "RRULE:FREQ=DAILY");
+  const zones = new TimeZones();
+  const startedAt = performance.now();
+  for (let i = 0; i < 1_000; i++) {
+    listOccurrences(event as Series, new Set(), { from: "2027-01-01", to: "2027-02-11" }, zones);
+  }
+  // Asking Intl for every conversion takes about ten times as long.
+  expect(performance.now() - startedAt).toBeLessThan(500);
+});

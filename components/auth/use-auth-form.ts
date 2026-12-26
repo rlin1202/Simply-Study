@@ -51,5 +51,8 @@ export function useAuthForm<Schema extends z.ZodObject>(
     else if (problem) showFieldErrors(problem);
   }
 
-  return { formProps: { noValidate: true, onSubmit }, pending, formError, fieldErrors };
+  // Before the page's JavaScript has loaded, the browser submits the form itself. Its default, GET,
+  // would put the password into the address bar and the history.
+  const formProps = { method: "post", noValidate: true, onSubmit };
+  return { formProps, pending, formError, fieldErrors };
 }

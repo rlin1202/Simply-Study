@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_EVENTS, MAX_FILE_BYTES, MAX_UID_LENGTH } from "@/lib/ics/limits";
+import { MAX_EVENTS, MAX_FILE_BYTES, MAX_SERIES, MAX_UID_LENGTH } from "@/lib/ics/limits";
 import { parseIcsFile } from "@/lib/ics/parse";
 
 import { encode, parse, parseEvent, parseOk, skipReason, vcalendar, vevent } from "./helpers";
@@ -422,6 +422,54 @@ describe("identity", () => {
   });
 });
 
+describe("events that share a UID", () => {
+  const twins = (...second: string[]) =>
+    parseOk(
+      vcalendar(
+        vevent("UID:1", "DTSTART:20250110", "SUMMARY:Midterm"),
+        vevent("UID:1", "SUMMARY:Final", ...second),
+      ),
+    );
+
+  it("reports the one that is left out when they are on different dates", () => {
+    const { events, issues } = twins("DTSTART:20250310");
+    expect(events.map(({ title }) => title)).toEqual(["Final"]);
+    expect(issues).toEqual([{ code: "duplicate_uid", title: "Midterm", isImported: false }]);
+  });
+
+  it("says nothing about a copy or a newer version", () => {
+    expect(twins("DTSTART:20250110").issues).toEqual([]);
+    expect(twins("DTSTART:20250310", "SEQUENCE:1").issues).toEqual([]);
+  });
+});
+
+describe("limits for repeating events", () => {
+  const series = (count: number, rule: string) =>
+    parseOk(
+      vcalendar(
+        ...Array.from({ length: count }, (_, i) =>
+          vevent(`UID:${i}`, "DTSTART:20250110T140000Z", `RRULE:${rule}`),
+        ),
+      ),
+    );
+
+  it("imports 1,000 of them and reports the rest", () => {
+    const { events, issues, unreadableUids } = series(MAX_SERIES + 1, "FREQ=WEEKLY");
+    expect(events).toHaveLength(MAX_SERIES);
+    expect(issues.map(({ code }) => code)).toEqual(["too_many_series"]);
+    // So that a re-upload doesn't treat it as removed.
+    expect(unreadableUids).toEqual([String(MAX_SERIES)]);
+  });
+
+  it("counts 1,000 semester series, but stops when a file asks for far more", () => {
+    expect(series(MAX_SERIES, "FREQ=WEEKLY;COUNT=15").issues).toEqual([]);
+
+    const { events, issues } = series(200, "FREQ=YEARLY;COUNT=9999");
+    expect(events.length).toBeGreaterThan(100);
+    expect(new Set(issues.map(({ code }) => code))).toEqual(new Set(["unsupported_recurrence"]));
+  });
+});
+
 describe("hostile files", () => {
   // Each is close to the size limit. Quadratic work on 2 MB would take minutes, not seconds.
   const size = MAX_FILE_BYTES - 1_000;
@@ -444,6 +492,16 @@ describe("hostile files", () => {
       ),
     ],
     [
+      "many slow COUNT rules",
+      vcalendar(
+        ...Array.from({ length: MAX_EVENTS }, (_, i) => {
+          const days = Array.from({ length: 50 }, (_, day) => `${day + 1}MO`).join();
+          const rule = `RRULE:FREQ=YEARLY;COUNT=99999;BYDAY=${days};BYSETPOS=300`;
+          return vevent(`UID:${i}`, "DTSTART:20270101T100000Z", rule);
+        }),
+      ),
+    ],
+    [
       "many excluded dates",
       vcalendar(
         ...Array.from({ length: 240 }, (_, i) =>
@@ -459,6 +517,6 @@ describe("hostile files", () => {
   ])("handles %s quickly", (_, text) => {
     const startedAt = performance.now();
     parse(text);
-    expect(performance.now() - startedAt).toBeLessThan(10_000);
+    expect(performance.now() - startedAt).toBeLessThan(5_000);
   }, 15_000);
 });
