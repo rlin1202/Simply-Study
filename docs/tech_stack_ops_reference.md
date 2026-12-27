@@ -17,8 +17,11 @@
 | **Backups** | Daily `pg_dump` (GitHub Actions) | Covers Supabase Free's lack of automatic backups |
 
 ## Connection Strings & Ops Rules
-- **Vercel Runtime (`DATABASE_URL`):** Supabase **Transaction Pooler** (`pg.Pool` capped at `max: 2`).
-- **Local Migrations (`DATABASE_URL_DIRECT`):** Supabase **Direct** connection string (run manually by human, never by agents).
+Steps for going live and for updates: `deployment.md`.
+
+- **Vercel Runtime (`DATABASE_URL`):** Supabase **Transaction Pooler**, port 6543 (`pg.Pool` capped at `max: 2`).
+- **Live migrations (`pnpm db:migrate:live`):** Supabase **Session Pooler**, port 5432, from `.env.deploy` (run manually by human, never by agents). The direct host is IPv6-only on Supabase Free.
+- **TLS:** a database that is not on localhost needs `DATABASE_CA_CERT`, or `db/connection.ts` refuses to connect.
 - **GitHub Actions Backups (`pg_dump`):** Use Supabase **Session Pooler on port 5432** (`pooler.supabase.com:5432`), because GitHub Actions runners are IPv4-only while Supabase Free's direct host is IPv6-only.
 - **No `@supabase/supabase-js` for DB:** Always query through `db/queries/` with Drizzle + `userId`.
 

@@ -215,3 +215,11 @@
 - **Compare what the form loaded, not a time.** A hash of the fields that the form can edit tells whether someone else changed them. `updated_at` would also refuse a save because the card was moved.
 - **A field in the server's HTML can be typed into before React runs, and React then puts the old text back.** Fields that save by themselves are read-only until then.
 - **When a button removes itself, say where the focus goes.** Otherwise it falls back to the page and a keyboard user starts from the top.
+
+## 2026-12-26: Ready for Vercel and Supabase
+
+- **`pg` is silent about plain text:** without TLS settings it sends the password and data unencrypted. `db/connection.ts` refuses a remote host without a certificate.
+- **URL options win over code in `pg`:** `?sslmode=...` in a connection string replaces the `ssl` object. The URL is therefore split into fields and its options are dropped.
+- **A pool needs an `error` listener:** without one, an idle connection that the pooler closes stops the whole Node process.
+- **Paused servers:** Vercel freezes a server between requests, so idle timers stop too. `attachDatabasePool` keeps it awake until idle connections are closed.
+- **Testing the live setup locally:** PgBouncer in transaction mode with its own certificate behaves like Supabase's pooler. All unit and browser tests pass through it.
