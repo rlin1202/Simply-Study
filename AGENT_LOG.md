@@ -350,3 +350,9 @@
 
 - **Wait for the event the test is about.** After 50 ms, a slow computer might not have noticed the lost connection yet, and the test would pass without the listener that it checks. It now waits for the connection's own "end" event.
 - **A helper can hide the bug.** `once` from `node:events` also listens to "error", so it could hide that ours is missing.
+
+## 2026-12-29: Home jumped when the focus card came last
+
+- **A test that fails at random can be right.** It failed in one of two runs of the same commit. The page has parts that load side by side, and the bug only shows when the focus card arrives after the week.
+- **A placeholder has to be as high as what replaces it, at every width.** The card is 146 px high on a phone and 86 px from 768 px. The placeholder was 96 px everywhere. A card with a long note from the last session is still higher.
+- **Force the order in the test.** The card first closes a forgotten session, so a lock on that one row holds back only that card. Locking the whole table also used up both connections of the server, and then the week never came.

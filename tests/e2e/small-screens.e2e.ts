@@ -264,10 +264,20 @@ test("the import preview ends where its content ends", async ({ userPage: page }
   expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 });
 
-test("Home doesn't jump when past due tasks appear", async ({ userPage: page, user, pool }) => {
+test("Home doesn't jump when its parts arrive one after the other", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
   await pool.query(
     `INSERT INTO tasks (user_id, title, position, due_date)
      SELECT $1, 'Task ' || n, 'a' || n, '2026-01-05' FROM generate_series(1, 5) n`,
+    [user.id],
+  );
+  // The focus card closes a forgotten session first, so a lock on it holds back only that card.
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at)
+     VALUES ($1, 'pomodoro', 'running', 'work', now() - interval '3 days')`,
     [user.id],
   );
   await page.setViewportSize({ width: 390, height: 844 });
@@ -277,15 +287,34 @@ test("Home doesn't jump when past due tasks appear", async ({ userPage: page, us
     Object.assign(window, { places });
     const look = () => {
       const week = document.getElementById("home-week");
-      if (week?.checkVisibility()) places.add(Math.round(week.getBoundingClientRect().top / 50));
+      if (week?.checkVisibility()) places.add(Math.round(week.getBoundingClientRect().top));
       requestAnimationFrame(look);
     };
     look();
   });
-  await page.goto("/");
+  const places = () =>
+    page.evaluate(() => [...(window as unknown as { places: Set<number> }).places]);
+
+  // The card has to come after the week. Without the lock it mostly comes first.
+  const lock = await pool.connect();
+  try {
+    await lock.query("BEGIN");
+    await lock.query("SELECT id FROM focus_sessions WHERE user_id = $1 FOR UPDATE", [user.id]);
+    await page.goto("/", { waitUntil: "commit" });
+    await expect.poll(places).toHaveLength(1);
+    await expect(page.getByRole("region", { name: "Focus" })).toHaveCount(0);
+  } finally {
+    await lock.query("ROLLBACK");
+    lock.release();
+  }
+  await expect(page.getByRole("region", { name: "Focus" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Past due" }).filter({ visible: true })).toBeVisible();
   await expect(page.locator("[data-slot=skeleton]").filter({ visible: true })).toHaveCount(0);
-  expect(await page.evaluate(() => (window as unknown as { places: Set<number> }).places.size)).toBe(1);
+  // Two frames, so that the last change has been noted too.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await places()).toHaveLength(1);
 });
 
 test("an email with the longest username fits a small phone", async ({ page }) => {

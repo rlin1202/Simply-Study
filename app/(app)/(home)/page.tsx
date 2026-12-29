@@ -39,10 +39,11 @@ export default function HomePage() {
   return (
     <AppPage title="Home" hideTitleOnDesktop>
       <div className="flex flex-col gap-6">
-        <Suspense fallback={<Skeleton className="h-72 rounded-xl" />}>
+        {/* Placeholders as high as what replaces them, or the page jumps when it arrives. */}
+        <Suspense fallback={<Skeleton className="h-90.5 rounded-xl md:h-72" />}>
           <Banner>
             <ListErrorBoundary what="your focus session">
-              <Suspense fallback={<Skeleton className="h-24" />}>
+              <Suspense fallback={<Skeleton className="h-36.5 md:h-21.5" />}>
                 <Focus />
               </Suspense>
             </ListErrorBoundary>
