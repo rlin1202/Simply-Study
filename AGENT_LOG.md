@@ -234,3 +234,9 @@
 - **Version numbers moved up by one:** what was called v2 before this day is now v3, and v3 is now v4.
 - **Docs go stale where they describe a state** ("current", "next", "untested"). Schema, tokens and limits still matched the code, because tests or migrations depend on them.
 - **The first deployment tested the guide:** each wrong setting built without errors, so the guide now says where to look and which message means what.
+
+## 2026-12-29: Prefetches no longer query the database
+
+- **An answer doesn't mean the work is done.** Next.js answers a prefetch without waiting for queries, and Vercel may pause the server right after. The connection it was opening then fails when the next visitor wakes the server.
+- **`await io()` before the session lookup** stops a prefetch there, because every private query needs the session first. It also saves about 50 queries on a visit to Home. A query that runs without the session needs its own `io()`.
+- **A row can show that a query ran.** Better Auth deletes an expired session when it looks it up, so the test checks whether the row is still there. No query counting, and other tests can run at the same time.

@@ -17,7 +17,7 @@ function localDatabaseUrl(): string {
 }
 
 /** The cookie Better Auth would set: the session token and its signature. */
-function sessionCookie(token: string) {
+export function sessionCookie(token: string) {
   const signature = createHmac("sha256", AUTH_SECRET).update(token).digest("base64");
   return {
     name: "better-auth.session_token",
