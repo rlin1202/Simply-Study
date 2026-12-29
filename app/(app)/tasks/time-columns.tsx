@@ -19,10 +19,12 @@ const START = "09:00";
 export function TimeColumns({
   id,
   text,
+  disabled,
   onChange,
 }: {
   id: string;
   text: string;
+  disabled: boolean;
   onChange: (text: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -41,13 +43,14 @@ export function TimeColumns({
       id={id}
       role="group"
       aria-label="Choose a time"
-      className="flex basis-full scroll-my-4 gap-1 rounded-md border border-input bg-background p-1 in-disabled:pointer-events-none in-disabled:opacity-50"
+      className="flex basis-full scroll-my-4 gap-1 rounded-md border border-input bg-background p-1 in-disabled:opacity-50"
     >
       <ScrollColumn
         label="Hour"
         rows={HOUR_ROWS}
         index={HOURS.indexOf(parts.hour)}
         isChosen={isChosen}
+        disabled={disabled}
         onChoose={(i) => choose({ hour: HOURS[i] })}
       />
       <ScrollColumn
@@ -55,6 +58,7 @@ export function TimeColumns({
         rows={MINUTE_ROWS}
         index={parts.minute}
         isChosen={isChosen}
+        disabled={disabled}
         onChoose={(i) => choose({ minute: MINUTES[i] })}
       />
       <ScrollColumn
@@ -62,6 +66,7 @@ export function TimeColumns({
         rows={[...PERIODS]}
         index={PERIODS.indexOf(parts.period)}
         isChosen={isChosen}
+        disabled={disabled}
         onChoose={(i) => choose({ period: PERIODS[i] })}
       />
     </div>

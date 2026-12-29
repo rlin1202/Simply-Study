@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -305,6 +305,32 @@ describe("the time of a deadline", () => {
     await user.tab();
     await user.keyboard("{ArrowDown}{Enter}");
     expect(time.value).toBe("10:59 PM");
+  });
+});
+
+describe("the time columns while a save is on its way", () => {
+  it("accept neither a tap nor a key, and work again when it failed", async () => {
+    const response = deferred<Awaited<ReturnType<typeof actions.updateTaskAction>>>();
+    mocked.loadTaskAction.mockResolvedValue({ ok: true, data: saved });
+    mocked.updateTaskAction.mockReturnValue(response.promise);
+    const { user } = open(saved.id);
+    const time = await screen.findByLabelText<HTMLInputElement>("Time (optional)");
+    await user.type(time, "9:30 am");
+    await click(user, "Choose a time");
+    await click(user, "Save");
+
+    const hour = screen.getByRole("listbox", { name: "Hour" });
+    expect(hour.tabIndex).toBe(-1);
+    // userEvent does nothing inside a disabled fieldset. Browsers only do that for form fields.
+    fireEvent.click(screen.getByRole("option", { name: "PM" }));
+    expect(time.value).toBe("9:30 AM");
+    fireEvent.keyDown(hour, { key: "ArrowDown" });
+    expect(time.value).toBe("9:30 AM");
+
+    response.resolve({ ok: false, error: "That didn't save." });
+    await waitFor(() => expect(hour.tabIndex).toBe(0));
+    await click(user, "PM", "option");
+    expect(time.value).toBe("9:30 PM");
   });
 });
 

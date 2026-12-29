@@ -179,6 +179,7 @@ export function TaskForm({
           value={due}
           timeZone={timeZone}
           isTimeRefused={isTimeRefused}
+          disabled={isSaving}
           timeRef={timeField}
           onChange={edit(setDue)}
         />

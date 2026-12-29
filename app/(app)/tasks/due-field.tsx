@@ -55,12 +55,15 @@ export function DueField({
   value,
   timeZone,
   isTimeRefused,
+  disabled,
   timeRef,
   onChange,
 }: {
   value: DueForm;
   timeZone: string;
   isTimeRefused: boolean;
+  /** While saving. The columns are not form fields, so the disabled fieldset doesn't stop them. */
+  disabled: boolean;
   timeRef: React.Ref<HTMLInputElement>;
   onChange: (value: DueForm) => void;
 }) {
@@ -206,6 +209,7 @@ export function DueField({
         <TimeColumns
           id={`${id}-columns`}
           text={value.time}
+          disabled={disabled}
           onChange={(time) => onChange({ ...value, time })}
         />
       )}
