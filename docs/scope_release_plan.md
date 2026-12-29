@@ -5,7 +5,7 @@
 
 ## Hard Engineering Guardrails
 - **Data Access:** All Drizzle queries live in `db/queries/` and require `userId`. ESLint blocks raw `db` imports outside `db/**` and `tests/**`.
-- **Supabase Lockdown:** Never use `@supabase/supabase-js` for DB queries (`auth.uid()` is empty with Better Auth). Enable RLS with zero public policies on all `public` tables. *(v2 exception: one server-only module strictly for Supabase Storage.)*
+- **Supabase Lockdown:** Never use `@supabase/supabase-js` for DB queries (`auth.uid()` is empty with Better Auth). Enable RLS with zero public policies on all `public` tables. *(v3 exception: one server-only module strictly for Supabase Storage.)*
 - **Isolation Tests:** Every API route and Server Action must have a test verifying User B cannot read or mutate User A's rows.
 - **Migrations & CI:** Use versioned migrations (`drizzle-kit generate` + `migrate`), never `drizzle-kit push`. CI must pass `typecheck`, `lint`, `test`, and Playwright E2E against Docker Postgres. Agents never receive production DB credentials.
 
@@ -52,7 +52,12 @@
 
 ---
 
-## v2 — Refined Core (Future)
+## v2 — To Be Decided
+*Ryan is choosing what goes in here. Build nothing for v2 until this section lists it.*
+
+---
+
+## v3 — Refined Core (Future)
 - **v1 Polish:** Fix UX/autosave friction from v1 dogfooding. Color accent on the current section.
 - **Taskboard:** File/link attachments (Supabase Storage) + Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard). Filters, priority on the card, and checking off steps on the card.
 - **Calendar:**
@@ -68,7 +73,7 @@
 
 ---
 
-## v3 — Expansion & Automation (Future)
+## v4 — Expansion & Automation (Future)
 - **Active Recall:** FSRS/Leitner scheduling, confidence ratings (*Again / Hard / Good / Easy*), "Retry Missed Questions".
 - **Automation:** Live `.ics` feed sync (on-open TTL + sparse polling), Guided 10-Min Weekly Review (pulls next 14 days + weekly Journal reflections + Do Blocks).
 

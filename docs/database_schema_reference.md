@@ -1,4 +1,4 @@
-# Simply Study — Database Schema Reference (v1–v3)
+# Simply Study — Database Schema Reference (v1–v4)
 
 ## Global Invariants (Enforce in Every Schema & Query)
 1. **Tenant Isolation:** Every user-owned root table has `user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE` and `UNIQUE (user_id, id)`. Every child/link table uses composite FKs `(user_id, parent_id) -> parent(user_id, id)`.
@@ -70,5 +70,6 @@
 ---
 
 ## Future Schema Roadmap (Do Not Build in v1)
-- **v2 (+13 tables + `notes` upgrades):** `task_dependencies` (cycle check with separate `pg_advisory_xact_lock`), `storage_objects`, `task_attachments`, `task_do_blocks`, `calendar_reminders`, `note_folders` (flat), `blocked_sites`, `flashcard_decks`, `flashcards`, `quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_responses`. Patch `SET NULL` on `notes.folder_id`, `task_do_blocks.rolled_from_block_id`, `quiz_attempt_responses.question_id`.
-- **v3 (+4 tables + sync columns):** `card_srs_states`, `card_review_logs`, `calendar_sync_runs`, `weekly_reviews`.
+- **v2:** not decided yet, so no tables are planned.
+- **v3 (+13 tables + `notes` upgrades):** `task_dependencies` (cycle check with separate `pg_advisory_xact_lock`), `storage_objects`, `task_attachments`, `task_do_blocks`, `calendar_reminders`, `note_folders` (flat), `blocked_sites`, `flashcard_decks`, `flashcards`, `quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_responses`. Patch `SET NULL` on `notes.folder_id`, `task_do_blocks.rolled_from_block_id`, `quiz_attempt_responses.question_id`.
+- **v4 (+4 tables + sync columns):** `card_srs_states`, `card_review_logs`, `calendar_sync_runs`, `weekly_reviews`.

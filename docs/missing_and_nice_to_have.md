@@ -1,6 +1,6 @@
 # After version 1: missing features and nice-to-haves
 
-What version 1 leaves out, and ideas for later. `scope_release_plan.md` says what goes into v1.1 and v2. Of the rest:
+What version 1 leaves out, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings, the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
@@ -21,8 +21,8 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
-- **Calendar: adding events by hand.** Events only come from .ics files. Planned for v2, one-time events first.
-- **Calendar: week and day views.** There is only the month with a list for one day. Planned for v2.
+- **Calendar: adding events by hand.** Events only come from .ics files. Planned for v3, one-time events first.
+- **Calendar: week and day views.** There is only the month with a list for one day. Planned for v3.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.
 - **Calendar: deleting one date** of a repeating event. Only the whole series can be deleted.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
@@ -39,7 +39,7 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Focus: finish early:** skip a break or end a work phase early. The docs don't mention it, so it is refused.
 - **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only".
 - **Focus: long break:** a longer break after every fourth work phase.
-- **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v2.
+- **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.
 - **Focus: alert when a phase ends:** a sound or a browser notification.
 - **Priority on the card:** the design spec allows four things on a card, and priority isn't one of them. It only shows in the form.
 - **Taskboard filters:** by tag, priority or due date.

@@ -12,7 +12,7 @@
 | **ORM / Driver** | Drizzle ORM + `pg` driver | Interactive transactions + versioned SQL migrations (`generate` + `migrate`) |
 | **Auth** | Self-hosted Better Auth (`@better-auth/drizzle-adapter`) | Lives in Postgres; Google, GitHub, or email and password with a username. Open sign-up, verified email required |
 | **Email** | Gmail over SMTP (`nodemailer`), or Resend (HTTP API) | Gmail: free, no domain, 500 recipients per 24 hours, may block servers. Resend: free for 3,000/month and 100/day, needs a verified domain, and wins when both are set. With neither, links are printed locally, and email and password accounts are off online |
-| **Storage (v2+)** | Supabase Storage | 1 GB free, 50 MB max file size; single server-only storage module |
+| **Storage (v3+)** | Supabase Storage | 1 GB free, 50 MB max file size; single server-only storage module |
 | **Testing** | Vitest + Playwright + ESLint + TS strict | CI merge gate against Docker Postgres |
 | **Backups** | Daily `pg_dump` (GitHub Actions) | Covers Supabase Free's lack of automatic backups |
 
