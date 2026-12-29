@@ -143,6 +143,22 @@ describe("updating a calendar", () => {
     expect(await deletion).toBe(true);
   });
 
+  it("does not bring back an event that is deleted while the upload waits", async () => {
+    const calendarId = await upload(userA, event("essay", "20250310"));
+    const id = await idOf(calendarId, "essay");
+    let update!: Promise<boolean>;
+    await db.transaction(async (tx) => {
+      // Stands in for `deleteEvent`, which holds this lock until the event is gone.
+      await lockForUser(tx, "calendar", userA);
+      await tx.update(calendarEvents).set({ deletedAt: NOW }).where(eq(calendarEvents.id, id));
+      update = reupload(userA, calendarId, [event("essay", "20250312")]);
+      // Long enough for the upload to compare the event as it was before, if it didn't wait.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(await update).toBe(true);
+    expect(await shown(calendarId)).toEqual([]);
+  });
+
   it("keeps an occurrence that is still in the file when its series is not", async () => {
     const occurrence = moved("20250310T140000Z");
     const calendarId = await upload(userA, lecture, occurrence);

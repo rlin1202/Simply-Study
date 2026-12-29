@@ -11,7 +11,7 @@ async function addTask(page: Page, title: string) {
 
 const column = (page: Page, name: string) => page.getByRole("region", { name });
 
-test("add, edit, move and delete a task", async ({ userPage: page }) => {
+test("add, edit, move and delete a task", async ({ userPage: page, user, pool }) => {
   await page.goto("/tasks");
   await addTask(page, "History essay");
 
@@ -28,9 +28,10 @@ test("add, edit, move and delete a task", async ({ userPage: page }) => {
   await page.getByRole("menuitem", { name: "Move to Complete" }).click();
   const complete = column(page, "Complete");
   await expect(complete.getByText("History essay draft")).toBeVisible();
-  // A reload proves that the move was saved, not only shown.
-  await expect(page.getByRole("status").filter({ hasText: "moved to Complete" })).toHaveCount(1);
-  await page.waitForLoadState("networkidle");
+  // The board shows the move before it is saved, and a reload before that would cancel the save.
+  await expect
+    .poll(async () => (await pool.query(`SELECT status FROM tasks WHERE user_id = $1`, [user.id])).rows)
+    .toEqual([{ status: "done" }]);
   await page.reload();
   await expect(complete.getByText("History essay draft")).toBeVisible();
   await expectAccessible(page);

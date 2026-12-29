@@ -244,6 +244,11 @@ describe("tenant isolation", () => {
 
     expect([await row(id), await getTaskDetails(userA, id)]).toEqual(before);
     expect(await listTags(userA)).toEqual([tag]);
+
+    // Only an archived task can be restored, so the check above can't cover this one.
+    await archiveTask(userA, id);
+    expect(await unarchiveTask(userB, id)).toBe(false);
+    expect((await row(id)).archivedAt).not.toBeNull();
   });
 
   it("does not let User B use User A's tag or anchor", async () => {
