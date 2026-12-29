@@ -293,9 +293,43 @@ A list for one patch release, separate from v3. **Nothing on it is built.** Ryan
 - **Extra space under "Open tasks" on a day in the calendar (low).** The 44px button makes the card of a task higher than its content. *Fix:* let the button reach into the space around it. *Trade-off:* none.
 - **Long tag names are shortened in Settings (low).** "Introduction to Psychology" becomes "Introduction to Psyc…", because the number of tasks is on the same line. *Fix:* the number below the name on phones. *Trade-off:* higher rows.
 
-### Checked and fine at this size
+### Found on other devices
 
-No page scrolls sideways. The bottom bar, the menu, sign-in, sign-up, the landing page, the month in the calendar, the Focus timer, the import dialog, the time columns, and the dialogs for editing and deleting a task showed no problem.
+On 2026-12-29 three testers opened every screen of the same version at about 25 more sizes: phones from 320 to 430px wide, phones on their side, foldables, tablets, computers up to 2560px, and 200% and 400% zoom. Claude measured each item below again before adding it, except where it says otherwise. Only Chromium was used, with imitated devices.
+
+**Focus**
+- **Formatting buttons are cut off on tablets (medium).** With a note and "This week" open, the row of buttons is wider than the note. At 1024px "Numbered list", "Checklist", "Link", "Undo" and "Redo" can't be reached, at 1180px "Undo" and "Redo". At 1280px all fit. A break opens the week by itself. *Fix:* let the row wrap. *Trade-off:* a second row of buttons takes height from the note.
+- **The scratchpad is squashed on laptops (medium).** Without a note, and from 1024px wide, the page can't get higher than the window. At 1366 by 657 the card shows 117 of its 236px, and 53px on "Resume or end?", which is only the title. At 1440 by 789 it is 218px, and at 1920 by 970 all of it shows. *Fix:* let the page scroll in low windows. *Trade-off:* the timer can scroll out of view there.
+- **Text shows through above the timer (medium, also on the S23).** Below 1024px the timer stays 16px under the top bar while the page scrolls, and what passes behind can be read in that gap. *Fix:* cover the gap. *Trade-off:* none.
+- **"This week" seems to do nothing on a phone on its side (medium).** The list opens 345px down in a window of 300px, and the page doesn't move. *Fix:* scroll to it. *Trade-off:* the timer moves out of view.
+- **Little room for a note on a foldable on its side (medium).** At 841 by 673 the text field starts below the window, so writing needs a scroll first. *Fix:* don't keep the timer in place in windows this low. *Trade-off:* the time is out of view while writing.
+- **"Pause" moves the page (low, also on the S23).** The "Paused" badge takes a line of its own, and everything below moves down 30px. It fits from 393px. *Fix:* keep its place free, or put it beside "Completed". *Trade-off:* a little more height, or a less visible badge.
+- **Long note names are cut (low).** The list of notes shows 163px of the name at 360px, beside "New note". *Fix:* the button below the list on phones. *Trade-off:* one more row.
+
+**Month and dates**
+- **The month opens scrolled down on a phone on its side (medium).** At 780 by 300 "New date" and "Due date" hide their title, the close button, the month's name and its arrows. Late days are the worst, because the page scrolls to today. *Fix:* a lower month in low windows. *Trade-off:* days under 44px there.
+- **"New date" has an empty side on tablets and computers (low).** The dialog is 512px wide and the month 308px, with 25px on its left and 179px on its right. *Fix:* the same as on phones, a dialog as wide as the month. *Trade-off:* long task titles wrap sooner.
+
+**Journal and calendar**
+- **Mood faces touch each other in the month (medium).** At 768 to about 800px, and at 1024 to about 1055px, a day is 30 to 32px wide and a face is 32px. On most tablets the days are 30 to 39px wide, below the 44px for a finger. *Fix:* one page instead of two up to a wider window, or smaller faces. *Trade-off:* less of a book on tablets, or faces that are harder to tell apart.
+- **Days in the calendar get narrower in a wider window (low).** A day is 141px wide at 1279px and 92px at 1280px, because the list moves beside the month, as the design spec says. Names then show only a few letters. *Fix:* move the list later, at about 1440px. *Trade-off:* on small laptops the list stays below the month. **Ryan decides.**
+- **"Imported calendars" is narrower than the panels above it (low).** It stops at 512px, for example beside 772px on an iPad. *Fix:* the same width. *Trade-off:* none.
+
+**Small ones (low)**
+- On a phone on its side, menus show 122px at a time, fewer than three items, so "Delete" needs a scroll.
+- Long titles in the list of notes get one line of 190px on a 1024px tablet. *Fix:* two lines. *Trade-off:* higher cards.
+- The links to the sections in the landing page's top bar are 28px high on tablets, not 44px.
+- At 320px "Today and the next 7 days" and "December 2026" wrap, and "No file chosen" is cut. Seen by a tester only.
+- A tag of 30 very wide letters makes the task form scroll sideways on phones. Ordinary names fit.
+- At 400% zoom the two fixed bars take 41% of the window. Everything can still be reached. *Fix:* let them scroll away in very low windows. *Trade-off:* the navigation is further away there.
+
+**Larger text on a phone.** Imitated by making the page's own text size 125% at 360px. Whether a real phone does the same depends on its browser, so **try it on the S23 before fixing it:** "End session" in Focus runs off the screen, the month for a due date is wider than the screen, "New date" is cut on both sides, and so is the last formatting button.
+
+**To try on a real phone:** writing a note in Focus with the keyboard open. The timer stays in place, so there may be no room left to see the text. This is a calculation, not something that was seen.
+
+### Checked and fine
+
+No page scrolls sideways at any size with normal text. At the S23's size the bottom bar, the menu, sign-in, sign-up, the landing page, the month in the calendar, the import dialog, the time columns, and the dialogs for editing and deleting a task showed no problem. On the other devices every dialog that was opened scrolls to its last button, every link in the sidebar and the menu can be reached in low windows, and dark mode and an empty account showed nothing new. Not covered: Safari, Firefox and real devices.
 
 ---
 
