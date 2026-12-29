@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
-import { getJournalEntry } from "@/db/queries/journal";
+import { getJournalEntry, getJournalNeighbors } from "@/db/queries/journal";
 import { requireUserId } from "@/lib/auth/session";
 import { journalEntryIdSchema } from "@/lib/journal/draft";
 
@@ -28,5 +28,6 @@ export default async function EntryPage({ params }: PageProps<"/journal/[entryId
   const entry = await loadEntry((await params).entryId);
   if (!entry) notFound();
 
-  return <EntryEditor key={entry.id} entry={entry} />;
+  const neighbors = await getJournalNeighbors(await requireUserId(), entry.entryNumber);
+  return <EntryEditor key={entry.id} entry={entry} neighbors={neighbors} />;
 }

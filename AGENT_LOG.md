@@ -396,3 +396,10 @@
 - **Scrolling by code and by hand send the same event.** Code only scrolls a column when the wrong row is in the middle, and a scroll only counts when the middle row changes. So neither can set off the other, without a timer or a flag.
 - **Ask when a guess can be 12 hours off.** `9:30` could be morning or evening. The message names both, and with the columns open one tap on PM is enough.
 - **A test gesture can fail by itself.** Chromium's ready-made swipe did nothing, which looked like a broken picker. Raw touch events moved it, and also moved the dialog as a control.
+
+## 2026-12-29: The Journal is an open book
+
+- **One frame for two things makes them look the same.** Notes and Journal shared the whole page, so they could only be told apart by their text. Now they share what they do (bar, saving, formatting: `DocumentFrame`) and not how they look (`DocumentPage` and `Book`).
+- **Native radio buttons for the moods.** Arrow keys and screen readers work without code. *Trade-off:* a radio button can't be switched off, so the optional mood needs `Clear`, and that button has to hand the keyboard focus on when it disappears.
+- **The calendar needs no query of its own.** The list already loads every entry, so the month is chosen in the browser. Grouping is O(n) for n entries.
+- **Lined paper only works while every line has the same height.** A test checks each kind of line against the paper.

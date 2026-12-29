@@ -13,10 +13,23 @@ export function dayIn(timezone: string, moment: Date): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-/** Shows a day such as "2026-12-25" as "Dec 25, 2026". */
-export function formatDay(day: string): string {
+const format = (day: string, options: Intl.DateTimeFormatOptions) =>
   // The day has no timezone, so read and write it in the same one. Any other could shift it.
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(
+  new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(
     new Date(`${day}T00:00:00Z`),
   );
-}
+
+/** Shows a day such as "2026-12-25" as "Dec 25, 2026". */
+export const formatDay = (day: string) => format(day, { dateStyle: "medium" });
+
+/** "Friday, December 25" */
+export const formatLongDay = (day: string) =>
+  format(day, { weekday: "long", month: "long", day: "numeric" });
+
+/** "Fri, Dec 25" */
+export const formatShortDay = (day: string) =>
+  format(day, { weekday: "short", month: "short", day: "numeric" });
+
+/** The month of a day, or of a month such as "2026-12", as "December 2026". */
+export const formatMonth = (day: string) =>
+  format(`${day.slice(0, 7)}-01`, { month: "long", year: "numeric" });

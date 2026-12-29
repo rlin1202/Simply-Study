@@ -1,15 +1,20 @@
 "use client";
 
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef } from "react";
 
 import { DeleteButton } from "@/components/editor/delete-button";
-import { DocumentPage, PAPER_TEXT } from "@/components/editor/document-page";
+import { DocumentFrame, PAPER_TEXT } from "@/components/editor/document-page";
 import { SaveProblem } from "@/components/editor/save-problem";
 import { SaveState } from "@/components/editor/status-bar";
+import { Book } from "@/components/journal/book";
+import { MoodPicker } from "@/components/journal/mood-picker";
 import { TextArea } from "@/components/rich-text/text-area";
 import { TextToolbar } from "@/components/rich-text/text-toolbar";
 import { type TextHandle, useTextEditor } from "@/components/rich-text/use-text-editor";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -18,22 +23,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { JournalDraft, JournalEntryType, OpenJournalEntry } from "@/db/queries/journal";
+import type {
+  JournalDraft,
+  JournalEntryType,
+  JournalNeighbor,
+  OpenJournalEntry,
+} from "@/db/queries/journal";
 import { useAutosave } from "@/lib/autosave/use-autosave";
-import { formatDay } from "@/lib/journal/day";
+import { formatLongDay, formatShortDay } from "@/lib/journal/day";
 import {
   ENTRY_TYPE_LABELS,
   ENTRY_TYPES,
   journalBackupSchema,
-  MOOD_LABELS,
+  moodText,
 } from "@/lib/journal/draft";
 
 import { deleteJournalEntryAction } from "../actions";
 import { JOURNAL } from "./section";
-
-// Radix keeps "" for "nothing chosen yet", so no mood needs a value of its own.
-const NO_MOOD = "none";
-const moodText = (level: number | null) => (level === null ? "Not set" : MOOD_LABELS[level - 1]);
 
 const isSame = (a: JournalDraft, b: JournalDraft) =>
   a.bodyMd === b.bodyMd && a.entryType === b.entryType && a.moodLevel === b.moodLevel;
@@ -41,7 +47,13 @@ const parseDraft = (value: unknown) => journalBackupSchema.safeParse(value).data
 const toText = ({ bodyMd, entryType, moodLevel }: JournalDraft) =>
   `Type: ${ENTRY_TYPE_LABELS[entryType]}\nMood: ${moodText(moodLevel)}\n\n${bodyMd}`;
 
-export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
+export function EntryEditor({
+  entry,
+  neighbors: { older, newer },
+}: {
+  entry: OpenJournalEntry;
+  neighbors: { older: JournalNeighbor | null; newer: JournalNeighbor | null };
+}) {
   const router = useRouter();
   const id = useId();
   const bodyRef = useRef<TextHandle>(null);
@@ -70,7 +82,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
   }, [isNew]);
 
   return (
-    <DocumentPage
+    <DocumentFrame
       section={JOURNAL}
       bar={
         <div className="ml-auto flex min-w-0 items-center gap-2 lg:shrink-0">
@@ -87,76 +99,90 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
         </div>
       }
       toolbar={<TextToolbar editor={text} />}
-      notice={
-        <SaveProblem
-          ref={problemRef}
-          state={state}
-          saver={saver}
-          noun="entry"
-          toText={toText}
-          textRef={bodyRef}
-        />
-      }
     >
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight tabular-nums md:text-3xl">
-          Entry #{entry.entryNumber}
-        </h1>
-        <p className="text-sm text-muted-foreground tabular-nums">
-          <time dateTime={entry.entryDate}>{formatDay(entry.entryDate)}</time>
-        </p>
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-3 md:p-6">
+        <div className="max-md:px-2 max-md:not-empty:pt-2 md:contents">
+          <SaveProblem
+            ref={problemRef}
+            state={state}
+            saver={saver}
+            noun="entry"
+            toText={toText}
+            textRef={bodyRef}
+          />
+        </div>
+        <Book
+          isWriting
+          left={
+            <>
+              <div>
+                <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">
+                  <span className="block text-sm tracking-normal text-journal tabular-nums">
+                    Entry #{entry.entryNumber}
+                  </span>{" "}
+                  <time dateTime={entry.entryDate}>{formatLongDay(entry.entryDate)}</time>
+                </h1>
+                <p className="text-sm text-muted-foreground tabular-nums">
+                  {entry.entryDate.slice(0, 4)}
+                </p>
+              </div>
+              <MoodPicker
+                value={draft.moodLevel}
+                onChange={(moodLevel) => saver.change({ ...draft, moodLevel })}
+              />
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={`${id}-type`} className="text-muted-foreground">
+                  Type
+                </Label>
+                <Select
+                  value={draft.entryType}
+                  onValueChange={(entryType: JournalEntryType) =>
+                    saver.change({ ...draft, entryType })
+                  }
+                >
+                  <SelectTrigger id={`${id}-type`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ENTRY_TYPES.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {ENTRY_TYPE_LABELS[type]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {(older || newer) && (
+                // On a phone the text would be far below them. The list is one tap away there.
+                <nav
+                  aria-label="Other entries"
+                  className="flex flex-wrap justify-between border-t border-journal-line pt-2 max-md:hidden"
+                >
+                  {older && (
+                    <Button asChild variant="ghost" className="-ml-2 px-2 text-journal">
+                      <Link href={`/journal/${older.id}`}>
+                        <ChevronLeftIcon aria-hidden />
+                        <span className="sr-only">Older entry: </span>
+                        {formatShortDay(older.entryDate)}
+                      </Link>
+                    </Button>
+                  )}
+                  {newer && (
+                    <Button asChild variant="ghost" className="-mr-2 ml-auto px-2 text-journal">
+                      <Link href={`/journal/${newer.id}`}>
+                        <span className="sr-only">Newer entry: </span>
+                        {formatShortDay(newer.entryDate)}
+                        <ChevronRightIcon aria-hidden />
+                      </Link>
+                    </Button>
+                  )}
+                </nav>
+              )}
+            </>
+          }
+          right={<TextArea editor={text} value={draft.bodyMd} className="ruled leading-7" />}
+        />
       </div>
-      <div className="grid grid-cols-2 gap-3 border-b border-border pb-4">
-        <Field id={`${id}-type`} label="Type">
-          <Select
-            value={draft.entryType}
-            onValueChange={(entryType: JournalEntryType) => saver.change({ ...draft, entryType })}
-          >
-            <SelectTrigger id={`${id}-type`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ENTRY_TYPES.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {ENTRY_TYPE_LABELS[type]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field id={`${id}-mood`} label="Mood (optional)">
-          <Select
-            value={draft.moodLevel === null ? NO_MOOD : String(draft.moodLevel)}
-            onValueChange={(value) =>
-              saver.change({ ...draft, moodLevel: value === NO_MOOD ? null : Number(value) })
-            }
-          >
-            <SelectTrigger id={`${id}-mood`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_MOOD}>{moodText(null)}</SelectItem>
-              {MOOD_LABELS.map((label, i) => (
-                <SelectItem key={label} value={String(i + 1)}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-      <TextArea editor={text} value={draft.bodyMd} className="leading-7" />
-    </DocumentPage>
-  );
-}
-
-function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id} className="text-muted-foreground">
-        {label}
-      </Label>
-      {children}
-    </div>
+    </DocumentFrame>
   );
 }

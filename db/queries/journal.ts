@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
@@ -70,6 +70,34 @@ export async function getJournalEntry(
   if (!entry) return null;
   const { bodyMd, entryType, moodLevel, ...rest } = entry;
   return { ...rest, draft: { bodyMd, entryType, moodLevel } };
+}
+
+export type JournalNeighbor = Pick<JournalEntry, "id" | "entryDate">;
+
+/**
+ * The entries written just before and just after this one, to turn the page. The unique index on
+ * (user_id, entry_number) finds each in O(log n), also when numbers in between were deleted.
+ */
+export async function getJournalNeighbors(
+  userId: string,
+  entryNumber: number,
+): Promise<{ older: JournalNeighbor | null; newer: JournalNeighbor | null }> {
+  const columns = { id: journalEntries.id, entryDate: journalEntries.entryDate };
+  const [[older], [newer]] = await Promise.all([
+    db
+      .select(columns)
+      .from(journalEntries)
+      .where(and(eq(journalEntries.userId, userId), lt(journalEntries.entryNumber, entryNumber)))
+      .orderBy(desc(journalEntries.entryNumber))
+      .limit(1),
+    db
+      .select(columns)
+      .from(journalEntries)
+      .where(and(eq(journalEntries.userId, userId), gt(journalEntries.entryNumber, entryNumber)))
+      .orderBy(asc(journalEntries.entryNumber))
+      .limit(1),
+  ]);
+  return { older: older ?? null, newer: newer ?? null };
 }
 
 /**

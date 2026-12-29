@@ -6,6 +6,7 @@ import {
   createJournalEntry,
   deleteJournalEntry,
   getJournalEntry,
+  getJournalNeighbors,
   listJournalEntries,
   saveJournalEntry,
   type JournalDraft,
@@ -50,6 +51,25 @@ describe("listing", () => {
     const [{ excerpt }] = await listJournalEntries(userA);
     expect(excerpt).toMatch(/^Today Tired 😀 word word .*…$/);
     expect(Array.from(excerpt).length).toBeLessThanOrEqual(141);
+  });
+});
+
+describe("turning the page", () => {
+  it("finds the entries around one, past deleted ones and never another user's", async () => {
+    const first = await createJournalEntry(userA, "2026-12-01");
+    const second = await createJournalEntry(userA, "2026-12-02");
+    const third = await createJournalEntry(userA, "2026-12-03");
+    for (let i = 0; i < 5; i++) await createJournalEntry(userB, DAY);
+    await deleteJournalEntry(userA, second);
+
+    expect(await getJournalNeighbors(userA, 1)).toEqual({
+      older: null,
+      newer: { id: third, entryDate: "2026-12-03" },
+    });
+    expect(await getJournalNeighbors(userA, 3)).toEqual({
+      older: { id: first, entryDate: "2026-12-01" },
+      newer: null,
+    });
   });
 });
 
