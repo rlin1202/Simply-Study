@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PasswordLink } from "@/app/(app)/settings/account/password-link";
+import { canEmailMeAction } from "@/app/(app)/settings/account/actions";
 import { ProfileForm } from "@/app/(app)/settings/profile/profile-form";
 import { postAuth } from "@/lib/auth/client";
 
@@ -13,7 +14,11 @@ vi.mock("@/lib/auth/client", async (original) => ({
   ...(await original<object>()),
   postAuth: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/app/(app)/settings/account/actions", () => ({ canEmailMeAction: vi.fn() }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
 const answer = vi.mocked(postAuth);
@@ -64,6 +69,9 @@ describe("Profile", () => {
 });
 
 describe("Password", () => {
+  const isAllowed = vi.mocked(canEmailMeAction);
+  beforeEach(() => void isAllowed.mockResolvedValue(true));
+
   async function send() {
     const user = userEvent.setup();
     render(<PasswordLink email="ada@example.test" />);
@@ -87,5 +95,22 @@ describe("Password", () => {
 
     expect(screen.getByRole("alert").textContent).toContain("Too many attempts");
     expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("doesn't promise a link once the inbox has had enough", async () => {
+    isAllowed.mockResolvedValue(false);
+    await send();
+
+    expect(screen.getByRole("alert").textContent).toContain("this one wasn't sent");
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("says so when the server can't be reached", async () => {
+    isAllowed.mockRejectedValue(new Error("lost"));
+    await send();
+
+    expect(screen.getByRole("alert").textContent).toContain("Check your connection");
+    expect(screen.getByRole("button", { name: "Send link" })).toBeTruthy();
   });
 });

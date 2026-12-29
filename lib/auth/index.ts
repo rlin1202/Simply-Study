@@ -32,8 +32,8 @@ const HOUR_SECONDS = 60 * 60;
 const THIRTY_DAYS_SECONDS = HOUR_SECONDS * 24 * 30;
 
 /**
- * Per account, on top of the limit per network. Someone who guesses from many networks at once
- * still gets only this many tries. They can also use them up and block password sign-in for the
+ * Per email and per username, on top of the limit per network. Someone who guesses from many
+ * networks at once gets this many tries with each. They can also use them up and block password sign-in for the
  * real owner for a while, so it is not lower.
  */
 const ACCOUNT_LIMIT = { action: "sign-in", max: 20, windowMs: 15 * 60 * 1000 };

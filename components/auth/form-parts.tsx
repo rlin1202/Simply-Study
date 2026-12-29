@@ -2,7 +2,7 @@
 
 import { cn } from "cn";
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -42,12 +42,25 @@ export function Field({
           {hint}
         </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className="text-sm text-status-danger">
-          {error}
-        </p>
-      )}
+      {error && <FieldError inputId={id}>{error}</FieldError>}
     </div>
+  );
+}
+
+/**
+ * The form moves the focus to the first wrong field, which reads its error. If the focus was there
+ * already, nothing moves, so that one error is an alert. As alerts, all of them would be read.
+ */
+function FieldError({ inputId, children }: { inputId: string; children: string }) {
+  const [hasFocus] = useState(() => document.activeElement?.id === inputId);
+  return (
+    <p
+      id={`${inputId}-error`}
+      role={hasFocus ? "alert" : undefined}
+      className="text-sm text-status-danger"
+    >
+      {children}
+    </p>
   );
 }
 

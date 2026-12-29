@@ -5,9 +5,14 @@ import { useLayoutEffect, useState } from "react";
 
 import { useEmailCheck } from "@/components/auth/use-email-check";
 import { Button } from "@/components/ui/button";
+import { actionError } from "@/lib/action-error";
 import { postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
 
+import { canEmailMeAction } from "./actions";
 import { SettingRow } from "./setting-row";
+
+const ENOUGH_LINKS =
+  "We already sent you 5 emails, so this one wasn't sent. Check your spam folder, or try again in an hour.";
 
 /**
  * Sends the link from "Forgot password?". Reading the inbox proves who is asking, so a borrowed
@@ -34,6 +39,18 @@ export function PasswordLink({ email }: { email: string }) {
     if (status === "sending") return;
     setError(null);
     setStatus("sending");
+    // Past the limit no email goes out, and Better Auth's answer doesn't say so.
+    try {
+      if (!(await canEmailMeAction())) {
+        setStatus("idle");
+        setError(ENOUGH_LINKS);
+        return;
+      }
+    } catch (reason) {
+      setStatus("idle");
+      setError(actionError(reason, TRY_AGAIN));
+      return;
+    }
     const problem = await postAuth("/request-password-reset", { email });
     setStatus(problem ? "idle" : "sent");
     if (!problem) setLinksSent((count) => count + 1);

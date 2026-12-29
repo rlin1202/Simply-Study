@@ -21,6 +21,10 @@ describe("loginMessage", () => {
     });
   });
 
+  it("says when signing out didn't end the session", () => {
+    expect(loginMessage({ error: "SIGN_OUT_INCOMPLETE" })?.text).toContain("Sign out all");
+  });
+
   it.each(["<b>call this number</b>", "constructor", "", ["TOKEN_EXPIRED", "x"]])(
     "never repeats text from the URL: %j",
     (error) => {

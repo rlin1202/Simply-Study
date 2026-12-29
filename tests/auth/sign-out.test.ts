@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
 import { session, user } from "@/db/schema";
+import { auth } from "@/lib/auth";
 import { signOut, signOutEverywhere } from "@/lib/auth/actions";
 
 import { deleteTestUsers, newProviderUser, signIn } from "./oauth-harness";
@@ -61,4 +62,17 @@ it("sends someone whose session already ended to the login page", async () => {
   await expect(signOutEverywhere()).rejects.toMatchObject({
     digest: expect.stringContaining("/login"),
   });
+});
+
+it("doesn't look finished when the database can't end the session", async () => {
+  const person = await signInNewUser();
+  browser.cookie = person.cookie;
+  // Better Auth catches this error, clears the cookie and only logs it.
+  const context = await auth.$context;
+  vi.spyOn(context.internalAdapter, "deleteSession").mockRejectedValueOnce(new Error("lost"));
+
+  await expect(signOut()).rejects.toMatchObject({
+    digest: expect.stringContaining("/login?error=SIGN_OUT_INCOMPLETE"),
+  });
+  expect(await sessionsOf(person.id)).toHaveLength(1);
 });

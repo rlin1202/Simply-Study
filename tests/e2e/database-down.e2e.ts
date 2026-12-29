@@ -26,3 +26,12 @@ test("a page outside the app has its own error page", async ({ userPage: page })
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
   await expectAccessible(page);
 });
+
+test("signing out while the database is down says that the session goes on", async ({
+  userPage: page,
+}) => {
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "couldn't end the session" })).toBeVisible();
+  expect((await page.context().cookies()).filter(({ name }) => name.includes("session_token"))).toEqual([]);
+});

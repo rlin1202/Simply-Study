@@ -130,7 +130,7 @@ Three testers used a local copy of `main` with made-up data (responsiveness, acc
 - ✅ **Missing or malformed settings were only noticed by visitors (medium).** On Vercel, the build stops and names each variable that is missing or malformed (`lib/live-settings.ts`). The version that is already live stays up.
   - *Trade-off:* it can't tell that a well-formed password or host is wrong. The live check does that. A new required variable must be added on Vercel before the release that needs it.
 - ✅ **An open tab could stop saving after a deploy (low).** It now says "The app was updated. Copy any text you typed, then reload the page." instead of blaming the connection. Setting `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` on Vercel makes this rarer (`deployment.md`, step 3).
-  - *Trade-off:* the key is one more secret to keep, and old tabs can then call newer actions, which must refuse input they don't know. "New note" and "New entry" still end on the general error page in this case.
+  - *Trade-off:* the key is one more secret to keep, and old tabs can then call newer actions, which must refuse input they don't know.
 - ✅ **The board slowed down as finished tasks piled up (low).** Complete shows the 50 that were finished last, with "Show all". With 2,000 finished tasks and a processor slowed down 4 times, a move went from 2.9 to 5.6 seconds down to 0.4 to 0.7.
   - *Trade-off:* the server still sends all tasks, which keeps the count and the moves right. "Show all" is as slow as before.
 - ✅ **A tab left open overnight still showed yesterday as "Today" (low).** Home, Calendar and Focus load the new day by themselves, at most once a day.
@@ -176,6 +176,17 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 - ✅ **Home jumped by about 280px on phones when something was past due (low).** Past due and the week now appear together. *Trade-off:* the heading of the week appears a moment later.
 - ✅ **The confirmation email was wider than a small phone with a long username (low).** *Trade-off:* a very long username breaks in the middle.
 - ✅ **Days in the date picker were 36px on touch screens (low).** They are 44px now, and 36px wide only below 360px, where seven larger days don't fit. *Trade-off:* the picker is taller.
+
+**Messages and sign-in**
+- ✅ **Settings said "The link is on its way" when no email was sent (medium).** After five emails in an hour it now says so. *Trade-off:* one more small query per click. The login and "Forgot password?" pages only name the limit, because an answer about one address would show whether it has an account.
+- ✅ **Signing out while the database is down looked finished (low).** The browser is still signed out, and the login page now says that the server couldn't end the session. *Trade-off:* one more query for each sign-out. Keeping the student signed in would be worse on a shared computer.
+- ✅ **"Sign out" in a tab from before an update ended on a general error (low).** It now says "You're still signed in" and offers to reload. *Trade-off:* the message takes the place of the button.
+- ✅ **"New note" and "New entry" lost the page when the server couldn't be reached (low).** A dialog now says that nothing was created. *Trade-off:* none.
+
+**Accessibility (WCAG 2.2 AA)**
+- ✅ **"Retry sync" dropped the keyboard focus when it worked (low, 2.4.3).** The focus goes to the text. *Trade-off:* on a phone this opens the keyboard.
+- ✅ **The error of the field that already had the focus wasn't announced (low, 4.1.3).** It is an alert now, only for that one field, so an empty form doesn't read five errors at once. *Trade-off:* some screen readers may read that error twice.
+- ✅ **"Undo" after archiving a task said nothing to a screen reader (low, 4.1.3).** *Trade-off:* one more text to maintain.
 
 ---
 

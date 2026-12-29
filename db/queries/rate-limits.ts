@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, gt, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, lt, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { rateLimit } from "@/db/schema";
@@ -46,6 +46,21 @@ export async function takeAttempt(limit: Limit, subject: string): Promise<boolea
     })
     .returning({ key: rateLimit.key });
   return rows.length > 0;
+}
+
+/** Whether `takeAttempt` would allow one more, without using it up. */
+export async function hasAttemptLeft(limit: Limit, subject: string): Promise<boolean> {
+  const usedUp = await db
+    .select({ key: rateLimit.key })
+    .from(rateLimit)
+    .where(
+      and(
+        eq(rateLimit.key, keyOf(limit, subject)),
+        gt(rateLimit.lastRequest, Date.now() - limit.windowMs),
+        gte(rateLimit.count, limit.max),
+      ),
+    );
+  return usedUp.length === 0;
 }
 
 /** Takes back one attempt that failed through no fault of the person. */

@@ -2,7 +2,7 @@
 
 import { CloudOffIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,24 @@ export function SaveProblem<Draft>({
     ? "Your changes are kept in this browser."
     : "This browser could not keep a copy, so leave this page open.";
 
+  // Saving can succeed at any moment, and the message then disappears with whatever had the focus.
+  const hadFocus = useRef(false);
+  const isShown = status !== "saved" && status !== "saving";
+  useEffect(() => {
+    if (isShown || !hadFocus.current) return;
+    hadFocus.current = false;
+    if (document.activeElement === document.body) textRef.current?.focus();
+  }, [isShown, textRef]);
+
+  const shared = {
+    ref,
+    tabIndex: -1,
+    className: focusRing,
+    // React sends no blur for something that it removes, so this stays true until then.
+    onFocus: () => void (hadFocus.current = true),
+    onBlur: () => void (hadFocus.current = false),
+  };
+
   function choose(version: "mine" | "theirs") {
     saver.resolve(version);
     textRef.current?.focus();
@@ -47,7 +65,7 @@ export function SaveProblem<Draft>({
 
     case "retrying":
       return (
-        <Alert ref={ref} tabIndex={-1} className={focusRing}>
+        <Alert {...shared}>
           <CloudOffIcon aria-hidden />
           <Message title="Can't reach the server" text={`${whereItIs} Saving is retried by itself.`}>
             <Button variant="outline" onClick={saver.flush}>
@@ -59,7 +77,7 @@ export function SaveProblem<Draft>({
 
     case "signed-out":
       return (
-        <Alert ref={ref} tabIndex={-1} variant="destructive" className={focusRing}>
+        <Alert {...shared} variant="destructive">
           <TriangleAlertIcon aria-hidden />
           <Message title="You are signed out" text={`${whereItIs} Sign in to save them.`}>
             <Button variant="outline" asChild>
@@ -71,7 +89,7 @@ export function SaveProblem<Draft>({
 
     case "rejected":
       return (
-        <Alert ref={ref} tabIndex={-1} variant="destructive" className={focusRing}>
+        <Alert {...shared} variant="destructive">
           <TriangleAlertIcon aria-hidden />
           <Message
             title={`This ${noun} is too long to save`}
@@ -82,7 +100,7 @@ export function SaveProblem<Draft>({
 
     case "missing":
       return (
-        <Alert ref={ref} tabIndex={-1} variant="destructive" className={focusRing}>
+        <Alert {...shared} variant="destructive">
           <TriangleAlertIcon aria-hidden />
           <Message
             title={`This ${noun} was deleted`}
@@ -95,7 +113,7 @@ export function SaveProblem<Draft>({
 
     case "conflict":
       return (
-        <Alert ref={ref} tabIndex={-1} variant="destructive" className={focusRing}>
+        <Alert {...shared} variant="destructive">
           <TriangleAlertIcon aria-hidden />
           <Message
             title={`This ${noun} was changed somewhere else`}
