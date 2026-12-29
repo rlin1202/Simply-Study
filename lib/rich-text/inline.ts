@@ -11,8 +11,8 @@ import type { Mark, TextNode } from "./types";
  * The server reads every text that is saved. So both directions take O(n) for any text: what a sign
  * needs to know about the rest of the line is worked out once, in `outline`.
  */
-const LINK_TARGET = /\]\(((?:https?:\/\/|mailto:)[^\s()<>]+)\)/y;
-const ADDRESS = /https?:\/\/[^\s<>*[\]"]+/y;
+const LINK_TARGET = /\]\(((?:https?:\/\/|mailto:)[^\s()<>]+)\)/iy;
+const ADDRESS = /https?:\/\/[^\s<>*[\]"]+/iy;
 const TAG = /<(\/?)([biu])>/y;
 const TAG_MARKS = { b: "bold", i: "italic", u: "underline" } as const;
 const isWord = (character: string | undefined) => /[\p{L}\p{N}]/u.test(character ?? "");
@@ -23,8 +23,8 @@ const matchAt = (pattern: RegExp, text: string, index: number) => {
   return pattern.exec(text);
 };
 // Also with backslashes before the address, so that escaping it doesn't change what "[" means.
-const LINK_START = /\]\(\\*(?:https?:\/\/|mailto:)/g;
-const ADDRESS_START = /https?:\/\/[^\s<>*[\]"]/y;
+const LINK_START = /\]\(\\*(?:https?:\/\/|mailto:)/gi;
+const ADDRESS_START = /https?:\/\/[^\s<>*[\]"]/iy;
 
 /** Where the last link in the text could end. A bracket after it is never the start of one. */
 const lastLinkIn = (text: string) =>
@@ -68,6 +68,8 @@ function outline(text: string) {
       if (tag?.[1]) places[tag[2]].push(i);
     } else if ((character === "[" || character === "]") && !isEscaped) {
       places["["].push(i);
+      // Stars in the address of a link are not formatting.
+      i += Math.max((matchAt(LINK_TARGET, text, i)?.[0].length ?? 0) - 1, 0);
     }
     backslashes = 0;
   }

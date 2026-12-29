@@ -18,6 +18,7 @@ import { Underline } from "@tiptap/extension-underline";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
 
 import { isSafeAddress } from "@/lib/rich-text/address";
+import { listStart } from "@/lib/rich-text/markdown";
 
 /** The first line of an item is a paragraph, and only more lists can follow it. */
 const ITEM_CONTENT = "paragraph (bulletList | orderedList | taskList)*";
@@ -67,8 +68,19 @@ export const extensions = (placeholder: string): AnyExtension[] => [
     },
   }),
   OrderedList.extend({
+    // Without letters and Roman numerals, which Markdown doesn't have.
+    addAttributes: () => ({
+      start: {
+        default: 1,
+        parseHTML: (list) => listStart(Number.parseInt(list.getAttribute("start") ?? "1", 10)),
+      },
+    }),
+    // It would turn pasted "a. text" into such a list. use-text-editor.ts reads pasted text.
+    addProseMirrorPlugins: () => [],
     addInputRules() {
-      return onlyOnSpace(this.parent?.());
+      return onlyOnSpace(this.parent?.()).map(
+        (rule) => new InputRule({ ...rule, find: /^(0|[1-9]\d{0,8})\. $/ }),
+      );
     },
   }),
   ListItem.extend({ content: ITEM_CONTENT }),

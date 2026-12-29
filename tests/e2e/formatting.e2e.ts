@@ -143,6 +143,25 @@ test("pasted text keeps its lines, and Undo takes it back", async ({ userPage: p
   await saved("One\n\n\nTwo\n- three");
 });
 
+test("a numbered list is stored with the numbers it shows", async ({ userPage: page, pool, user }) => {
+  const { text, saved } = await openNote(page, pool, user.id);
+  await text.click();
+  await page.keyboard.type("2026. Year");
+  await expect(text.locator("ol")).toHaveAttribute("start", "2026");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Next");
+  await saved("2026. Year\n2027. Next");
+
+  // Letters can't be stored, so they stay text, or show as the numbers that are stored.
+  await text.press("ControlOrMeta+a");
+  await paste(page, { "text/plain": "a. one\nb. two" });
+  await saved("a. one\nb. two");
+  await text.press("ControlOrMeta+a");
+  await paste(page, { "text/html": `<ol type="a" start="-3"><li>one</li></ol>` });
+  await expect(text.locator("ol[type]")).toHaveCount(0);
+  await saved("0. one");
+});
+
 function paste(page: Page, data: Record<string, string>) {
   return page.getByLabel("Text", { exact: true }).evaluate((field, data) => {
     const clipboardData = new DataTransfer();
