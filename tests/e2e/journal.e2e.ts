@@ -25,7 +25,7 @@ test("write an entry, set its type and mood, and delete it", async ({ userPage: 
   await card.click();
   await expect(page).toHaveURL(/\/journal\/.+/);
   await page.reload();
-  await expect(text).toHaveValue("Finished the lab");
+  await expect(text).toHaveText("Finished the lab");
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Delete journal entry" }).click();

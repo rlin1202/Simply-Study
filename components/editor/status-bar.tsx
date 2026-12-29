@@ -30,14 +30,23 @@ export function SaveState({ state: { status, hasBackup }, problemRef }: SaveStat
  * screen the panel scrolls by itself, padding included. globals.css leaves room for the row above
  * whatever gets the focus. An open document has its own bar (document-page.tsx).
  */
-export function StatusBar(props: SaveStateProps) {
+export function StatusBar({
+  toolbar,
+  ...props
+}: SaveStateProps & {
+  /** The formatting buttons, which stay in view with the status. */
+  toolbar: React.ReactNode;
+}) {
   return (
     <div
       data-status-bar
       // It touches what stays above it, so it leaves out the gap of 1rem in --sticky-top.
-      className="sticky top-[calc(var(--sticky-top)-1rem)] z-10 -mx-2 flex min-h-12 items-center justify-between gap-2 bg-card px-2 lg:-top-4"
+      className="sticky top-[calc(var(--sticky-top)-1rem)] z-10 -mx-2 flex flex-col bg-card px-2 lg:-top-4 md:pb-1"
     >
-      <SaveState {...props} />
+      <div className="flex min-h-12 items-center justify-between gap-2">
+        <SaveState {...props} />
+      </div>
+      {toolbar}
     </div>
   );
 }

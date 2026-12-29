@@ -164,7 +164,7 @@ html:not(.dark) [data-scene="afternoon"] {
 | Section Heading (`h2`) | `text-lg font-extrabold` | Column headers, dialog titles, month header |
 | Card / Note Title (`h3`) | `text-base font-bold` | Task titles, note/journal list titles |
 | UI Body | `text-sm` (`font-bold` on buttons) | Buttons, inputs, checklists, calendar rows |
-| Editor Prose | `text-base leading-6` (`leading-7` on paper) | Notes/Journal body & Focus scratchpad |
+| Editor Prose | `text-base leading-6` (`leading-7` on paper) | Notes/Journal body & Focus scratchpad. Headings in the text are `text-xl`, `text-lg` and `text-base`, all `font-extrabold` (`.rich-text` in `globals.css`) |
 | Metadata / Badge | `text-xs font-medium` (`font-bold` in badges) | Tags, timestamps, autosave status, helpers |
 
 - **Spacing (4px grid):** Only Tailwind steps `1, 1.5, 2, 3, 4, 5, 6, 8, 12` (no arbitrary `p-[13px]`). Rhythms: `gap-2` (inside buttons/badges), `gap-3` (stacked cards/fields), `p-4` (cards/panels), `p-4 md:p-6` (page containers), `gap-6` (top-level regions).
@@ -241,6 +241,7 @@ Every authenticated route needs a `loading.tsx` and a `'use client' error.tsx`. 
 
 ## 6. Keyboard, Focus & WAI-ARIA
 - **Focus Ring:** `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`. `scroll-margin` on focused elements keeps them clear of whatever stays in view (WCAG 2.4.11): `--sticky-top` (64px, more under the Focus timer), `--sticky-row` for an editor's status row, and 72px at the bottom.
+- **Formatting buttons (`components/rich-text/text-toolbar.tsx`):** One `toolbar` with one Tab stop and arrow keys. Every button has a name, and `aria-pressed` with `bg-accent text-primary` when the text at the cursor has that format. From 768px it is a second row that stays under the `48px` bar. Below 768px it shows only while someone writes, over the bottom bar and above the on-screen keyboard, with the seven buttons that fit 320px. The rest can be typed there: `## `, `1. `. Pressing a button never takes the focus from the text, or a phone would close its keyboard.
 - **Writing on paper:** The title and text of an open note or entry have no ring. The text cursor shows the place and the edge of the paper turns `border-ring`.
 - **After a link:** `components/shell/page-focus.tsx` moves the focus to the new `<main>` when the link that was followed is gone, so Tab continues in the new page.
 - **Skip Link & Titles:** First tab stop in `app/layout.tsx` is a `Skip to main content` link targeting `<main id="main-content" tabIndex={-1}>`. Every route exports a unique `metadata.title`; a note's or entry's page uses its own name. A layout must not set a plain `title`, because that removes `| Simply Study` from the pages below it. `PageAnnouncer` reads the title to screen readers after a navigation.
@@ -260,6 +261,6 @@ Every authenticated route needs a `loading.tsx` and a `'use client' error.tsx`. 
 - ❌ `aria-live="polite"` or `"assertive"` on per-second Focus timer ticks.
 - ❌ `outline-none` without a compliant `focus-visible:` ring.
 - ❌ Fixed container heights (`h-[180px] overflow-hidden`) that clip text at 200% zoom (use `min-h-*`).
-- ❌ Top header > `48px` (`h-12`), nested `Card` inside `Card`, or folder trees in v1 Notes.
+- ❌ Top header > `48px` (`h-12`; the formatting row of an open document is the exception), nested `Card` inside `Card`, or folder trees in v1 Notes.
 - ❌ Popups/banners interrupting an active Focus Session.
 - ❌ `window.alert()`, `window.confirm()`, or unstyled `<input type="file">`.

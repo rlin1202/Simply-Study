@@ -5,6 +5,9 @@ import { BackLink } from "./back-link";
 
 export type DocumentSection = { href: "/notes" | "/journal"; name: string };
 
+/** For the text of a document. The paper around it is its border and shows the focus. */
+export const PAPER_TEXT = { "aria-label": "Text", "data-on-paper": "" };
+
 /**
  * The frame of an open note or entry: one slim bar over a page of paper on a soft desk. It takes
  * the place of AppPage, so whatever is inside brings the page's only <h1>.
@@ -12,6 +15,7 @@ export type DocumentSection = { href: "/notes" | "/journal"; name: string };
 export function DocumentPage({
   section,
   bar,
+  toolbar,
   notice,
   children,
 }: {
@@ -19,6 +23,8 @@ export function DocumentPage({
   section: DocumentSection;
   /** What the bar shows after the way back. */
   bar?: React.ReactNode;
+  /** The formatting buttons, under the bar. On phones they show themselves at the bottom. */
+  toolbar?: React.ReactNode;
   /** A message about the document, above the paper. */
   notice?: React.ReactNode;
   /** What is on the paper. */
@@ -28,7 +34,7 @@ export function DocumentPage({
     <main
       id="main-content"
       tabIndex={-1}
-      className="flex min-w-0 flex-1 flex-col border-border bg-muted lg:border-l"
+      className="group/writing flex min-w-0 flex-1 flex-col border-border bg-muted lg:border-l"
     >
       <PageFocus />
       {/* globals.css leaves room for it above the text cursor and whatever gets the focus. */}
@@ -43,6 +49,11 @@ export function DocumentPage({
         <BackLink {...section} />
         {bar}
       </div>
+      {toolbar && (
+        <div className="border-border bg-background md:sticky md:z-20 md:top-12 md:border-b md:px-2 md:py-1 lg:px-4">
+          {toolbar}
+        </div>
+      )}
       <div className="mx-auto flex w-full max-w-[52rem] flex-1 flex-col gap-3 px-2 pt-2 md:p-6 lg:p-8">
         {notice}
         {/* The writing fields have no border of their own: the edge of the paper is theirs, and it

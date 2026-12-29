@@ -382,6 +382,15 @@
 - **The journal list shows the start of each entry.** Postgres sends 280 characters per entry, so the cost grows with the number of entries and not with their length. A stored excerpt, as notes have, would need a migration.
 - **Try the longest text in every new bar.** A long title pushed the delete button out of the window, and "Saved locally — retrying" didn't fit at 320px. Both have a test.
 
+## 2026-12-29: Formatting buttons for Notes and Journal
+
+- **Test a converter with old data before trusting it.** Tiptap's Markdown package changed 29 of 35 sample texts and deleted a table. Ours (`lib/rich-text/`) knows only what has a button and keeps everything else as typed. Random texts found the mistakes that written examples missed. *Trade-off:* about 480 lines of our own to maintain. The sign of a list is always stored as `-`, also if someone had typed `*`.
+- **Undo and storage work on different things.** The editor holds a tree of blocks, the database a string. A block that didn't change is the same object, so its Markdown comes from a `WeakMap`: a key press costs its own block plus joining the lines, instead of converting the whole text.
+- **Show the text before the editor.** The server sends the same elements the editor will draw (`static-text.tsx`), so the text can be read at once and nothing moves. A test compares every position before and after.
+- **`z-index` works on a flex child without `position`.** It made a layer of its own, so the phone's buttons lay behind the bottom bar although they had the higher number.
+- **Tiptap's typing shortcuts also fire on Enter.** A line with only "-" became a bullet, so they now need a real space (`extensions.ts`).
+- **A random test finds only what it compares.** The first one checked that no letter was lost, so two reviews found lost links and a bullet that became a checkbox. Comparing the formatting and the kind of line as well found 6,190 wrong lines in 60,000. Two rules were incomplete: backslashes right before a closing sign, and `\[` in a line with a link further on. A third review then found what the test never produced, so it now builds every document the editor allows: nested lists, high numbers, and addresses in capitals or with stars.
+
 ## 2026-12-29: Typing a deadline's time, or scrolling to it
 
 - **Keep one copy of the value.** The form stores only the text. The columns work out their rows from it and write text back, so there is nothing to keep in step.

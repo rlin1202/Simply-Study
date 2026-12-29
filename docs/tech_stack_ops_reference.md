@@ -13,6 +13,7 @@
 | **Auth** | Self-hosted Better Auth (`@better-auth/drizzle-adapter`) | Lives in Postgres; Google, GitHub, or email and password with a username. Open sign-up, verified email required |
 | **Email** | Gmail over SMTP (`nodemailer`), or Resend (HTTP API) | Gmail: free, no domain, 500 recipients per 24 hours, may block servers. Resend: free for 3,000/month and 100/day, needs a verified domain, and wins when both are set. With neither, links are printed locally, and email and password accounts are off online |
 | **Storage (v3+)** | Supabase Storage | 1 GB free, 50 MB max file size; single server-only storage module |
+| **Text editor** | Tiptap 3 (MIT, on ProseMirror) | Only for editing. Notes stay Markdown in the database through our own converter (`lib/rich-text/`), because Tiptap's own dropped or changed text in 29 of 35 samples |
 | **Testing** | Vitest + Playwright + ESLint + TS strict | CI merge gate against Docker Postgres |
 | **Backups** | None yet. Planned: daily `pg_dump` (GitHub Actions) | Supabase Free has no automatic backups. The dump must be encrypted, because this repository's workflow files are public |
 

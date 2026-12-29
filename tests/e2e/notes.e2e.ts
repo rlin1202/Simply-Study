@@ -22,7 +22,7 @@ test("write a note, find it again and delete it", async ({ userPage: page }) => 
   await page.getByRole("link", { name: /Cell biology/ }).click();
   await expect(page).toHaveURL(/\/notes\/.+/);
   await page.reload();
-  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Mitochondria make ATP.");
+  await expect(page.getByLabel("Text", { exact: true })).toHaveText("Mitochondria make ATP.");
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Delete note" }).click();
@@ -41,9 +41,10 @@ test("text can't be typed into a note before the page can save it", async ({ use
   const scripts = new Promise<void>((resolve) => (load = resolve));
   await page.route("**/*.js*", (route) => scripts.then(() => route.continue()));
   await page.reload({ waitUntil: "commit" });
-  await expect(text).toHaveAttribute("readonly");
+  // The text can already be read, but there is no field yet.
+  await expect(page.getByText("Hash tables")).toBeVisible();
+  await expect(text).toHaveCount(0);
   load();
-  await expect(text).not.toHaveAttribute("readonly");
   await text.fill("Hash tables and trees");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 });
@@ -83,7 +84,7 @@ test("typing offline is kept and saved after a reload", async ({ userPage: page 
 
   await page.unroute("**/api/notes/**");
   await page.reload();
-  await expect(text).toHaveValue("Before the train, and in the tunnel");
+  await expect(text).toHaveText("Before the train, and in the tunnel");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 });
 

@@ -1,15 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef } from "react";
+import { useRef } from "react";
 
-import { BodyField } from "@/components/editor/body-field";
 import { DeleteButton } from "@/components/editor/delete-button";
-import { DocumentPage } from "@/components/editor/document-page";
+import { DocumentPage, PAPER_TEXT } from "@/components/editor/document-page";
 import { SaveProblem } from "@/components/editor/save-problem";
 import { SaveState } from "@/components/editor/status-bar";
 import { TitleField } from "@/components/editor/title-field";
 import { noteToText, useNoteDraft } from "@/components/editor/use-note-draft";
+import { TextArea } from "@/components/rich-text/text-area";
+import { TextToolbar } from "@/components/rich-text/text-toolbar";
+import { type TextHandle, useTextEditor } from "@/components/rich-text/use-text-editor";
 import type { OpenNote } from "@/db/queries/notes";
 
 import { deleteNoteAction } from "../actions";
@@ -17,12 +19,18 @@ import { NOTES } from "./section";
 
 export function NoteEditor({ note }: { note: OpenNote }) {
   const router = useRouter();
-  const id = useId();
   const titleRef = useRef<HTMLTextAreaElement>(null);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const bodyRef = useRef<TextHandle>(null);
   const problemRef = useRef<HTMLDivElement>(null);
   const { saver, ...state } = useNoteDraft(note, titleRef);
   const { draft } = state;
+  const text = useTextEditor({
+    ref: bodyRef,
+    value: draft.bodyMd,
+    onChange: (bodyMd) => saver.change({ ...saver.getState().draft, bodyMd }),
+    placeholder: "Start writing",
+    attributes: PAPER_TEXT,
+  });
 
   return (
     <DocumentPage
@@ -47,6 +55,7 @@ export function NoteEditor({ note }: { note: OpenNote }) {
           </div>
         </>
       }
+      toolbar={<TextToolbar editor={text} />}
       notice={
         <SaveProblem
           ref={problemRef}
@@ -64,13 +73,7 @@ export function NoteEditor({ note }: { note: OpenNote }) {
         onChange={(title) => saver.change({ ...draft, title })}
         onEnter={() => bodyRef.current?.focus()}
       />
-      <BodyField
-        ref={bodyRef}
-        id={`${id}-body`}
-        isOnPaper
-        value={draft.bodyMd}
-        onChange={(bodyMd) => saver.change({ ...draft, bodyMd })}
-      />
+      <TextArea editor={text} value={draft.bodyMd} className="leading-7" />
     </DocumentPage>
   );
 }
