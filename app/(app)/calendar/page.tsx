@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { RefreshOnNewDay } from "@/components/shell/refresh-on-new-day";
 import { listMonthEvents, listMonthTasks } from "@/db/queries/calendar";
 import { listUploadedCalendars } from "@/db/queries/calendar-import";
 import { requireProfile, requireUserId } from "@/lib/auth/session";
@@ -25,16 +26,19 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
     listUploadedCalendars(userId),
   ]);
   return (
-    <CalendarScreen
-      days={month.days}
-      today={today}
-      timeZone={timezone}
-      events={events.map(toCalendarEvent)}
-      // An event that repeats is sent once, and its dates only refer to it.
-      entries={placeEvents(events, month, timezone)}
-      tasks={tasks}
-      calendars={calendars}
-    />
+    <>
+      <RefreshOnNewDay day={today} timeZone={timezone} />
+      <CalendarScreen
+        days={month.days}
+        today={today}
+        timeZone={timezone}
+        events={events.map(toCalendarEvent)}
+        // An event that repeats is sent once, and its dates only refer to it.
+        entries={placeEvents(events, month, timezone)}
+        tasks={tasks}
+        calendars={calendars}
+      />
+    </>
   );
 }
 
