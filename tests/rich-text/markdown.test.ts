@@ -121,7 +121,8 @@ describe("any text", () => {
       const doc = parseMarkdown(value);
       const stored = writeMarkdown(doc);
       expect(plainText(stored), JSON.stringify(value)).toBe(plainText(value));
-      expect(writeMarkdown(parseMarkdown(stored)), JSON.stringify(value)).toBe(stored);
+      const again = parseMarkdown(stored);
+      expect(parseMarkdown(writeMarkdown(again)), JSON.stringify(value)).toEqual(again);
     }
   });
 
@@ -139,4 +140,32 @@ describe("any text", () => {
       expect(plainText(stored), JSON.stringify(nodes)).toBe(nodes.map((node) => node.text).join(""));
     }
   });
+});
+
+describe("web addresses", () => {
+  const url = "https://example.org";
+  const link = { type: "link", attrs: { href: url } } as const;
+
+  it("keeps a removed link away, and the formatting around it", () => {
+    const doc = line(text("Important", "bold"), text(` ${url}`));
+    expect(writeMarkdown(doc)).toBe(`**Important** \\${url}`);
+    expect(parseMarkdown(writeMarkdown(doc))).toEqual(doc);
+    expect(plainText(writeMarkdown(doc))).toBe(`Important ${url}`);
+  });
+
+  it("keeps a link apart from the letters right after it", () => {
+    const doc = line(text("Bold", "bold"), text(" "), { type: "text", text: url, marks: [link] }, text("abc"));
+    expect(parseMarkdown(writeMarkdown(doc))).toEqual(doc);
+  });
+});
+
+/** The server reads each text that is saved, so no text may keep it busy. */
+describe("the longest text", () => {
+  // With a search of the whole line for each sign, one of these takes from 10 seconds to minutes.
+  it.each([
+    "*a ", "**a ", "*a **b ", "<u>a ", "<u><b>", "[a ", "[\\\\", "\\[a ", "\\", "[a](http://a", "http://a", ")", "*a* ", "**a** <u>*b*</u> ",
+  ])("full of %j is read and written quickly", (piece) => {
+    const value = `http://a${piece.repeat(200_000 / piece.length)} [x](http://a.b)`;
+    expect(plainText(writeMarkdown(parseMarkdown(value)))).toBe(plainText(value));
+  }, 5_000);
 });

@@ -5,9 +5,13 @@ import type { Mark, TextNode } from "./types";
  * web addresses. Whatever else looks like Markdown stays ordinary text.
  *
  * `2*3*4` has to stay as typed, so stars only count at the edge of a word. Inside a word the
- * writer uses <b> and <i>, which Markdown allows too.
+ * writer uses <b> and <i>, which Markdown allows too. A backslash before a sign, or before a web
+ * address that must not become a link, makes it ordinary text.
+ *
+ * The server reads every text that is saved. So both directions take O(n) for any text: what a sign
+ * needs to know about the rest of the line is worked out once, in `outline`.
  */
-const LINK = /\[((?:\\[[\]]|[^[\]])+)\]\(((?:https?:\/\/|mailto:)[^\s()<>]+)\)/y;
+const LINK_TARGET = /\]\(((?:https?:\/\/|mailto:)[^\s()<>]+)\)/y;
 const ADDRESS = /https?:\/\/[^\s<>*[\]"]+/y;
 const TAG = /<(\/?)([biu])>/y;
 const TAG_MARKS = { b: "bold", i: "italic", u: "underline" } as const;
@@ -18,12 +22,20 @@ const matchAt = (pattern: RegExp, text: string, index: number) => {
   pattern.lastIndex = index;
   return pattern.exec(text);
 };
-const LINK_LATER = /\[.*\]\((?:https?:\/\/|mailto:)/y;
+// Also with a backslash before the address, so that escaping it doesn't change what "[" means.
+const LINK_START = /\]\(\\?(?:https?:\/\/|mailto:)/g;
+const ADDRESS_START = /https?:\/\/[^\s<>*[\]"]/y;
+
+/** Where the last link in the text could end. A bracket after it is never the start of one. */
+const lastLinkIn = (text: string) =>
+  text.includes("](") ? ([...text.matchAll(LINK_START)].at(-1)?.index ?? -1) : -1;
+
 /** Whether a backslash has a meaning here. Everywhere else it is an ordinary character. */
-const isSpecialAt = (text: string, index: number) =>
+const isSpecialAt = (text: string, index: number, lastLink: number) =>
   text[index] === "*" ||
+  (text[index] === "[" && index < lastLink) ||
   matchAt(TAG, text, index) !== null ||
-  matchAt(LINK_LATER, text, index) !== null;
+  matchAt(ADDRESS_START, text, index) !== null;
 
 function starsAt(text: string, index: number): number {
   let end = index;
@@ -31,35 +43,56 @@ function starsAt(text: string, index: number): number {
   return end - index;
 }
 
-/** Where the group of `count` stars that opened before `from` ends, or -1. */
-function closingStars(text: string, from: number, count: number): number {
-  for (let i = from; i < text.length; i++) {
-    if (text[i] === "\\") {
-      while (text[i + 1] === "\\") i++;
-      // An odd number of backslashes escapes the star.
-      const start = text.slice(from, i + 1).search(/\\+$/) + from;
-      if ((i + 1 - start) % 2 === 1 && text[i + 1] === "*") i++;
+/** The next place of everything that can end formatting, for each place in the text. */
+function outline(text: string) {
+  // One entry for each kind of sign: its places, from the last to the first.
+  const places: Record<string, number[]> = { "*": [], "**": [], "***": [], b: [], i: [], u: [], "[": [] };
+  let backslashes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const character = text[i];
+    if (character === "\\") {
+      backslashes++;
       continue;
     }
-    if (text[i] !== "*") continue;
-    const stars = starsAt(text, i);
-    if (stars === count && !isSpace(text[i - 1]) && !isWord(text[i + count])) return i;
-    i += stars - 1;
+    // An odd number of backslashes escapes a sign.
+    const isEscaped = backslashes % 2 === 1;
+    if (character === "*") {
+      const start = isEscaped ? i + 1 : i;
+      const count = starsAt(text, start);
+      if (count >= 1 && count <= 3 && !isSpace(text[start - 1]) && !isWord(text[start + count])) {
+        places["*".repeat(count)].push(start);
+      }
+      i = start + Math.max(count, 1) - 1;
+    } else if (character === "<" && !isEscaped) {
+      const tag = matchAt(TAG, text, i);
+      if (tag?.[1]) places[tag[2]].push(i);
+    } else if ((character === "[" || character === "]") && backslashes === 0) {
+      places["["].push(i);
+    }
+    backslashes = 0;
   }
-  return -1;
+  for (const list of Object.values(places)) list.reverse();
+
+  /** The first one at `from` or later, or -1. Only ask with a growing `from`. */
+  return (sign: string, from: number) => {
+    const list = places[sign];
+    while (list.length > 0 && list.at(-1)! < from) list.pop();
+    return list.at(-1) ?? -1;
+  };
 }
 
 /** The end of an address without the punctuation of the sentence around it. */
 function addressEnd(address: string): number {
+  const bracket = address.indexOf("(");
   let end = address.length;
   while (/[.,;:!?')\\]/.test(address[end - 1])) {
-    if (address[end - 1] === ")" && address.slice(0, end).includes("(")) break;
+    if (address[end - 1] === ")" && bracket !== -1 && bracket < end) break;
     end--;
   }
   return end;
 }
 
-/** Reads one line. O(n) for ordinary text, and O(n²) at worst for a line full of stars. */
+/** Reads one line. Each kind of formatting nests only once, so a character is read a few times at most. */
 export function parseInline(text: string, marks: Mark[] = []): TextNode[] {
   const nodes: TextNode[] = [];
   let plain = "";
@@ -71,13 +104,16 @@ export function parseInline(text: string, marks: Mark[] = []): TextNode[] {
     flush();
     nodes.push(...parseInline(inner, marks.concat(mark)));
   };
-  const isInLink = marks.some(({ type }) => type === "link");
+  const has = (type: Mark["type"]) => marks.some((mark) => mark.type === type);
+  const isInLink = has("link");
+  const lastLink = lastLinkIn(text);
+  const next = outline(text);
 
   for (let i = 0; i < text.length; ) {
     if (text[i] === "\\") {
       let end = i;
       while (text[end] === "\\") end++;
-      if (isSpecialAt(text, end)) {
+      if (isSpecialAt(text, end, lastLink)) {
         plain += "\\".repeat(Math.floor((end - i) / 2));
         // After an odd number the next character is ordinary text.
         if ((end - i) % 2 === 1) plain += text[end++];
@@ -91,12 +127,13 @@ export function parseInline(text: string, marks: Mark[] = []): TextNode[] {
     if (text[i] === "*") {
       const count = starsAt(text, i);
       const start = i + count;
-      const canOpen = count <= 3 && !isWord(text[i - 1]) && !isSpace(text[start]);
-      const end = canOpen ? closingStars(text, start, count) : -1;
+      const found: Mark[] = [];
+      if (count >= 2 && !has("bold")) found.push({ type: "bold" });
+      if (count !== 2 && !has("italic")) found.push({ type: "italic" });
+      const canOpen =
+        count <= 3 && found.length > 0 && !isWord(text[i - 1]) && !isSpace(text[start]);
+      const end = canOpen ? next("*".repeat(count), start) : -1;
       if (end !== -1) {
-        const found: Mark[] = [];
-        if (count >= 2) found.push({ type: "bold" });
-        if (count !== 2) found.push({ type: "italic" });
         inside(text.slice(start, end), found);
         i = end + count;
       } else {
@@ -107,21 +144,25 @@ export function parseInline(text: string, marks: Mark[] = []): TextNode[] {
     }
 
     const tag = matchAt(TAG, text, i);
-    if (tag && !tag[1]) {
+    const type = tag && TAG_MARKS[tag[2] as keyof typeof TAG_MARKS];
+    if (type && !tag[1] && !has(type)) {
       const start = i + tag[0].length;
-      const end = closingTag(text, start, tag[2]);
+      const end = next(tag[2], start);
       if (end > start) {
-        inside(text.slice(start, end), { type: TAG_MARKS[tag[2] as keyof typeof TAG_MARKS] });
+        inside(text.slice(start, end), { type });
         i = end + tag[0].length + 1;
         continue;
       }
     }
 
-    const link = isInLink ? null : matchAt(LINK, text, i);
-    if (link) {
-      inside(link[1].replace(/\\([[\]])/g, "$1"), { type: "link", attrs: { href: link[2] } });
-      i += link[0].length;
-      continue;
+    if (text[i] === "[" && !isInLink && i < lastLink) {
+      const end = next("[", i + 1);
+      const target = end > i + 1 ? matchAt(LINK_TARGET, text, end) : null;
+      if (target) {
+        inside(text.slice(i + 1, end).replace(/\\([[\]])/g, "$1"), linkTo(target[1]));
+        i = end + target[0].length;
+        continue;
+      }
     }
 
     const address = isInLink || isWord(text[i - 1]) ? null : matchAt(ADDRESS, text, i);
@@ -139,15 +180,6 @@ export function parseInline(text: string, marks: Mark[] = []): TextNode[] {
   }
   flush();
   return merge(nodes);
-}
-
-function closingTag(text: string, from: number, name: string): number {
-  const close = `</${name}>`;
-  for (let end = text.indexOf(close, from); end !== -1; end = text.indexOf(close, end + 1)) {
-    const backslashes = /\\*$/.exec(text.slice(from, end))![0].length;
-    if (backslashes % 2 === 0) return end;
-  }
-  return -1;
 }
 
 const linkTo = (href: string): Mark => ({ type: "link", attrs: { href } });
@@ -205,17 +237,14 @@ const TAGS = { bold: ["<b>", "</b>"], italic: ["<i>", "</i>"], underline: ["<u>"
 
 /** Puts a backslash before everything that would be read as formatting. */
 function escapeText(text: string): string {
+  const lastLink = lastLinkIn(text);
   let result = "";
   for (let i = 0; i < text.length; ) {
     let end = i;
     while (text[end] === "\\") end++;
-    if (isSpecialAt(text, end)) {
-      result += "\\".repeat((end - i) * 2 + 1) + text[end];
-      i = end + 1;
-    } else {
-      result += text.slice(i, end + 1);
-      i = end + 1;
-    }
+    const isSpecial = isSpecialAt(text, end, lastLink);
+    result += isSpecial ? "\\".repeat((end - i) * 2 + 1) + text[end] : text.slice(i, end + 1);
+    i = end + 1;
   }
   return result;
 }
@@ -226,13 +255,24 @@ function write(
   nodes: TextNode[],
   signs: typeof STARS,
   escape: (text: string) => string,
+  /** Whether an address that shows itself goes without brackets. */
+  canBeBare: boolean,
 ): string {
   let result = "";
+  /** How many backslashes the result ends with. */
+  let backslashes = 0;
+  const add = (piece: string) => {
+    if (!piece) return;
+    let start = piece.length;
+    while (piece[start - 1] === "\\") start--;
+    backslashes = start === 0 ? backslashes + piece.length : piece.length - start;
+    result += piece;
+  };
   const open: Mark[] = [];
   const addSign = (sign: string) => {
     // A backslash at the end of the text must not change what the sign means.
-    if (escape !== asTyped) result += /\\*$/.exec(result)![0];
-    result += sign;
+    if (escape !== asTyped) add("\\".repeat(backslashes));
+    add(sign);
   };
   const signOf = (mark: Mark, side: 0 | 1) => {
     if (mark.type !== "link") return signs[mark.type][side];
@@ -242,27 +282,30 @@ function write(
     while (open.length > count) addSign(signOf(open.pop()!, 1));
   };
 
+  // For each node, the number of the node where each of its marks ends.
+  const ends: Map<string, number>[] = [];
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const keys = (nodes[i].marks ?? []).map(keyOf);
+    ends[i] = new Map(keys.map((key) => [key, ends[i + 1]?.get(key) ?? i + 1]));
+  }
+
   nodes.forEach(({ text, marks = [] }, i) => {
     const link = marks.find((mark) => mark.type === "link");
-    // An address that shows itself needs no brackets.
-    const isBare = link?.type === "link" && link.attrs.href === text;
+    const isBare = canBeBare && link?.type === "link" && link.attrs.href === text;
     const wanted = isBare ? marks.filter((mark) => mark !== link) : marks;
     const has = (mark: Mark, list: Mark[] = []) => list.some((m) => keyOf(m) === keyOf(mark));
     const kept = open.findIndex((mark) => !has(mark, wanted));
     close(kept === -1 ? open.length : kept);
     // What lasts longest goes outside, so that fewer signs are needed.
-    const lengthOf = (mark: Mark) => {
-      const end = nodes.findIndex((node, j) => j > i && !has(mark, node.marks));
-      return end === -1 ? nodes.length : end;
-    };
+    const endOf = (mark: Mark) => ends[i].get(keyOf(mark))!;
     const added = wanted.filter((mark) => !has(mark, open));
-    for (const mark of added.sort((a, b) => lengthOf(b) - lengthOf(a))) {
+    for (const mark of added.sort((a, b) => endOf(b) - endOf(a))) {
       addSign(signOf(mark, 0));
       open.push(mark);
     }
     const isInLink = open.some(({ type }) => type === "link");
     const written = isBare ? text : escape(text);
-    result += isInLink ? written.replace(/[[\]]/g, "\\$&") : written;
+    add(isInLink ? written.replace(/[[\]]/g, "\\$&") : written);
   });
   close(0);
   return result;
@@ -283,12 +326,13 @@ const compared = (nodes: TextNode[]) =>
 export function writeInline(content: TextNode[] = []): string {
   const nodes = withoutEdgeSpaces(content);
   const wanted = compared(nodes);
-  for (const [signs, escape] of [
-    [STARS, asTyped],
-    [STARS, escapeText],
-    [TAGS, escapeText],
+  for (const [signs, escape, canBeBare] of [
+    [STARS, asTyped, true],
+    [STARS, escapeText, true],
+    [STARS, escapeText, false],
+    [TAGS, escapeText, false],
   ] as const) {
-    const result = write(nodes, signs, escape);
+    const result = write(nodes, signs, escape, canBeBare);
     if (compared(parseInline(result)) === wanted) return result;
   }
   // Losing the formatting of one line is better than losing its text.
