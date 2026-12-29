@@ -22,6 +22,24 @@ const id = z.uuid();
 export const taskIdSchema = id;
 export const tagIdSchema = id;
 
+const dueFields = {
+  // A day with no time, such as "2027-01-15". It is the same day in every timezone.
+  dueDate: z.iso.date().nullable(),
+  // An exact moment. JSON has no dates, so it travels as text and becomes a Date here.
+  dueAt: z.iso
+    .datetime({ offset: true })
+    .transform((text) => new Date(text))
+    // The same years as in a calendar file. Postgres refuses the year 0.
+    .refine((date) => date.getUTCFullYear() >= 1900 && date.getUTCFullYear() < 2200, {
+      message: "Choose a year from 1900 to 2199",
+    })
+    .nullable(),
+};
+
+const hasOneDue = (task: { dueDate: string | null; dueAt: Date | null }) =>
+  task.dueDate === null || task.dueAt === null;
+const ONE_DUE = { path: ["dueDate"], message: "Choose a day or an exact time, not both" };
+
 export const taskInputSchema = z
   .object({
     title: requiredText(LIMITS.title, "a title"),
@@ -30,17 +48,7 @@ export const taskInputSchema = z
       `Keep the description to ${LIMITS.description.toLocaleString("en-US")} characters`,
     ),
     priority: z.enum(["none", "low", "medium", "high"]),
-    // A day with no time, such as "2027-01-15". It is the same day in every timezone.
-    dueDate: z.iso.date().nullable(),
-    // An exact moment. JSON has no dates, so it travels as text and becomes a Date here.
-    dueAt: z.iso
-      .datetime({ offset: true })
-      .transform((text) => new Date(text))
-      // The same years as in a calendar file. Postgres refuses the year 0.
-      .refine((date) => date.getUTCFullYear() >= 1900 && date.getUTCFullYear() < 2200, {
-        message: "Choose a year from 1900 to 2199",
-      })
-      .nullable(),
+    ...dueFields,
     tagIds: z
       .array(id)
       .max(LIMITS.tagsPerTask, `Choose up to ${LIMITS.tagsPerTask} tags`)
@@ -54,13 +62,18 @@ export const taskInputSchema = z
       )
       .max(LIMITS.checklistItems, `Keep it to ${LIMITS.checklistItems} steps`),
   })
-  .refine((task) => task.dueDate === null || task.dueAt === null, {
-    path: ["dueDate"],
-    message: "Choose a day or an exact time, not both",
-  });
+  .refine(hasOneDue, ONE_DUE);
 
 /** What the form sends: `dueAt` is still text. */
 export type TaskFormValues = z.input<typeof taskInputSchema>;
+
+const dueSchema = z.object(dueFields).refine(hasOneDue, ONE_DUE);
+
+/** `from` is the deadline that the student saw. */
+export const changeDueSchema = z.object({ from: dueSchema, to: dueSchema });
+
+/** What the browser sends for one deadline: `dueAt` is still text. */
+export type DueValues = z.input<typeof dueSchema>;
 
 export const moveSchema = z.object({
   status: z.enum(["todo", "in_progress", "done"]),

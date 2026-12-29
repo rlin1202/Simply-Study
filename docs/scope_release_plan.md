@@ -19,7 +19,12 @@
   - Everyone has a first name, last name and unique username. Google and GitHub users choose theirs at `/welcome` after their first sign-in.
   - No account works before its email is verified. Unverified sign-ups are deleted after 24 hours or when the same email signs up again.
   - The answers to sign-up and "Forgot password?" are the same for every email, with or without an account. Attempts are limited per network, account and inbox, and counted in Postgres.
-- **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks, today and those of the next 7 days that have something on them, the 3 newest notes and the newest journal entry. It only reads, except for the "New entry" button.
+- **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks, today and those of the next 7 days that have something on them, the 3 newest notes and the newest journal entry. It only reads, except for the "New entry" button and the two buttons on a late task.
+  - **Done and New date (added 2026-12-29):** each past due task has both. New date offers today, tomorrow, next week or any day from today on. The menu of a late card on the Taskboard has the three quick dates too. Everything can be undone for 10 seconds. The app never moves, archives or deletes a late task by itself.
+    - *Trade-off:* Home now changes data, so it needs error messages, Undo and tests of its own.
+    - *Trade-off:* a new date has no time. The old time belonged to the old deadline and could make "Today" past due again at once. Whoever needs a time sets it with Edit on the Taskboard.
+    - *Trade-off:* a finished task goes to the top of Complete, and Undo puts it at the top of its old column, because its old place isn't kept.
+    - *Two open tabs:* the update only runs while the deadline is still the one the student saw, and says so otherwise.
 - **Taskboard:** Cards (title, Markdown description, color-token tags, optional `due_date`/`due_at`), `todo` → `in_progress` → `done` workflow, optional sub-task checklists.
 - **Calendar & `.ics` Upload:**
   - Pulls dated tasks + one-time `.ics` file upload with preview checklist.
@@ -36,7 +41,7 @@
   - Dedupe key: `(user_id, calendar_source_id, ics_uid, recurrence_id)` (`recurrence_id` defaults to `''`).
   - Imported events are **read-only**; edits happen on the linked `tasks` row.
   - Re-upload prompts **"Update existing calendar"** or **"Import as new calendar"**. Updating compares the event's old date to the task's due date: untouched tasks move, user-edited tasks stay put, soft-deleted events stay deleted unless toggled.
-  - **Hide rule:** Hide an imported event *only* if its linked task is unarchived AND has a due date.
+  - **Hide rule:** Hide an imported event *only* if its linked task is unarchived AND has the same deadline as the event. With another date, both show: the event is the teacher's deadline and the task is the student's plan. *Trade-off:* one piece of work can appear twice, but the original deadline is never lost, and no new column is needed. (Changed 2026-12-29. Before, any due date hid the event.)
   - **v1 restriction:** Disallow converting recurring events or modified occurrences (`rrule IS NOT NULL OR recurrence_id <> '' OR master_event_id IS NOT NULL`) into tasks.
   - Note in UI: raw Canvas `.ics` feeds can lag up to 24h and omit ungraded To-Do items.
 - **Notes (Minimal):** Flat notes, stored as Markdown and written with formatting buttons (headings, bold, italic, underline, lists, checklists, links), with debounced autosave ("Saving…" / "Saved") and `localStorage` backup (`content_version` optimistic concurrency).
@@ -238,7 +243,7 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 - **Calendar:**
   - Adding, editing and deleting your own events by hand: one-time first, then repeating with the same form. They go into the user's `native` calendar and need a storage limit too.
   - Week and day views next to the month view.
-  - Visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks.
+  - Visual split of Due Dates vs. Do Blocks, moving all late tasks at once (one at a time is built).
   - **Reminders (chosen 2026-12-29):** first one optional morning email, off by default, with what is due soon. It names each late task once, the morning after it became late.
     - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
     - *Needs:* something that runs every hour, so that it is morning in each student's timezone, a setting, a link to turn it off, and a record of what was sent with a unique key on student and day, so that a repeated run can't send twice.

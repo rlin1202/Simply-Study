@@ -418,6 +418,14 @@
 - **A task due on a day is late after one due at a time on it,** because it had until midnight. Sorting by the date alone gets that wrong.
 - **One query can serve two lists.** The open tasks up to 30 days ahead include every late one, so counting them needed no query of its own.
 
+## 2026-12-29: Done and New date for late tasks
+
+- **A deadline is a fact, a new date is a plan.** Overwriting the task's date would lose the teacher's. The event it came from still has it, so the calendar only had to stop hiding that event.
+- **`NOT (a = b)` is not "different" when one is empty.** It gives NULL, and `WHERE` drops the row. `IS NOT DISTINCT FROM` always answers yes or no.
+- **Compare inside the UPDATE.** `WHERE due_date IS NOT DISTINCT FROM <what the student saw>` checks and writes in one step, so two tabs need no lock.
+- **A list that closes a gap turns a double click into two actions.** The next row's button slides under the pointer. The browser counts the clicks in `event.detail`, so the second one is ignored.
+- **Undo can outlive what it belongs to.** Once the last late task is gone the panel is empty, but it stays mounted, or a failed Undo would have nowhere to say so.
+
 ## 2026-12-29: The Journal is an open book
 
 - **One frame for two things makes them look the same.** Notes and Journal shared the whole page, so they could only be told apart by their text. Now they share what they do (bar, saving, formatting: `DocumentFrame`) and not how they look (`DocumentPage` and `Book`).
