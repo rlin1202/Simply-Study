@@ -60,7 +60,7 @@
     - *Trade-off:* it finds a bad release only once it is live, but it is the only check that uses the real settings. Instant Rollback on Vercel undoes the release. Anyone can open its address, so the query must stay tiny.
   - **A test for every production-only bug:** reproduce it in a test that fails without the fix. The first cases are a wrong database host, a malformed or wrong database certificate, and a database connection that times out.
     - *Trade-off:* a local stand-in never behaves exactly like Vercel and Supabase, so these tests stop known bugs from coming back and the live check catches new ones.
-  - **Find the cause of the live database timeouts:** "Connection terminated due to connection timeout" hit three page requests on 2026-12-29 (Notes, Focus and Home). Each failed less than 0.1 seconds after its request started, although the app waits 10 seconds for a connection. One unproven guess is that Vercel paused the server while it was connecting. Start with a test that reproduces it.
+  - **Fix the live database timeouts:** the cause is found and a fix is recommended. See "Live database timeouts" below.
 - **Landing page:** shows signed-out visitors the app's goal and its features. Design chosen: "The desk", where each tool is an object on a desk and then gets its own color block.
   - *Trade-off:* it explains the features most clearly of the three mockups, but it is the loudest and needs new drawings. "A study day" would have reused the art from Home.
 - **New browser tab icon:** replaces the Next.js default. Chosen: the book roof, a house with an open book as its roof.
@@ -78,6 +78,36 @@
   - *UptimeRobot:* needs no code. The free plan checks every 5 minutes and can look for a word in the answer. That is about 8,600 requests a month, of Vercel's free 1,000,000. But it is one more outside account, and it checks from one place only.
   - *A scheduled GitHub Action:* needs no new account, but it may start late, and GitHub turns it off in a public repository after 60 days without activity.
   - *What to ping:* an address that queries the database, because `/login` loads even when the database is down. `/api/auth/ok` works today (look for `"ok":true`), but it only reaches the database through its rate limit. The live check after each deploy may need its own address, and both could use it.
+
+### Live database timeouts
+
+**What happens:** Vercel's log shows page loads failing with "Connection terminated due to connection timeout" or "timeout exceeded when trying to connect", within about 0.1 seconds, although the limit in `db/index.ts` is 10 seconds.
+
+**Cause:** a signed-in page prefetches the other sections in the background. Next.js answers a prefetch as soon as the part without uncached data is ready, but `getSession()` has already started its query by then. Nothing is left to answer, so Vercel pauses the server while the connection is still opening. `attachDatabasePool` doesn't prevent this, because it only starts to hold the server awake once a connection is released. When the next request wakes the server, the 10-second timer has already run out.
+
+**Evidence**
+- Live: a request to `/login` without any cookie logged a failed session lookup, so that lookup belonged to an earlier request on the same server.
+- Local: a production build that is paused whenever it has no work, with a slow connection to the database, gave the same messages in every run once the connection was slow enough to still be open at the pause.
+- Not seen directly: Vercel's pause itself. The local copy imitates it, and which earlier request was cut off on the live app is inferred.
+
+**What a visitor sees:** usually nothing, because the leftover error is logged under their request while their own page loads. In the local copy it could be worse when the paused connections had gone silent: pages took 8 seconds, or parts of them failed after 10 seconds. No such failed page is confirmed on the live app.
+
+**Options and trade-offs**
+
+| Option | Local result | Cost |
+| :--- | :--- | :--- |
+| **A. `await io()` before the session lookup in `lib/auth/session.ts` (recommended)** | No errors in 12 of 12 runs. Prefetches no longer query the database. | 2 lines of code. Prefetches answer the same loading placeholders as today, within a few bytes. Any future query that doesn't go through the session lookup needs the same line. |
+| B. Keep the server awake with `waitUntil` while a connection opens | No errors in 12 of 12 runs | About 15 lines that wrap `pg`'s `connect`. Prefetches still run queries whose results are thrown away, and the server stays awake longer, which uses more of the free plan. It would also cover causes other than prefetches. |
+| C. Turn `partialPrefetching` off | Not tested for the timeout. A tester counted 8 queries instead of 59 for one visit to Home. | Changes how every link loads. Next.js plans to remove the option and always turn it on. |
+| D. Retry a failed connection once | Not tested | Hides the error and doesn't stop the wasted queries. A silent connection still costs up to 10 seconds before the retry. |
+| E. Longer timeout | Not tested | Doesn't help: the pause can last longer than any limit, and real outages would show later. |
+| F. Request the live app on a schedule to keep it awake | Not tested | Vercel can still pause between requests and run several servers, so it can't guarantee anything. Uses the free plan all day. The ping above is for noticing outages, not for this. |
+
+**Why A:** it removes the cause instead of the symptom, is the smallest change, and saves work: today each prefetch opens the database for a result that nobody uses. If timeouts still appear in the log afterwards, add B.
+
+**Test that guards it:** a browser test sends each section's prefetch request with an *expired* session and checks that the session's row still exists. Better Auth deletes an expired session as soon as it looks it up, so a deleted row proves that the prefetch reached the database. A normal page load must delete it, which proves that the test can fail. Tried locally: today 10 of 11 prefetches reach the database, and none do with A.
+
+**Before merging A:** run the full checks. Only the build, the type check and the runs above were done.
 
 ---
 
