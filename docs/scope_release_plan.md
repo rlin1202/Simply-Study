@@ -223,7 +223,7 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
   - Visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks, reminders.
   - Tasks from repeating events, deleting one date of a series, renaming or recoloring a calendar, full and readable event descriptions.
 - **Focus:** Flowtime mode toggle. Alert when a phase ends, time left in the tab's title, finishing a phase early and counting partial work, long breaks, default lengths under Preferences, session history, and a scratchpad backup.
-- **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting (also in task descriptions), search, and undo after deleting.
+- **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting in task descriptions (Notes and Journal get it earlier, right after their document look), search, and undo after deleting.
 - **Journal:** Link an entry to a task or focus session; search and undo as in Notes.
 - **Flashcards & Quizzes:** Basic CRUD, generate quizzes from flashcards, multiple-answer support, attempt history.
 - **Extension:** Companion browser extension site blocker synced to active Focus Session.

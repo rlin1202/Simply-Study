@@ -22,6 +22,8 @@ test("every page has its own title, and a screen reader hears it", async ({
   await page.getByRole("link", { name: /^Biology/ }).click();
   await expect(page).toHaveTitle("Biology | Simply Study");
   await expect.poll(heard).toBe("Biology | Simply Study");
+  await page.getByRole("link", { name: "Back to Notes" }).click();
+  await expect.poll(heard).toBe("Notes | Simply Study");
   await page.getByRole("link", { name: /^Untitled note/ }).click();
   await expect(page).toHaveTitle("Untitled note | Simply Study");
   await expect.poll(heard).toBe("Untitled note | Simply Study");

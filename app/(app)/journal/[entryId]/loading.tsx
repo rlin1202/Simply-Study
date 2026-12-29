@@ -1,5 +1,7 @@
-import { EditorSkeleton } from "@/components/editor/skeletons";
+import { DocumentSkeleton } from "@/components/editor/skeletons";
+
+import { JOURNAL } from "./section";
 
 export default function EntryLoading() {
-  return <EditorSkeleton />;
+  return <DocumentSkeleton section={JOURNAL} />;
 }

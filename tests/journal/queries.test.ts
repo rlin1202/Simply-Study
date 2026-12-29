@@ -42,6 +42,15 @@ describe("listing", () => {
 
     expect((await listJournalEntries(userA, 1)).map(({ id }) => id)).toEqual([newest]);
   });
+
+  it("gives the start of a long text on one line, without Markdown", async () => {
+    const id = await createJournalEntry(userA, DAY);
+    await saveJournalEntry(userA, id, 1, draft(`# Today\n\n**Tired** 😀 ${"word ".repeat(5000)}`));
+
+    const [{ excerpt }] = await listJournalEntries(userA);
+    expect(excerpt).toMatch(/^Today Tired 😀 word word .*…$/);
+    expect(Array.from(excerpt).length).toBeLessThanOrEqual(141);
+  });
 });
 
 describe("numbering", () => {
@@ -86,7 +95,7 @@ describe("saving", () => {
       draft: saved,
     });
     expect(await listJournalEntries(userA)).toEqual([
-      { id, entryNumber: 1, entryDate: DAY, entryType: "daily_checkin", moodLevel: 4, wordCount: 3 },
+      { id, entryNumber: 1, entryDate: DAY, entryType: "daily_checkin", moodLevel: 4, wordCount: 3, excerpt: "Slept well today" },
     ]);
   });
 
