@@ -42,6 +42,15 @@ const showWeek = (page: Page) =>
 
 const SCREENS: Screen[] = [
   { route: "/" },
+  {
+    route: "/",
+    name: "new date",
+    async open(page) {
+      await page.getByRole("button", { name: /^New date/ }).filter({ visible: true }).first().click();
+      await page.getByRole("menuitem", { name: "Choose a day…" }).click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
   { route: "/tasks" },
   {
     route: "/tasks",

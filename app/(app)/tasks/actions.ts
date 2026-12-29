@@ -7,6 +7,7 @@ import { isFull } from "@/db/queries/storage";
 import { createTag } from "@/db/queries/tags";
 import {
   archiveTask,
+  changeTaskDue,
   createTask,
   deleteTask,
   getTaskDetails,
@@ -18,7 +19,7 @@ import {
 } from "@/db/queries/tasks";
 import { getUserId, requireUserId } from "@/lib/auth/session";
 import { fullMessage } from "@/lib/storage-limits";
-import { moveSchema, tagInputSchema, taskIdSchema, taskInputSchema } from "@/lib/tasks/input";
+import { changeDueSchema, moveSchema, tagInputSchema, taskIdSchema, taskInputSchema } from "@/lib/tasks/input";
 
 /*
  * Every action takes the user from the session and treats its arguments as unknown. An expected
@@ -87,6 +88,20 @@ export async function moveTaskAction(taskId: unknown, target: unknown): Promise<
   const moved = await moveTask(userId, id.data, move.data);
   refresh();
   return moved ? done : fail("The board changed in another tab. Try the move again.");
+}
+
+/** `change` is `{ from, to }`. The same action undoes it, with the two the other way round. */
+export async function changeDueAction(taskId: unknown, change: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const id = taskIdSchema.safeParse(taskId);
+  const due = changeDueSchema.safeParse(change);
+  if (!id.success || !due.success) return fail(NOT_FOUND);
+
+  const changed = await changeTaskDue(userId, id.data, due.data);
+  refresh();
+  return changed
+    ? done
+    : fail("This task was changed in another tab or on another device. Look at it again, then try once more.");
 }
 
 export async function archiveTaskAction(taskId: unknown): Promise<ActionResult> {

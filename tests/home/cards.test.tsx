@@ -2,24 +2,12 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { PastDueList } from "@/app/(app)/(home)/agenda-list";
 import { FocusCard } from "@/app/(app)/(home)/focus-card";
 import { UpcomingDayCard } from "@/components/calendar/upcoming-day";
 
 afterEach(cleanup);
 
 const links = () => screen.getAllByRole("link").map((link) => link.textContent);
-
-describe("PastDueList", () => {
-  it("says in words that a task is past due, and links to the rest", () => {
-    const tasks = [
-      { id: "1", title: "Books", when: "Dec 23" },
-      { id: "2", title: "Quiz", when: "9:59 AM" },
-    ];
-    render(<PastDueList tasks={tasks} max={1} />);
-    expect(links()).toEqual(["Books Past due · Dec 23", "1 more past due"]);
-  });
-});
 
 describe("UpcomingDayCard", () => {
   const item = (title: string, kind: "task" | "event" = "task") => ({

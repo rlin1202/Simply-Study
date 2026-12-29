@@ -23,7 +23,7 @@ export type CalendarMonthEvent = MonthEvent &
     colorToken: string;
     /** Whether "Add to tasks" may be offered. Version 1 leaves out everything that repeats. */
     canBecomeTask: boolean;
-    /** A task made from this event that doesn't hide it: archived, or without a due date. */
+    /** A task made from this event that doesn't hide it: archived, or with another deadline. */
     linkedTask: { id: string; isArchived: boolean } | null;
   };
 
@@ -36,8 +36,8 @@ const DESCRIPTION_PREVIEW_LENGTH = 1_000;
  * The events that can touch these days, without the hidden ones. `range` is in the user's time
  * zone. The result may include events just outside it, which `placeEvents` drops.
  *
- * An event is hidden only while a task made from it is on the board with a due date, because
- * the task then shows the same deadline.
+ * An event is hidden only while a task made from it is on the board with the same deadline. Once
+ * the student gives the task another date, the event shows the original one again.
  */
 export async function listMonthEvents(
   userId: string,
@@ -49,7 +49,7 @@ export async function listMonthEvents(
     eq(calendarEvents.userId, userId),
     isNull(calendarEvents.deletedAt),
     eq(calendarSources.isVisible, true),
-    not(sql`${and(isNotNull(tasks.id), isNull(tasks.archivedAt), hasDueDate)}`),
+    not(sql`${and(isNotNull(tasks.id), isNull(tasks.archivedAt), hasSameDue)}`),
   );
   const isInRange = or(
     and(
@@ -258,7 +258,12 @@ const calendarTaskOrder = [sql`${tasks.dueAt} ASC NULLS FIRST`, asc(tasks.title)
 const ownEvent = (userId: string, eventId: string) =>
   and(eq(calendarEvents.userId, userId), eq(calendarEvents.id, eventId));
 
-const hasDueDate = or(isNotNull(tasks.dueDate), isNotNull(tasks.dueAt));
+// The same rule as `dueFromEvent`: due on the day it starts, or at the moment it starts. A plain `=`
+// gives NULL for the empty one of the two, and NOT NULL is not true, so the event would vanish.
+const hasSameDue = and(
+  sql`${tasks.dueDate} IS NOT DISTINCT FROM ${calendarEvents.startDate}`,
+  sql`${tasks.dueAt} IS NOT DISTINCT FROM ${calendarEvents.startsAt}`,
+);
 
 const isOneTime = and(
   isNull(calendarEvents.rrule),

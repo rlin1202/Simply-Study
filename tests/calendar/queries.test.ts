@@ -148,7 +148,7 @@ describe("events of a month", () => {
 });
 
 describe("the hide rule", () => {
-  it("hides an event only while its task is on the board with a due date", async () => {
+  it("hides an event only while its task is on the board with the same deadline", async () => {
     const { idOf } = await insertCalendar(userA, [essay]);
     const eventId = idOf("essay");
     expect(await createTaskFromEvent(userA, eventId)).toBe("created");
@@ -159,13 +159,29 @@ describe("the hide rule", () => {
     await updateTask(userA, id, task({ title: "No date" }));
     expect((await events(userA))[0].linkedTask).toEqual({ id, isArchived: false });
 
+    // The student's own date. The event still shows the original deadline.
     await updateTask(userA, id, task({ dueDate: "2025-04-20" }));
+    expect((await events(userA))[0].linkedTask).toEqual({ id, isArchived: false });
+
+    // The same day as the event, but not its time.
+    await updateTask(userA, id, task({ dueDate: "2025-03-10" }));
+    expect(await titles(userA)).toEqual(["Essay"]);
+
+    await updateTask(userA, id, task({ dueAt: new Date("2025-03-10T12:00:00Z") }));
     expect(await titles(userA)).toEqual([]);
 
     await archiveTask(userA, id);
     expect((await events(userA))[0].linkedTask).toEqual({ id, isArchived: true });
     expect(await listMonthTasks(userA, MARCH, "UTC")).toEqual([]);
   });
+});
+
+it("hides an all-day event while its task is due that day", async () => {
+  const { idOf } = await insertCalendar(userA, [vevent("UID:day", "SUMMARY:Day", "DTSTART:20250312")]);
+  await createTaskFromEvent(userA, idOf("day"));
+  expect(await titles(userA)).toEqual([]);
+  await updateTask(userA, (await taskOf(idOf("day"))).id, task({ dueDate: "2025-03-13" }));
+  expect(await titles(userA)).toEqual(["Day"]);
 });
 
 describe("making a task from an event", () => {
