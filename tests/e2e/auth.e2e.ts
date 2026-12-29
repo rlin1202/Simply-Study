@@ -27,7 +27,7 @@ test("login does not blame the password when the server can't be reached", async
   await page.goto("/login");
   await page.route("**/api/auth/**", (route) => route.abort());
   await page.getByLabel("Username or email").fill("ada");
-  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Check your connection" })).toBeVisible();
 });
@@ -57,14 +57,14 @@ for (const { path, field } of [
   }) => {
     await page.route("**/*.js*", (route) => route.abort());
     await page.goto(path);
-    await page.getByLabel(field).fill("correct horse battery");
+    await page.getByLabel(field, { exact: true }).fill("correct horse battery");
     const sent = page.waitForRequest((request) => request.method() === "POST");
-    await page.getByLabel(field).press("Enter");
+    await page.getByLabel(field, { exact: true }).press("Enter");
     await sent;
     await page.waitForLoadState("domcontentloaded");
 
     expect(page.url()).toBe(new URL(path, page.url()).href);
-    await expect(page.getByLabel(field)).toBeVisible();
+    await expect(page.getByLabel(field, { exact: true })).toBeVisible();
   });
 }
 
