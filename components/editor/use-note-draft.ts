@@ -1,0 +1,37 @@
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+
+import type { NoteDraft, OpenNote } from "@/db/queries/notes";
+import { useAutosave } from "@/lib/autosave/use-autosave";
+import { noteBackupSchema } from "@/lib/notes/draft";
+
+const isSame = (a: NoteDraft, b: NoteDraft) => a.title === b.title && a.bodyMd === b.bodyMd;
+const parseDraft = (value: unknown) => noteBackupSchema.safeParse(value).data ?? null;
+
+/** The whole note as plain text, to compare or copy. */
+export const noteToText = ({ title, bodyMd }: NoteDraft) =>
+  [title, bodyMd].filter(Boolean).join("\n\n");
+
+/**
+ * An open note that saves while the student types, for its own page and for the panel beside the
+ * Focus timer. Give the component the note's id as `key`.
+ */
+export function useNoteDraft(note: OpenNote, titleRef: React.RefObject<HTMLElement | null>) {
+  const router = useRouter();
+  const result = useAutosave<NoteDraft>({
+    initial: note,
+    url: `/api/notes/${note.id}`,
+    storageKey: `simply-study:note:${note.id}`,
+    parseDraft,
+    isSame,
+    onSaved: router.refresh,
+  });
+
+  // A new note is ready to type in. An existing one keeps the focus where it was.
+  const isNew = note.version === 1;
+  useEffect(() => {
+    if (isNew) titleRef.current?.focus();
+  }, [isNew, titleRef]);
+
+  return result;
+}

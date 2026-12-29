@@ -1,5 +1,7 @@
-import { EditorSkeleton } from "@/components/editor/skeletons";
+import { DocumentSkeleton } from "@/components/editor/skeletons";
+
+import { NOTES } from "./section";
 
 export default function NoteLoading() {
-  return <EditorSkeleton />;
+  return <DocumentSkeleton section={NOTES} />;
 }

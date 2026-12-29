@@ -1,7 +1,12 @@
 "use client";
 
 import { LoadError } from "@/components/editor/load-error";
+import { AppPage } from "@/components/shell/app-page";
 
 export default function NotesError({ retry }: { error: unknown; retry: () => void }) {
-  return <LoadError what="this note" retry={retry} />;
+  return (
+    <AppPage title="Notes">
+      <LoadError what="this note" retry={retry} />
+    </AppPage>
+  );
 }

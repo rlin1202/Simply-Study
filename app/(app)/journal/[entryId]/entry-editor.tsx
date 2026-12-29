@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef } from "react";
 
-import { BackLink } from "@/components/editor/back-link";
 import { BodyField } from "@/components/editor/body-field";
 import { DeleteButton } from "@/components/editor/delete-button";
+import { DocumentPage } from "@/components/editor/document-page";
 import { SaveProblem } from "@/components/editor/save-problem";
-import { StatusBar } from "@/components/editor/status-bar";
+import { SaveState } from "@/components/editor/status-bar";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -27,6 +27,7 @@ import {
 } from "@/lib/journal/draft";
 
 import { deleteJournalEntryAction } from "../actions";
+import { JOURNAL } from "./section";
 
 // Radix keeps "" for "nothing chosen yet", so no mood needs a value of its own.
 const NO_MOOD = "none";
@@ -60,38 +61,42 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
   }, [isNew]);
 
   return (
-    <div className="flex min-h-full max-w-[68ch] flex-col gap-4">
-      <StatusBar
-        state={state}
-        problemRef={problemRef}
-        before={<BackLink href="/journal" />}
-        after={
+    <DocumentPage
+      section={JOURNAL}
+      bar={
+        <div className="ml-auto flex min-w-0 items-center gap-2 lg:shrink-0">
+          <SaveState state={state} problemRef={problemRef} />
           <DeleteButton
             noun="journal entry"
             onDelete={async () => {
               await deleteJournalEntryAction(entry.id);
               saver.discard();
-              router.replace("/journal");
+              router.replace(JOURNAL.href);
               router.refresh();
             }}
           />
-        }
-      />
-      <SaveProblem
-        ref={problemRef}
-        state={state}
-        saver={saver}
-        noun="entry"
-        toText={toText}
-        textRef={bodyRef}
-      />
+        </div>
+      }
+      notice={
+        <SaveProblem
+          ref={problemRef}
+          state={state}
+          saver={saver}
+          noun="entry"
+          toText={toText}
+          textRef={bodyRef}
+        />
+      }
+    >
       <div>
-        <h2 className="text-lg font-extrabold tabular-nums">Entry #{entry.entryNumber}</h2>
+        <h1 className="text-2xl font-extrabold tracking-tight tabular-nums md:text-3xl">
+          Entry #{entry.entryNumber}
+        </h1>
         <p className="text-sm text-muted-foreground tabular-nums">
           <time dateTime={entry.entryDate}>{formatDay(entry.entryDate)}</time>
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 border-b border-border pb-4">
         <Field id={`${id}-type`} label="Type">
           <Select
             value={draft.entryType}
@@ -133,11 +138,11 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
       <BodyField
         ref={bodyRef}
         id={`${id}-body`}
-        label="Text"
+        isOnPaper
         value={draft.bodyMd}
         onChange={(bodyMd) => saver.change({ ...draft, bodyMd })}
       />
-    </div>
+    </DocumentPage>
   );
 }
 

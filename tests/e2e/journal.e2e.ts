@@ -15,9 +15,15 @@ test("write an entry, set its type and mood, and delete it", async ({ userPage: 
   // Focus moves a moment after the key, so Enter has to wait for it.
   await expect(page.getByRole("option").last()).toBeFocused();
   await page.keyboard.press("Enter");
-  const row = page.getByRole("link", { name: /Entry #1/ });
-  await expect(row).toContainText("3 words · Mood 5/5");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Back to Journal" }).click();
+  const card = page.getByRole("link", { name: /Entry #1/ });
+  await expect(card).toContainText("3 words · Mood 5/5");
+  await expect(card).toContainText("Finished the lab");
+  await expectAccessible(page);
 
+  await card.click();
+  await expect(page).toHaveURL(/\/journal\/.+/);
   await page.reload();
   await expect(text).toHaveValue("Finished the lab");
   await expectAccessible(page);
@@ -31,16 +37,17 @@ test("deleting an older entry does not renumber the others", async ({ userPage: 
   await page.goto("/journal");
   for (const number of [1, 2]) {
     await page.getByRole("button", { name: "New entry" }).first().click();
-    await expect(page.getByRole("heading", { level: 2, name: `Entry #${number}` })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: `Entry #${number}` })).toBeVisible();
+    await page.getByRole("link", { name: "Back to Journal" }).click();
   }
   await page.getByRole("link", { name: /Entry #1/ }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Entry #1" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Entry #1" })).toBeVisible();
   await page.getByRole("button", { name: "Delete journal entry" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("heading", { name: "1 entry" })).toBeVisible();
 
   await page.getByRole("button", { name: "New entry" }).first().click();
-  await expect(page.getByRole("heading", { level: 2, name: "Entry #3" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Entry #3" })).toBeVisible();
 });
 
 test("the entry fits a phone", { tag: "@phone" }, async ({ userPage: page }) => {
