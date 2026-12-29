@@ -38,7 +38,7 @@ export function PasswordForm() {
     if (error === "TOO_MANY_REQUESTS") return TOO_MANY_ATTEMPTS;
     if (error === "UNREACHABLE") return TRY_AGAIN;
     if (error === "EMAIL_NOT_VERIFIED") {
-      return "Confirm your email first. We've sent you a new link.";
+      return "Confirm your email first. We're sending you a new link.";
     }
     // The same for a wrong password and an unknown account, so it reveals neither.
     return "The username, email or password isn't right.";

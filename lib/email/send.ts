@@ -2,6 +2,7 @@ import { gmail } from "./gmail";
 import { resend } from "./resend";
 import type { Email, EmailService } from "./types";
 
+export { EmailServiceDown } from "./types";
 export type { Email };
 
 /**

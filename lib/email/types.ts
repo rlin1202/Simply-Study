@@ -7,6 +7,12 @@ export interface Email {
   html: string;
 }
 
+/**
+ * No email gets through right now, whoever it is for: a refused sign-in, a used-up daily limit or
+ * a service that doesn't answer. Any other error is about one email, such as an unknown address.
+ */
+export class EmailServiceDown extends Error {}
+
 export interface EmailService {
   name: string;
   /** Rejects with a message that is safe to log: it never holds the address or the text. */

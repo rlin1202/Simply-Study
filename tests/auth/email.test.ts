@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { canSendEmail, sendEmail } from "@/lib/email/send";
+import { canSendEmail, EmailServiceDown, sendEmail } from "@/lib/email/send";
 
 const EMAIL = {
   to: "ada@example.test",
@@ -108,5 +108,24 @@ describe("with Resend settings", () => {
   it("reports a refusal without the address", async () => {
     request.mockResolvedValue(new Response(EMAIL.to, { status: 403 }));
     await expect(sendEmail(EMAIL)).rejects.toThrow(/^Resend refused the email \(403\)\.$/);
+  });
+
+  it.each([
+    [400, false],
+    [422, false],
+    [403, true],
+    [429, true],
+    [500, true],
+  ])("tells one bad email (400, 422) apart from a service that is down: %i", async (status, isDown) => {
+    request.mockResolvedValue(new Response("", { status }));
+    const error = await sendEmail(EMAIL).catch((reason) => reason);
+    expect(error instanceof EmailServiceDown).toBe(isDown);
+  });
+
+  it("counts no answer as down", async () => {
+    request.mockRejectedValue(new TypeError(`fetch failed for ${EMAIL.to}`));
+    const error = await sendEmail(EMAIL).catch((reason) => reason);
+    expect(error).toBeInstanceOf(EmailServiceDown);
+    expect(`${error.stack}`).not.toContain(EMAIL.to);
   });
 });
