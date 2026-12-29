@@ -381,3 +381,11 @@
 - **A title that wraps has to be a textarea.** The text of an `<input>` can't wrap. Line breaks are removed, and Enter leads to the text.
 - **The journal list shows the start of each entry.** Postgres sends 280 characters per entry, so the cost grows with the number of entries and not with their length. A stored excerpt, as notes have, would need a migration.
 - **Try the longest text in every new bar.** A long title pushed the delete button out of the window, and "Saved locally — retrying" didn't fit at 320px. Both have a test.
+
+## 2026-12-29: Formatting buttons for Notes and Journal
+
+- **Test a converter with old data before trusting it.** Tiptap's Markdown package changed 29 of 35 sample texts and deleted a table. Ours (`lib/rich-text/`) knows only what has a button and keeps everything else as typed. Random texts found the mistakes that written examples missed. *Trade-off:* about 480 lines of our own to maintain. The sign of a list is always stored as `-`, also if someone had typed `*`.
+- **Undo and storage work on different things.** The editor holds a tree of blocks, the database a string. A block that didn't change is the same object, so its Markdown comes from a `WeakMap`: a key press costs its own block plus joining the lines, instead of converting the whole text.
+- **Show the text before the editor.** The server sends the same elements the editor will draw (`static-text.tsx`), so the text can be read at once and nothing moves. A test compares every position before and after.
+- **`z-index` works on a flex child without `position`.** It made a layer of its own, so the phone's buttons lay behind the bottom bar although they had the higher number.
+- **Tiptap's typing shortcuts also fire on Enter.** A line with only "-" became a bullet, so they now need a real space (`extensions.ts`).

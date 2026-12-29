@@ -14,7 +14,7 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **.ics: custom time zones:** zones that only the file defines are skipped and reported. IANA and common Windows names work.
 - **.ics: events without a UID:** skipped, because a re-upload couldn't match them.
 - **.ics: events that repeat more than once a day:** refused on purpose, because expanding them could take too long.
-- **Notes and Journal: Markdown** is saved, but shown as typed.
+- **Notes and Journal: tables, images, quotes and code** have no button. Typed or pasted Markdown for them stays as plain text.
 - **Focus: the scratchpad in two tabs:** the last save wins, without a warning. Notes and Journal do warn.
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.

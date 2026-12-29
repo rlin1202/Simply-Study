@@ -3,11 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef } from "react";
 
-import { BodyField } from "@/components/editor/body-field";
 import { DeleteButton } from "@/components/editor/delete-button";
-import { DocumentPage } from "@/components/editor/document-page";
+import { DocumentPage, PAPER_TEXT } from "@/components/editor/document-page";
 import { SaveProblem } from "@/components/editor/save-problem";
 import { SaveState } from "@/components/editor/status-bar";
+import { TextArea } from "@/components/rich-text/text-area";
+import { TextToolbar } from "@/components/rich-text/text-toolbar";
+import { type TextHandle, useTextEditor } from "@/components/rich-text/use-text-editor";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -42,7 +44,7 @@ const toText = ({ bodyMd, entryType, moodLevel }: JournalDraft) =>
 export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
   const router = useRouter();
   const id = useId();
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const bodyRef = useRef<TextHandle>(null);
   const problemRef = useRef<HTMLDivElement>(null);
   const { saver, ...state } = useAutosave<JournalDraft>({
     initial: entry,
@@ -53,6 +55,13 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
     onSaved: router.refresh,
   });
   const { draft } = state;
+  const text = useTextEditor({
+    ref: bodyRef,
+    value: draft.bodyMd,
+    onChange: (bodyMd) => saver.change({ ...saver.getState().draft, bodyMd }),
+    placeholder: "Start writing",
+    attributes: PAPER_TEXT,
+  });
 
   // A new entry is ready to type in. An existing one keeps the focus where it was.
   const isNew = entry.version === 1;
@@ -77,6 +86,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
           />
         </div>
       }
+      toolbar={<TextToolbar editor={text} />}
       notice={
         <SaveProblem
           ref={problemRef}
@@ -135,13 +145,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
           </Select>
         </Field>
       </div>
-      <BodyField
-        ref={bodyRef}
-        id={`${id}-body`}
-        isOnPaper
-        value={draft.bodyMd}
-        onChange={(bodyMd) => saver.change({ ...draft, bodyMd })}
-      />
+      <TextArea editor={text} value={draft.bodyMd} className="leading-7" />
     </DocumentPage>
   );
 }

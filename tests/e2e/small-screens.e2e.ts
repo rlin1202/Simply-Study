@@ -102,6 +102,14 @@ test("a mouse keeps the smaller sizes", async ({ userPage: page }) => {
   expect((await box(newTask)).height).toBe(36);
 });
 
+/** Where the line with the text cursor is in the window. */
+const cursorLine = (page: Page) =>
+  page.evaluate(() => {
+    const node = getSelection()!.anchorNode!;
+    const { top, bottom } = (node instanceof Element ? node : node.parentElement!).getBoundingClientRect();
+    return { top, bottom };
+  });
+
 for (const kind of ["note", "journal entry"] as const) {
   test(`someone writing at the end of a long ${kind} sees that it isn't saved`, async ({
     userPage: page,
@@ -133,18 +141,15 @@ for (const kind of ["note", "journal entry"] as const) {
       await expect(status).toBeInViewport({ ratio: 1 });
 
       // The text cursor stops under the bar on its way up, so the line can be read.
-      const row = page.locator("[data-document-bar]").filter({ visible: true });
+      const row = page
+        .locator(size.width < 768 ? "[data-document-bar]" : "[data-text-toolbar]")
+        .filter({ visible: true });
       const rowEnd = (await box(row)).y + (await box(row)).height;
       // The long status has to fit in the bar, also on the smallest phone.
       expect((await box(status)).y).toBeGreaterThanOrEqual(0);
       expect((await box(status)).height).toBeLessThanOrEqual(48);
       for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowUp");
-      const line = await text.evaluate((field: HTMLTextAreaElement) => {
-        const number = field.value.slice(0, field.selectionStart).split("\n").length - 1;
-        const style = getComputedStyle(field);
-        const top = field.getBoundingClientRect().top + parseFloat(style.paddingTop);
-        return top + number * parseFloat(style.lineHeight);
-      });
+      const line = (await cursorLine(page)).top;
       // The cursor is a little shorter than its line.
       expect(line).toBeGreaterThanOrEqual(rowEnd - 2);
 
@@ -227,7 +232,7 @@ test("a running session hides the sidebar from the first moment", async ({
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
 
-test("the line someone types stays above the bottom bar", async ({ userPage: page, user, pool }) => {
+test("the line someone types stays above the formatting buttons", async ({ userPage: page, user, pool }) => {
   const { rows } = await pool.query(
     `INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, 'Long', $2, 2) RETURNING id`,
     [user.id, "A line of text.\n".repeat(90)],
@@ -237,15 +242,10 @@ test("the line someone types stays above the bottom bar", async ({ userPage: pag
   const text = page.getByLabel("Text", { exact: true });
   await expect(text).toBeEditable();
   await text.press("Control+Home");
-  // Every line is as high as the next, so the cursor's place follows from its number.
   for (let i = 0; i < 40; i++) await page.keyboard.press("ArrowDown");
-  const lineEnd = await text.evaluate((field: HTMLTextAreaElement) => {
-    const number = field.value.slice(0, field.selectionStart).split("\n").length;
-    const style = getComputedStyle(field);
-    const top = field.getBoundingClientRect().top + parseFloat(style.paddingTop);
-    return top + number * parseFloat(style.lineHeight);
-  });
-  const bar = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+  const lineEnd = (await cursorLine(page)).bottom;
+  // It lies over the navigation while someone writes.
+  const bar = page.getByRole("toolbar", { name: "Formatting" });
   expect(lineEnd).toBeLessThanOrEqual((await box(bar)).y + 2);
 });
 

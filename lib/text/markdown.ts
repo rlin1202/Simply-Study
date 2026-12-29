@@ -1,3 +1,5 @@
+import { plainText } from "@/lib/rich-text/markdown";
+
 const EXCERPT_LENGTH = 140;
 // Room for the Markdown that is removed. It also bounds the work, however long the text is.
 const EXCERPT_SOURCE_LENGTH = 1000;
@@ -6,11 +8,11 @@ const wordSegmenter = new Intl.Segmenter("en", { granularity: "word" });
 
 /**
  * Counts words in any script, including Chinese and Japanese, which put no spaces between words.
- * Punctuation and Markdown marks do not count. O(n) in the length of the text.
+ * Punctuation, formatting and the addresses of links do not count. O(n) in the length of the text.
  */
 export function countWords(text: string): number {
   let count = 0;
-  for (const { isWordLike } of wordSegmenter.segment(text)) if (isWordLike) count++;
+  for (const { isWordLike } of wordSegmenter.segment(plainText(text))) if (isWordLike) count++;
   return count;
 }
 
@@ -19,8 +21,7 @@ export function countWords(text: string): number {
  * not a Markdown parser, and its result must still be escaped like any other text.
  */
 export function excerptOf(markdown: string): string {
-  const line = markdown
-    .slice(0, EXCERPT_SOURCE_LENGTH)
+  const line = plainText(markdown.slice(0, EXCERPT_SOURCE_LENGTH))
     .replace(/^ {0,3}(```|~~~).*$/gm, "")
     .replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
     .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, "$1")
