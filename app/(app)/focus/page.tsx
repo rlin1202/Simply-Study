@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AppPage } from "@/components/shell/app-page";
+import { RefreshOnNewDay } from "@/components/shell/refresh-on-new-day";
 import { listOpenTasksDueBy } from "@/db/queries/calendar";
 import {
   getActiveFocusSession,
@@ -34,21 +35,25 @@ export default function FocusPage() {
 async function FocusContent() {
   const { userId, timezone } = await requireProfile();
   const now = new Date();
+  const today = dayIn(timezone, now);
   const [session, note, notes, dueTasks] = await Promise.all([
     getActiveFocusSession(userId, now),
     getReadyToResumeNote(userId),
     listNotes(userId),
-    listOpenTasksDueBy(userId, homeRange(dayIn(timezone, now)).to, timezone),
+    listOpenTasksDueBy(userId, homeRange(today).to, timezone),
   ]);
   const taskOptions = await listFocusTaskOptions(userId, session?.taskId);
   return (
-    <FocusScreen
-      initialSession={session}
-      initialNote={note}
-      taskOptions={taskOptions}
-      noteOptions={toNoteOptions(notes)}
-      time={partOfDay(now, timezone)}
-      week={buildWeek(dueTasks, now, timezone)}
-    />
+    <>
+      <RefreshOnNewDay day={today} timeZone={timezone} />
+      <FocusScreen
+        initialSession={session}
+        initialNote={note}
+        taskOptions={taskOptions}
+        noteOptions={toNoteOptions(notes)}
+        time={partOfDay(now, timezone)}
+        week={buildWeek(dueTasks, now, timezone)}
+      />
+    </>
   );
 }

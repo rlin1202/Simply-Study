@@ -78,3 +78,20 @@ test("a task that is added shows up when coming back to home", async ({ userPage
   await nav.getByRole("link", { name: "Home" }).click();
   await expect(card(page, "Past due").getByRole("link", { name: /Essay/ })).toBeVisible();
 });
+
+test("a tab that stayed open overnight loads the new day once", async ({ userPage: page }) => {
+  await page.clock.install();
+  for (const path of ["/", "/calendar", "/focus"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    let refreshes = 0;
+    page.on("request", (request) => {
+      const { rsc, "next-router-prefetch": prefetch } = request.headers();
+      if (rsc && !prefetch && new URL(request.url()).pathname === path) refreshes++;
+    });
+    await page.clock.fastForward("24:00:00");
+    await expect.poll(() => refreshes).toBe(1);
+    page.removeAllListeners("request");
+  }
+});

@@ -8,6 +8,7 @@ import { ListErrorBoundary } from "@/components/editor/load-error";
 import { JournalArt, NotesArt } from "@/components/illustrations/section-icons";
 import { StudyView } from "@/components/illustrations/study-view";
 import { AppPage } from "@/components/shell/app-page";
+import { RefreshOnNewDay } from "@/components/shell/refresh-on-new-day";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listMonthEvents, listOpenTasksDueBy } from "@/db/queries/calendar";
 import { getActiveFocusSession, getReadyToResumeNote } from "@/db/queries/focus";
@@ -83,8 +84,10 @@ async function Banner({ children }: { children: React.ReactNode }) {
   const [{ firstName }, { timezone }] = await Promise.all([requireAccount(), requireProfile()]);
   const now = new Date();
   const time = partOfDay(now, timezone);
+  const today = dayIn(timezone, now);
   return (
     <div className="relative -mx-4 -mt-4 flex flex-col gap-6 md:mx-0 md:mt-0 md:min-h-72 md:justify-between md:p-6">
+      <RefreshOnNewDay day={today} timeZone={timezone} />
       <StudyView time={time} className="absolute inset-x-0 top-0 h-68 w-full md:h-full md:rounded-xl" />
       <div
         data-scene={time}
@@ -94,7 +97,7 @@ async function Banner({ children }: { children: React.ReactNode }) {
           {greeting(firstName, now, timezone)}
         </p>
         <p className="text-base font-semibold tabular-nums">
-          {formatDate(dayIn(timezone, now), { weekday: "long", month: "long", day: "numeric" })}
+          {formatDate(today, { weekday: "long", month: "long", day: "numeric" })}
         </p>
       </div>
       <div className="relative px-4 md:w-full md:max-w-xl md:px-0">{children}</div>
