@@ -177,6 +177,13 @@ html:not(.dark) [data-scene="afternoon"] {
     scroll-padding-top: calc(var(--sticky-top) + var(--sticky-row) - 1rem);
   }
 
+  /* The bottom bar and a gap of 1rem, for the same reason. */
+  @media (width < 48rem) {
+    :root:has([data-status-bar]) {
+      scroll-padding-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom));
+    }
+  }
+
   /* During a focus session the timer stays under the top bar, where there is room for it. */
   @media (width < 64rem) and (min-height: 600px) {
     :root:has([data-focus-page]):has([data-focus-session]) {

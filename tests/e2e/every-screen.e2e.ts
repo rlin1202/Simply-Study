@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { Pool } from "pg";
 
-import { coveredFocus, cutOffText, missingIds } from "./screen-checks";
+import { coveredFocus, cutOffText, missingIds, outsideWindow } from "./screen-checks";
 import { expect, expectNoSidewaysScroll, test } from "./test";
 
 /**
@@ -34,8 +34,9 @@ type Screen = {
 };
 
 const SESSION = (phase: string, minutesAgo: number) =>
-  `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at)
-   VALUES ($1, 'pomodoro', 'running', '${phase}', now() - interval '${minutesAgo} minutes')`;
+  `INSERT INTO focus_sessions (user_id, task_id, mode, status, current_phase, phase_started_at)
+   SELECT $1, id, 'pomodoro', 'running', '${phase}', now() - interval '${minutesAgo} minutes'
+   FROM tasks WHERE user_id = $1 AND archived_at IS NULL ORDER BY length(title) DESC LIMIT 1`;
 const showWeek = (page: Page) =>
   page.getByRole("button", { name: "This week" }).filter({ visible: true }).first().click();
 
@@ -59,6 +60,14 @@ const SCREENS: Screen[] = [
   { route: "/journal" },
   { route: "/journal/[entryId]", path: ({ entry }) => `/journal/${entry}` },
   { route: "/focus" },
+  {
+    route: "/focus",
+    name: "task list",
+    async open(page) {
+      await page.getByRole("combobox", { name: /Task/ }).click();
+      await page.getByRole("listbox").waitFor();
+    },
+  },
   { route: "/focus", name: "working", sql: SESSION("work", 1) },
   {
     route: "/focus",
@@ -177,6 +186,7 @@ for (const { route, name, path = () => route, signedOut, sql, open } of SCREENS)
       await expectNoSidewaysScroll(page);
       const found = [
         ...(await cutOffText(page, [...TITLES, ...TAGS, "A line of text."])),
+        ...(await outsideWindow(page)),
         ...(await missingIds(page)),
         ...(await coveredFocus(page)),
       ];

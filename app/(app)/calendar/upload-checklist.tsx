@@ -134,7 +134,8 @@ export function UploadChecklist({
         tabIndex={0}
         role="region"
         aria-label="Events in the file"
-        className="flex max-h-[50vh] flex-col gap-4 overflow-y-auto rounded-md border border-border p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        // `relative` keeps the checkboxes' hidden inputs in here. Otherwise they stretch the dialog.
+        className="relative flex max-h-[50vh] flex-col gap-4 overflow-y-auto rounded-md border border-border p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Rows rows={updates} ticked={update} onChange={setUpdate} />
         {deleted.length > 0 && (

@@ -1,5 +1,7 @@
 import { devices, type Locator, type Page } from "@playwright/test";
 
+import { renderEmail } from "@/lib/email/render";
+
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
 const LONG_TITLE = "Read chapter 7 and write down three questions for Thursday's seminar";
@@ -88,6 +90,9 @@ test.describe("with a finger on a tablet", () => {
     const title = page.getByLabel("Title", { exact: true });
     expect((await box(title)).height).toBeGreaterThanOrEqual(44);
     await expect(title).toHaveCSS("font-size", "16px");
+    await page.getByRole("button", { name: /Due date/ }).click();
+    const day = await box(page.getByRole("gridcell").first().getByRole("button"));
+    expect(Math.min(day.width, day.height)).toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -216,4 +221,88 @@ test("a running session hides the sidebar from the first moment", async ({
   await page.reload();
   await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+});
+
+test("the line someone types stays above the bottom bar", async ({ userPage: page, user, pool }) => {
+  const { rows } = await pool.query(
+    `INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, 'Long', $2, 2) RETURNING id`,
+    [user.id, "A line of text.\n".repeat(90)],
+  );
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(`/notes/${rows[0].id}`);
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toBeEditable();
+  await text.press("Control+Home");
+  // Every line is as high as the next, so the cursor's place follows from its number.
+  for (let i = 0; i < 40; i++) await page.keyboard.press("ArrowDown");
+  const lineEnd = await text.evaluate((field: HTMLTextAreaElement) => {
+    const number = field.value.slice(0, field.selectionStart).split("\n").length;
+    const style = getComputedStyle(field);
+    const top = field.getBoundingClientRect().top + parseFloat(style.paddingTop);
+    return top + number * parseFloat(style.lineHeight);
+  });
+  const bar = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+  expect(lineEnd).toBeLessThanOrEqual((await box(bar)).y + 2);
+});
+
+test("the import preview ends where its content ends", async ({ userPage: page }) => {
+  const events = Array.from(
+    { length: 60 },
+    (_, i) => `BEGIN:VEVENT\r\nUID:${i}\r\nSUMMARY:Lecture ${i}\r\nDTSTART:20300115T140000Z\r\nEND:VEVENT`,
+  );
+  const file = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:test", ...events, "END:VCALENDAR", ""];
+  await page.goto("/calendar");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.getByLabel("Choose a file").setInputFiles({
+    name: "fall.ics",
+    mimeType: "text/calendar",
+    buffer: Buffer.from(file.join("\r\n")),
+  });
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await expect(page.getByRole("button", { name: "Import 60 events" })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+test("Home doesn't jump when past due tasks appear", async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_date)
+     SELECT $1, 'Task ' || n, 'a' || n, '2026-01-05' FROM generate_series(1, 5) n`,
+    [user.id],
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Notes how far down the week starts in every frame, from the first time it is there.
+  await page.addInitScript(() => {
+    const places = new Set<number>();
+    Object.assign(window, { places });
+    const look = () => {
+      const week = document.getElementById("home-week");
+      if (week?.checkVisibility()) places.add(Math.round(week.getBoundingClientRect().top / 50));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Past due" }).filter({ visible: true })).toBeVisible();
+  await expect(page.locator("[data-slot=skeleton]").filter({ visible: true })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { places: Set<number> }).places.size)).toBe(1);
+});
+
+test("an email with the longest username fits a small phone", async ({ page }) => {
+  const username = "w".repeat(30);
+  const { html } = renderEmail(
+    {
+      subject: "Hello",
+      scene: "morning",
+      heading: "Hello",
+      paragraphs: [`Your username is ${username}.`],
+      buttons: [{ label: "Open", url: "https://study.example" }],
+      ending: `This is about ${username}.`,
+    },
+    "https://study.example",
+  );
+  await page.route("https://study.example/**", (route) => route.abort());
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.setContent(html);
+  await expectNoSidewaysScroll(page);
 });

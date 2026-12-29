@@ -164,6 +164,19 @@ Improvements, not failures:
 
 **Already covered elsewhere:** Home runs about 60 database queries instead of about 10, because of the prefetches. Option A under "Live database timeouts" fixes that too.
 
+### Findings from the tester round before the release, 2026-12-29
+
+Three testers tried version 2 on a local copy of `dev`, with the new features first (`testing.md` describes the round). None of the findings was serious. No typed text was lost while the database was cut off or silent. Each fix has a test that fails without it. Only Chromium was used, without a real phone, a screen reader or real mail apps.
+
+**Phones, tablets and computers**
+- ✅ **The line being typed went behind the bottom bar in long notes and entries (medium).** The page now leaves room for the bar when it follows the text cursor. *Trade-off:* it scrolls a little earlier.
+- ✅ **The import preview scrolled far into blank space (medium).** Hidden inputs of the checkboxes stretched the dialog. *Trade-off:* none.
+- ✅ **Lists of tasks and calendars were wider than a phone when a title was long (medium).** Long titles now wrap. *Trade-off:* such a list gets taller.
+- ✅ **A focus session with a long task title scrolled sideways on phones (medium).** *Trade-off:* the title is shortened with "…" in the closed field.
+- ✅ **Home jumped by about 280px on phones when something was past due (low).** Past due and the week now appear together. *Trade-off:* the heading of the week appears a moment later.
+- ✅ **The confirmation email was wider than a small phone with a long username (low).** *Trade-off:* a very long username breaks in the middle.
+- ✅ **Days in the date picker were 36px on touch screens (low).** They are 44px now, and 36px wide only below 360px, where seven larger days don't fit. *Trade-off:* the picker is taller.
+
 ---
 
 ## v3 — Refined Core (Future)
