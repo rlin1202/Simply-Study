@@ -246,8 +246,9 @@ describe("the longest text", () => {
   it.each([
     "*a ", "**a ", "*a **b ", "<u>a ", "<u><b>", "[a ", "[\\\\", "\\[a ", "\\", "[a](http://a", "http://a", ")", "*a* ", "**a** <u>*b*</u> ",
     "**a\\\\** ", "[a\\\\](http://a) ", "[a\\](\\http://a) ",
+    "[a](http://a)[b](http://b)", "http://a http://b ", "**[a](http://a)***[b](http://b)*",
   ])("full of %j is read and written quickly", (piece) => {
-    const value = `http://a${piece.repeat(200_000 / piece.length)} [x](http://a.b)`;
+    const value = `http://a${piece.repeat(1_000_000 / piece.length)} [x](http://a.b)`;
     expect(plainText(writeMarkdown(parseMarkdown(value)))).toBe(plainText(value));
-  }, 5_000);
+  }, 10_000);
 });

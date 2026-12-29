@@ -288,8 +288,8 @@ function write(
     result += piece;
   };
   const open: Mark[] = [];
-  /** Where the text of the open link starts. */
-  let linkStart = 0;
+  /** What stands before the text of the open link, so that a line with many links is not copied for each. */
+  let beforeLink = "";
   const addSign = (sign: string) => {
     // A backslash at the end of the text must not change what the sign means.
     if (escape !== asTyped) add("\\".repeat(backslashes));
@@ -303,7 +303,7 @@ function write(
     while (open.length > count) {
       const mark = open.pop()!;
       if (mark.type === "link") {
-        result = result.slice(0, linkStart) + writeLinkText(result.slice(linkStart));
+        result = beforeLink + writeLinkText(result);
         add(signOf(mark, 1));
       } else {
         addSign(signOf(mark, 1));
@@ -336,7 +336,10 @@ function write(
     const added = wanted.filter((mark) => !has(mark, open));
     for (const mark of added.sort((a, b) => endOf(b) - endOf(a))) {
       addSign(signOf(mark, 0));
-      if (mark.type === "link") linkStart = result.length;
+      if (mark.type === "link") {
+        beforeLink = result;
+        result = "";
+      }
       open.push(mark);
     }
     const lastLink = i < lastLinkNode || hasSigns(node) ? Infinity : lastLinkIn(text);
