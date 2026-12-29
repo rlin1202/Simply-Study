@@ -100,3 +100,16 @@ describe("Remember me", () => {
     expect(mocked).toHaveBeenLastCalledWith(path, { ...sent, rememberMe: false });
   });
 });
+
+it("reads out the error of the field that already has the focus, and only that one", async () => {
+  const user = userEvent.setup();
+  render(<PasswordForm />);
+  await user.type(screen.getByLabelText("Username or email"), "{Enter}");
+
+  expect(input("Username or email").getAttribute("aria-invalid")).toBe("true");
+  expect(input().getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(input("Username or email").getAttribute("aria-describedby")).toContain(
+    screen.getByRole("alert").id,
+  );
+});

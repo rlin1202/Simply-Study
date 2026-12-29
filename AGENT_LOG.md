@@ -337,3 +337,11 @@
 
 - **A rule that only lives in a document gets forgotten.** Codex now reports new code that calls the database or email without a test in which that call fails.
 - **A rule needs its limit in the same sentence.** Without "one test per kind of failure is enough", it would ask for a test in every action.
+
+## 2026-12-29: Messages after the tester round
+
+- **"No error" is not "it worked".** Better Auth clears the cookie on sign-out even when it can't delete the session, and answers the same when an email limit was reached. Both looked fine to the student.
+- **`catchError` around a form keeps its action on the server.** A `try` in the browser would break the button before JavaScript has loaded.
+- **Catching a Server Action's error also catches its redirect.** `unstable_rethrow` has to come first, or "New note" would never open the note.
+- **A lost answer is not a failure.** The server may have finished before the connection dropped. Codex found that our new message said "Nothing was created" in that case.
+- **What disappears takes the focus with it.** React sends no blur event for an element that it removes, so a flag from the last focus event still tells whether the focus was inside.

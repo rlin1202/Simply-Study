@@ -136,7 +136,8 @@ export function Board({
     startTransition(async () => {
       try {
         const result = await unarchiveTaskAction(task.id);
-        if (!result.ok) setError(result.error);
+        if (result.ok) setAnnouncement(`${task.title} is back on the board`);
+        else setError(result.error);
       } catch (reason) {
         setError(actionError(reason, UNREACHABLE));
       }

@@ -144,3 +144,21 @@ test("the import error belongs to the field it is about", async ({ userPage: pag
   await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
   await expect(preview).toBeFocused();
 });
+
+test("a retry that works leads the keyboard back to the text", async ({ userPage: page, user, pool }) => {
+  const { rows } = await pool.query(
+    `INSERT INTO notes (user_id, title) VALUES ($1, 'Essay') RETURNING id`,
+    [user.id],
+  );
+  await page.goto(`/notes/${rows[0].id}`);
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toBeEditable();
+  await page.route("**/api/notes/**", (route) => route.abort());
+  await text.pressSequentially("Hello");
+  const retry = page.getByRole("button", { name: "Retry sync" });
+  await expect(retry).toBeVisible();
+  await page.unrouteAll();
+  await retry.press("Enter");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(text).toBeFocused();
+});

@@ -43,7 +43,7 @@ export function PasswordForm() {
     }
     if (error === "EMAIL_NOT_VERIFIED") {
       setLinksSent((count) => count + 1);
-      return "Confirm your email first. We're sending you a new link.";
+      return "Confirm your email first. We're sending you a new link, at most 5 an hour.";
     }
     // The same for a wrong password and an unknown account, so it reveals neither.
     return "The username, email or password isn't right.";

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { toast } from "sonner";
@@ -218,6 +218,19 @@ describe("removing", () => {
     await choose("B", "Archive");
     await waitFor(() => expect(success).toHaveBeenCalled());
     expect(success.mock.calls[0][1]?.duration).toBeGreaterThanOrEqual(10_000);
+  });
+
+  it("tells a screen reader that Undo worked", async () => {
+    mocked.archiveTaskAction.mockResolvedValue(ok);
+    mocked.unarchiveTaskAction.mockResolvedValue(ok);
+    const success = vi.spyOn(toast, "success");
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
+    await choose("B", "Archive");
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    const { onClick } = success.mock.calls[0][1]!.action as unknown as { onClick: () => void };
+    act(onClick);
+    const announcement = await screen.findByText("B is back on the board");
+    expect(announcement.closest("[aria-live], [role=status]")).not.toBeNull();
   });
 });
 

@@ -9,13 +9,16 @@ import { signOut } from "@/lib/auth/actions";
 
 import { keepIfOffline } from "./keep-if-offline";
 import { sidebarLineIcon, sidebarRow } from "./nav-links";
+import { SignOutBoundary } from "./sign-out-boundary";
 
 /** A form, so signing out works even before the page's JavaScript has loaded. */
 export function SignOutButton() {
   return (
-    <form action={signOut} onSubmit={keepIfOffline}>
-      <SubmitButton />
-    </form>
+    <SignOutBoundary>
+      <form action={signOut} onSubmit={keepIfOffline}>
+        <SubmitButton />
+      </form>
+    </SignOutBoundary>
   );
 }
 

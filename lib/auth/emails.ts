@@ -1,11 +1,14 @@
 import { markEmailDown, markEmailWorking } from "@/db/queries/email-status";
-import { giveBackAttempt, takeAttempt } from "@/db/queries/rate-limits";
+import { giveBackAttempt, hasAttemptLeft, takeAttempt } from "@/db/queries/rate-limits";
 import { renderEmail, type Message } from "@/lib/email/render";
 import { EmailServiceDown, sendEmail } from "@/lib/email/send";
 import { timezoneLabel } from "@/lib/settings/timezones";
 
 /** Per inbox, so nobody can use our forms to flood someone else's. */
 const INBOX_LIMIT = { action: "email", max: 5, windowMs: 60 * 60 * 1000 };
+
+/** Only for someone's own address: for any other it would tell whether emails go there. */
+export const canEmailAgain = (ownEmail: string) => hasAttemptLeft(INBOX_LIMIT, ownEmail);
 
 const siteUrl = () => process.env.BETTER_AUTH_URL ?? "";
 const pageUrl = (path: string) => new URL(path, siteUrl()).href;

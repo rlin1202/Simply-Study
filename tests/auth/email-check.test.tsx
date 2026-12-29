@@ -8,6 +8,7 @@ import { PasswordForm } from "@/app/login/password-form";
 import { postAuth } from "@/lib/auth/client";
 
 const refresh = vi.hoisted(() => vi.fn());
+vi.mock("@/app/(app)/settings/account/actions", () => ({ canEmailMeAction: async () => true }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/auth/client", async (original) => ({
   ...(await original<typeof import("@/lib/auth/client")>()),
