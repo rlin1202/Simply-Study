@@ -159,7 +159,9 @@ describe("saving", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain("didn't save");
     expect((await title()).value).toBe("Lab report");
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add task" }));
+    // The message is drawn first. The button gets the focus back once it can be used again.
+    const button = screen.getByRole("button", { name: "Add task" });
+    await waitFor(() => expect(document.activeElement).toBe(button));
     expect(onClose).not.toHaveBeenCalled();
   });
 

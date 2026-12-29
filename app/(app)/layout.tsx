@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { FocusPageMarker } from "@/components/shell/focus-page-marker";
@@ -42,7 +42,16 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
  * requireUserId() before it touches the database.
  */
 async function SignInCheck() {
-  const { isComplete } = await requireAccount();
+  let isComplete: boolean;
+  try {
+    ({ isComplete } = await requireAccount());
+  } catch (error) {
+    // A redirect is an error too, and has to go on to Next.js.
+    unstable_rethrow(error);
+    // The database is out of reach. An error from here would replace the whole page, while the
+    // same error from the page below keeps the navigation and offers "Try again".
+    return null;
+  }
   if (!isComplete) redirect("/welcome");
   return null;
 }
