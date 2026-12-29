@@ -1,6 +1,6 @@
 import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { AuthCard } from "@/components/auth/auth-card";
@@ -39,7 +39,14 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 }
 
 async function RedirectIfSignedIn() {
-  if (await getUserId()) redirect("/");
+  let userId: string | null = null;
+  try {
+    userId = await getUserId();
+  } catch (error) {
+    unstable_rethrow(error);
+    // The database is out of reach. The form still works once it is back.
+  }
+  if (userId) redirect("/");
   return null;
 }
 
