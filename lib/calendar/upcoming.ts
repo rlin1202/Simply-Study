@@ -5,11 +5,13 @@ import { formatDate, formatTime, groupByDay, timeLabel } from "./agenda";
 import { toDate, toDayNumber } from "./days";
 import type { DayRange, EventEntry } from "./month";
 
-/** How far ahead the list looks, after today. */
+/** How far ahead the calendar looks, after today. Home looks seven days ahead. */
 export const UPCOMING_DAYS = 30;
 
 export type UpcomingItem = {
   key: string;
+  /** The id of the task or event. */
+  id: string;
   kind: "task" | "event";
   title: string;
   /** Already in words, such as "Due 11:59 PM" or "Until Jan 9". */
@@ -18,19 +20,23 @@ export type UpcomingItem = {
 
 export type UpcomingDay = { day: string; items: UpcomingItem[] };
 
-export const upcomingRange = (today: string): DayRange => ({
+export const upcomingRange = (today: string, daysAhead = UPCOMING_DAYS): DayRange => ({
   from: today,
-  to: toDate(toDayNumber(today) + UPCOMING_DAYS),
+  to: toDate(toDayNumber(today) + daysAhead),
 });
+
+/** The same rule as on the board: a day is late once it is over, a time right after it. */
+export const isPastDue = ({ dueAt, dueDate }: CalendarTask, now: Date, today: string): boolean =>
+  dueAt ? dueAt < now : dueDate !== null && dueDate < today;
 
 /**
  * The days that have something still to come, the soonest first. Days without anything are left
- * out, and so are finished tasks and what is already over today.
+ * out, and so are finished and past due tasks and what is already over today.
  *
  * An event over several days is listed once, on the first of them that isn't over. Otherwise a
  * three-week break would fill the list and push out what the student has to do.
  *
- * `tasks` must be in the order of `listMonthTasks` and `entries` in that of `placeEvents`.
+ * `tasks` must be in the order of `listMonthTasks` or `listOpenTasksDueBy`, and `entries` in that of `placeEvents`.
  * O(n log n) time and O(n) space for n tasks and entries, however long the events are.
  */
 export function buildUpcoming({
@@ -39,6 +45,7 @@ export function buildUpcoming({
   titles,
   now,
   timeZone,
+  daysAhead,
 }: {
   tasks: CalendarTask[];
   entries: EventEntry[];
@@ -46,8 +53,10 @@ export function buildUpcoming({
   titles: ReadonlyMap<string, string>;
   now: Date;
   timeZone: string;
+  daysAhead?: number;
 }): UpcomingDay[] {
   const today = dayIn(timeZone, now);
+  const range = upcomingRange(today, daysAhead);
   const isAhead = ({ startsAt, endsAt }: EventEntry) =>
     // An event can end the moment it starts, such as a deadline.
     !startsAt || !endsAt || startsAt >= now || endsAt > now;
@@ -58,10 +67,15 @@ export function buildUpcoming({
       ...entry,
       lastDay: entry.firstDay < today ? today : entry.firstDay,
     })),
-    tasks.filter(({ status, dueAt }) => status !== "done" && (!dueAt || dueAt >= now)),
-    upcomingRange(today),
+    tasks.filter((task) => task.status !== "done" && !isPastDue(task, now, today)),
+    range,
     timeZone,
   );
+
+  function taskLabel({ dueAt }: CalendarTask, day: string): string {
+    if (dueAt) return `Due ${formatTime(dueAt, timeZone)}`;
+    return day === today ? "Due today" : "Due";
+  }
 
   function eventLabel(entry: EventEntry, day: string): string {
     const lastDay = lastDays.get(entry.key) ?? day;
@@ -72,6 +86,7 @@ export function buildUpcoming({
   }
 
   return [...byDay]
+    .filter(([day]) => day <= range.to)
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([day, items]) => ({
       day,
@@ -79,12 +94,14 @@ export function buildUpcoming({
         item.kind === "task"
           ? {
               key: item.key,
+              id: item.task.id,
               kind: "task",
               title: item.task.title,
-              when: item.task.dueAt ? `Due ${formatTime(item.task.dueAt, timeZone)}` : "Due",
+              when: taskLabel(item.task, day),
             }
           : {
               key: item.key,
+              id: item.entry.eventId,
               kind: "event",
               title: titles.get(item.entry.eventId) ?? "",
               when: eventLabel(item.entry, day),

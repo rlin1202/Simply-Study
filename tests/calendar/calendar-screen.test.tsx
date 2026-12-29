@@ -171,7 +171,7 @@ describe("the upcoming days", () => {
   const upcoming = (...days: string[]) =>
     days.map((day) => ({
       day,
-      items: [{ key: `task/${day}`, kind: "task" as const, title: `Quiz ${day}`, when: "Due" }],
+      items: [{ key: `task/${day}`, id: day, kind: "task" as const, title: `Quiz ${day}`, when: "Due" }],
     }));
   const list = () => within(screen.getByRole("region", { name: "Upcoming" }));
 
@@ -202,6 +202,7 @@ describe("the upcoming days", () => {
   it("counts what doesn't fit on a day, and says when nothing is coming", () => {
     const items = Array.from({ length: 6 }, (_, i) => ({
       key: `${i}`,
+      id: `${i}`,
       kind: "event" as const,
       title: `Lecture ${i}`,
       when: "All day",

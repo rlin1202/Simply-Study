@@ -3,12 +3,14 @@ import { cn } from "cn";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 
+import { UpcomingDayCard, upcomingDayName, upcomingDayTarget } from "@/components/calendar/upcoming-day";
 import { CreateButton } from "@/components/editor/create-button";
 import { ListErrorBoundary } from "@/components/editor/load-error";
 import { JournalArt, NotesArt } from "@/components/illustrations/section-icons";
 import { StudyView } from "@/components/illustrations/study-view";
 import { AppPage } from "@/components/shell/app-page";
 import { RefreshOnNewDay } from "@/components/shell/refresh-on-new-day";
+import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listMonthEvents, listOpenTasksDueBy } from "@/db/queries/calendar";
 import { getActiveFocusSession, getReadyToResumeNote } from "@/db/queries/focus";
@@ -17,13 +19,13 @@ import { listNotes } from "@/db/queries/notes";
 import { requireAccount, requireProfile } from "@/lib/auth/session";
 import { formatDate } from "@/lib/calendar/agenda";
 import { placeEvents } from "@/lib/calendar/month";
-import { buildHomeAgenda, homeRange, type AgendaRow, type HomeAgenda } from "@/lib/home/agenda";
+import { buildHomeAgenda, homeRange, type HomeAgenda } from "@/lib/home/agenda";
 import { describeSession } from "@/lib/home/focus";
 import { greeting, partOfDay } from "@/lib/home/greeting";
 import { dayIn, formatDay } from "@/lib/journal/day";
 
 import { createJournalEntryAction } from "../journal/actions";
-import { cardRow, DayList, PastDueList } from "./agenda-list";
+import { cardRow, PastDueList } from "./agenda-list";
 import { FocusCard } from "./focus-card";
 import { CardEmpty, HomePanel, LoadsAlone, SectionHeader } from "./home-card";
 
@@ -149,87 +151,47 @@ async function PastDuePanel() {
   if (pastDue.length === 0) return null;
   return (
     <HomePanel title="Past due" link={{ href: "/tasks", label: "All tasks" }}>
-      <PastDueList
-        rows={pastDue}
-        max={MAX_PAST_DUE}
-        more={{ href: "/tasks", label: "past due" }}
-      />
+      <PastDueList tasks={pastDue} max={MAX_PAST_DUE} />
     </HomePanel>
   );
 }
 
 function Week() {
   return (
-    <section aria-labelledby="home-week" className="flex flex-col gap-2">
-      <SectionHeader
-        id="home-week"
-        title="Today and the next 7 days"
-        link={{ href: "/calendar", label: "Calendar" }}
-      />
+    <Panel role="region" aria-labelledby="home-week">
+      <div className="px-2">
+        <SectionHeader
+          id="home-week"
+          title="Today and the next 7 days"
+          link={{ href: "/calendar", label: "Calendar" }}
+        />
+      </div>
       <ListErrorBoundary what="your week">
         <Days />
       </ListErrorBoundary>
-    </section>
+    </Panel>
   );
 }
 
-/** Eight columns from 1280px. Below that one row per day, without the empty days. */
+/** Today, and the days after it that have something on them. As many columns as fit. */
 async function Days() {
-  const { day: today, today: rows, upcoming } = await loadAgenda();
+  const { day: today, today: items, upcoming } = await loadAgenda();
   return (
-    <div className="grid gap-2 xl:grid-cols-8">
-      <Day day={today} rows={rows} isToday />
-      {upcoming.map(({ day, rows }) => (
-        <Day key={day} day={day} rows={rows} />
-      ))}
-    </div>
-  );
-}
-
-function Day({ day, rows, isToday = false }: { day: string; rows: AgendaRow[]; isToday?: boolean }) {
-  const id = `home-${day}`;
-  const isFirstOfMonth = day.endsWith("-01");
-  return (
-    <section
-      aria-labelledby={id}
-      className={cn(
-        "flex min-w-0 gap-2 rounded-lg p-2 xl:min-h-36 xl:flex-col xl:p-1.5",
-        isToday ? "bg-highlight" : "bg-muted",
-        rows.length === 0 && !isToday && "max-xl:hidden",
-      )}
-    >
-      <h3 id={id} className={cn("w-14 shrink-0 xl:w-full", isToday && "text-primary")}>
-        <span className="sr-only">
-          {isToday && "Today, "}
-          {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
-        </span>
-        <span
-          aria-hidden
-          className="flex flex-col items-center xl:flex-row xl:items-baseline xl:justify-between xl:px-1.5"
+    <ol className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-2">
+      {[{ day: today, items }, ...upcoming].map(({ day, items }) => (
+        <UpcomingDayCard
+          key={day}
+          items={items}
+          max={day === today ? MAX_TODAY : MAX_PER_DAY}
+          emptyText="Nothing today."
+          className={cn(day === today && "bg-highlight")}
         >
-          <span className={cn("text-sm font-bold", !isToday && "text-muted-foreground")}>
-            {isToday
-              ? "Today"
-              : formatDate(day, { weekday: "short" }) +
-                (isFirstOfMonth ? `, ${formatDate(day, { month: "short" })}` : "")}
-          </span>
-          <span className="text-2xl font-extrabold tabular-nums">{Number(day.slice(-2))}</span>
-        </span>
-      </h3>
-      <div className="min-w-0 flex-1">
-        {rows.length > 0 ? (
-          <DayList
-            rows={rows}
-            max={isToday ? MAX_TODAY : MAX_PER_DAY}
-            more={{ href: `/calendar?date=${day}`, label: isToday ? "today" : "on this day" }}
-          />
-        ) : (
-          <p className={isToday ? "p-1.5 text-sm text-muted-foreground" : "sr-only"}>
-            {isToday ? "Nothing today." : "Nothing on this day."}
-          </p>
-        )}
-      </div>
-    </section>
+          <Link href={`/calendar?date=${day}`} className={upcomingDayTarget}>
+            {upcomingDayName(day, today)}
+          </Link>
+        </UpcomingDayCard>
+      ))}
+    </ol>
   );
 }
 

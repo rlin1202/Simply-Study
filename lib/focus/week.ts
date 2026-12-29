@@ -1,8 +1,9 @@
 import type { CalendarTask } from "@/db/queries/calendar";
 import { formatDate } from "@/lib/calendar/agenda";
-import { buildHomeAgenda, type AgendaRow } from "@/lib/home/agenda";
+import type { UpcomingItem } from "@/lib/calendar/upcoming";
+import { buildHomeAgenda, type PastDueTask } from "@/lib/home/agenda";
 
-export type WeekTask = Pick<AgendaRow, "id" | "title" | "when" | "isPastDue">;
+export type WeekTask = PastDueTask & { isPastDue: boolean };
 
 /** Tasks under one heading, such as "Today" or "Tue, Dec 29". */
 export type WeekGroup = { label: string; tasks: WeekTask[] };
@@ -21,23 +22,20 @@ export function buildWeek(tasks: CalendarTask[], now: Date, timeZone: string): W
     now,
     timeZone,
   });
-  return [
-    { label: "Past due", rows: pastDue },
-    { label: "Today", rows: today },
-    ...upcoming.map(({ day, rows }) => ({
-      label: formatDate(day, { weekday: "short", month: "short", day: "numeric" }),
-      rows,
-    })),
-  ]
-    .filter(({ rows }) => rows.length > 0)
-    .map(({ label, rows }) => ({
-      label,
-      tasks: rows.map(({ id, title, when, isPastDue }) => ({
-        id,
-        title,
-        // Under a day's heading, "Due" alone says nothing new.
-        when: when === "Due" ? "" : when,
-        isPastDue,
-      })),
+  // Under a day's heading, "Due" alone says nothing new.
+  const toTasks = (items: UpcomingItem[]): WeekTask[] =>
+    items.map(({ id, title, when }) => ({
+      id,
+      title,
+      when: when === "Due" ? "" : when,
+      isPastDue: false,
     }));
+  return [
+    { label: "Past due", tasks: pastDue.map((task) => ({ ...task, isPastDue: true })) },
+    { label: "Today", tasks: toTasks(today) },
+    ...upcoming.map(({ day, items }) => ({
+      label: formatDate(day, { weekday: "short", month: "short", day: "numeric" }),
+      tasks: toTasks(items),
+    })),
+  ].filter(({ tasks }) => tasks.length > 0);
 }

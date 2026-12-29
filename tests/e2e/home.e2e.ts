@@ -51,7 +51,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(
       card(page, "Past due").getByRole("link", { name: /Return books.*Past due · Jan 15, 2020/ }),
     ).toBeVisible();
-    await expect(card(page, WEEK).getByRole("link", { name: /Lab report/ })).toBeVisible();
+    // Today, and the one other day with something on it.
+    const days = card(page, WEEK).getByRole("heading", { level: 3 });
+    await expect(days).toHaveCount(2);
+    await expect(card(page, WEEK).getByText("Lab report")).toBeVisible();
     await expect(card(page, "Recent notes").getByRole("link", { name: /Enzymes/ })).toBeVisible();
     await expect(card(page, "Journal").getByRole("link", { name: /Entry #12/ })).toBeVisible();
     await expect(card(page, "Focus").getByText(/^Work until/)).toBeVisible();
@@ -61,6 +64,14 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 640 });
       await expectNoSidewaysScroll(page);
     }
+
+    // The whole card leads to the day, not only its name.
+    await card(page, WEEK)
+      .getByRole("listitem")
+      .filter({ hasText: "Lab report", has: page.getByRole("link") })
+      .click();
+    await expect(page).toHaveURL(/\/calendar\?date=/);
+    await expect(page.getByRole("link", { name: "Open tasks: Lab report" })).toBeVisible();
   });
 }
 
