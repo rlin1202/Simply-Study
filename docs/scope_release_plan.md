@@ -61,6 +61,7 @@
   - **Find the cause of the live database timeouts:** "Connection terminated due to connection timeout" hit three page requests on 2026-12-29 (Notes, Focus and Home). Each failed less than 0.1 seconds after its request started, although the app waits 10 seconds for a connection. One unproven guess is that Vercel paused the server while it was connecting. Start with a test that reproduces it.
 - **Landing page:** shows visitors the app's goal and its features. Design not chosen yet: Ryan picks from three mockups.
 - **New browser tab icon:** not chosen yet either.
+- **Better looking emails:** a new design for the emails the app sends, such as the one that confirms an address and the one that resets a password. Design not chosen yet: mockups are being drawn.
 
 **Suggested, not decided:**
 - Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
