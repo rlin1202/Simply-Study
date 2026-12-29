@@ -14,19 +14,29 @@ export function Field({
   label,
   hint,
   error,
+  action,
   ...input
-}: { label: string; hint?: string; error?: string } & React.ComponentProps<"input">) {
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  /** A button at the right end of the field. The input needs padding to leave room for it. */
+  action?: React.ReactNode;
+} & React.ComponentProps<"input">) {
   const id = useId();
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy || undefined}
-        {...input}
-      />
+      <div className="relative">
+        <Input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          {...input}
+        />
+        {action}
+      </div>
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
