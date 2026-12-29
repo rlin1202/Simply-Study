@@ -121,9 +121,8 @@
 Three testers used a local copy of `main` with made-up data (responsiveness, accessibility, what can break in production) and then checked each other's findings. The main flows were also run on the live site: tasks, notes, journal, .ics import and focus all worked, and no page overflowed sideways at phone or desktop width. Only Chromium was used, without a screen reader or a real phone. Ryan decided on 2026-12-29 to fix all of them, the medium ones first. ✅ marks what is built. The most useful ones come first in each list.
 
 **Can break in production**
-- **Lost connections can block a server until it restarts (medium).** Drizzle runs `begin` before its own error handling, so a connection that drops at that moment is never given back. With two connections per server, two such drops made every later page fail after 10 seconds, although the database was fine again. A connection that goes silent does the same. Not seen live.
-  - *Fix:* one transaction helper in `db/` that releases a broken connection, a query time limit, and an error listener on each connection. All three are needed: each one alone left a gap.
-  - *Trade-off:* all transactions must move to the helper, and a query that is slow but healthy would now be cut off.
+- **Lost connections can block a server until it restarts (medium). Fixed:** `db/transaction.ts` always gives the connection back and closes a broken one, every query has a limit of 15 seconds, and each connection has an error listener. `tests/db/lost-connection.test.ts` breaks connections on purpose.
+  - *Trade-off:* a query that is healthy but takes longer than 15 seconds is now cut off. The slowest known one, in a large calendar import, takes about 2.
 - **When the database is down, pages show Next.js's bare error (medium).** The app's own error page, with navigation and "Try again", is skipped because the sign-in check in the layout fails first. The answer is also HTTP 200, so a monitor that only reads the status sees nothing wrong.
   - *Fix:* let the check in the layout ignore database errors, since every page checks the session itself. `/login` needs its own error page.
   - *Trade-off:* redirects to the login page must still pass through, so this needs a test.
