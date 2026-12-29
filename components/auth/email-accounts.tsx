@@ -1,4 +1,5 @@
 import { CircleAlertIcon } from "lucide-react";
+import { io } from "next/cache";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -41,6 +42,8 @@ async function Switch({ children, otherwise }: Parameters<typeof EmailAccounts>[
  * reveal whether that address has an account.
  */
 export async function EmailDownNotice() {
+  // A prefetch must not open the database, wherever this is shown (see lib/auth/session.ts).
+  await io();
   // Without the notice the forms still work, so a failed lookup must not take them away.
   if (!(await isEmailDown().catch(() => false))) return null;
   return (
