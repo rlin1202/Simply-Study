@@ -44,6 +44,7 @@ function deferred<T>() {
 beforeAll(() => {
   // Radix measures elements, which jsdom does not support.
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = () => {};
 });
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
