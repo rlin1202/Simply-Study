@@ -4,6 +4,7 @@ import { cn } from "cn";
 import {
   CircleCheckIcon,
   CircleIcon,
+  ClockIcon,
   ExternalLinkIcon,
   ListPlusIcon,
   LoaderCircleIcon,
@@ -20,7 +21,10 @@ import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarMonthEvent, CalendarTask } from "@/db/queries/calendar";
 import { actionError } from "@/lib/action-error";
 import { formatDate, formatTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
+import { isOver } from "@/lib/calendar/upcoming";
+import { dayIn } from "@/lib/journal/day";
 import { COLUMNS } from "@/lib/tasks/board";
+import { isOverdue } from "@/lib/tasks/deadline";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import { unarchiveTaskAction, type ActionResult } from "../tasks/actions";
@@ -44,12 +48,15 @@ export type CalendarEvent = Pick<
 /** Everything on one day, in full, with what can be done about it. */
 export function DayAgenda({
   day,
+  now,
   timeZone,
   items,
   eventsById,
   onError,
 }: {
   day: string;
+  /** Null until the browser has told the time. Nothing is past due or over before that. */
+  now: number | null;
   timeZone: string;
   items: DayItem<CalendarTask>[];
   eventsById: Map<string, CalendarEvent>;
@@ -97,7 +104,7 @@ export function DayAgenda({
         <ul className="flex flex-col gap-2">
           {items.map((item) => {
             if (item.kind === "task") {
-              return <TaskRow key={item.key} task={item.task} timeZone={timeZone} />;
+              return <TaskRow key={item.key} task={item.task} now={now} timeZone={timeZone} />;
             }
             const event = eventsById.get(item.entry.eventId);
             if (!event) return null;
@@ -106,6 +113,10 @@ export function DayAgenda({
                 key={item.key}
                 event={event}
                 time={timeLabel(item.entry, day, timeZone)}
+                hasPassed={
+                  now !== null &&
+                  isOver(item.entry, new Date(now), dayIn(timeZone, new Date(now)))
+                }
                 isBusy={busyId === event.id}
                 onAdd={() => run(event, () => createTaskFromEventAction(event.id), "Added to your tasks")}
                 onRestore={(taskId) =>
@@ -123,15 +134,32 @@ export function DayAgenda({
 
 const rowClasses = "flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-card-foreground";
 
-function TaskRow({ task, timeZone }: { task: CalendarTask; timeZone: string }) {
+function TaskRow({
+  task,
+  now,
+  timeZone,
+}: {
+  task: CalendarTask;
+  now: number | null;
+  timeZone: string;
+}) {
+  const time = task.dueAt && formatTime(task.dueAt, timeZone);
   const Icon = task.status === "done" ? CircleCheckIcon : CircleIcon;
   const status = COLUMNS.find((column) => column.status === task.status)?.label;
   return (
     <li className={rowClasses}>
       <h3 className="text-base font-bold break-words">{task.title}</h3>
-      <p className="text-sm text-muted-foreground tabular-nums">
-        {task.dueAt ? `Due ${formatTime(task.dueAt, timeZone)}` : "Due this day"}
-      </p>
+      {now !== null && isOverdue(task, now, timeZone) ? (
+        <Badge variant="danger" className="tabular-nums">
+          <ClockIcon aria-hidden />
+          Past due{time && ` · ${time}`}
+        </Badge>
+      ) : (
+        // As high as the badge, which can take its place once the time is known.
+        <p className="min-h-5.5 text-sm text-muted-foreground tabular-nums">
+          {time ? `Due ${time}` : "Due this day"}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Badge>
           <Icon aria-hidden />
@@ -150,6 +178,7 @@ function TaskRow({ task, timeZone }: { task: CalendarTask; timeZone: string }) {
 function EventRow({
   event,
   time,
+  hasPassed,
   isBusy,
   onAdd,
   onRestore,
@@ -157,6 +186,7 @@ function EventRow({
 }: {
   event: CalendarEvent;
   time: string;
+  hasPassed: boolean;
   isBusy: boolean;
   onAdd: () => void;
   onRestore: (taskId: string) => void;
@@ -166,9 +196,11 @@ function EventRow({
   const busy = { disabled: isBusy, "aria-busy": isBusy };
   return (
     <li className={rowClasses}>
-      <h3 className="text-base font-bold break-words">{event.title}</h3>
+      <h3 className={cn("text-base font-bold break-words", hasPassed && "text-muted-foreground")}>
+        {event.title}
+      </h3>
       <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">
-        {time}
+        {hasPassed ? `${time} · Over` : time}
         {event.repeats && (
           <span className="flex items-center gap-1.5">
             <RepeatIcon aria-hidden className="size-3.5" />

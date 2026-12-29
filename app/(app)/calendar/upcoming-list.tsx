@@ -1,9 +1,13 @@
 "use client";
 
+import { ClockIcon } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { UpcomingDayCard, upcomingDayName, upcomingDayTarget } from "@/components/calendar/upcoming-day";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { insetFocusRing } from "@/components/ui/styles";
 import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
 
 const FIRST_DAYS = 5;
@@ -12,10 +16,12 @@ const FIRST_DAYS = 5;
 export function UpcomingList({
   days,
   today,
+  pastDueCount,
   onSelect,
 }: {
   days: UpcomingDay[];
   today: string;
+  pastDueCount: number;
   onSelect: (day: string) => void;
 }) {
   const headingId = useId();
@@ -37,6 +43,18 @@ export function UpcomingList({
         </h2>
         <p className="text-sm text-muted-foreground tabular-nums">Next {UPCOMING_DAYS} days</p>
       </div>
+      {pastDueCount > 0 && (
+        <Link
+          href="/tasks"
+          className={`${insetFocusRing} flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-3 text-sm hover:bg-accent hover:text-accent-foreground`}
+        >
+          <Badge variant="danger" className="tabular-nums">
+            <ClockIcon aria-hidden />
+            {pastDueCount} {pastDueCount === 1 ? "task" : "tasks"} past due
+          </Badge>{" "}
+          <span className="font-bold text-primary">Open tasks</span>
+        </Link>
+      )}
       {days.length === 0 ? (
         <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
           Nothing coming up

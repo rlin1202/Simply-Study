@@ -60,6 +60,7 @@ function show(events: CalendarEvent[] = [], extra: Partial<React.ComponentProps<
       entries={events.map(({ id }) => entry(id))}
       tasks={[]}
       calendars={[]}
+      pastDueCount={0}
       upcoming={[]}
       {...extra}
     />,
@@ -128,6 +129,36 @@ describe("the agenda", () => {
     expect(agenda().getByRole("link", { name: "Open tasks: Essay" }).getAttribute("href")).toBe("/tasks");
   });
 
+  it("says that an open task is past due, and that an event is over", () => {
+    show([event("Lecture")], {
+      tasks: [
+        { id: "a", title: "Essay", status: "todo", dueDate: "2025-03-14", dueAt: null },
+        { id: "b", title: "Quiz", status: "in_progress", dueDate: null, dueAt: new Date("2025-03-14T13:00:00Z") },
+        { id: "c", title: "Books", status: "done", dueDate: "2025-03-14", dueAt: null },
+      ],
+    });
+    const row = (title: string) => agenda().getByRole("heading", { name: title }).closest("li")?.textContent;
+    expect(row("Essay")).toContain("Past due");
+    expect(row("Quiz")).toContain("Past due · 9:00 AM");
+    expect(row("Books")).not.toContain("Past due");
+    expect(row("Lecture")).toContain("All day · Over");
+    expect(row("Lecture")).not.toContain("Past due");
+    expect(day(/Friday, March 14, 4 items, 2 past due/)).toBeDefined();
+  });
+
+  it("calls nothing past due or over before its time", () => {
+    // The screen asks for the time itself, so these are far ahead of any clock.
+    router.search = "date=2999-03-14";
+    show([event("Lecture")], {
+      days: monthGrid("2999-03-14").days,
+      entries: [entry("Lecture", "2999-03-14")],
+      tasks: [{ id: "a", title: "Essay", status: "todo", dueDate: "2999-03-14", dueAt: null }],
+    });
+    expect(screen.getByText("Due this day")).toBeDefined();
+    expect(screen.queryByText(/Past due|Over/)).toBeNull();
+    expect(day(/March 14, 2 items$/)).toBeDefined();
+  });
+
   it("adds an event to the tasks, and says why if that fails", async () => {
     vi.mocked(actions.createTaskFromEventAction).mockResolvedValue({ ok: false, error: "It is gone." });
     const user = show([event("Essay")]);
@@ -187,6 +218,18 @@ describe("the upcoming days", () => {
     await user.click(list().getByRole("button", { name: "Tue, Apr 8" }));
     expect(router.push).toHaveBeenLastCalledWith("/calendar?date=2025-04-08", { scroll: false });
     replace.mockRestore();
+  });
+
+  it("says how many tasks are past due, and nothing when none are", () => {
+    show([], { pastDueCount: 2 });
+    const link = screen.getByRole("link", { name: "2 tasks past due Open tasks" });
+    expect(link.getAttribute("href")).toBe("/tasks");
+    cleanup();
+    show([], { pastDueCount: 1 });
+    expect(screen.getByRole("link", { name: "1 task past due Open tasks" })).toBeDefined();
+    cleanup();
+    show();
+    expect(screen.queryByText(/past due/)).toBeNull();
   });
 
   it("starts with five days, and continues at the first new one", async () => {

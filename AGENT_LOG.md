@@ -401,3 +401,10 @@
 - **One function decides what is coming up.** Home, Focus and the calendar call `buildUpcoming` and only differ in how many days they look ahead, so they can't disagree about a long break or a deadline that has passed.
 - **A shared card leaves its button to the page.** The calendar needs a button that moves the focus, and Home needs a link. Both cover the whole card with the same classes.
 - **Let the browser count the columns.** With empty days gone, the number of cards changes from day to day. `repeat(auto-fit, minmax(13rem, 1fr))` fills the row for two cards and for eight.
+
+## 2026-12-29: Past due on every screen
+
+- **"Late" is for tasks, "over" is for events.** A task has a state, so the app knows whether something is still open. An event has none, so calling it late would be a guess.
+- **A short list needs the right end first.** Home shows five late tasks. Sorted from the oldest, five forgotten ones hid the task from this morning for good.
+- **A task due on a day is late after one due at a time on it,** because it had until midnight. Sorting by the date alone gets that wrong.
+- **One query can serve two lists.** The open tasks up to 30 days ahead include every late one, so counting them needed no query of its own.
