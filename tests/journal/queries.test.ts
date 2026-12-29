@@ -53,6 +53,25 @@ describe("listing", () => {
   });
 });
 
+describe("turning the page", () => {
+  it("finds the entries around one, past deleted ones and never another user's", async () => {
+    const first = await createJournalEntry(userA, "2026-12-01");
+    const second = await createJournalEntry(userA, "2026-12-02");
+    const third = await createJournalEntry(userA, "2026-12-03");
+    for (let i = 0; i < 5; i++) await createJournalEntry(userB, DAY);
+    await deleteJournalEntry(userA, second);
+
+    expect(await getJournalEntry(userA, first)).toMatchObject({
+      older: null,
+      newer: { id: third, entryDate: "2026-12-03" },
+    });
+    expect(await getJournalEntry(userA, third)).toMatchObject({
+      older: { id: first, entryDate: "2026-12-01" },
+      newer: null,
+    });
+  });
+});
+
 describe("numbering", () => {
   it("counts from 1 for each user and lists the newest first", async () => {
     await createJournalEntry(userA, DAY);
@@ -93,6 +112,8 @@ describe("saving", () => {
       entryDate: DAY,
       version: 2,
       draft: saved,
+      older: null,
+      newer: null,
     });
     expect(await listJournalEntries(userA)).toEqual([
       { id, entryNumber: 1, entryDate: DAY, entryType: "daily_checkin", moodLevel: 4, wordCount: 3, excerpt: "Slept well today" },

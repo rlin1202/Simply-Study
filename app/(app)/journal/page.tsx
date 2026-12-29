@@ -1,23 +1,31 @@
+import { cn } from "cn";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { CreateButton } from "@/components/editor/create-button";
-import { DocumentCard, DocumentGrid } from "@/components/editor/document-card";
 import { ListErrorBoundary } from "@/components/editor/load-error";
-import { ListSkeleton } from "@/components/editor/skeletons";
 import { EmptyState } from "@/components/empty-state";
 import { JournalArt } from "@/components/illustrations/section-icons";
+import { Book, BookSkeleton } from "@/components/journal/book";
+import { MoodCalendar } from "@/components/journal/mood-calendar";
+import { MoodFace } from "@/components/journal/mood-face";
 import { AppPage } from "@/components/shell/app-page";
+import { focusRing } from "@/components/ui/styles";
 import { listJournalEntries, type JournalListItem } from "@/db/queries/journal";
 import { requireUserId } from "@/lib/auth/session";
-import { formatDay } from "@/lib/journal/day";
-import { ENTRY_TYPE_LABELS } from "@/lib/journal/draft";
+import { formatDay, formatLongDay, formatMonth } from "@/lib/journal/day";
+import { ENTRY_TYPE_LABELS, moodText } from "@/lib/journal/draft";
+import { groupByMonth } from "@/lib/journal/month";
 
 import { createJournalEntryAction } from "./actions";
 
 export const metadata: Metadata = { title: "Journal" };
 
-/** Every entry as a card. An open entry is a page of its own. */
+/** On phones the book covers the padding of the page. */
+const TO_THE_EDGES = "max-md:-m-4";
+
+/** An open book: a month of moods on the left, every entry on the right. */
 export default function JournalPage() {
   return (
     <AppPage
@@ -25,7 +33,7 @@ export default function JournalPage() {
       action={<CreateButton action={createJournalEntryAction} label="New entry" />}
     >
       <ListErrorBoundary what="your journal">
-        <Suspense fallback={<ListSkeleton />}>
+        <Suspense fallback={<BookSkeleton label="Loading the list…" className={TO_THE_EDGES} />}>
           <EntryList />
         </Suspense>
       </ListErrorBoundary>
@@ -46,38 +54,72 @@ async function EntryList() {
     );
   }
 
+  const oldest = entries[entries.length - 1];
   return (
-    <section aria-labelledby="entry-list-heading" className="flex flex-col gap-3">
-      {/* Not the highest number, which stays higher after an entry is deleted. */}
-      <h2 id="entry-list-heading" className="text-lg font-extrabold tabular-nums">
-        {entries.length} {entries.length === 1 ? "entry" : "entries"}
-      </h2>
-      <DocumentGrid>
-        {entries.map((entry) => (
-          <DocumentCard
-            key={entry.id}
-            href={`/journal/${entry.id}`}
-            title={`Entry #${entry.entryNumber}`}
-            excerpt={entry.excerpt}
-          >
-            <p className="text-sm text-muted-foreground tabular-nums">
-              <time dateTime={entry.entryDate}>{formatDay(entry.entryDate)}</time>
-            </p>
-            <p className="text-xs font-medium text-muted-foreground tabular-nums">
-              {summaryOf(entry)}
-            </p>
-          </DocumentCard>
-        ))}
-      </DocumentGrid>
-    </section>
+    <Book
+      className={TO_THE_EDGES}
+      left={
+        <div className="md:sticky md:top-16 lg:top-6">
+          <MoodCalendar
+            entries={entries.map(({ id, entryDate, moodLevel }) => ({ id, entryDate, moodLevel }))}
+          />
+        </div>
+      }
+      right={
+        <section aria-labelledby="entry-list-heading" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            {/* Not the highest number, which stays higher after an entry is deleted. */}
+            <h2 id="entry-list-heading" className="text-lg font-extrabold tabular-nums">
+              {entries.length} {entries.length === 1 ? "entry" : "entries"}
+            </h2>
+            <p className="text-sm text-muted-foreground">since {formatDay(oldest.entryDate)}</p>
+          </div>
+          {groupByMonth(entries).map(({ month, entries }) => (
+            <section key={`${month}/${entries[0].id}`}>
+              <h3 className="text-sm font-extrabold text-journal">{formatMonth(month)}</h3>
+              <ul>
+                {entries.map((entry) => (
+                  <EntryLine key={entry.id} entry={entry} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </section>
+      }
+    />
   );
 }
 
-function summaryOf({ entryType, moodLevel, wordCount }: JournalListItem): string {
+function EntryLine({ entry }: { entry: JournalListItem }) {
+  return (
+    <li className="border-b border-journal-line">
+      <Link
+        href={`/journal/${entry.id}`}
+        className={cn("-mx-2 flex flex-col gap-1 rounded-md px-2 py-3 hover:bg-journal-soft", focusRing)}
+      >
+        <span className="flex min-h-6 items-center justify-between gap-2">
+          <time dateTime={entry.entryDate} className="font-extrabold">
+            {formatLongDay(entry.entryDate)}
+          </time>
+          {entry.moodLevel !== null && <MoodFace level={entry.moodLevel} />}
+        </span>
+        {entry.excerpt && (
+          <span className="line-clamp-2 text-sm wrap-anywhere">{entry.excerpt}</span>
+        )}
+        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+          {summaryOf(entry)}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function summaryOf({ entryNumber, entryType, moodLevel, wordCount }: JournalListItem): string {
   const parts = [
+    `Entry #${entryNumber}`,
     ENTRY_TYPE_LABELS[entryType],
     `${wordCount.toLocaleString("en-US")} ${wordCount === 1 ? "word" : "words"}`,
   ];
-  if (moodLevel !== null) parts.push(`Mood ${moodLevel}/5`);
+  if (moodLevel !== null) parts.splice(1, 0, moodText(moodLevel));
   return parts.join(" · ");
 }

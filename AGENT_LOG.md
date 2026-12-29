@@ -425,3 +425,10 @@
 - **Compare inside the UPDATE.** `WHERE due_date IS NOT DISTINCT FROM <what the student saw>` checks and writes in one step, so two tabs need no lock.
 - **A list that closes a gap turns a double click into two actions.** The next row's button slides under the pointer. The browser counts the clicks in `event.detail`, so the second one is ignored.
 - **Undo can outlive what it belongs to.** Once the last late task is gone the panel is empty, but it stays mounted, or a failed Undo would have nowhere to say so.
+
+## 2026-12-29: The Journal is an open book
+
+- **One frame for two things makes them look the same.** Notes and Journal shared the whole page, so they could only be told apart by their text. Now they share what they do (bar, saving, formatting: `DocumentFrame`) and not how they look (`DocumentPage` and `Book`).
+- **Native radio buttons for the moods.** Arrow keys and screen readers work without code. *Trade-off:* a radio button can't be switched off, so the optional mood needs `Clear`, and that button has to hand the keyboard focus on when it disappears.
+- **The calendar needs no query of its own.** The list already loads every entry, so the month is chosen in the browser. Grouping is O(n) for n entries.
+- **Lined paper only works while every line has the same height.** A test checks each kind of line against the paper.

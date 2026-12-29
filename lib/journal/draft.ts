@@ -12,8 +12,10 @@ export const ENTRY_TYPE_LABELS: Record<JournalEntryType, string> = {
 };
 export const ENTRY_TYPES = Object.keys(ENTRY_TYPE_LABELS) as JournalEntryType[];
 
-/** Index 0 is mood 1. The words mean that nobody has to guess which end is good. */
-export const MOOD_LABELS = ["1 · Very low", "2 · Low", "3 · Okay", "4 · Good", "5 · Great"] as const;
+/** Index 0 is mood 1. */
+export const MOOD_LABELS = ["Very low", "Low", "Okay", "Good", "Great"] as const;
+export const moodText = (level: number | null) =>
+  level === null ? "Not set" : MOOD_LABELS[level - 1];
 
 const draftWith = (bodyMd: z.ZodType<string>): z.ZodType<JournalDraft> =>
   z.object({

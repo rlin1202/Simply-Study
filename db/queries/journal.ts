@@ -1,4 +1,5 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
@@ -23,7 +24,11 @@ export type JournalDraft = Pick<JournalEntry, "bodyMd" | "entryType" | "moodLeve
 export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryNumber" | "entryDate"> & {
   version: number;
   draft: JournalDraft;
+  /** The entries written just before and just after this one, to turn the page. */
+  older: JournalNeighbor | null;
+  newer: JournalNeighbor | null;
 };
+export type JournalNeighbor = Pick<JournalEntry, "id" | "entryDate">;
 
 /**
  * The user's entries, newest first, or only the first `limit` of them. Postgres sends only the
@@ -50,22 +55,41 @@ export async function listJournalEntries(
   return rows.map(({ start, ...entry }) => ({ ...entry, excerpt: excerptOf(start) }));
 }
 
-/** The entry and its version, or null if the user has no such entry. */
+/**
+ * The entry, its version and the entries around it, or null if the user has no such entry. It is
+ * one query, so the entry never opens without the way to the others. The unique index on
+ * (user_id, entry_number) finds each of them in O(log n), also when numbers in between were deleted.
+ */
 export async function getJournalEntry(
   userId: string,
   entryId: string,
 ): Promise<OpenJournalEntry | null> {
+  const other = alias(journalEntries, "other");
+  const nextTo = (compare: typeof lt, order: typeof desc) =>
+    db
+      .select({ id: other.id, entryDate: other.entryDate })
+      .from(other)
+      .where(and(eq(other.userId, userId), compare(other.entryNumber, journalEntries.entryNumber)))
+      .orderBy(order(other.entryNumber))
+      .limit(1);
+  const older = nextTo(lt, desc).as("older");
+  const newer = nextTo(gt, asc).as("newer");
+
   const [entry] = await db
     .select({
       id: journalEntries.id,
       entryNumber: journalEntries.entryNumber,
       entryDate: journalEntries.entryDate,
+      older: { id: older.id, entryDate: older.entryDate },
+      newer: { id: newer.id, entryDate: newer.entryDate },
       version: journalEntries.contentVersion,
       bodyMd: journalEntries.bodyMd,
       entryType: journalEntries.entryType,
       moodLevel: journalEntries.moodLevel,
     })
     .from(journalEntries)
+    .leftJoinLateral(older, sql`true`)
+    .leftJoinLateral(newer, sql`true`)
     .where(ownEntry(userId, entryId));
   if (!entry) return null;
   const { bodyMd, entryType, moodLevel, ...rest } = entry;

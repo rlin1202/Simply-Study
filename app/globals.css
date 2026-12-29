@@ -46,6 +46,10 @@
   --desk-wall: #FFE1A6; --desk-light: #FFF1CF; --desk-wood: #8C2F1C; --desk-edge: #B4513A;
   --feature-calendar: #18265F; --feature-tasks: #17493E; --feature-journal: #5E4185;
   --feature-focus: #F0957A; --feature-notes: #FFE1A6; --feature-foreground: #FFFFFF;
+  /* The Journal's book. `journal` is for text and chosen faces, `journal-edge` for the outline of a
+     face, and the others are decoration. */
+  --journal: #5E4185; --journal-edge: #7B5AA6; --journal-soft: #F5EFFB; --journal-line: #E3D8EE;
+  --journal-cover: #7B5AA6; --journal-fold: #E4DCEC;
 }
 
 .dark {
@@ -69,6 +73,8 @@
   --desk-wall: #2B2131; --desk-light: #54412F; --desk-wood: #5B2116; --desk-edge: #7A3324;
   --feature-calendar: #18265F; --feature-tasks: #17493E; --feature-journal: #503774;
   --feature-focus: #6B2E20; --feature-notes: #513C14; --feature-foreground: #FFFFFF;
+  --journal: #C9B3E6; --journal-edge: #A98BD0; --journal-soft: #2A2138; --journal-line: #342B44;
+  --journal-cover: #503774; --journal-fold: #0F0C12;
 }
 
 /* The illustrated view. The evening is also what the dark theme shows at any time of day. */
@@ -126,6 +132,9 @@ html:not(.dark) [data-scene="afternoon"] {
   --color-feature-journal: var(--feature-journal); --color-feature-focus: var(--feature-focus);
   --color-feature-notes: var(--feature-notes);
   --color-feature-foreground: var(--feature-foreground);
+  --color-journal: var(--journal); --color-journal-edge: var(--journal-edge);
+  --color-journal-soft: var(--journal-soft); --color-journal-line: var(--journal-line);
+  --color-journal-cover: var(--journal-cover); --color-journal-fold: var(--journal-fold);
   --color-highlight: var(--highlight);
   --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
   --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
@@ -252,5 +261,15 @@ html:not(.dark) [data-scene="afternoon"] {
       content: attr(data-placeholder);
       @apply pointer-events-none float-left h-0 text-muted-foreground;
     }
+  }
+  /* Lines under the text of a journal entry. Every line of it is 1.75rem high (leading-7). */
+  .ruled {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(1.75rem - 1px),
+      var(--journal-line) calc(1.75rem - 1px),
+      var(--journal-line) 1.75rem
+    );
   }
 }
