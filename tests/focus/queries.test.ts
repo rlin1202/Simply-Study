@@ -108,15 +108,23 @@ describe("running a session", () => {
     expect(await getActiveFocusSession(userA, at(56))).toMatchObject({ currentPhase: "break" });
   });
 
-  it("counts a phase once when two tabs complete it together", async () => {
+  it("does not start the break again when a second tab completes the same phase", async () => {
     const id = await start(userA);
-    const results = await Promise.all([
-      completeFocusPhase(userA, id, at(25)),
-      completeFocusPhase(userA, id, at(25)),
-    ]);
-    for (const session of results) {
-      expect(session).toMatchObject({ currentPhase: "break", actualWorkSeconds: 25 * 60 });
-    }
+    const afterWork = {
+      currentPhase: "break" as const,
+      phaseStartedAt: at(25),
+      actualWorkSeconds: 25 * 60,
+    };
+    let second!: ReturnType<typeof completeFocusPhase>;
+    await db.transaction(async (tx) => {
+      // The first tab has written its change, but not committed it.
+      await tx.update(focusSessions).set(afterWork).where(eq(focusSessions.id, id));
+      second = completeFocusPhase(userA, id, at(26));
+      // Long enough for the second to read the session as it was before, if it didn't wait.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(await second).toMatchObject(afterWork);
+    expect(await row(id)).toMatchObject(afterWork);
   });
 
   it("changes nothing when an action no longer applies", async () => {

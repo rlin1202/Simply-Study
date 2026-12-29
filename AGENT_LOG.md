@@ -311,3 +311,10 @@
 - **Hide by finish time, not by place.** The last 50 places could hide a card that was just dropped at the top.
 - **Measure before and after.** Drawing 2,000 cards was the slow part, not the database, so the fix needed no second query.
 - **A test can be too early.** One checked the focus when the message appeared, a render before the button could have it. Under load it failed 29 of 30 times, and 0 of 30 after it waited.
+
+## 2026-12-29: Testing the tests
+
+- **Break the code on purpose to see what the tests miss.** Of 30 planted bugs, the Vitest suite caught 27. The three it missed were a missing user check on restoring a task and two missing locks.
+- **`Promise.all` rarely makes two requests collide.** The test for two tabs passed without its lock. Holding the row open in a transaction makes the bad timing happen every time.
+- **A browser test must wait for the save, not for the screen.** The board shows a move before it is saved, and a reload in that moment cancels the save. The test failed 4 of 4 times with slow saves, and 0 of 8 once it asked the database.
+- **"Nothing changed" can mean "nothing could change".** User B failing to restore User A's task proves nothing while the task isn't archived.
