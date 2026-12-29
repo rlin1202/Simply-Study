@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { focusRing } from "@/components/ui/styles";
 import type { TagWithTaskCount } from "@/db/queries/tags";
+import { actionError } from "@/lib/action-error";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
@@ -50,8 +51,10 @@ export function TagList({ tags }: { tags: TagWithTaskCount[] }) {
         const result = await deleteTagAction(tag.id);
         if (result.ok) toast.success("Tag deleted");
         else setError(result.error);
-      } catch {
-        setError("That tag wasn't deleted. Check your connection and try again.");
+      } catch (reason) {
+        setError(
+          actionError(reason, "That tag wasn't deleted. Check your connection and try again."),
+        );
       }
     });
   }

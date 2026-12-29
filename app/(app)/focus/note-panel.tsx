@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { actionError } from "@/lib/action-error";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
 
 import { createFocusNote } from "./actions";
@@ -44,8 +45,10 @@ export function NotePanel({
         // The list of notes came with the page.
         router.refresh();
       }
-    } catch {
-      setProblem("The note couldn't be created. Check your connection and try again.");
+    } catch (reason) {
+      setProblem(
+        actionError(reason, "The note couldn't be created. Check your connection and try again."),
+      );
     } finally {
       setIsCreating(false);
     }

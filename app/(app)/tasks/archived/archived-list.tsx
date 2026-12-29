@@ -11,6 +11,7 @@ import { AppPage } from "@/components/shell/app-page";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { ArchivedTask } from "@/db/queries/tasks";
+import { actionError } from "@/lib/action-error";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { COLUMNS } from "@/lib/tasks/board";
@@ -41,8 +42,8 @@ export function ArchivedList({ tasks: savedTasks }: { tasks: ArchivedTask[] }) {
         const result = await action();
         if (result.ok) toast.success(message);
         else setError(result.error);
-      } catch {
-        setError("That didn't save. Check your connection and try again.");
+      } catch (reason) {
+        setError(actionError(reason, "That didn't save. Check your connection and try again."));
       }
     });
   }

@@ -10,6 +10,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
+import { actionError } from "@/lib/action-error";
 import type { UploadPreview } from "@/lib/calendar/upload-preview";
 import { MAX_FILE_BYTES } from "@/lib/ics/limits";
 
@@ -76,10 +77,13 @@ export function UploadForm({
         if (!isShown.current) return;
         if (result.ok) onPreview({ file, calendarId }, result.data);
         else setError({ field: "file", message: result.error });
-      } catch {
+      } catch (reason) {
         setError({
           field: "file",
-          message: "The file couldn't be sent. Check your connection and try again.",
+          message: actionError(
+            reason,
+            "The file couldn't be sent. Check your connection and try again.",
+          ),
         });
       }
     });

@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { actionError } from "@/lib/action-error";
 import type { PreviewRow, UploadPreview } from "@/lib/calendar/upload-preview";
 import { MAX_CALENDAR_NAME_LENGTH } from "@/lib/ics/limits";
 
@@ -74,8 +75,10 @@ export function UploadChecklist({
         const result = await importUploadAction(form);
         if (result.ok) onImported();
         else setError(result.error);
-      } catch {
-        setError("The events couldn't be saved. Check your connection and try again.");
+      } catch (reason) {
+        setError(
+          actionError(reason, "The events couldn't be saved. Check your connection and try again."),
+        );
       }
       onSaving(false);
     });

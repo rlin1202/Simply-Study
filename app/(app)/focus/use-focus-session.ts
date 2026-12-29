@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import type { ActiveFocusSession, FocusPlan, ReadyToResumeNote } from "@/db/queries/focus";
+import { actionError, APP_UPDATED, isAppUpdated } from "@/lib/action-error";
 import type { TimerEvent } from "@/lib/focus/display";
 import type { EndSessionInput } from "@/lib/focus/input";
 import { rememberOpenNote } from "@/lib/focus/open-note";
@@ -53,16 +54,17 @@ export function useFocusSession(
     setError(next ? null : NO_LONGER_ACTIVE);
   }, []);
 
-  /** Runs one action at a time. Resolves to false if it did not reach the server. */
-  async function run(work: () => Promise<void>): Promise<boolean> {
+  /** Runs one action at a time. Resolves to what went wrong if it did not reach the server. */
+  async function run(work: () => Promise<void>, notSaved = NOT_SAVED): Promise<string | null> {
     setIsPending(true);
     setError(null);
     try {
       await work();
-      return true;
-    } catch {
-      setError(NOT_SAVED);
-      return false;
+      return null;
+    } catch (reason) {
+      const problem = actionError(reason, notSaved);
+      setError(problem);
+      return problem;
     } finally {
       setIsPending(false);
     }
@@ -92,7 +94,7 @@ export function useFocusSession(
   /** Resolves to what went wrong, or null. */
   async function end(id: string, input: EndSessionInput): Promise<string | null> {
     let isSignedOut = false;
-    const isReached = await run(async () => {
+    const problem = await run(async () => {
       const result = await actions.endSession(id, input);
       isSignedOut = result === null;
       if (!result) return;
@@ -101,9 +103,9 @@ export function useFocusSession(
       if (!ended) return;
       setError(null);
       if (notes.stoppingPointNote || notes.nextActionNote) setNote(notes);
-    });
+    }, "The session couldn't be saved. Check your connection and try again.");
     if (isSignedOut) return "You're signed out. Sign in again in another tab, then come back and try again.";
-    return isReached ? null : "The session couldn't be saved. Check your connection and try again.";
+    return problem;
   }
 
   const linkTask = (current: ActiveFocusSession, taskId: string | null) =>
@@ -116,6 +118,7 @@ export function useFocusSession(
   /**
    * Asks the server to move on after the countdown reaches zero. Resolves to false if the phase
    * is not over by the server's clock, or if the server can't be reached, so the caller retries.
+   * After an update of the app a retry can't work, so that ends with a message instead.
    */
   const completePhase = useCallback(
     async (current: ActiveFocusSession): Promise<boolean> => {
@@ -124,8 +127,10 @@ export function useFocusSession(
         if (next?.status === "running" && next.currentPhase === current.currentPhase) return false;
         accept(next, next ? phaseLabel(next) : "");
         return true;
-      } catch {
-        return false;
+      } catch (reason) {
+        if (!isAppUpdated(reason)) return false;
+        setError(APP_UPDATED);
+        return true;
       }
     },
     [accept],

@@ -12,6 +12,7 @@ const STATE_TEXT: Record<SaveState, string> = {
   saved: "Saved",
   retrying: "Not saved yet. Retrying…",
   "signed-out": "Not saved, because you're signed out. Sign in in another tab to save it.",
+  "app-updated": "Not saved, because the app was updated. Copy your text, then reload the page.",
   ended: "Not saved, because this session has ended. Copy your text to keep it.",
 };
 

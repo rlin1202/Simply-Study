@@ -13,6 +13,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BoardTask, Tag, TaskStatus } from "@/db/queries/tasks";
+import { actionError } from "@/lib/action-error";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { applyChange, COLUMNS, dropAfter, neighbourMoves, type BoardChange } from "@/lib/tasks/board";
@@ -83,8 +84,8 @@ export function Board({
         const result = await action();
         if (result.ok) onDone?.();
         else setError(result.error);
-      } catch {
-        setError(UNREACHABLE);
+      } catch (reason) {
+        setError(actionError(reason, UNREACHABLE));
       }
     });
   }
@@ -129,8 +130,8 @@ export function Board({
       try {
         const result = await unarchiveTaskAction(task.id);
         if (!result.ok) setError(result.error);
-      } catch {
-        setError(UNREACHABLE);
+      } catch (reason) {
+        setError(actionError(reason, UNREACHABLE));
       }
     });
   }
