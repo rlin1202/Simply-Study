@@ -318,3 +318,10 @@
 - **`Promise.all` rarely makes two requests collide.** The test for two tabs passed without its lock. Holding the row open in a transaction makes the bad timing happen every time.
 - **A browser test must wait for the save, not for the screen.** The board shows a move before it is saved, and a reload in that moment cancels the save. The test failed 4 of 4 times with slow saves, and 0 of 8 once it asked the database.
 - **"Nothing changed" can mean "nothing could change".** User B failing to restore User A's task proves nothing while the task isn't archived.
+
+## 2026-12-29: One check for every screen
+
+- **Each layout bug had its own test, so the next one was always missed.** `tests/e2e/every-screen.e2e.ts` opens every page with a full account at five sizes. It reads the page list from `app/`, so a new page fails until it is added.
+- **It found a bug on its first run.** Shift+Tab from a dialog's first field goes to Close, and Radix moves the focus there without scrolling. In a long form the button was above the visible part.
+- **A check nobody trusts is worse than none.** False alarms came from text the student wrote ("…" is fine there), hyphenated words (they depend on the browser's dictionary) and fields taller than the window.
+- **Prove that it can fail.** Four planted layout bugs were all reported.

@@ -28,7 +28,14 @@ function DialogContent({
       >
         {children}
         <DialogPrimitive.Close asChild>
-          <Button variant="ghost" size="icon" aria-label="Close" className="absolute top-2 right-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Close"
+            className="absolute top-2 right-2"
+            // From the first field, Radix moves the focus here without scrolling a long dialog.
+            onFocus={(event) => event.currentTarget.scrollIntoView({ block: "nearest" })}
+          >
             <XIcon aria-hidden />
           </Button>
         </DialogPrimitive.Close>
