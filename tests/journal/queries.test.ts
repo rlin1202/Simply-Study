@@ -6,7 +6,6 @@ import {
   createJournalEntry,
   deleteJournalEntry,
   getJournalEntry,
-  getJournalNeighbors,
   listJournalEntries,
   saveJournalEntry,
   type JournalDraft,
@@ -62,11 +61,11 @@ describe("turning the page", () => {
     for (let i = 0; i < 5; i++) await createJournalEntry(userB, DAY);
     await deleteJournalEntry(userA, second);
 
-    expect(await getJournalNeighbors(userA, 1)).toEqual({
+    expect(await getJournalEntry(userA, first)).toMatchObject({
       older: null,
       newer: { id: third, entryDate: "2026-12-03" },
     });
-    expect(await getJournalNeighbors(userA, 3)).toEqual({
+    expect(await getJournalEntry(userA, third)).toMatchObject({
       older: { id: first, entryDate: "2026-12-01" },
       newer: null,
     });
@@ -113,6 +112,8 @@ describe("saving", () => {
       entryDate: DAY,
       version: 2,
       draft: saved,
+      older: null,
+      newer: null,
     });
     expect(await listJournalEntries(userA)).toEqual([
       { id, entryNumber: 1, entryDate: DAY, entryType: "daily_checkin", moodLevel: 4, wordCount: 3, excerpt: "Slept well today" },

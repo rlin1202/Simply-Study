@@ -23,12 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type {
-  JournalDraft,
-  JournalEntryType,
-  JournalNeighbor,
-  OpenJournalEntry,
-} from "@/db/queries/journal";
+import type { JournalDraft, JournalEntryType, OpenJournalEntry } from "@/db/queries/journal";
 import { useAutosave } from "@/lib/autosave/use-autosave";
 import { formatLongDay, formatShortDay } from "@/lib/journal/day";
 import {
@@ -47,13 +42,8 @@ const parseDraft = (value: unknown) => journalBackupSchema.safeParse(value).data
 const toText = ({ bodyMd, entryType, moodLevel }: JournalDraft) =>
   `Type: ${ENTRY_TYPE_LABELS[entryType]}\nMood: ${moodText(moodLevel)}\n\n${bodyMd}`;
 
-export function EntryEditor({
-  entry,
-  neighbors: { older, newer },
-}: {
-  entry: OpenJournalEntry;
-  neighbors: { older: JournalNeighbor | null; newer: JournalNeighbor | null };
-}) {
+export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
+  const { older, newer } = entry;
   const router = useRouter();
   const id = useId();
   const bodyRef = useRef<TextHandle>(null);

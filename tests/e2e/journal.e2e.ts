@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 
+import { NO_DATABASE_URL } from "./env";
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
 test("write an entry, set its type and mood, and delete it", async ({ userPage: page }) => {
@@ -143,4 +144,33 @@ test("every line of the text stands on a line of the paper", { tag: "@phone" }, 
     return lines.map((line) => Math.round(line.getBoundingClientRect().bottom - top) % 28);
   });
   expect(offsets).toEqual(Array(9).fill(0));
+});
+
+test("an entry that can't load says so, and what was typed comes back", async ({ userPage: page, user, pool }) => {
+  await addEntries(pool, user.id, [["2030-01-02", null], ["2030-01-15", 3]]);
+  await page.goto("/journal");
+  await page.getByRole("link", { name: /Entry #2/ }).click();
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toBeEditable();
+  await page.route("**/api/journal/**", (route) => route.abort());
+  await text.fill("Typed before the outage");
+  await expect(page.getByText("Saved locally — retrying")).toBeVisible();
+
+  // The same page from the server whose database is down.
+  const { pathname } = new URL(page.url());
+  const isEntry = (url: URL) => url.pathname === pathname;
+  await page.route(isEntry, async (route) => {
+    const { search } = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: `${NO_DATABASE_URL}${pathname}${search}` }) });
+  });
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "this entry" })).toBeVisible();
+  await expect(text).toHaveCount(0);
+
+  await page.unroute(isEntry);
+  await page.unroute("**/api/journal/**");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(text).toHaveText("Typed before the outage");
+  await expect(page.getByRole("link", { name: "Older entry: Wed, Jan 2" })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 });
