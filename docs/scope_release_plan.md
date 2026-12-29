@@ -67,8 +67,8 @@
 
 ---
 
-## v2 — Reliability & First Impression (Next)
-*The list is complete for now, but it is a plan only: build nothing from it until Ryan says to start. Items marked "suggested" still need a yes.*
+## v2 — Reliability & First Impression (Released)
+*Released on 2026-12-29. Items marked "suggested" still need a yes.*
 
 - **Production checks:** some bugs only appear on the live app. With wrong database settings the build passed and `/login` returned 200, but nobody could sign up.
   - **Live check after every deploy (built):** `.github/workflows/live-check.yml` and `/api/health` ask the live app to run a real database query, and report a failure. A page that loads proves nothing, because some pages never touch the database. The answer says only whether it worked, never the host or the error.
@@ -248,6 +248,54 @@ Three testers tried what was new since version 2 on a local copy of `dev`: the t
 - An hour from 1 to 12 without AM or PM isn't saved, and a message asks for it. *Trade-off:* one more step, also for someone who means 09:30 on the 24-hour clock, but never a deadline that is 12 hours off.
 - The columns open with the clock button. *Trade-off:* one more tap, but the form stays short for everyone who types or sets no time. Opening them chooses nothing, so looking at them can't add a time.
 - Not tested: a real phone and a screen reader. A swipe in Chromium's touch mode works.
+
+---
+
+## v2.1 — Patch (Planned)
+
+A list for one patch release, separate from v3. **Nothing on it is built.** Ryan asked for the list first on 2026-12-29 and is still testing, so it can grow.
+
+**How it was checked:** the released version, run locally with made-up data at the size of a Galaxy S23. That is 360px wide, and 660px high because the bars of the browser take about 120 of the 780px. Chromium imitated the phone. A real S23, Samsung Internet and the on-screen keyboard were not tried, so something that only happens there can still be missing. Every size below was measured there, unless the item says otherwise.
+
+### Reported by Ryan
+
+- **Upcoming on Home works differently from the calendar's.** The day cards, the rules for what is listed, and what a tap on a day opens are the same. These parts differ:
+
+  | | Home | Calendar |
+  | :--- | :--- | :--- |
+  | Heading | "Today and the next 7 days", with a link to the calendar | "Upcoming", with "Next 30 days" |
+  | Today without anything | Shown, with "Nothing today." | Left out |
+  | Color of today | Pink | Like the other days |
+  | Days at first | All of them | Five, then "Show N more days" |
+  | Items per day | 8 today, 4 on other days | 4 |
+  | Nothing ahead | Only the empty today | "Nothing coming up" |
+
+  *Suggested fix:* one list for both pages. Home keeps seven days, which Ryan chose, and its own Past due panel. *Trade-off:* Home loses the pink today and "Nothing today.", and can only differ again through an extra option.
+
+- **Journal is missing from the bottom bar on phones.** It was left out on purpose, because the bar holds five links. It is in the menu at the top left and on Home. **To decide:**
+
+  | Option | Good | Trade-off |
+  | :--- | :--- | :--- |
+  | **A. Six links with smaller labels (recommended)** | Every section is one tap away, as on a computer. | Each link gets 60px instead of 72px. In bold, "Calendar" is 60px wide at today's 14px, so the labels must shrink to 12px. The design spec asks for 14px on links, so it needs an exception. At 320px it only just fits. |
+  | B. Journal instead of Focus | Keeps five links and their size. Home has "Start focus". | Focus is then only in the menu and on Home, so a running timer takes one more tap to get back to from other pages. |
+  | C. A "More" link for Journal and Focus | Room for later sections. | Two taps for both, and "More" says nothing about what is in it. |
+
+### Found on the S23's screen size
+
+- **The main button fills the top bar (medium).** "New task", "New note", "New entry", "Import" and "This week" in Focus are 44px high in a 48px bar, so 2px are left above and below. They also end 8px from the edge of the screen, while the page below ends at 16px. *Fix:* draw them 36px high, keep the 44px that a finger can hit, and line them up with the page. *Trade-off:* the area that reacts is larger than what is drawn.
+- **"New date" with "Choose a day…" almost touches the sides (medium).** The dialog is 358px wide, so 1px is left on each side. Other dialogs leave 16px. *Fix:* less space inside it. *Trade-off:* at 360px it can leave about 9px, not 16px, because seven days of 44px need the room.
+- **The month for a due date is off-center (low).** In a new task it leaves 18px on the left and 8px on the right. *Fix:* the same distance on both sides. *Trade-off:* none.
+- **Archived tasks look broken (medium).** "Restore" is beside the title and "Delete" is alone on a line below it, on the other side. *Fix:* both under the title on phones. *Trade-off:* none, because the card already has that second line.
+- **A gap under short titles on the board (low).** A title of one line has 22px before its tags, and a longer title has 8px, because the menu button is higher than one line. *Fix:* let the button reach over the space around it. *Trade-off:* its touch area lies 2px over the row of tags.
+- **"Undo" doesn't look like the app's buttons (low).** It is a small black box with 12px text in another font. *Fix:* the look of the outline button. *Trade-off:* a few more styles that override the library's.
+- **Recent notes on Home are cut off early (low).** The date takes the right side, so title and text get 163px. "Red-black trees: rotations, insertion and deletion cases" ends after "rotati…". *Fix:* the date below the text on phones. *Trade-off:* each row is one line higher.
+- **Two pink lines beside the text while writing (low).** The edge of the paper turns pink to show the focus. In a long note only its left and right side are in view, which looks like a mistake. The Journal does the same. *Fix:* leave the edge as it is on phones, where the text cursor and the formatting buttons show the focus. *Trade-off:* a weaker sign for someone with a keyboard on a phone.
+- **Extra space under "Open tasks" on a day in the calendar (low).** The 44px button makes the card of a task higher than its content. *Fix:* let the button reach into the space around it. *Trade-off:* none.
+- **Long tag names are shortened in Settings (low).** "Introduction to Psychology" becomes "Introduction to Psyc…", because the number of tasks is on the same line. *Fix:* the number below the name on phones. *Trade-off:* higher rows.
+
+### Checked and fine at this size
+
+No page scrolls sideways. The bottom bar, the menu, sign-in, sign-up, the landing page, the month in the calendar, the Focus timer, the import dialog, the time columns, and the dialogs for editing and deleting a task showed no problem.
 
 ---
 
