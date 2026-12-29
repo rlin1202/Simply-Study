@@ -14,6 +14,7 @@ vi.mock("@/lib/auth/client", async (original) => ({
   postAuth: vi.fn(),
   openPage: vi.fn(),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 const mocked = vi.mocked(postAuth);
 
 beforeAll(() => {

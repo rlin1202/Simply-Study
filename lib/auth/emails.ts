@@ -1,6 +1,7 @@
-import { takeAttempt } from "@/db/queries/rate-limits";
+import { markEmailDown, markEmailWorking } from "@/db/queries/email-status";
+import { giveBackAttempt, takeAttempt } from "@/db/queries/rate-limits";
 import { renderEmail, type Message } from "@/lib/email/render";
-import { sendEmail } from "@/lib/email/send";
+import { EmailServiceDown, sendEmail } from "@/lib/email/send";
 import { timezoneLabel } from "@/lib/settings/timezones";
 
 /** Per inbox, so nobody can use our forms to flood someone else's. */
@@ -9,11 +10,31 @@ const INBOX_LIMIT = { action: "email", max: 5, windowMs: 60 * 60 * 1000 };
 const siteUrl = () => process.env.BETTER_AUTH_URL ?? "";
 const pageUrl = (path: string) => new URL(path, siteUrl()).href;
 
-const send = (to: string, message: Message) =>
-  sendEmail({ to, ...renderEmail(message, siteUrl()) });
+/** For notes beside the email itself: a failure here must not look like a failed email. */
+const ignoreFailure = () => {};
+
+/** Remembers whether emails get through at all, so the pages can say so. */
+async function send(to: string, message: Message): Promise<void> {
+  try {
+    await sendEmail({ to, ...renderEmail(message, siteUrl()) });
+  } catch (error) {
+    if (error instanceof EmailServiceDown) await markEmailDown().catch(ignoreFailure);
+    throw error;
+  }
+  await markEmailWorking().catch(ignoreFailure);
+}
 
 async function sendLimited(to: string, message: Message): Promise<void> {
-  if (await takeAttempt(INBOX_LIMIT, to)) await send(to, message);
+  if (!(await takeAttempt(INBOX_LIMIT, to))) return;
+  try {
+    await send(to, message);
+  } catch (error) {
+    // An address that is refused keeps its attempt, or a form could try it without end.
+    if (error instanceof EmailServiceDown) {
+      await giveBackAttempt(INBOX_LIMIT, to).catch(ignoreFailure);
+    }
+    throw error;
+  }
 }
 
 /*

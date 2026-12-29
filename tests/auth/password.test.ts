@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
 import { account, session, user, userProfiles } from "@/db/schema";
+import { isEmailDown, markEmailWorking } from "@/db/queries/email-status";
 import type { Email } from "@/lib/email/send";
+import { EmailServiceDown } from "@/lib/email/types";
 
 import {
   authRequest,
@@ -20,13 +22,16 @@ import {
 const server = vi.hoisted(() => ({
   outbox: [] as { to: string; subject: string; text: string; html: string }[],
   isDown: false,
+  refusesAddress: false,
   afterResponse: [] as Promise<unknown>[],
 }));
 
 vi.mock("@/lib/email/send", () => ({
+  EmailServiceDown,
   canSendEmail: () => true,
   sendEmail: async (email: Email) => {
-    if (server.isDown) throw new Error("Gmail didn't send the email (ETIMEDOUT).");
+    if (server.isDown) throw new EmailServiceDown("Gmail didn't send the email (ETIMEDOUT).");
+    if (server.refusesAddress) throw new Error("Gmail didn't send the email (550).");
     server.outbox.push(email);
   },
 }));
@@ -37,6 +42,7 @@ vi.mock("next/server", () => ({
 beforeEach(() => {
   server.outbox.length = 0;
   server.isDown = false;
+  server.refusesAddress = false;
 });
 afterEach(deleteTestUsers);
 
@@ -465,5 +471,63 @@ describe("tenant isolation", () => {
     expect(await errorCode(response)).toBe("USERNAME_IS_ALREADY_TAKEN");
     expect(await findUser(userA.email)).toEqual(before);
     expect(await findUser(userB.email)).toMatchObject({ username: userB.username });
+  });
+});
+
+describe("while emails can't be sent", () => {
+  beforeEach(markEmailWorking);
+  afterEach(markEmailWorking);
+
+  /** The sixth email within an hour is not sent, so this counts what is left of the five. */
+  async function emailsLeft(email: string) {
+    server.outbox.length = 0;
+    for (let i = 0; i < 6; i++) await post("/request-password-reset", { email });
+    return server.outbox.length;
+  }
+
+  it("says so to everyone, until an email gets through", async () => {
+    const { email } = await signUpAndVerify();
+    expect(await isEmailDown()).toBe(false);
+
+    server.isDown = true;
+    expect((await post("/request-password-reset", { email })).ok).toBe(true);
+    expect(await isEmailDown()).toBe(true);
+
+    server.isDown = false;
+    await post("/request-password-reset", { email });
+    expect(await isEmailDown()).toBe(false);
+  });
+
+  it("forgets a failure after an hour, when nobody knows whether it lasts", async () => {
+    const { email } = await signUpAndVerify();
+    server.isDown = true;
+    await post("/request-password-reset", { email });
+
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 59 * 60 * 1000);
+    expect(await isEmailDown()).toBe(true);
+    clock.mockReturnValue(now + 61 * 60 * 1000);
+    expect(await isEmailDown()).toBe(false);
+    clock.mockRestore();
+  });
+
+  it("gives back the attempts, so they don't use up the five per hour", async () => {
+    const { email } = await signUpAndVerify();
+    server.isDown = true;
+    for (let i = 0; i < 6; i++) await post("/request-password-reset", { email });
+
+    server.isDown = false;
+    // The email that confirmed the account was the first of the five.
+    expect(await emailsLeft(email)).toBe(4);
+  });
+
+  it("counts a refused address, and doesn't tell everyone about it", async () => {
+    const { email } = await signUpAndVerify();
+    server.refusesAddress = true;
+    for (let i = 0; i < 2; i++) await post("/request-password-reset", { email });
+    expect(await isEmailDown()).toBe(false);
+
+    server.refusesAddress = false;
+    expect(await emailsLeft(email)).toBe(2);
   });
 });

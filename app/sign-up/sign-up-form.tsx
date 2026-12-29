@@ -26,7 +26,7 @@ export function SignUpForm() {
     return (
       <CheckEmail>
         <p>
-          We sent a message to <strong className="break-words">{sentTo}</strong>. Open the link in
+          We&apos;re sending a message to <strong className="break-words">{sentTo}</strong>. Open the link in
           it to finish.
         </p>
         <p className="text-muted-foreground">
