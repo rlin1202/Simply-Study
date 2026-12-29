@@ -72,7 +72,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 Report only problems the pull request introduces. CI already runs lint, the migration drift check, build, typecheck and tests, so do not repeat what those catch.
 
 ### P0 — Tenant isolation
-- Every query on a user-owned table must be scoped by `userId`: filter reads, updates and deletes by it, set it on inserts, and match `user_id` on both sides of joins. Exempt: Better Auth's own tables and `allowed_emails`.
+- Every query on a user-owned table must be scoped by `userId`: filter reads, updates and deletes by it, set it on inserts, and match `user_id` on both sides of joins. Exempt: Better Auth's own tables.
 - `userId` must come from the server-side session, never from a request body, URL, form field or Server Action argument.
 - No database access outside `db/` or `tests/`, including ways around the ESLint rule: an import path built at runtime, a database driver ESLint does not list, or an `eslint-disable` of the guard.
 - Every new or changed API route or Server Action that touches user data needs a test proving User B cannot read or change User A's rows.
