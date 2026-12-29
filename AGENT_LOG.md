@@ -325,3 +325,8 @@
 - **It found a bug on its first run.** Shift+Tab from a dialog's first field goes to Close, and Radix moves the focus there without scrolling. In a long form the button was above the visible part.
 - **A check nobody trusts is worse than none.** False alarms came from text the student wrote ("…" is fine there), hyphenated words (they depend on the browser's dictionary) and fields taller than the window.
 - **Prove that it can fail.** Four planted layout bugs were all reported.
+
+## 2026-12-29: Failure tests as a review rule
+
+- **A rule that only lives in a document gets forgotten.** Codex now reports new code that calls the database or email without a test in which that call fails.
+- **A rule needs its limit in the same sentence.** Without "one test per kind of failure is enough", it would ask for a test in every action.
