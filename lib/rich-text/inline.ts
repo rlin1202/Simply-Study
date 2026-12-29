@@ -22,8 +22,8 @@ const matchAt = (pattern: RegExp, text: string, index: number) => {
   pattern.lastIndex = index;
   return pattern.exec(text);
 };
-// Also with a backslash before the address, so that escaping it doesn't change what "[" means.
-const LINK_START = /\]\(\\?(?:https?:\/\/|mailto:)/g;
+// Also with backslashes before the address, so that escaping it doesn't change what "[" means.
+const LINK_START = /\]\(\\*(?:https?:\/\/|mailto:)/g;
 const ADDRESS_START = /https?:\/\/[^\s<>*[\]"]/y;
 
 /** Where the last link in the text could end. A bracket after it is never the start of one. */
@@ -62,11 +62,11 @@ function outline(text: string) {
       if (count >= 1 && count <= 3 && !isSpace(text[start - 1]) && !isWord(text[start + count])) {
         places["*".repeat(count)].push(start);
       }
-      i = start + Math.max(count, 1) - 1;
+      i = start + count - 1;
     } else if (character === "<" && !isEscaped) {
       const tag = matchAt(TAG, text, i);
       if (tag?.[1]) places[tag[2]].push(i);
-    } else if ((character === "[" || character === "]") && backslashes === 0) {
+    } else if ((character === "[" || character === "]") && !isEscaped) {
       places["["].push(i);
     }
     backslashes = 0;
@@ -92,21 +92,39 @@ function addressEnd(address: string): number {
   return end;
 }
 
+/** In the text of a link, a bracket or the end of the text must not end the link too early. */
+const writeLinkText = (text: string) =>
+  text.replace(/(?<!\\)(\\*)([[\]]|$)/g, (_, slashes: string, bracket: string) =>
+    slashes + slashes + (bracket && `\\${bracket}`),
+  );
+const readLinkText = (text: string) =>
+  text.replace(/(?<!\\)(\\+)([[\]]|$)/g, (_, slashes: string, bracket: string) =>
+    "\\".repeat(Math.floor(slashes.length / 2)) + bracket,
+  );
+
+/** Backslashes right before a closing sign are written twice, so that they don't escape it. */
+const readBeforeSign = (text: string) =>
+  text.replace(/(?<!\\)\\+$/, (slashes) => slashes.slice(slashes.length / 2));
+
 /** Reads one line. Each kind of formatting nests only once, so a character is read a few times at most. */
-export function parseInline(text: string, marks: Mark[] = []): TextNode[] {
+export function parseInline(
+  text: string,
+  marks: Mark[] = [],
+  /** Where the last link of the whole line is, so that "\\[" means the same in every part of it. */
+  lastLink = lastLinkIn(text),
+): TextNode[] {
   const nodes: TextNode[] = [];
   let plain = "";
   const flush = () => {
     if (plain) nodes.push(textNode(plain, marks));
     plain = "";
   };
-  const inside = (inner: string, mark: Mark | Mark[]) => {
+  const inside = (inner: string, mark: Mark | Mark[], start: number) => {
     flush();
-    nodes.push(...parseInline(inner, marks.concat(mark)));
+    nodes.push(...parseInline(inner, marks.concat(mark), lastLink - start));
   };
   const has = (type: Mark["type"]) => marks.some((mark) => mark.type === type);
   const isInLink = has("link");
-  const lastLink = lastLinkIn(text);
   const next = outline(text);
 
   for (let i = 0; i < text.length; ) {
@@ -134,7 +152,7 @@ export function parseInline(text: string, marks: Mark[] = []): TextNode[] {
         count <= 3 && found.length > 0 && !isWord(text[i - 1]) && !isSpace(text[start]);
       const end = canOpen ? next("*".repeat(count), start) : -1;
       if (end !== -1) {
-        inside(text.slice(start, end), found);
+        inside(readBeforeSign(text.slice(start, end)), found, start);
         i = end + count;
       } else {
         plain += "*".repeat(count);
@@ -149,7 +167,7 @@ export function parseInline(text: string, marks: Mark[] = []): TextNode[] {
       const start = i + tag[0].length;
       const end = next(tag[2], start);
       if (end > start) {
-        inside(text.slice(start, end), { type });
+        inside(readBeforeSign(text.slice(start, end)), { type }, start);
         i = end + tag[0].length + 1;
         continue;
       }
@@ -159,7 +177,7 @@ export function parseInline(text: string, marks: Mark[] = []): TextNode[] {
       const end = next("[", i + 1);
       const target = end > i + 1 ? matchAt(LINK_TARGET, text, end) : null;
       if (target) {
-        inside(text.slice(i + 1, end).replace(/\\([[\]])/g, "$1"), linkTo(target[1]));
+        inside(readLinkText(text.slice(i + 1, end)), linkTo(target[1]), -Infinity);
         i = end + target[0].length;
         continue;
       }
@@ -236,8 +254,7 @@ const STARS = { bold: ["**", "**"], italic: ["*", "*"], underline: ["<u>", "</u>
 const TAGS = { bold: ["<b>", "</b>"], italic: ["<i>", "</i>"], underline: ["<u>", "</u>"] };
 
 /** Puts a backslash before everything that would be read as formatting. */
-function escapeText(text: string): string {
-  const lastLink = lastLinkIn(text);
+function escapeText(text: string, lastLink = lastLinkIn(text)): string {
   let result = "";
   for (let i = 0; i < text.length; ) {
     let end = i;
@@ -254,7 +271,7 @@ const asTyped = (text: string) => text;
 function write(
   nodes: TextNode[],
   signs: typeof STARS,
-  escape: (text: string) => string,
+  escape: (text: string, lastLink: number) => string,
   /** Whether an address that shows itself goes without brackets. */
   canBeBare: boolean,
 ): string {
@@ -269,6 +286,8 @@ function write(
     result += piece;
   };
   const open: Mark[] = [];
+  /** Where the text of the open link starts. */
+  let linkStart = 0;
   const addSign = (sign: string) => {
     // A backslash at the end of the text must not change what the sign means.
     if (escape !== asTyped) add("\\".repeat(backslashes));
@@ -279,7 +298,15 @@ function write(
     return side === 0 ? "[" : `](${encodeAddress(mark.attrs.href)})`;
   };
   const close = (count: number) => {
-    while (open.length > count) addSign(signOf(open.pop()!, 1));
+    while (open.length > count) {
+      const mark = open.pop()!;
+      if (mark.type === "link") {
+        result = result.slice(0, linkStart) + writeLinkText(result.slice(linkStart));
+        add(signOf(mark, 1));
+      } else {
+        addSign(signOf(mark, 1));
+      }
+    }
   };
 
   // For each node, the number of the node where each of its marks ends.
@@ -289,9 +316,15 @@ function write(
     ends[i] = new Map(keys.map((key) => [key, ends[i + 1]?.get(key) ?? i + 1]));
   }
 
-  nodes.forEach(({ text, marks = [] }, i) => {
-    const link = marks.find((mark) => mark.type === "link");
-    const isBare = canBeBare && link?.type === "link" && link.attrs.href === text;
+  const linkOf = ({ marks = [] }: TextNode) => marks.find((mark) => mark.type === "link");
+  const isBareLink = (node: TextNode) => canBeBare && linkOf(node)?.attrs.href === node.text;
+  const hasSigns = (node: TextNode) => linkOf(node) !== undefined && !isBareLink(node);
+  const lastLinkNode = nodes.findLastIndex((node) => hasSigns(node) || lastLinkIn(node.text) !== -1);
+
+  nodes.forEach((node, i) => {
+    const { text, marks = [] } = node;
+    const link = linkOf(node);
+    const isBare = isBareLink(node);
     const wanted = isBare ? marks.filter((mark) => mark !== link) : marks;
     const has = (mark: Mark, list: Mark[] = []) => list.some((m) => keyOf(m) === keyOf(mark));
     const kept = open.findIndex((mark) => !has(mark, wanted));
@@ -301,11 +334,11 @@ function write(
     const added = wanted.filter((mark) => !has(mark, open));
     for (const mark of added.sort((a, b) => endOf(b) - endOf(a))) {
       addSign(signOf(mark, 0));
+      if (mark.type === "link") linkStart = result.length;
       open.push(mark);
     }
-    const isInLink = open.some(({ type }) => type === "link");
-    const written = isBare ? text : escape(text);
-    add(isInLink ? written.replace(/[[\]]/g, "\\$&") : written);
+    const lastLink = i < lastLinkNode || hasSigns(node) ? Infinity : lastLinkIn(text);
+    add(isBare ? text : escape(text, lastLink));
   });
   close(0);
   return result;

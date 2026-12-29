@@ -389,6 +389,7 @@
 - **Show the text before the editor.** The server sends the same elements the editor will draw (`static-text.tsx`), so the text can be read at once and nothing moves. A test compares every position before and after.
 - **`z-index` works on a flex child without `position`.** It made a layer of its own, so the phone's buttons lay behind the bottom bar although they had the higher number.
 - **Tiptap's typing shortcuts also fire on Enter.** A line with only "-" became a bullet, so they now need a real space (`extensions.ts`).
+- **A random test finds only what it compares.** The first one checked that no letter was lost, so two reviews found lost links and a bullet that became a checkbox. Comparing the formatting and the kind of line as well found 6,190 wrong lines in 60,000. Two rules were incomplete: backslashes right before a closing sign, and `\[` in a line with a link further on.
 
 ## 2026-12-29: Typing a deadline's time, or scrolling to it
 

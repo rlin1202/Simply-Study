@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseMarkdown, plainText, writeMarkdown } from "@/lib/rich-text/markdown";
-import type { Doc, Mark, TextNode } from "@/lib/rich-text/types";
+import type { Block, Doc, Mark, Paragraph, TextNode } from "@/lib/rich-text/types";
 
 const roundTrip = (text: string) => writeMarkdown(parseMarkdown(text));
 const line = (...content: TextNode[]): Doc => ({
@@ -126,18 +126,73 @@ describe("any text", () => {
     }
   });
 
-  it("stores any formatting of any text", () => {
+  /** Each character with its formatting. Whether a space is bold can't be seen, so it may change. */
+  const look = (content: TextNode[] = []) =>
+    content.flatMap(({ text, marks = [] }) =>
+      [...text].map((character) =>
+        /\s/.test(character)
+          ? character
+          : [character, ...marks.map((mark) => (mark.type === "link" ? mark.attrs.href : mark.type)).sort()].join(),
+      ),
+    );
+  const lookOf = (block: Block) => {
+    if (block.type === "heading") return [block.type, block.attrs.level, look(block.content)];
+    if (block.type === "paragraph") return [block.type, look(block.content)];
+    return [
+      block.type,
+      block.content.map((item) => [
+        item.type === "taskItem" && item.attrs.checked,
+        look(item.content[0].content),
+      ]),
+    ];
+  };
+
+  it("stores any formatting of any text, in any kind of line", () => {
     const random = randomFrom(11);
-    const marks = ["bold", "italic", "underline"] as const;
+    const marks: Mark[] = [
+      { type: "bold" },
+      { type: "italic" },
+      { type: "underline" },
+      { type: "link", attrs: { href: "https://c.d" } },
+    ];
+    const anyLine = (): Paragraph => ({
+      type: "paragraph",
+      content: Array.from({ length: 1 + random(4) }, () => ({
+        type: "text",
+        text: Array.from({ length: 1 + random(3) }, () => PIECES[random(PIECES.length)])
+          .join("")
+          .replaceAll("\n", "n"),
+        marks: marks.filter(() => random(3) === 0),
+      })),
+    });
+    const anyBlock = (): Block => {
+      switch (random(5)) {
+        case 0:
+          return { ...anyLine(), type: "heading", attrs: { level: 1 + random(3) } };
+        case 1:
+          return { type: "bulletList", content: [{ type: "listItem", content: [anyLine()] }] };
+        case 2:
+          return {
+            type: "orderedList",
+            attrs: { start: 1 },
+            content: [{ type: "listItem", content: [anyLine()] }],
+          };
+        case 3:
+          return {
+            type: "taskList",
+            content: [{ type: "taskItem", attrs: { checked: random(2) === 0 }, content: [anyLine()] }],
+          };
+        default:
+          return anyLine();
+      }
+    };
     for (let run = 0; run < 20_000; run++) {
-      const nodes = Array.from({ length: 1 + random(4) }, () =>
-        text(
-          Array.from({ length: 1 + random(3) }, () => PIECES[random(PIECES.length)]).join("").replaceAll("\n", "n"),
-          ...marks.filter(() => random(2) === 0),
-        ),
+      // A paragraph in between keeps two lists apart.
+      const doc: Doc = { type: "doc", content: [anyBlock(), anyLine()] };
+      const stored = writeMarkdown(doc);
+      expect(parseMarkdown(stored).content.map(lookOf), JSON.stringify([doc, stored])).toEqual(
+        doc.content.map(lookOf),
       );
-      const stored = writeMarkdown(line(...nodes));
-      expect(plainText(stored), JSON.stringify(nodes)).toBe(nodes.map((node) => node.text).join(""));
     }
   });
 });
@@ -159,11 +214,27 @@ describe("web addresses", () => {
   });
 });
 
+it.each(["*a*", "a\\", "[a]\\"])("keeps a link on %j", (value) => {
+  const marks: Mark[] = [{ type: "link", attrs: { href: "https://example.org" } }];
+  const doc = line({ type: "text", text: value, marks });
+  expect(parseMarkdown(writeMarkdown(doc))).toEqual(doc);
+});
+
+it("keeps typed square brackets in a bullet as text", () => {
+  const doc = {
+    type: "doc",
+    content: [{ type: "bulletList", content: [{ type: "listItem", content: line(text("[ ] buy milk")).content }] }],
+  } as Doc;
+  expect(writeMarkdown(doc)).toBe("- \\[ ] buy milk");
+  expect(parseMarkdown("- \\[ ] buy milk")).toEqual(doc);
+});
+
 /** The server reads each text that is saved, so no text may keep it busy. */
 describe("the longest text", () => {
   // With a search of the whole line for each sign, one of these takes from 10 seconds to minutes.
   it.each([
     "*a ", "**a ", "*a **b ", "<u>a ", "<u><b>", "[a ", "[\\\\", "\\[a ", "\\", "[a](http://a", "http://a", ")", "*a* ", "**a** <u>*b*</u> ",
+    "**a\\\\** ", "[a\\\\](http://a) ", "[a\\](\\http://a) ",
   ])("full of %j is read and written quickly", (piece) => {
     const value = `http://a${piece.repeat(200_000 / piece.length)} [x](http://a.b)`;
     expect(plainText(writeMarkdown(parseMarkdown(value)))).toBe(plainText(value));
