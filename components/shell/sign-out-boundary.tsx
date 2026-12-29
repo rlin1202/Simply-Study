@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
  */
 export const SignOutBoundary = catchError(() => (
   <div role="alert" className="flex flex-col items-start gap-2 text-sm">
-    <p>You&apos;re still signed in. Reload the page, then sign out again.</p>
+    {/* The answer can also get lost after the session has ended. */}
+    <p>You may still be signed in. Reload the page to check, then sign out again.</p>
     <Button variant="outline" onClick={() => window.location.reload()}>
       Reload
     </Button>

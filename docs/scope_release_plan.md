@@ -180,8 +180,8 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 **Messages and sign-in**
 - ✅ **Settings said "The link is on its way" when no email was sent (medium).** After five emails in an hour it now says so. *Trade-off:* one more small query per click. The login and "Forgot password?" pages only name the limit, because an answer about one address would show whether it has an account.
 - ✅ **Signing out while the database is down looked finished (low).** The browser is still signed out, and the login page now says that the server couldn't end the session. *Trade-off:* one more query for each sign-out. Keeping the student signed in would be worse on a shared computer.
-- ✅ **"Sign out" in a tab from before an update ended on a general error (low).** It now says "You're still signed in" and offers to reload. *Trade-off:* the message takes the place of the button.
-- ✅ **"New note" and "New entry" lost the page when the server couldn't be reached (low).** A dialog now says that nothing was created. *Trade-off:* none.
+- ✅ **"Sign out" in a tab from before an update ended on a general error (low).** It now says "You may still be signed in" and offers to reload. *Trade-off:* the message takes the place of the button.
+- ✅ **"New note" and "New entry" lost the page when the server couldn't be reached (low).** A dialog now asks the student to look at the list first, because the answer can get lost after the note was created. *Trade-off:* that is less clear than "nothing was created", but always true.
 
 **Accessibility (WCAG 2.2 AA)**
 - ✅ **"Retry sync" dropped the keyboard focus when it worked (low, 2.4.3).** The focus goes to the text. *Trade-off:* on a phone this opens the keyboard.

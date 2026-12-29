@@ -15,11 +15,11 @@ for (const { path, button } of [
   { path: "/tasks", button: "Sign out" },
   { path: "/settings/account", button: "Sign out all" },
 ]) {
-  test(`"${button}" after an update says who is still signed in`, async ({ userPage: page }) => {
+  test(`"${button}" after an update says that you may still be signed in`, async ({ userPage: page }) => {
     await page.goto(path);
     await forgetActions(page);
     await page.getByRole("button", { name: button, exact: true }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "You're still signed in" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "You may still be signed in" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Journal", exact: true })).toBeVisible();
     await expectAccessible(page);
 

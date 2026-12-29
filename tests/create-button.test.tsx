@@ -22,11 +22,11 @@ it("explains a refusal and gives the focus back", async () => {
   expect(action).toHaveBeenCalledOnce();
 });
 
-it("stays on the page when the server can't be reached", async () => {
+it("doesn't claim to know what happened when the answer is lost", async () => {
   const user = userEvent.setup();
   render(<CreateButton action={() => Promise.reject(new Error("lost"))} label="New note" />);
 
   await user.click(screen.getByRole("button", { name: "New note" }));
-  const dialog = await screen.findByRole("alertdialog", { name: "Nothing was created" });
-  expect(dialog.textContent).toContain("Check your connection and try again.");
+  const dialog = await screen.findByRole("alertdialog", { name: "We didn't get an answer" });
+  expect(dialog.textContent).toContain("It may have been created anyway.");
 });

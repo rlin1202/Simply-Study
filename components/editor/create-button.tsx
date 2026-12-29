@@ -15,8 +15,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { actionError } from "@/lib/action-error";
-import { TRY_AGAIN } from "@/lib/auth/client";
+import { APP_UPDATED, isAppUpdated } from "@/lib/action-error";
+
+const UPDATED = { title: "Nothing was created", text: APP_UPDATED };
+/** The answer can get lost after the server has already created it. */
+const UNKNOWN = {
+  title: "We didn't get an answer",
+  text: "It may have been created anyway. Check your connection, reload the page and look at the list before you try again.",
+};
 
 /**
  * Runs an action that creates something and opens it, or shows the message that it returns. React
@@ -42,7 +48,7 @@ export function CreateButton({
     } catch (error) {
       // Opening what was created arrives as an error too.
       unstable_rethrow(error);
-      setRefusal({ title: "Nothing was created", text: actionError(error, TRY_AGAIN) });
+      setRefusal(isAppUpdated(error) ? UPDATED : UNKNOWN);
     }
   }
 
