@@ -98,7 +98,7 @@ function OpenedNote({ id }: { id: string }) {
   const { loaded, retry } = useNote(id);
   if (!loaded) return <Skeleton className="min-h-80 flex-1" />;
   if ("note" in loaded) {
-    return <NoteFields note={loaded.note} isBoxed />;
+    return <NoteFields note={loaded.note} />;
   }
   return (
     <Alert variant="destructive">

@@ -374,6 +374,14 @@
 - **Playwright's mouse doesn't reach the browser's own pop-ups.** Its click on "AM" changed nothing and looked like the bug. A click sent to the screen itself worked.
 - **An empty time can mean half typed.** The browser reports `9:30` without AM or PM as an empty value. Only `validity.badInput` tells the two apart.
 
+## 2026-12-29: Notes and Journal look like documents
+
+- **The list and an open document are separate pages now.** The list moved from `layout.tsx` to `page.tsx`, so opening a note no longer loads the list. *Trade-off:* going to another note takes one more click.
+- **The paper is the text box.** Its edge uses `border-input` and shows the focus, so the fields inside need no borders of their own (`components/editor/document-page.tsx`).
+- **A title that wraps has to be a textarea.** The text of an `<input>` can't wrap. Line breaks are removed, and Enter leads to the text.
+- **The journal list shows the start of each entry.** Postgres sends 280 characters per entry, so the cost grows with the number of entries and not with their length. A stored excerpt, as notes have, would need a migration.
+- **Try the longest text in every new bar.** A long title pushed the delete button out of the window, and "Saved locally — retrying" didn't fit at 320px. Both have a test.
+
 ## 2026-12-29: Typing a deadline's time, or scrolling to it
 
 - **Keep one copy of the value.** The form stores only the text. The columns work out their rows from it and write text back, so there is nothing to keep in step.

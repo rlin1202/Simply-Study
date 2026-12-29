@@ -157,6 +157,7 @@ for (const kind of ["note", "journal entry"] as const) {
     );
     const path = kind === "note" ? "notes" : "journal";
     for (const size of [
+      { width: 320, height: 640 },
       { width: 390, height: 844 },
       { width: 1280, height: 800 },
     ]) {
@@ -170,9 +171,12 @@ for (const kind of ["note", "journal entry"] as const) {
       const status = page.getByRole("status").filter({ hasText: "Saved locally" });
       await expect(status).toBeInViewport({ ratio: 1 });
 
-      // The text cursor stops under the status row on its way up, so the line can be read.
-      const row = page.locator("[data-status-bar]").filter({ visible: true });
+      // The text cursor stops under the bar on its way up, so the line can be read.
+      const row = page.locator("[data-document-bar]").filter({ visible: true });
       const rowEnd = (await box(row)).y + (await box(row)).height;
+      // The long status has to fit in the bar, also on the smallest phone.
+      expect((await box(status)).y).toBeGreaterThanOrEqual(0);
+      expect((await box(status)).height).toBeLessThanOrEqual(48);
       for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowUp");
       const line = await text.evaluate((field: HTMLTextAreaElement) => {
         const number = field.value.slice(0, field.selectionStart).split("\n").length - 1;

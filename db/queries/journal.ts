@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
 import { journalEntries } from "@/db/schema";
 import type { SaveResult } from "@/lib/autosave/types";
-import { countWords } from "@/lib/text/markdown";
+import { countWords, excerptOf } from "@/lib/text/markdown";
 
 type JournalEntry = typeof journalEntries.$inferSelect;
 
@@ -12,7 +12,12 @@ export type JournalEntryType = JournalEntry["entryType"];
 export type JournalListItem = Pick<
   JournalEntry,
   "id" | "entryNumber" | "entryDate" | "entryType" | "moodLevel" | "wordCount"
->;
+> & {
+  /** The start of the text on one line. */
+  excerpt: string;
+};
+// Twice what an excerpt shows, for the Markdown that is removed from it.
+const EXCERPT_SOURCE_LENGTH = 280;
 /** What autosave writes. The type and the mood travel with the text, so one version covers all. */
 export type JournalDraft = Pick<JournalEntry, "bodyMd" | "entryType" | "moodLevel">;
 export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryNumber" | "entryDate"> & {
@@ -20,7 +25,10 @@ export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryNumber" | "entryD
   draft: JournalDraft;
 };
 
-/** The user's entries, newest first, without their text, or only the first `limit` of them. */
+/**
+ * The user's entries, newest first, or only the first `limit` of them. Postgres sends only the
+ * start of each text, so the list stays small however long the entries are.
+ */
 export async function listJournalEntries(
   userId: string,
   limit?: number,
@@ -33,11 +41,13 @@ export async function listJournalEntries(
       entryType: journalEntries.entryType,
       moodLevel: journalEntries.moodLevel,
       wordCount: journalEntries.wordCount,
+      start: sql<string>`left(${journalEntries.bodyMd}, ${EXCERPT_SOURCE_LENGTH})`,
     })
     .from(journalEntries)
     .where(eq(journalEntries.userId, userId))
     .orderBy(desc(journalEntries.entryNumber));
-  return limit === undefined ? query : query.limit(limit);
+  const rows = await (limit === undefined ? query : query.limit(limit));
+  return rows.map(({ start, ...entry }) => ({ ...entry, excerpt: excerptOf(start) }));
 }
 
 /** The entry and its version, or null if the user has no such entry. */

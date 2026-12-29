@@ -17,7 +17,10 @@ test("write a note, find it again and delete it", async ({ userPage: page }) => 
   await expectAccessible(page);
 
   await writeNote(page, "Cell biology", "Mitochondria make ATP.");
-  await expect(page.getByRole("link", { name: /Cell biology/ })).toBeVisible();
+  await page.getByRole("link", { name: "Back to Notes" }).click();
+  await expectAccessible(page);
+  await page.getByRole("link", { name: /Cell biology/ }).click();
+  await expect(page).toHaveURL(/\/notes\/.+/);
   await page.reload();
   await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Mitochondria make ATP.");
   await expectAccessible(page);
@@ -84,8 +87,7 @@ test("typing offline is kept and saved after a reload", async ({ userPage: page 
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 });
 
-test("list or note, not both, on a phone", { tag: "@phone" }, async ({ userPage: page, isMobile }) => {
-  test.skip(!isMobile, "Larger screens show both side by side.");
+test("an open note has the page to itself", { tag: "@phone" }, async ({ userPage: page }) => {
   await page.goto("/notes");
   await writeNote(page, "Reading list", "Chapter 4");
   const row = page.getByRole("link", { name: /Reading list/ });
@@ -96,6 +98,28 @@ test("list or note, not both, on a phone", { tag: "@phone" }, async ({ userPage:
   await page.getByRole("link", { name: "Back" }).click();
   await expect(row).toBeVisible();
   await expect(page.getByLabel("Text", { exact: true })).toBeHidden();
+});
+
+test("a title is one line of text that wraps, and Enter leads to the text", { tag: "@phone" }, async ({
+  userPage: page,
+}) => {
+  await page.goto("/notes");
+  await page.getByRole("button", { name: "New note" }).first().click();
+  const title = page.getByLabel("Title", { exact: true });
+  await expect(title).toBeFocused();
+  // fill() replaces the text at once, like pasting two lines.
+  await title.fill("Why enzymes\nspeed up a reaction");
+  await expect(title).toHaveValue("Why enzymes speed up a reaction");
+  const height = () => title.evaluate((field) => field.clientHeight);
+  const before = await height();
+  await title.fill("Why enzymes speed up a reaction ".repeat(5).trim());
+  expect(await height()).toBeGreaterThan(before);
+  expect(await title.evaluate((field) => field.scrollHeight - field.clientHeight)).toBeLessThanOrEqual(1);
+
+  await title.press("Enter");
+  await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
+  await expect(title).not.toHaveValue(/\n/);
+  await expectNoSidewaysScroll(page);
 });
 
 test("a full account is told to make room", { tag: "@phone" }, async ({

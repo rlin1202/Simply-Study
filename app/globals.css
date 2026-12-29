@@ -170,8 +170,13 @@ html:not(.dark) [data-scene="afternoon"] {
     }
   }
 
-  /* An open text has a status row under the top bar (components/editor/status-bar.tsx). The text
-     cursor follows only the padding, not the margin below. */
+  /* The bar of an open note or entry (components/editor/document-page.tsx). The text cursor follows
+     only the padding, not the margin below. It is shorter than its line, hence the extra 0.25rem. */
+  :root:has([data-document-bar]) {
+    scroll-padding-top: calc(var(--sticky-top) - 0.75rem);
+  }
+
+  /* On the Focus page an open note has a status row under the top bar (components/editor/status-bar.tsx). */
   :root:has([data-status-bar]) {
     --sticky-row: 3rem;
     scroll-padding-top: calc(var(--sticky-top) + var(--sticky-row) - 1rem);
@@ -179,7 +184,7 @@ html:not(.dark) [data-scene="afternoon"] {
 
   /* The bottom bar and a gap of 1rem, for the same reason. */
   @media (width < 48rem) {
-    :root:has([data-status-bar]) {
+    :root:has([data-document-bar], [data-status-bar]) {
       scroll-padding-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom));
     }
   }
