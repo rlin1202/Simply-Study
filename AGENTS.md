@@ -47,6 +47,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 - `docs/design_system_specification.md` — WCAG 2.2 AA tokens, shadcn/ui contract, and layout rules
 - `docs/tech_stack_ops_reference.md` — Stack rationale and free-tier limits
 - `docs/deployment.md` — How the live app is set up and updated
+- `docs/testing.md` — What each check is for, rules for new tests, and the tester round before a release
 - `docs/missing_and_nice_to_have.md` — Known gaps and ideas without a version
 
 ### Commands
@@ -68,6 +69,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 6. **Workflow:** One small feature per branch. Do not commit or push without explicit approval. Log key takeaways in `AGENT_LOG.md` after each feature branch.
 7. **Branches:** Pull requests target `dev` and may auto-merge once `verify` and `codex-review` pass. Changes to `.github/`, the ESLint database guard or the rules in this file wait for Ryan to merge them. `dev` reaches `main` only through a pull request that Ryan reviews and merges, with a merge commit so the branches don't diverge. List its sign-in, data access (`db/`) and migration changes first in the description, because Ryan has not seen them yet.
 8. **Codex reviews:** Codex has a usage limit, so ask for a review only when a branch is ready. Before opening a pull request, run the same checks as `verify` locally and wait until the branch it builds on has merged into `dev`. Fix all findings in one push, then comment `@codex review` once if Codex does not start by itself. After three reviews of one pull request, stop and look for the shared cause before asking again. Merge `dev` into an open branch only to resolve a conflict or to use something it needs. If Codex is out of usage, wait for the reset: never work around the `codex-review` check.
+9. **Testing:** Follow `docs/testing.md`. See each new test fail without its change. Before a pull request from `dev` to `main`, run the tester round described there.
 
 ## Code Review Rules
 
@@ -89,6 +91,8 @@ Report only problems the pull request introduces. CI already runs lint, the migr
 
 ### P1 — Missing tests
 - Behavior changes to tasks, `.ics` import or re-upload, journal numbering, or focus timer math need Vitest coverage that would fail without the change. Pure refactors and copy changes do not.
+- New code that calls the database, email or another outside service needs a test in which that call fails or times out. It must show that nothing typed is lost and that the student gets a message. One test per kind of failure is enough: code that only goes through a shared helper with such a test is covered.
+- A test must not wait for a fixed time to pass, or reload a page before the save it checks has reached the database. Exempt: a short wait inside an open transaction that proves another call is blocked.
 
 ### P1 — Design and accessibility
 - No raw hex or default Tailwind palette colors in `app/` or `components/`. Exempt: token definitions in `app/globals.css`.
