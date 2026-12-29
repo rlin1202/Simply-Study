@@ -30,10 +30,11 @@ describe("checkLive", () => {
   /** Answers /api/health with each of these in turn, and then with the last one. */
   function check(healths: { status: number; body: object | null }[], signInStatus = 200) {
     let requests = 0;
+    let minutes = 0;
     return checkLive({
       commit: NEW,
-      attempts: 10,
-      pause: async () => {},
+      now: () => minutes * 60_000,
+      pause: async () => void minutes++,
       get: async (path) =>
         path === "/api/auth/ok"
           ? { status: signInStatus, body: null }
@@ -64,5 +65,20 @@ describe("checkLive", () => {
 
   it("reports a version that never goes live, instead of passing the old one", async () => {
     expect(await check([oldVersion])).toContain("didn't go live");
+  });
+
+  it("stops after 15 minutes, also when each request takes long to fail", async () => {
+    let minutes = 0;
+    const problem = await checkLive({
+      commit: NEW,
+      now: () => minutes * 60_000,
+      pause: async () => {},
+      get: async () => {
+        minutes += 0.5;
+        return { status: 0, body: null };
+      },
+    });
+    expect(problem).toContain("didn't go live");
+    expect(minutes).toBe(15);
   });
 });

@@ -35,15 +35,16 @@ export function judge({ status, body }, commit) {
  *   commit: string,
  *   get: (path: string) => Promise<Answer>,
  *   pause: () => Promise<void>,
- *   attempts?: number,
+ *   now?: () => number,
  * }} options
  * @returns {Promise<string | null>} What is wrong, or null if the new version works.
  */
-export async function checkLive({ commit, get, pause, attempts = WAIT_MS / PAUSE_MS }) {
+export async function checkLive({ commit, get, pause, now = Date.now }) {
+  // Time instead of a number of tries, because a request without an answer takes long itself.
+  const deadline = now() + WAIT_MS;
   let failures = 0;
   let problem = "The new version didn't go live in time. Look at the deployment on Vercel.";
-  for (let i = 0; i < attempts; i++) {
-    if (i > 0) await pause();
+  for (; now() < deadline; await pause()) {
     const health = await get("/api/health");
     const verdict = judge(health, commit);
     if (verdict === "waiting") {
