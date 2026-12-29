@@ -234,3 +234,8 @@
 - **Version numbers moved up by one:** what was called v2 before this day is now v3, and v3 is now v4.
 - **Docs go stale where they describe a state** ("current", "next", "untested"). Schema, tokens and limits still matched the code, because tests or migrations depend on them.
 - **The first deployment tested the guide:** each wrong setting built without errors, so the guide now says where to look and which message means what.
+
+## 2026-12-29: Book roof tab icon
+
+- **Three files, because browsers differ.** Most use the SVG, which stays sharp at any size. `favicon.ico` is for browsers and tools that ask for that address without reading the page, and iPhones only take the PNG.
+- **An icon file can't use CSS variables from the app.** The browser loads it outside the page, so this is the one place where colors are written out.
