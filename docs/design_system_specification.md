@@ -218,6 +218,12 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 | **Focus** (`/focus`) | **Before:** `max-w-5xl grid-cols-2 gap-6`: start form + this week's tasks, with the app's navigation. **During:** `bg-muted` page with one `Card` per panel: the view (if the window is tall enough), timer and task over the scratchpad (`20rem`), the note (`max 48rem`), and on breaks this week's tasks (`15rem`). Without a note, one `40rem` column. | Sticky timer `Card` with icon + text controls, a row of buttons (`aria-pressed`) that picks Note, Scratchpad or This week, and that one panel | Task and note are both optional. The week's tasks are hidden during work unless opened with the button, and shown on breaks. On a phone the break only adds the button and never switches panels. No text sits outside a panel, and the note's fields have borders here. Modifiable intervals (25/5 default; 5–90m work / 1–30m break), wall-clock `Date.now()` math. Returning to active session prompts **"Resume or end?"**. Ending triggers Ready-to-Resume `Dialog` (2 optional fields: *Where I stopped* + *First step next time*). |
 | **Settings, v1.1** (`/settings/profile`, `/preferences`, `/tags`, `/account`) | Link above Theme in the sidebar. Centered `max-w-3xl`: tab row + one `Card` | Link in the menu, not in the bottom nav. Four tabs in one row, `min-h-11`, no sideways scroll at `320px` | Tag rows: badge, task count, icon buttons with an `aria-label` that names the tag. Deleting a tag opens an `AlertDialog` that says how many tasks use it. |
 
+### Emails
+- **One source:** `lib/email/render.ts` builds the HTML and the plain text from one `Message`, so both say the same. It escapes every value.
+- **Layout:** the house on top at a different time of day per email, then the icon and name, heading, text, buttons, and a small ending under a line. One column, at most `560px`, light theme only.
+- **Mail apps are not browsers:** tables and inline styles, with the light tokens copied as hex. Pictures are PNGs in `public/email` (drawn from `docs/assets/email`), because many mail apps don't show SVG. Emails that were already sent keep loading them, so never rename or delete one.
+- **Pictures can be blocked:** nothing important may be only in a picture.
+
 ---
 
 ## 5. Empty, Loading, Error & Overdue States

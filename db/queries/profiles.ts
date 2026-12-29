@@ -32,6 +32,11 @@ export async function getOrCreateProfile(userId: string, initial: NewProfile): P
   return created;
 }
 
+/** For telling a time to someone who is not signed in. "UTC" before their first sign-in. */
+export async function getTimezone(userId: string): Promise<string> {
+  return (await findProfile(userId))?.timezone ?? "UTC";
+}
+
 /** One O(log n) update. Deadlines and events are stored without it, so nothing else changes. */
 export async function updateTimezone(userId: string, timezone: string): Promise<void> {
   await db.update(userProfiles).set({ timezone }).where(eq(userProfiles.userId, userId));

@@ -258,3 +258,11 @@
 - **A cookie is a hint, not proof.** The proxy never decides what someone may see. Home still checks the session, so a made-up or expired cookie leads to the login page.
 - **The examples are the app's own components,** not screenshots. They follow both themes and never go out of date in style, but their content is made up and must only show what is built.
 - **Colors that only pass with one text color belong together.** Each block's background has its own token in both themes, and axe checks the text on it in light and dark.
+
+## 2026-12-29: Designed emails and "Your password was changed"
+
+- **Two versions, one source.** Each email is a small `Message` object, and `renderEmail()` turns it into HTML and plain text in O(n). Writing both by hand would let them drift apart.
+- **HTML needs escaping, plain text did not.** All values are escaped in one place, also the ones that are safe today.
+- **An email about a finished change must never undo it.** Better Auth waits for `onPasswordReset`, so an error there would tell the student that the reset failed. The email goes out after the response and only logs an error.
+- **A security notice has no limit per inbox.** Otherwise someone could use up the limit first and hide the change. The link needed for each change is limited already.
+- **Unused endpoints are still open.** Better Auth's `/change-password` worked without any page for it and would have skipped the notice, so it is switched off.
