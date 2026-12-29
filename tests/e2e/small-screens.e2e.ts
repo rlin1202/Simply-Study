@@ -30,6 +30,45 @@ for (const width of [320, 390]) {
   });
 }
 
+test("the time columns follow the field and can be scrolled", { tag: "@phone" }, async ({
+  userPage: page,
+}) => {
+  await openTaskWithDueDate(page);
+  const time = page.getByLabel("Time (optional)");
+  await time.fill("11:59 pm");
+  await page.getByRole("button", { name: "Choose a time" }).click();
+  const column = (name: string) => page.getByRole("listbox", { name });
+  /** The row in the middle of the column, which is what a student sees as the value. */
+  const middle = (name: string) =>
+    column(name).evaluate((list) => {
+      const { top, height } = list.getBoundingClientRect();
+      return [...list.children].find((row) => {
+        const box = row.getBoundingClientRect();
+        return Math.abs(box.top + box.height / 2 - top - height / 2) < 3;
+      })?.textContent;
+    });
+  await expect(column("Hour")).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => middle("Hour")).toBe("11");
+  await expect.poll(() => middle("Minute")).toBe("59");
+  await expect.poll(() => middle("AM or PM")).toBe("PM");
+  // The field is shown as every other screen writes a time.
+  await expect(time).toHaveValue("11:59 PM");
+  await expectAccessible(page);
+
+  // Scrolling as a finger or a wheel does it, by a distance that ends between two rows.
+  const scroll = (name: string, rows: number) =>
+    column(name).evaluate((list, rows) => {
+      list.scrollBy({ top: rows * (list.firstElementChild as HTMLElement).offsetHeight });
+    }, rows);
+  await scroll("AM or PM", -0.8);
+  await expect(time).toHaveValue("11:59 AM");
+  await scroll("Hour", -2.3);
+  await expect(time).toHaveValue("9:59 AM");
+  await expect.poll(() => middle("Hour")).toBe("9");
+  await expect.poll(() => middle("AM or PM")).toBe("AM");
+  await expectNoSidewaysScroll(page);
+});
+
 test("every day can be chosen on a phone on its side", async ({ userPage: page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
   await page.goto("/tasks");
@@ -94,6 +133,19 @@ test.describe("with a finger on a tablet", () => {
     const day = await box(page.getByRole("gridcell").first().getByRole("button"));
     expect(Math.min(day.width, day.height)).toBeGreaterThanOrEqual(44);
   });
+
+  test("the days of the journal's month have the touch size", async ({ userPage: page, user, pool }) => {
+    await pool.query(
+      `INSERT INTO journal_entries (user_id, entry_number, entry_date, mood_level)
+       VALUES ($1, 1, '2027-01-12', 4), ($1, 2, '2027-01-13', NULL)`,
+      [user.id],
+    );
+    await page.goto("/journal");
+    for (const name of ["January 12", "January 13"]) {
+      const day = await box(page.getByRole("table").getByRole("link", { name: new RegExp(name) }));
+      expect(day.height).toBeGreaterThanOrEqual(44);
+    }
+  });
 });
 
 test("a mouse keeps the smaller sizes", async ({ userPage: page }) => {
@@ -101,6 +153,14 @@ test("a mouse keeps the smaller sizes", async ({ userPage: page }) => {
   const newTask = page.getByRole("button", { name: "New task" }).first();
   expect((await box(newTask)).height).toBe(36);
 });
+
+/** Where the line with the text cursor is in the window. */
+const cursorLine = (page: Page) =>
+  page.evaluate(() => {
+    const node = getSelection()!.anchorNode!;
+    const { top, bottom } = (node instanceof Element ? node : node.parentElement!).getBoundingClientRect();
+    return { top, bottom };
+  });
 
 for (const kind of ["note", "journal entry"] as const) {
   test(`someone writing at the end of a long ${kind} sees that it isn't saved`, async ({
@@ -118,6 +178,7 @@ for (const kind of ["note", "journal entry"] as const) {
     );
     const path = kind === "note" ? "notes" : "journal";
     for (const size of [
+      { width: 320, height: 640 },
       { width: 390, height: 844 },
       { width: 1280, height: 800 },
     ]) {
@@ -131,16 +192,16 @@ for (const kind of ["note", "journal entry"] as const) {
       const status = page.getByRole("status").filter({ hasText: "Saved locally" });
       await expect(status).toBeInViewport({ ratio: 1 });
 
-      // The text cursor stops under the status row on its way up, so the line can be read.
-      const row = page.locator("[data-status-bar]").filter({ visible: true });
+      // The text cursor stops under the bar on its way up, so the line can be read.
+      const row = page
+        .locator(size.width < 768 ? "[data-document-bar]" : "[data-text-toolbar]")
+        .filter({ visible: true });
       const rowEnd = (await box(row)).y + (await box(row)).height;
+      // The long status has to fit in the bar, also on the smallest phone.
+      expect((await box(status)).y).toBeGreaterThanOrEqual(0);
+      expect((await box(status)).height).toBeLessThanOrEqual(48);
       for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowUp");
-      const line = await text.evaluate((field: HTMLTextAreaElement) => {
-        const number = field.value.slice(0, field.selectionStart).split("\n").length - 1;
-        const style = getComputedStyle(field);
-        const top = field.getBoundingClientRect().top + parseFloat(style.paddingTop);
-        return top + number * parseFloat(style.lineHeight);
-      });
+      const line = (await cursorLine(page)).top;
       // The cursor is a little shorter than its line.
       expect(line).toBeGreaterThanOrEqual(rowEnd - 2);
 
@@ -223,7 +284,7 @@ test("a running session hides the sidebar from the first moment", async ({
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
 
-test("the line someone types stays above the bottom bar", async ({ userPage: page, user, pool }) => {
+test("the line someone types stays above the formatting buttons", async ({ userPage: page, user, pool }) => {
   const { rows } = await pool.query(
     `INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, 'Long', $2, 2) RETURNING id`,
     [user.id, "A line of text.\n".repeat(90)],
@@ -233,15 +294,10 @@ test("the line someone types stays above the bottom bar", async ({ userPage: pag
   const text = page.getByLabel("Text", { exact: true });
   await expect(text).toBeEditable();
   await text.press("Control+Home");
-  // Every line is as high as the next, so the cursor's place follows from its number.
   for (let i = 0; i < 40; i++) await page.keyboard.press("ArrowDown");
-  const lineEnd = await text.evaluate((field: HTMLTextAreaElement) => {
-    const number = field.value.slice(0, field.selectionStart).split("\n").length;
-    const style = getComputedStyle(field);
-    const top = field.getBoundingClientRect().top + parseFloat(style.paddingTop);
-    return top + number * parseFloat(style.lineHeight);
-  });
-  const bar = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+  const lineEnd = (await cursorLine(page)).bottom;
+  // It lies over the navigation while someone writes.
+  const bar = page.getByRole("toolbar", { name: "Formatting" });
   expect(lineEnd).toBeLessThanOrEqual((await box(bar)).y + 2);
 });
 

@@ -240,6 +240,39 @@ export async function moveTask(
   });
 }
 
+/** At most one is set, as the CHECK on `tasks` requires. */
+export type Due = Pick<Task, "dueDate" | "dueAt">;
+
+/**
+ * Gives a task on the board a new deadline, but only while `from` is still its deadline. Otherwise
+ * it was changed in another tab, and the student would undo that change without having seen it.
+ * Returns false then, and also when the user has no such task.
+ *
+ * Comparing inside the UPDATE needs no lock: of two at once, the second waits for the row and then
+ * finds another deadline. O(log n) for the lookup by id.
+ */
+export async function changeTaskDue(
+  userId: string,
+  taskId: string,
+  { from, to }: { from: Due; to: Due },
+): Promise<boolean> {
+  const result = await db
+    .update(tasks)
+    .set({ dueDate: to.dueDate, dueAt: to.dueAt })
+    .where(
+      and(
+        ownTask(userId, taskId),
+        isNull(tasks.archivedAt),
+        // A finished task shows on no list of open work, so a new date would change nothing.
+        ne(tasks.status, "done"),
+        sql`${tasks.dueDate} IS NOT DISTINCT FROM ${from.dueDate}::date`,
+        // A Date only has milliseconds, and Postgres keeps microseconds.
+        sql`date_trunc('milliseconds', ${tasks.dueAt}) IS NOT DISTINCT FROM ${from.dueAt?.toISOString() ?? null}::timestamptz`,
+      ),
+    );
+  return result.rowCount === 1;
+}
+
 export type ArchivedTask = Pick<Task, "id" | "title" | "status">;
 
 /** The user's archived tasks, most recently archived first. */

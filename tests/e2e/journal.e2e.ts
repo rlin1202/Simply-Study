@@ -1,3 +1,6 @@
+import type { Pool } from "pg";
+
+import { NO_DATABASE_URL } from "./env";
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
 test("write an entry, set its type and mood, and delete it", async ({ userPage: page }) => {
@@ -9,17 +12,20 @@ test("write an entry, set its type and mood, and delete it", async ({ userPage: 
   await expect(text).toBeFocused();
   await text.fill("Finished the lab");
 
-  await page.getByRole("combobox", { name: "Mood (optional)" }).click();
-  await expect(page.getByRole("option", { name: "Not set" })).toBeFocused();
-  await page.keyboard.press("End");
-  // Focus moves a moment after the key, so Enter has to wait for it.
-  await expect(page.getByRole("option").last()).toBeFocused();
-  await page.keyboard.press("Enter");
-  const row = page.getByRole("link", { name: /Entry #1/ });
-  await expect(row).toContainText("3 words · Mood 5/5");
+  await page.getByRole("radio", { name: "Good" }).check();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Great" })).toBeChecked();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Back to Journal" }).click();
+  const card = page.getByRole("link", { name: /Entry #1/ });
+  await expect(card).toContainText("Great · Freeform · 3 words");
+  await expect(card).toContainText("Finished the lab");
+  await expectAccessible(page);
 
+  await card.click();
+  await expect(page).toHaveURL(/\/journal\/.+/);
   await page.reload();
-  await expect(text).toHaveValue("Finished the lab");
+  await expect(text).toHaveText("Finished the lab");
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Delete journal entry" }).click();
@@ -31,16 +37,17 @@ test("deleting an older entry does not renumber the others", async ({ userPage: 
   await page.goto("/journal");
   for (const number of [1, 2]) {
     await page.getByRole("button", { name: "New entry" }).first().click();
-    await expect(page.getByRole("heading", { level: 2, name: `Entry #${number}` })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: `Entry #${number}` })).toBeVisible();
+    await page.getByRole("link", { name: "Back to Journal" }).click();
   }
   await page.getByRole("link", { name: /Entry #1/ }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Entry #1" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Entry #1" })).toBeVisible();
   await page.getByRole("button", { name: "Delete journal entry" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("heading", { name: "1 entry" })).toBeVisible();
 
   await page.getByRole("button", { name: "New entry" }).first().click();
-  await expect(page.getByRole("heading", { level: 2, name: "Entry #3" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Entry #3" })).toBeVisible();
 });
 
 test("the entry fits a phone", { tag: "@phone" }, async ({ userPage: page }) => {
@@ -49,4 +56,147 @@ test("the entry fits a phone", { tag: "@phone" }, async ({ userPage: page }) => 
   await expect(page.getByLabel("Text", { exact: true })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
+});
+
+/** Entries #1, #2, … on these days. */
+async function addEntries(pool: Pool, userId: string, days: [day: string, mood: number | null][]) {
+  await pool.query(
+    `INSERT INTO journal_entries (user_id, entry_number, entry_date, mood_level, body_md, content_version)
+     SELECT $1, n, day, mood, 'Text of ' || n, 2
+     FROM unnest($2::date[], $3::int[]) WITH ORDINALITY AS t(day, mood, n)`,
+    [userId, days.map(([day]) => day), days.map(([, mood]) => mood)],
+  );
+}
+
+test("the calendar shows moods and leads to the entry of a day", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await addEntries(pool, user.id, [["2029-10-31", 1], ["2030-01-02", null], ["2030-01-15", 3], ["2030-01-15", 5]]);
+  await page.goto("/journal");
+  await expect(page.getByRole("heading", { name: "4 entries" })).toBeVisible();
+  const calendar = page.getByRole("table", { name: "January 2030" });
+  await expect(calendar.getByRole("link")).toHaveCount(2);
+  await expect(
+    calendar.getByRole("link", { name: "Tuesday, January 15, mood Great, newest of 2 entries" }),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+
+  // No empty pages between the months that have entries.
+  await page.getByRole("button", { name: "Earlier month with entries, October 2029" }).press("Enter");
+  await expect(page.getByRole("button", { name: "No earlier entries" })).toBeFocused();
+  await page.getByRole("table", { name: "October 2029" }).getByRole("link", { name: /mood Very low/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Entry #1 Wednesday, October 31" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Very low" })).toBeChecked();
+});
+
+test("a mood can be taken back, and the keyboard keeps its place", async ({ userPage: page, user, pool }) => {
+  await addEntries(pool, user.id, [["2030-01-15", 4]]);
+  await page.goto("/journal");
+  await page.getByRole("link", { name: /Entry #1/ }).click();
+  await page.getByRole("button", { name: "Clear mood" }).press("Enter");
+  await expect(page.getByText("Not set")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Very low" })).toBeFocused();
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect
+    .poll(async () => (await pool.query(`SELECT mood_level FROM journal_entries WHERE user_id = $1`, [user.id])).rows)
+    .toEqual([{ mood_level: null }]);
+});
+
+test("turn the page to the entry before and after, and keep what was typed", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await addEntries(pool, user.id, [["2030-01-02", null], ["2030-01-15", 3]]);
+  await page.goto("/journal");
+  await page.getByRole("link", { name: /Entry #2/ }).click();
+  const text = page.getByLabel("Text", { exact: true });
+  await text.press("End");
+  await page.keyboard.type(", changed");
+  await expect(page.getByRole("link", { name: /Newer entry/ })).toHaveCount(0);
+  await page.getByRole("link", { name: "Older entry: Wed, Jan 2" }).click();
+  await expect(text).toHaveText("Text of 1");
+  await page.getByRole("link", { name: "Newer entry: Tue, Jan 15" }).click();
+  await expect(text).toHaveText("Text of 2, changed");
+  // Next.js keeps the page before it, hidden.
+  await expect(page.getByText("Saved", { exact: true }).filter({ visible: true })).toBeVisible();
+});
+
+test("every line of the text stands on a line of the paper", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await addEntries(pool, user.id, [["2030-01-15", null]]);
+  await pool.query(`UPDATE journal_entries SET body_md = $2 WHERE user_id = $1`, [
+    user.id,
+    "# Big\n## Medium\n### Small\nPlain **bold**\n\n- [ ] Task\n- Item\n1. One\nEnd",
+  ]);
+  await page.goto("/journal");
+  await page.getByRole("link", { name: /Entry #1/ }).click();
+  await expect(page.getByLabel("Text", { exact: true })).toBeEditable();
+  const offsets = await page.locator(".ruled").evaluate((area) => {
+    const top = area.getBoundingClientRect().top;
+    const lines = [...area.querySelectorAll("p, h2, h3, h4")];
+    return lines.map((line) => Math.round(line.getBoundingClientRect().bottom - top) % 28);
+  });
+  expect(offsets).toEqual(Array(9).fill(0));
+});
+
+test("an entry that can't load says so, and what was typed comes back", async ({ userPage: page, user, pool }) => {
+  await addEntries(pool, user.id, [["2030-01-02", null], ["2030-01-15", 3]]);
+  await page.goto("/journal");
+  await page.getByRole("link", { name: /Entry #2/ }).click();
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toBeEditable();
+  await page.route("**/api/journal/**", (route) => route.abort());
+  await text.fill("Typed before the outage");
+  await expect(page.getByText("Saved locally — retrying")).toBeVisible();
+
+  // The same page from the server whose database is down.
+  const { pathname } = new URL(page.url());
+  const isEntry = (url: URL) => url.pathname === pathname;
+  await page.route(isEntry, async (route) => {
+    const { search } = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: `${NO_DATABASE_URL}${pathname}${search}` }) });
+  });
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "this entry" })).toBeVisible();
+  await expect(text).toHaveCount(0);
+
+  await page.unroute(isEntry);
+  await page.unroute("**/api/journal/**");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(text).toHaveText("Typed before the outage");
+  await expect(page.getByRole("link", { name: "Older entry: Wed, Jan 2" })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+});
+
+test("the edge of the page shows that the text has the focus", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await addEntries(pool, user.id, [["2030-01-15", 3]]);
+  await page.goto("/journal");
+  await page.getByRole("link", { name: /Entry #1/ }).click();
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toBeEditable();
+  /** The sides of the nearest box around the text that has a border, and their color. */
+  const edge = () =>
+    text.evaluate((field) => {
+      for (let box = field.parentElement; box; box = box.parentElement) {
+        const { borderWidth, borderColor } = getComputedStyle(box);
+        if (borderWidth === "1px") return borderColor;
+      }
+      return null;
+    });
+  const calm = await edge();
+  expect(calm).not.toBeNull();
+  await text.focus();
+  await expect.poll(edge).not.toBe(calm);
+  expect(await edge()).not.toBeNull();
 });

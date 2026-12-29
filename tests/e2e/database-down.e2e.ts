@@ -3,7 +3,9 @@ import { expect, expectAccessible, test } from "./test";
 
 test.use({ baseURL: NO_DATABASE_URL });
 
-for (const path of ["/", "/tasks", "/notes", "/settings/account"]) {
+const NO_NOTE = "00000000-0000-4000-8000-000000000000";
+
+for (const path of ["/", "/tasks", "/calendar", "/notes", `/notes/${NO_NOTE}`, "/journal", `/journal/${NO_NOTE}`, "/settings/account"]) {
   test(`${path} keeps its navigation while the database is down`, async ({ userPage: page }) => {
     await page.goto(path);
     // The wording differs, because some pages only lose one part.

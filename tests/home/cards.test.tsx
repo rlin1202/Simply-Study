@@ -2,52 +2,42 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DayList, PastDueList } from "@/app/(app)/(home)/agenda-list";
 import { FocusCard } from "@/app/(app)/(home)/focus-card";
-import type { AgendaRow } from "@/lib/home/agenda";
+import { UpcomingDayCard } from "@/components/calendar/upcoming-day";
 
 afterEach(cleanup);
 
-const row = (title: string, extra: Partial<AgendaRow> = {}): AgendaRow => ({
-  key: title,
-  id: title,
-  kind: "task",
-  title,
-  href: "/tasks",
-  when: "Due today",
-  isPastDue: false,
-  ...extra,
-});
-const more = { href: "/calendar", label: "today" };
 const links = () => screen.getAllByRole("link").map((link) => link.textContent);
 
-describe("PastDueList", () => {
-  it("says in words that a task is past due, and links to the rest", () => {
-    const rows = [row("Books", { isPastDue: true, when: "Dec 23" }), row("Quiz", { isPastDue: true })];
-    render(<PastDueList rows={rows} max={1} more={{ href: "/tasks", label: "past due" }} />);
-    expect(links()).toEqual(["Books Past due · Dec 23", "1 more past due"]);
+describe("UpcomingDayCard", () => {
+  const item = (title: string, kind: "task" | "event" = "task") => ({
+    key: title,
+    id: title,
+    kind,
+    title,
+    when: "Due today",
   });
-});
-
-describe("DayList", () => {
-  it("says in words what is a task and what is an event", () => {
+  const show = (items: ReturnType<typeof item>[], max?: number) =>
     render(
-      <DayList
-        rows={[
-          row("Books"),
-          row("Study group", { kind: "event", when: "2:00 PM" }),
-        ]}
-        max={5}
-        more={more}
-      />,
+      <UpcomingDayCard items={items} max={max} emptyText="Nothing today.">
+        <a href="/calendar">Today, Jan 2</a>
+      </UpcomingDayCard>,
     );
-    expect(links()).toEqual(["Task:Books Due today", "Event:Study group 2:00 PM"]);
+
+  it("says in words what is a task and what is an event", () => {
+    show([item("Books"), item("Study group", "event")]);
+    expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Today, Jan 2");
+    expect(screen.getByText("Books").closest("li")?.textContent).toBe("Task:Books Due today");
+    expect(screen.getByText("Study group").closest("li")?.textContent).toContain("Event:");
   });
 
-  it("links to the rest when there are more than fit", () => {
-    render(<DayList rows={[row("A"), row("B"), row("C")]} max={2} more={more} />);
+  it("counts what doesn't fit, and says when a day is empty", () => {
+    show([item("A"), item("B"), item("C")], 2);
     expect(screen.queryByText("C")).toBeNull();
-    expect(screen.getByRole("link", { name: "1 more today" }).getAttribute("href")).toBe("/calendar");
+    expect(screen.getByText("1 more")).toBeTruthy();
+    cleanup();
+    show([]);
+    expect(screen.getByText("Nothing today.")).toBeTruthy();
   });
 });
 

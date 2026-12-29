@@ -367,3 +367,77 @@
 - **A new rule needs one look at the old code.** The rule against fixed waits is newer than some tests, so Codex found them one by one in the release. Checking all tests at once is quicker than a review for each.
 - **To prove that nothing happens, wait for something that comes after it.** Next.js ends a prefetch by aborting it, so a unit test aborts one and checks that nothing was looked up. The browser test can't see that end. It only shows that real prefetches behave the same.
 - **A clock in the test beats a pause.** The paused timer is checked by moving the browser's clock, which takes no time.
+
+## 2026-12-29: The deadline time that only goes to PM
+
+- **A phone-sized window is not a phone.** The browser draws `<input type="time">` itself on a computer, but Android opens its own picker. No test here can see that picker, so the cause stays unproven until someone looks at the real device.
+- **Playwright's mouse doesn't reach the browser's own pop-ups.** Its click on "AM" changed nothing and looked like the bug. A click sent to the screen itself worked.
+- **An empty time can mean half typed.** The browser reports `9:30` without AM or PM as an empty value. Only `validity.badInput` tells the two apart.
+
+## 2026-12-29: Notes and Journal look like documents
+
+- **The list and an open document are separate pages now.** The list moved from `layout.tsx` to `page.tsx`, so opening a note no longer loads the list. *Trade-off:* going to another note takes one more click.
+- **The paper is the text box.** Its edge uses `border-input` and shows the focus, so the fields inside need no borders of their own (`components/editor/document-page.tsx`).
+- **A title that wraps has to be a textarea.** The text of an `<input>` can't wrap. Line breaks are removed, and Enter leads to the text.
+- **The journal list shows the start of each entry.** Postgres sends 280 characters per entry, so the cost grows with the number of entries and not with their length. A stored excerpt, as notes have, would need a migration.
+- **Try the longest text in every new bar.** A long title pushed the delete button out of the window, and "Saved locally — retrying" didn't fit at 320px. Both have a test.
+
+## 2026-12-29: Formatting buttons for Notes and Journal
+
+- **Test a converter with old data before trusting it.** Tiptap's Markdown package changed 29 of 35 sample texts and deleted a table. Ours (`lib/rich-text/`) knows only what has a button and keeps everything else as typed. Random texts found the mistakes that written examples missed. *Trade-off:* about 480 lines of our own to maintain. The sign of a list is always stored as `-`, also if someone had typed `*`.
+- **Undo and storage work on different things.** The editor holds a tree of blocks, the database a string. A block that didn't change is the same object, so its Markdown comes from a `WeakMap`: a key press costs its own block plus joining the lines, instead of converting the whole text.
+- **Show the text before the editor.** The server sends the same elements the editor will draw (`static-text.tsx`), so the text can be read at once and nothing moves. A test compares every position before and after.
+- **`z-index` works on a flex child without `position`.** It made a layer of its own, so the phone's buttons lay behind the bottom bar although they had the higher number.
+- **Tiptap's typing shortcuts also fire on Enter.** A line with only "-" became a bullet, so they now need a real space (`extensions.ts`).
+- **A random test finds only what it compares.** The first one checked that no letter was lost, so two reviews found lost links and a bullet that became a checkbox. Comparing the formatting and the kind of line as well found 6,190 wrong lines in 60,000. Two rules were incomplete: backslashes right before a closing sign, and `\[` in a line with a link further on. A third review then found what the test never produced, so it now builds every document the editor allows: nested lists, high numbers, and addresses in capitals or with stars.
+
+## 2026-12-29: Typing a deadline's time, or scrolling to it
+
+- **Keep one copy of the value.** The form stores only the text. The columns work out their rows from it and write text back, so there is nothing to keep in step.
+- **Scrolling by code and by hand send the same event.** Code only scrolls a column when the wrong row is in the middle, and a scroll only counts when the middle row changes. So neither can set off the other, without a timer or a flag.
+- **Ask when a guess can be 12 hours off.** `9:30` could be morning or evening. The message names both, and with the columns open one tap on PM is enough.
+- **A test gesture can fail by itself.** Chromium's ready-made swipe did nothing, which looked like a broken picker. Raw touch events moved it, and also moved the dialog as a control.
+
+## 2026-12-29: Upcoming days on the calendar
+
+- **Leaving out empty days comes for free.** Items are grouped in a map by day, and a day without items never gets a key. Home builds its seven days first and fills them, because it shows empty ones too.
+- **"Has something on it" needs a rule for long events.** With one entry per day, a three-week break took all five visible days and hid the exam behind the button. Now it is listed once, with its last day.
+- **A card that is one big button:** the button holds only the day's name, and its `::after` covers the card. There is one Tab stop per day, and a screen reader still reads the items as a list.
+- **Choosing a day moves the focus to the grid,** like the arrow keys do. On a phone that also scrolls up to the day, which would otherwise change out of sight.
+
+## 2026-12-29: Home's week follows the calendar's rules
+
+- **One function decides what is coming up.** Home, Focus and the calendar call `buildUpcoming` and only differ in how many days they look ahead, so they can't disagree about a long break or a deadline that has passed.
+- **A shared card leaves its button to the page.** The calendar needs a button that moves the focus, and Home needs a link. Both cover the whole card with the same classes.
+- **Let the browser count the columns.** With empty days gone, the number of cards changes from day to day. `repeat(auto-fit, minmax(13rem, 1fr))` fills the row for two cards and for eight.
+
+## 2026-12-29: Past due on every screen
+
+- **"Late" is for tasks, "over" is for events.** A task has a state, so the app knows whether something is still open. An event has none, so calling it late would be a guess.
+- **A short list needs the right end first.** Home shows five late tasks. Sorted from the oldest, five forgotten ones hid the task from this morning for good.
+- **A task due on a day is late after one due at a time on it,** because it had until midnight. Sorting by the date alone gets that wrong.
+- **One query can serve two lists.** The open tasks up to 30 days ahead include every late one, so counting them needed no query of its own.
+
+## 2026-12-29: Done and New date for late tasks
+
+- **A deadline is a fact, a new date is a plan.** Overwriting the task's date would lose the teacher's. The event it came from still has it, so the calendar only had to stop hiding that event.
+- **`NOT (a = b)` is not "different" when one is empty.** It gives NULL, and `WHERE` drops the row. `IS NOT DISTINCT FROM` always answers yes or no.
+- **Compare inside the UPDATE.** `WHERE due_date IS NOT DISTINCT FROM <what the student saw>` checks and writes in one step, so two tabs need no lock.
+- **A list that closes a gap turns a double click into two actions.** The next row's button slides under the pointer. The browser counts the clicks in `event.detail`, so the second one is ignored.
+- **Undo can outlive what it belongs to.** Its message stays while the student goes to another page. So a failed Undo answers in a message too, and not on the page it came from.
+
+## 2026-12-29: The Journal is an open book
+
+- **One frame for two things makes them look the same.** Notes and Journal shared the whole page, so they could only be told apart by their text. Now they share what they do (bar, saving, formatting: `DocumentFrame`) and not how they look (`DocumentPage` and `Book`).
+- **Native radio buttons for the moods.** Arrow keys and screen readers work without code. *Trade-off:* a radio button can't be switched off, so the optional mood needs `Clear`, and that button has to hand the keyboard focus on when it disappears.
+- **The calendar needs no query of its own.** The list already loads every entry, so the month is chosen in the browser. Grouping is O(n) for n entries.
+- **Lined paper only works while every line has the same height.** A test checks each kind of line against the paper.
+
+## 2026-12-29: What the testers found before the third release
+
+- **A library's defaults are part of the feature.** Our converter kept `2 * 3 * 4`, but Tiptap's own typing and paste rules turned it into italics before the converter saw it. The converter's random tests couldn't notice, because they never typed. The new tests type and paste into a real browser.
+- **What the schema doesn't know disappears without a word.** Pasted `<br>` and table cells ran words together. They are now turned into lines before the editor reads them (`components/rich-text/pasted-html.ts`). *Trade-off:* a table becomes `Term | Meaning`, and one with several lines in a cell becomes plain lines, because emails use tables for their layout.
+- **Splitting a text from its end costs O(n).** From the start, each split moves the whole rest again. 5,000 lines took 12 seconds in the test, and now take less than one.
+- **Tab has two jobs in a list.** It indents while someone writes and moves on while someone passes through. The difference is whether a key or click came before.
+- **While the focus moves, nothing has it.** A toolbar that shows only with `:focus-within` is hidden for that moment and then can't get the focus.
+- **Sonner hands the focus back once.** When the focus leaves a message, it goes to what had it before, also if the code had just chosen something else. A second call wins (`lib/focus-after-undo.ts`).

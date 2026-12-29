@@ -12,6 +12,7 @@ import type { BoardTask, TaskStatus } from "@/db/queries/tasks";
 // The actions have their own tests against the database. Here only the screen is under test.
 vi.mock("@/app/(app)/tasks/actions", () => ({
   moveTaskAction: vi.fn(),
+  changeDueAction: vi.fn(),
   archiveTaskAction: vi.fn(),
   unarchiveTaskAction: vi.fn(),
   deleteTaskAction: vi.fn(),
@@ -58,7 +59,7 @@ function column(name: string) {
     .map((heading) => heading.textContent);
 }
 
-async function choose(card: string, item: string) {
+async function choose(card: string, item: string | RegExp) {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: `Actions for ${card}` }));
   await user.click(await screen.findByRole("menuitem", { name: item }));
@@ -175,9 +176,9 @@ describe("keyboard focus", () => {
   });
 
   it.each(["Archive", "Delete"])("moves to New task when %s removes the card", async (item) => {
-    const answer = new Promise<typeof ok>(() => {});
-    mocked.archiveTaskAction.mockReturnValue(answer);
-    mocked.deleteTaskAction.mockReturnValue(answer);
+    const { promise, resolve } = Promise.withResolvers<typeof ok>();
+    mocked.archiveTaskAction.mockReturnValue(promise);
+    mocked.deleteTaskAction.mockReturnValue(promise);
     render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
 
     const user = await choose("A", item);
@@ -185,6 +186,8 @@ describe("keyboard focus", () => {
 
     await waitFor(() => expect(column("To-Do")).toEqual(["B"]));
     await waitFor(() => expect(document.activeElement).toBe(newTask()));
+    // React ends all pending transitions together, so this one would hold up the next tests.
+    await act(async () => resolve(ok));
   });
 });
 
@@ -231,6 +234,59 @@ describe("removing", () => {
     act(onClick);
     const announcement = await screen.findByText("B is back on the board");
     expect(announcement.closest("[aria-live], [role=status]")).not.toBeNull();
+  });
+});
+
+describe("a new date for a late task", () => {
+  const late = { ...task("Essay"), dueDate: "2020-01-15" };
+
+  it("is only offered while the task is past due", async () => {
+    render(<Board tasks={[late, task("Books")]} tags={[]} timeZone="Asia/Tokyo" />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Actions for Essay" }));
+    expect(screen.getAllByRole("menuitem", { name: /^Due / })).toHaveLength(3);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Actions for Books" }));
+    expect(screen.queryAllByRole("menuitem", { name: /^Due / })).toHaveLength(0);
+  });
+
+  it("shows at once, stays in its place, and can be undone", async () => {
+    mocked.changeDueAction.mockResolvedValue(ok);
+    const success = vi.spyOn(toast, "success");
+    render(<Board tasks={[late, task("Books")]} tags={[]} timeZone="Asia/Tokyo" />);
+    await choose("Essay", /^Due tomorrow/);
+    const [id, change] = mocked.changeDueAction.mock.calls[0] as [string, { from: object; to: object }];
+    expect(id).toBe("Essay");
+    expect(change.from).toEqual({ dueDate: "2020-01-15", dueAt: null });
+    expect(column("To-Do")).toEqual(["Essay", "Books"]);
+
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    const { onClick } = success.mock.calls[0][1]!.action as unknown as { onClick: () => void };
+    act(onClick);
+    await screen.findByText("Essay has its old date again");
+    // The message with the button is gone, and the focus would be with it.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Actions for Essay" }));
+    expect(mocked.changeDueAction).toHaveBeenLastCalledWith("Essay", { from: change.to, to: change.from });
+  });
+
+  it("says that an Undo failed where the button was, because the board may be gone", async () => {
+    mocked.changeDueAction.mockResolvedValueOnce(ok).mockRejectedValueOnce(new Error("offline"));
+    const [success, error] = [vi.spyOn(toast, "success"), vi.spyOn(toast, "error")];
+    render(<Board tasks={[late]} tags={[]} timeZone="Asia/Tokyo" />);
+    await choose("Essay", /^Due tomorrow/);
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    const { onClick } = success.mock.calls[0][1]!.action as unknown as { onClick: () => void };
+    act(onClick);
+    await waitFor(() => expect(error).toHaveBeenCalled());
+    expect(error.mock.calls[0][0]).toContain("Check your connection");
+  });
+
+  it("goes back and says why when it can't be saved", async () => {
+    mocked.changeDueAction.mockRejectedValue(new Error("offline"));
+    render(<Board tasks={[late]} tags={[]} timeZone="Asia/Tokyo" />);
+    await choose("Essay", /^Due next week/);
+    expect((await screen.findByRole("alert")).textContent).toContain("Check your connection");
+    expect(await screen.findByText(/^Past due/)).toBeTruthy();
   });
 });
 

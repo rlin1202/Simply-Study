@@ -19,17 +19,32 @@
   - Everyone has a first name, last name and unique username. Google and GitHub users choose theirs at `/welcome` after their first sign-in.
   - No account works before its email is verified. Unverified sign-ups are deleted after 24 hours or when the same email signs up again.
   - The answers to sign-up and "Forgot password?" are the same for every email, with or without an account. Attempts are limited per network, account and inbox, and counted in Postgres.
-- **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks and today, the next 7 days, the 3 newest notes and the newest journal entry. It only reads, except for the "New entry" button.
+- **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks, today and those of the next 7 days that have something on them, the 3 newest notes and the newest journal entry. It only reads, except for the "New entry" button and the two buttons on a late task.
+  - **Done and New date (added 2026-12-29):** each past due task has both. New date offers today, tomorrow, next week or any day from today on. The menu of a late card on the Taskboard has the three quick dates too. Everything can be undone for 10 seconds. The app never moves, archives or deletes a late task by itself.
+    - *Trade-off:* Home now changes data, so it needs error messages, Undo and tests of its own.
+    - *Trade-off:* a new date has no time. The old time belonged to the old deadline and could make "Today" past due again at once. Whoever needs a time sets it with Edit on the Taskboard.
+    - *Trade-off:* a finished task goes to the top of Complete, and Undo puts it at the top of its old column, because its old place isn't kept.
+    - *Two open tabs:* the update only runs while the task is open and its deadline is still the one the student saw, and says so otherwise. *Trade-off:* Done and its Undo don't check what another tab did, so Undo can also take back a move made there.
 - **Taskboard:** Cards (title, Markdown description, color-token tags, optional `due_date`/`due_at`), `todo` → `in_progress` → `done` workflow, optional sub-task checklists.
 - **Calendar & `.ics` Upload:**
   - Pulls dated tasks + one-time `.ics` file upload with preview checklist.
+  - **Upcoming (added 2026-12-29):** the days from today to 30 days ahead that have an event or an open task, whichever month is open. Empty days, finished tasks and what is already over are left out.
+    - *Trade-off:* 30 days covers about a month of deadlines and keeps the list short, but an exam further away only shows in the month. A longer view would mostly repeat weekly lectures.
+    - *Trade-off:* an event over several days is listed once, on its first day still ahead, with its last day. A long break would otherwise push the deadlines out of the first five days.
+    - *Trade-off:* each visit to the page, and each change of month, runs three more small queries.
+    - Home follows the same rules with 7 days. *Trade-off:* clicking a task there opens its day in the calendar and no longer the Taskboard, which is one click further.
+  - **Past due and over (added 2026-12-29):** an open task whose deadline has passed says "Past due" here too, as on every other screen, and one line above Upcoming counts all of them. An event that has passed turns grey and says "Over".
+    - *Trade-off:* only tasks can be past due. An event has no "done", so the app can't know whether anything was left to do. A deadline from Canvas that was never added to the tasks still passes quietly.
+    - *Trade-off:* over events lose the color of their calendar in the month. The day's list still shows it.
+    - *Trade-off:* on a phone the bars in the month don't show what is past due, because a color alone must not say it. The day's list and the line above Upcoming do.
+    - Home and Focus list the most recently late task first. *Trade-off:* on Home very old tasks end up behind "more past due", but they no longer hide what became late today.
   - Dedupe key: `(user_id, calendar_source_id, ics_uid, recurrence_id)` (`recurrence_id` defaults to `''`).
   - Imported events are **read-only**; edits happen on the linked `tasks` row.
   - Re-upload prompts **"Update existing calendar"** or **"Import as new calendar"**. Updating compares the event's old date to the task's due date: untouched tasks move, user-edited tasks stay put, soft-deleted events stay deleted unless toggled.
-  - **Hide rule:** Hide an imported event *only* if its linked task is unarchived AND has a due date.
+  - **Hide rule:** Hide an imported event *only* if its linked task is unarchived AND has the same deadline as the event. With another date, both show: the event is the teacher's deadline and the task is the student's plan. *Trade-off:* one piece of work can appear twice, but the original deadline is never lost, and no new column is needed. (Changed 2026-12-29. Before, any due date hid the event.)
   - **v1 restriction:** Disallow converting recurring events or modified occurrences (`rrule IS NOT NULL OR recurrence_id <> '' OR master_event_id IS NOT NULL`) into tasks.
   - Note in UI: raw Canvas `.ics` feeds can lag up to 24h and omit ungraded To-Do items.
-- **Notes (Minimal):** Flat Markdown notes with debounced autosave ("Saving…" / "Saved") and `localStorage` backup (`content_version` optimistic concurrency).
+- **Notes (Minimal):** Flat notes, stored as Markdown and written with formatting buttons (headings, bold, italic, underline, lists, checklists, links), with debounced autosave ("Saving…" / "Saved") and `localStorage` backup (`content_version` optimistic concurrency).
 - **Journal (Minimal):** Auto-dated, auto-numbered entries (`Entry #1, #2, …`), total count via `COUNT(*)`, optional `entry_type` and `1–5` mood tag, reusing Notes' autosave + `localStorage` backup.
 - **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). A running session is a distraction-free mode without the app's navigation: the timer, an optional task, an optional page from Notes that can be edited, and the scratchpad. Tasks due within 7 days show before starting and on breaks, and stay behind a button during work. Returning to an active session prompts **"Resume or end?"**. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`), preserving completed phase time (`actual_work_seconds`) and discarding only the unfinished phase.
 
@@ -188,6 +203,52 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 - ✅ **The error of the field that already had the focus wasn't announced (low, 4.1.3).** It is an alert now, only for that one field, so an empty form doesn't read five errors at once. *Trade-off:* some screen readers may read that error twice.
 - ✅ **"Undo" after archiving a task said nothing to a screen reader (low, 4.1.3).** *Trade-off:* one more text to maintain.
 
+### Findings from the tester round before the third release, 2026-12-29
+
+Three testers tried what was new since version 2 on a local copy of `dev`: the time of a deadline, documents with formatting buttons, the journal as a book, the upcoming days, and late tasks. One finding was serious, because it changed typed text. Nothing was lost during outages or with two tabs. Each fix has a test that fails without it. Only Chromium was used, without a real phone or a screen reader.
+
+- ✅ **`2 * 3 * 4` lost its signs (high).** The editor read them as italics while typing and pasting. Stars now have to touch the text, as in the stored text, and `_` never formats. *Trade-off:* `__bold__` no longer works as a shortcut.
+- ✅ **Lines and table cells from a web page ran together when pasted (medium).** *Trade-off:* a table becomes lines such as `Term | Meaning`, because notes have no tables.
+- ✅ **Tab changed a list that someone only passed through (medium, WCAG 2.1.2).** Tab indents only after another key, a click or a change, and Escape lets it leave the text. *Trade-off:* right after coming in with Tab, indenting needs one other key first.
+- ✅ **The formatting buttons couldn't be reached with the keyboard in small windows (medium, 2.1.1).** Shift+Tab from the text leads to them. *Trade-off:* none.
+- ✅ **Beside the timer, typing could go on behind the bars (medium).** The page now scrolls the line below them. *Trade-off:* on a tablet that leaves less room for the text.
+- ✅ **A failed Undo said nothing after going to another page (medium).** The answer now comes as a message at the bottom. *Trade-off:* it closes after 10 seconds.
+- ✅ **Undo dropped the keyboard focus (medium, 2.4.3).** It goes to the task that came back.
+- ✅ **Small ones:** on phones the Undo message covered the button in focus, checkboxes in a note were read twice and lost the focus, a wrong link address wasn't announced, a task that was finished in another tab could get a new date, and the days of the journal's month were 36px on touch screens.
+- **Not changed:** a deadline at 2:30 AM on the day the clocks go forward is saved as 3:30 AM, because 2:30 doesn't exist on that day (low).
+
+### Found after the release: the time of a deadline
+
+**Reported by Ryan on 2026-12-29:** the time of a task's deadline can only be set to PM. Ryan's idea was to type the time as text, and then also to scroll to it like on an alarm clock. Ryan chose both.
+
+**Status: ✅ built** as options A and E together. The analysis below describes the old field.
+
+**Cause: not proven.** The field in `app/(app)/tasks/due-field.tsx` is the browser's own `<input type="time">`. The app sets no limits on it and saves the time that the field reports, so nothing in our code prefers PM.
+- **Tried in Chromium at computer size, on a local production build:** typing, the arrow keys, and clicking AM in the browser's list all gave AM.
+- **At phone size:** typing and the arrow keys gave AM too. This only imitates a phone. A real Android phone shows its own time picker instead, which wasn't tested and which the app can't change. That is the most likely place for the problem.
+- **To confirm it:** the device and browser it happened on, and whether AM can't be tapped or jumps back to PM.
+
+**A second problem, reproduced:** typing `9:30` and leaving out AM or PM saves the task with the day only. The browser reports a half-filled time as empty, and the form doesn't check for that, so the time is lost without a message.
+
+**Where else:** nowhere. This is the app's only time field. It serves both new and edited tasks. The focus lengths are plain numbers of minutes.
+
+| Option | Good | Trade-off |
+| :--- | :--- | :--- |
+| **A. One text field (Ryan's idea, recommended)** | Works the same on every device and avoids the phone's picker. Can take `9:30 am`, `9am` and `21:30`, and can show an error instead of losing the time. | We must write and test the code that reads the time. Phones show the full keyboard, which is slower than a picker. `9:30` alone is unclear, so the form must ask for AM or PM instead of guessing. |
+| B. Text field for the numbers, with AM and PM buttons | AM or PM is always visible and never has to be typed. | One more control in a narrow row on phones, and `21:30` needs a rule of its own. |
+| C. A list of times, every 30 minutes | Nothing to type or misread. | 48 entries to scroll, and 11:59 PM, a common deadline, isn't one of them. |
+| **E. Scrolling columns for hour, minute, and AM or PM (Ryan's idea, built with A)** | Quick with a thumb, looks the same on every phone, AM is always visible, and any minute such as 11:59 PM can be reached. | Slow with a mouse, and more code to make it work with a keyboard and a screen reader. |
+| D. Keep the browser's field, and only add an error for a half-filled time | The smallest change, and it keeps the picker people know. | Doesn't fix what Ryan saw. |
+
+**Why both:** neither depends on the unproven cause, because the phone's own picker is no longer used. Typing is quicker with a keyboard, and the columns are quicker with a thumb. Typing also makes up for the weak side of the columns.
+
+**How it works**
+- The text is the only copy of the time. The columns read it and write to it, so the two can't disagree.
+- `9:30 am`, `9am`, `930p` and `21:30` are read. The field then shows the time as the rest of the app writes it, such as 9:30 PM.
+- An hour from 1 to 12 without AM or PM isn't saved, and a message asks for it. *Trade-off:* one more step, also for someone who means 09:30 on the 24-hour clock, but never a deadline that is 12 hours off.
+- The columns open with the clock button. *Trade-off:* one more tap, but the form stays short for everyone who types or sets no time. Opening them chooses nothing, so looking at them can't add a time.
+- Not tested: a real phone and a screen reader. A swipe in Chromium's touch mode works.
+
 ---
 
 ## v3 — Refined Core (Future)
@@ -196,10 +257,14 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 - **Calendar:**
   - Adding, editing and deleting your own events by hand: one-time first, then repeating with the same form. They go into the user's `native` calendar and need a storage limit too.
   - Week and day views next to the month view.
-  - Visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks, reminders.
+  - Visual split of Due Dates vs. Do Blocks, moving all late tasks at once (one at a time is built).
+  - **Reminders (chosen 2026-12-29):** first one optional morning email, off by default, with what is due soon. It names each late task once, the morning after it became late.
+    - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
+    - *Needs:* something that runs every hour, so that it is morning in each student's timezone, a setting, a link to turn it off, and a record of what was sent with a unique key on student and day, so that a repeated run can't send twice.
+  - Offer to add Canvas assignments as tasks during an import, so that none passes quietly.
   - Tasks from repeating events, deleting one date of a series, renaming or recoloring a calendar, full and readable event descriptions.
 - **Focus:** Flowtime mode toggle. Alert when a phase ends, time left in the tab's title, finishing a phase early and counting partial work, long breaks, default lengths under Preferences, session history, and a scratchpad backup.
-- **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting (also in task descriptions), search, and undo after deleting.
+- **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting in task descriptions (Notes and Journal have it), search, and undo after deleting.
 - **Journal:** Link an entry to a task or focus session; search and undo as in Notes.
 - **Flashcards & Quizzes:** Basic CRUD, generate quizzes from flashcards, multiple-answer support, attempt history.
 - **Extension:** Companion browser extension site blocker synced to active Focus Session.

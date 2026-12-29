@@ -42,6 +42,15 @@ const showWeek = (page: Page) =>
 
 const SCREENS: Screen[] = [
   { route: "/" },
+  {
+    route: "/",
+    name: "new date",
+    async open(page) {
+      await page.getByRole("button", { name: /^New date/ }).filter({ visible: true }).first().click();
+      await page.getByRole("menuitem", { name: "Choose a day…" }).click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
   { route: "/tasks" },
   {
     route: "/tasks",
@@ -51,6 +60,17 @@ const SCREENS: Screen[] = [
       await page.getByRole("button", { name: /Due date/ }).click();
       await page.keyboard.press("Enter");
       await page.getByLabel("Time (optional)").waitFor();
+    },
+  },
+  {
+    route: "/tasks",
+    name: "time columns",
+    async open(page) {
+      await page.getByRole("button", { name: "New task" }).first().click();
+      await page.getByRole("button", { name: /Due date/ }).click();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Choose a time" }).click();
+      await page.getByRole("listbox", { name: "Hour" }).waitFor();
     },
   },
   { route: "/tasks/archived" },

@@ -7,7 +7,10 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 const ring =
   "focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-ring! focus-visible:shadow-none!";
 
-/** For short confirmations only. Show errors next to what failed, where they stay readable. */
+/**
+ * For short confirmations, and for an Undo that failed. Show every other error next to what failed,
+ * where it stays readable.
+ */
 function Toaster() {
   const { theme = "system" } = useTheme();
   return (

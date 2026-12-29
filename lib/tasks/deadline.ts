@@ -2,6 +2,7 @@ import type { BoardTask } from "@/db/queries/tasks";
 import { formatDate, formatTime } from "@/lib/calendar/agenda";
 import { TimeZones } from "@/lib/ics/time";
 import { dayIn } from "@/lib/journal/day";
+import { partsToText, readTime, toParts } from "@/lib/tasks/time-text";
 
 /*
  * `timeZone` is always the one saved under Settings, never the browser's, so that the Taskboard
@@ -35,7 +36,10 @@ export function formatDeadline(
   return dueAt ? `${date}, ${formatTime(dueAt, timeZone)}` : date;
 }
 
-/** The due date as the form edits it: a day, and a time that may be left empty. */
+/**
+ * The due date as the form edits it: a day, and the text of the time field, which may be empty.
+ * The text is the only copy of the time, so the field and the columns below it can't disagree.
+ */
 export interface DueForm {
   day: string | null;
   time: string;
@@ -48,9 +52,14 @@ export function dueToForm(
   if (task?.dueAt) {
     // A wall time is stored as if it were UTC, so its ISO text is what the clock shows.
     const wallTime = new Date(new TimeZones().toWallTime(task.dueAt, timeZone)).toISOString();
-    return { day: wallTime.slice(0, 10), time: wallTime.slice(11, 16) };
+    return { day: wallTime.slice(0, 10), time: partsToText(toParts(wallTime.slice(11, 16))) };
   }
   return { day: task?.dueDate ?? null, time: "" };
+}
+
+function readTimeOrNull(text: string): string | null {
+  const typed = readTime(text);
+  return "time" in typed ? typed.time : null;
 }
 
 /**
@@ -59,18 +68,21 @@ export function dueToForm(
  * `saved` is the deadline the form was opened with. If the student left it alone, it is returned
  * as it was, because the form cannot show all of it: it has no seconds, and when clocks go back,
  * 1:30 happens twice.
+ *
+ * The form refuses to save a time that `readTime` can't read, so here that counts as no time.
  */
 export function formToDue(
   form: DueForm,
   saved: Pick<Dated, "dueDate" | "dueAt"> | null,
   timeZone: string,
 ): { dueDate: string | null; dueAt: string | null } {
-  const { day, time } = form;
+  const { day } = form;
+  const time = readTimeOrNull(form.time);
   const before = dueToForm(saved, timeZone);
-  if (saved && day === before.day && time === before.time) {
+  if (saved && day === before.day && time === readTimeOrNull(before.time)) {
     return { dueDate: saved.dueDate, dueAt: saved.dueAt?.toISOString() ?? null };
   }
-  if (day === null || time === "") return { dueDate: day, dueAt: null };
+  if (day === null || time === null) return { dueDate: day, dueAt: null };
   const wallTime = Date.parse(`${day}T${time}Z`);
   return { dueDate: null, dueAt: new TimeZones().toInstant(wallTime, timeZone).toISOString() };
 }

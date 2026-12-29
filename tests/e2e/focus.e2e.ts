@@ -98,7 +98,7 @@ test("study with a note, and leave while the timer runs", async ({ userPage: pag
   await page.getByRole("option", { name: "Chapter 4" }).click();
   await page.getByRole("button", { name: "Start focusing" }).click();
   const text = page.getByLabel("Text", { exact: true });
-  await expect(text).toHaveValue("Buckets");
+  await expect(text).toHaveText("Buckets");
   await expect(navigation(page)).toBeHidden();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Focus");
   await expectAccessible(page);
@@ -109,7 +109,7 @@ test("study with a note, and leave while the timer runs", async ({ userPage: pag
     .toEqual([{ body_md: "Buckets and chaining" }]);
 
   await page.reload();
-  await expect(text).toHaveValue("Buckets and chaining");
+  await expect(text).toHaveText("Buckets and chaining");
   await expect(navigation(page)).toBeHidden();
 
   await page.getByRole("link", { name: "Leave focus" }).click();

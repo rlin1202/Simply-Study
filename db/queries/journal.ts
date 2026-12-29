@@ -1,10 +1,11 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
 import { journalEntries } from "@/db/schema";
 import type { SaveResult } from "@/lib/autosave/types";
-import { countWords } from "@/lib/text/markdown";
+import { countWords, excerptOf } from "@/lib/text/markdown";
 
 type JournalEntry = typeof journalEntries.$inferSelect;
 
@@ -12,15 +13,27 @@ export type JournalEntryType = JournalEntry["entryType"];
 export type JournalListItem = Pick<
   JournalEntry,
   "id" | "entryNumber" | "entryDate" | "entryType" | "moodLevel" | "wordCount"
->;
+> & {
+  /** The start of the text on one line. */
+  excerpt: string;
+};
+// Twice what an excerpt shows, for the Markdown that is removed from it.
+const EXCERPT_SOURCE_LENGTH = 280;
 /** What autosave writes. The type and the mood travel with the text, so one version covers all. */
 export type JournalDraft = Pick<JournalEntry, "bodyMd" | "entryType" | "moodLevel">;
 export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryNumber" | "entryDate"> & {
   version: number;
   draft: JournalDraft;
+  /** The entries written just before and just after this one, to turn the page. */
+  older: JournalNeighbor | null;
+  newer: JournalNeighbor | null;
 };
+export type JournalNeighbor = Pick<JournalEntry, "id" | "entryDate">;
 
-/** The user's entries, newest first, without their text, or only the first `limit` of them. */
+/**
+ * The user's entries, newest first, or only the first `limit` of them. Postgres sends only the
+ * start of each text, so the list stays small however long the entries are.
+ */
 export async function listJournalEntries(
   userId: string,
   limit?: number,
@@ -33,29 +46,50 @@ export async function listJournalEntries(
       entryType: journalEntries.entryType,
       moodLevel: journalEntries.moodLevel,
       wordCount: journalEntries.wordCount,
+      start: sql<string>`left(${journalEntries.bodyMd}, ${EXCERPT_SOURCE_LENGTH})`,
     })
     .from(journalEntries)
     .where(eq(journalEntries.userId, userId))
     .orderBy(desc(journalEntries.entryNumber));
-  return limit === undefined ? query : query.limit(limit);
+  const rows = await (limit === undefined ? query : query.limit(limit));
+  return rows.map(({ start, ...entry }) => ({ ...entry, excerpt: excerptOf(start) }));
 }
 
-/** The entry and its version, or null if the user has no such entry. */
+/**
+ * The entry, its version and the entries around it, or null if the user has no such entry. It is
+ * one query, so the entry never opens without the way to the others. The unique index on
+ * (user_id, entry_number) finds each of them in O(log n), also when numbers in between were deleted.
+ */
 export async function getJournalEntry(
   userId: string,
   entryId: string,
 ): Promise<OpenJournalEntry | null> {
+  const other = alias(journalEntries, "other");
+  const nextTo = (compare: typeof lt, order: typeof desc) =>
+    db
+      .select({ id: other.id, entryDate: other.entryDate })
+      .from(other)
+      .where(and(eq(other.userId, userId), compare(other.entryNumber, journalEntries.entryNumber)))
+      .orderBy(order(other.entryNumber))
+      .limit(1);
+  const older = nextTo(lt, desc).as("older");
+  const newer = nextTo(gt, asc).as("newer");
+
   const [entry] = await db
     .select({
       id: journalEntries.id,
       entryNumber: journalEntries.entryNumber,
       entryDate: journalEntries.entryDate,
+      older: { id: older.id, entryDate: older.entryDate },
+      newer: { id: newer.id, entryDate: newer.entryDate },
       version: journalEntries.contentVersion,
       bodyMd: journalEntries.bodyMd,
       entryType: journalEntries.entryType,
       moodLevel: journalEntries.moodLevel,
     })
     .from(journalEntries)
+    .leftJoinLateral(older, sql`true`)
+    .leftJoinLateral(newer, sql`true`)
     .where(ownEntry(userId, entryId));
   if (!entry) return null;
   const { bodyMd, entryType, moodLevel, ...rest } = entry;

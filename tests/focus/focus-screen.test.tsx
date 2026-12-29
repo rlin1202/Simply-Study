@@ -223,7 +223,7 @@ describe("focus mode", () => {
     show(session);
     await user.click(screen.getByRole("combobox", { name: "Note" }));
     await user.click(screen.getByRole("option", { name: "Chapter 4" }));
-    expect((await screen.findByLabelText<HTMLTextAreaElement>("Text")).value).toBe("Hash tables");
+    expect((await screen.findByLabelText("Text")).textContent).toBe("Hash tables");
 
     cleanup();
     show(session);

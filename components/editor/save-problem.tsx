@@ -26,7 +26,7 @@ export function SaveProblem<Draft>({
   /** The whole draft as plain text, to compare or copy. */
   toText: (draft: Draft) => string;
   /** Where the focus goes once a version is chosen, because the buttons are gone by then. */
-  textRef: React.RefObject<HTMLTextAreaElement | null>;
+  textRef: React.RefObject<{ focus: () => void } | null>;
   /** The message itself, for the button in StatusBar that leads to it. */
   ref: React.Ref<HTMLDivElement>;
 }) {

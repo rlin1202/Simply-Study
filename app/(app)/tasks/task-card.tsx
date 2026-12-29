@@ -29,6 +29,8 @@ import { formatDeadline, isOverdue } from "@/lib/tasks/deadline";
 import type { Move } from "@/lib/tasks/input";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
+import { NewDateItems } from "./new-date-items";
+
 const MAX_TAGS = 3;
 
 /** The board moves focus here after a card changes column. */
@@ -37,6 +39,8 @@ export const cardMenuId = (taskId: string) => `task-menu-${taskId}`;
 export interface CardActions {
   onEdit: (task: BoardTask) => void;
   onMove: (task: BoardTask, to: Move) => void;
+  /** Makes the task due on another day. Only offered once it is past due. */
+  onNewDate: (task: BoardTask, day: string) => void;
   /** Moves to the end of another column. */
   onMoveToColumn: (task: BoardTask, status: TaskStatus) => void;
   onArchive: (task: BoardTask) => void;
@@ -59,7 +63,7 @@ export function TaskCard({
     <Card className="gap-2">
       <div className="flex items-start gap-2">
         <h3 className="min-w-0 flex-1 text-base font-bold break-words">{task.title}</h3>
-        <CardMenu task={task} moves={moves} actions={actions} />
+        <CardMenu task={task} moves={moves} actions={actions} timeZone={timeZone} />
       </div>
       {task.tags.length > 0 && (
         <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
@@ -125,11 +129,14 @@ function CardMenu({
   task,
   moves,
   actions,
+  timeZone,
 }: {
   task: BoardTask;
   moves: { up: Move | null; down: Move | null };
   actions: CardActions;
+  timeZone: string;
 }) {
+  const now = useNow();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -148,6 +155,13 @@ function CardMenu({
           <PencilIcon aria-hidden />
           Edit
         </DropdownMenuItem>
+        {now !== null && isOverdue(task, now, timeZone) && (
+          <NewDateItems
+            prefix="Due"
+            timeZone={timeZone}
+            onChoose={(day) => actions.onNewDate(task, day)}
+          />
+        )}
         {COLUMNS.filter(({ status }) => status !== task.status).map(({ status, label }) => (
           <DropdownMenuItem key={status} onSelect={() => actions.onMoveToColumn(task, status)}>
             <ArrowRightIcon aria-hidden />

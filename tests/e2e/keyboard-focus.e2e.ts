@@ -38,9 +38,7 @@ test("a link inside a page leads the keyboard into the next page", { tag: "@phon
 
 test("going back from a note keeps the keyboard in the page", { tag: "@phone" }, async ({
   userPage: page,
-  isMobile,
 }) => {
-  test.skip(!isMobile, "A large screen shows the list next to the note, without a way back.");
   await page.goto("/notes");
   await page.getByRole("button", { name: "New note" }).first().click();
   // The page chose this field itself.
