@@ -3,8 +3,8 @@
 import { CircleAlertIcon } from "lucide-react";
 
 import { AppPage } from "@/components/shell/app-page";
+import { RetryButton } from "@/components/shell/retry-button";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 
 export default function CalendarError({ retry }: { error: Error; retry: () => void }) {
   return (
@@ -14,9 +14,7 @@ export default function CalendarError({ retry }: { error: Error; retry: () => vo
           <CircleAlertIcon aria-hidden />
           Your calendar couldn&apos;t load. Your events are still saved.
         </Alert>
-        <Button variant="outline" onClick={() => retry()}>
-          Try again
-        </Button>
+        <RetryButton variant="outline" retry={retry} />
       </div>
     </AppPage>
   );

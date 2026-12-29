@@ -150,3 +150,70 @@ for (const kind of ["note", "journal entry"] as const) {
     }
   });
 }
+
+test("the confirmation message is clear of the bottom bar, and Undo shows its focus", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(`INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V')`, [user.id]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  // Sonner calls this a large screen, but the app still has its bottom bar.
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "Actions for Essay" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  const undo = page.getByRole("button", { name: "Undo" });
+  const message = page.locator("[data-sonner-toast]");
+  const bar = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+  await expect
+    .poll(async () => {
+      const [a, b] = [await message.boundingBox(), await bar.boundingBox()];
+      return a && b ? a.y + a.height <= b.y : false;
+    })
+    .toBe(true);
+
+  await page.keyboard.press("Alt+T");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(undo).toBeFocused();
+  await expect(undo).toHaveCSS("outline-style", "solid");
+  await expect(undo).toHaveCSS("outline-width", "2px");
+});
+
+test("a running session hides the sidebar from the first moment", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at, started_at, planned_work_minutes, planned_break_minutes)
+     VALUES ($1, 'pomodoro', 'running', 'work', now(), now(), 25, 5)`,
+    [user.id],
+  );
+  await page.goto("/focus");
+  await expect(page.getByRole("group", { name: "Focus session" })).toBeVisible();
+  // The browser remembers it once React runs.
+  await expect(page.locator("html")).toHaveAttribute("data-session-hint");
+
+  // Looks at every frame, because the sidebar was only there until the session had loaded.
+  await page.addInitScript(() => {
+    const look = () => {
+      const sidebar = document.querySelector("aside");
+      if (sidebar?.checkVisibility()) document.documentElement.dataset.sawSidebar = "";
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Focus session" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-saw-sidebar");
+
+  // Ended on another device, so the browser expects a session that is gone.
+  await pool.query(`UPDATE focus_sessions SET status = 'completed', ended_at = now() WHERE user_id = $1`, [
+    user.id,
+  ]);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+});

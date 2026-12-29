@@ -28,7 +28,7 @@ export function SettingsTabs() {
               href={href}
               aria-current={pathname === href ? "page" : undefined}
               className={cn(
-                "-mb-px flex min-h-9 items-center justify-center border-b-2 border-transparent px-2 text-sm whitespace-nowrap text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-foreground touch:min-h-11 md:px-4",
+                "-mb-px flex min-h-9 items-center justify-center border-b-2 border-transparent px-2 text-sm whitespace-nowrap text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-foreground forced-colors:not-aria-[current=page]:border-b-0 touch:min-h-11 md:px-4",
                 insetFocusRing,
               )}
             >

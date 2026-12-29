@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Alert } from "@/components/ui/alert";
@@ -62,6 +62,7 @@ export function TaskForm({
   );
   const [error, setError] = useState<ActionError | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const submittedFrom = useRef<HTMLElement>(null);
   const [isAddingTag, startAddingTag] = useTransition();
 
   /** Wraps a state setter so that using it also marks the form as changed. */
@@ -92,6 +93,7 @@ export function TaskForm({
         .map(({ title, isCompleted }) => ({ title, isCompleted })),
     };
     setError(null);
+    submittedFrom.current = document.activeElement as HTMLElement | null;
     startSaving(async () => {
       try {
         const result = task
@@ -114,8 +116,11 @@ export function TaskForm({
 
   useEffect(() => {
     // A disabled field cannot take focus, so wait until saving has ended.
-    if (titleError && !isSaving) document.getElementById(`${id}-title`)?.focus();
-  }, [titleError, isSaving, id]);
+    if (!error || isSaving) return;
+    if (titleError) document.getElementById(`${id}-title`)?.focus();
+    // Disabling the fields took the focus from the button, or from the field where Enter was pressed.
+    else if (document.activeElement === document.body) submittedFrom.current?.focus();
+  }, [error, titleError, isSaving, id]);
 
   return (
     // noValidate: the server's messages are shown instead of the browser's own popups.

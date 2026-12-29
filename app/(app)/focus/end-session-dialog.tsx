@@ -37,6 +37,7 @@ export function EndSessionDialog({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    // The button stays enabled, because disabling it would drop the keyboard focus.
     if (isPending) return;
     setProblem(null);
     setProblem(await onEnd({ stoppingPoint, nextAction }));
@@ -88,7 +89,7 @@ export function EndSessionDialog({
                 Keep going
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={isPending} aria-busy={isPending}>
+            <Button type="submit" aria-busy={isPending}>
               {isPending && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
               End session
             </Button>

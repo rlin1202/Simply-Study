@@ -11,6 +11,7 @@ import type {
 } from "@/db/queries/focus";
 import { announcement, type TimerEvent } from "@/lib/focus/display";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
+import { rememberSession } from "@/lib/focus/session-hint";
 import { getPhaseTiming } from "@/lib/focus/timer";
 import type { WeekGroup } from "@/lib/focus/week";
 import type { PartOfDay } from "@/lib/home/greeting";
@@ -48,6 +49,8 @@ export function FocusScreen({
     // The new panel has a different height, so show it from its top.
     panel.current?.scrollIntoView({ block: "start" });
   }, [session?.id]);
+
+  useEffect(() => rememberSession(session !== null), [session]);
 
   const alert = error && (
     <Alert variant="destructive">

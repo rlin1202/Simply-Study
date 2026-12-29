@@ -114,6 +114,8 @@ export function Board({
       run({ type: "remove", id: task.id }, () => archiveTaskAction(task.id), () =>
         toast.success("Task archived", {
           action: { label: "Undo", onClick: () => undoArchive(task) },
+          // Reading it and reaching the button takes longer than the usual 4 seconds.
+          duration: 10_000,
         }),
       ),
     onDelete: (task) => {
@@ -173,7 +175,9 @@ export function Board({
 
   return (
     <AppPage title="Tasks" action={tasks.length > 0 && newTaskButton}>
-      <p role="status" className="sr-only">
+      {/* A menu hides the page from screen readers until it has closed, and a change in a hidden
+          part is not read. It leaves out parts that have aria-live themselves. */}
+      <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
       {error && (

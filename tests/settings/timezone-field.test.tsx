@@ -29,7 +29,7 @@ function show(saved: string) {
   render(<TimezoneField saved={saved} groups={listTimezones(saved)} />);
   return userEvent.setup();
 }
-const field = () => screen.getByRole("combobox", { name: "Your timezone" });
+const field = () => screen.getByRole("button", { name: /^Your timezone/ });
 
 it("offers the device's timezone and keeps the keyboard focus", async () => {
   mocked.mockResolvedValue({ ok: true });
@@ -55,4 +55,41 @@ it("goes back to the saved timezone and explains when saving fails", async () =>
 
   expect((await screen.findByRole("alert")).textContent).toContain("That didn't save");
   await waitFor(() => expect(field().textContent).toBe("New York"));
+});
+
+it("finds a timezone by typing a part of its name", async () => {
+  mocked.mockResolvedValue({ ok: true });
+  const user = show("America/New_York");
+  await user.click(field());
+  const search = screen.getByRole("combobox", { name: "Search timezones" });
+  expect(document.activeElement).toBe(search);
+  const active = () =>
+    document.getElementById(search.getAttribute("aria-activedescendant") ?? "")?.textContent;
+  expect(active()).toBe("New York");
+
+  // The words can come in any order.
+  await user.type(search, "paulo sao");
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Sao Paulo"]);
+
+  await user.clear(search);
+  await user.type(search, "europe");
+  expect(screen.getAllByRole("option").length).toBeGreaterThan(30);
+  await user.keyboard("{ArrowUp}{ArrowDown}{ArrowDown}");
+  const chosen = screen.getAllByRole("option")[2].textContent;
+  expect(active()).toBe(chosen);
+  await user.keyboard("{Enter}");
+
+  expect(mocked).toHaveBeenCalledOnce();
+  expect(mocked.mock.calls[0][0]).toMatch(/^Europe\//);
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(document.activeElement).toBe(field());
+});
+
+it("says when nothing is found, and Enter then changes nothing", async () => {
+  const user = show("America/New_York");
+  await user.click(field());
+  await user.keyboard("atlantis{Enter}");
+  expect(screen.queryAllByRole("option")).toEqual([]);
+  expect(screen.getByText("Nothing found.")).toBeTruthy();
+  expect(mocked).not.toHaveBeenCalled();
 });

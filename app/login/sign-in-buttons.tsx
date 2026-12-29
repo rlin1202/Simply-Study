@@ -30,7 +30,7 @@ export function SignInButtons() {
   const [pending, setPending] = useState<ProviderId | null>(null);
   const [failed, setFailed] = useState(false);
 
-  // Pressing Back from the provider can restore this page as it was, with the buttons disabled.
+  // Pressing Back from the provider can restore this page as it was, still waiting.
   useEffect(() => {
     const reset = (event: PageTransitionEvent) => {
       if (event.persisted) setPending(null);
@@ -40,6 +40,8 @@ export function SignInButtons() {
   }, []);
 
   async function signIn(provider: ProviderId) {
+    // The buttons stay enabled, because disabling one would drop the keyboard focus.
+    if (pending !== null) return;
     setPending(provider);
     setFailed(false);
     try {
@@ -65,7 +67,6 @@ export function SignInButtons() {
           variant="outline"
           size="lg"
           className="w-full"
-          disabled={pending !== null}
           aria-busy={pending === id}
           onClick={() => signIn(id)}
         >

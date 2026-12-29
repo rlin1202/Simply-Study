@@ -150,7 +150,11 @@ export function DueField({
             variant="ghost"
             size="icon"
             aria-label="Remove due date"
-            onClick={() => onChange({ day: null, time: "" })}
+            onClick={() => {
+              onChange({ day: null, time: "" });
+              // This button goes away, and the keyboard focus would be lost with it.
+              trigger.current?.focus();
+            }}
           >
             <XIcon aria-hidden />
           </Button>

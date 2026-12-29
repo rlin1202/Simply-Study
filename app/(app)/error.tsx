@@ -4,8 +4,8 @@ import { CircleAlertIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { AppPage } from "@/components/shell/app-page";
+import { RetryButton } from "@/components/shell/retry-button";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 
 /** Shown when any signed-in page fails to load. The navigation around it keeps working. */
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
@@ -18,7 +18,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
           <CircleAlertIcon aria-hidden />
           This page couldn&apos;t load. Your saved work is not affected.
         </Alert>
-        <Button onClick={() => retry()}>Try again</Button>
+        <RetryButton retry={retry} />
       </div>
     </AppPage>
   );

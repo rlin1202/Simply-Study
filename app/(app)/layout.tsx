@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { FocusPageMarker } from "@/components/shell/focus-page-marker";
 import { BottomNav, NavLinks } from "@/components/shell/nav-links";
+import { PageAnnouncer } from "@/components/shell/page-announcer";
 import { SettingsLink } from "@/components/shell/settings-link";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { ThemeSwitcher } from "@/components/shell/theme-switcher";
@@ -13,6 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex flex-1">
       <FocusPageMarker />
+      <PageAnnouncer />
       <Suspense fallback={null}>
         <SignInCheck />
       </Suspense>

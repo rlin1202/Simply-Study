@@ -184,18 +184,19 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 - **`Button`:** `h-9` with a mouse, `touch:min-h-11 touch:min-w-11`; outline uses `border-input`; icon-only requires `aria-label`.
 - **`Card`:** Flat `shadow-none border border-border`; never nest `Card` inside `Card`. A `Panel` is not a `Card`, so it can hold them.
 - **`Badge`:** `rounded-full`; overdue/status pills must pair color + icon + text.
-- **`Checkbox`:** Paired with `<Label htmlFor>`; hit target ≥ 24×24px with a mouse / ≥ 44×44px on touch.
+- **`Checkbox`:** A dash, not a tick, when only some of its items are chosen. Paired with `<Label htmlFor>`; hit target ≥ 24×24px with a mouse / ≥ 44×44px on touch.
 - **Password fields:** Always `components/auth/password-field.tsx`. A ghost icon button inside the field, named `Show password` or `Hide password`, shows the text. It starts hidden, and hides again when the form is sent or the page is left.
 - **`Dialog`:** `max-w-lg`; must include `DialogTitle` and `DialogDescription` (Task create/edit, `.ics` preview checklist, Ready-to-Resume exit prompt).
 - **`AlertDialog`:** Mandatory for all destructive actions (delete task/note/journal entry, discard `.ics` preview).
 - **`Sheet`:** Tablet/mobile nav drawer (`side="left"`) and mobile task detail slide-over.
 - **`Popover` + `Calendar`:** Deadline picker; use the timezone saved in the profile, never the browser's, so the Taskboard and the Calendar agree. In a window under 660px high the month opens in a `Dialog`, because it fits neither above nor below its button.
 - **`Input` / `Textarea` / `Label`:** Visible `<Label htmlFor>` required (never placeholder-only); use `border-input`. Text is `text-sm`, and `touch:text-base` because iOS zooms the page for smaller fields.
+- **`SearchSelect`** (`components/ui/search-select.tsx`)**:** A `Popover` with a search field over a grouped list, for lists too long to scroll, such as the timezones. The keyboard focus stays in the search field.
 - **`Select` & `DropdownMenu`:** Required non-drag, keyboard-accessible status transitions on every Taskboard card (WCAG 2.5.7).
 - **`Tabs`:** Mobile Taskboard column switcher (`To-Do`, `In-Progress`, `Complete`). Settings tabs look the same but are links in a `<nav>` with `aria-current="page"`, because each one opens its own address.
 - **`Skeleton`:** Co-located `loading.tsx` matching exact final geometry.
 - **`Alert`:** Inline persistent errors (`variant="destructive"`, `role="alert"`) and offline backup notices (`role="status"`).
-- **`Sonner`:** Single `<Toaster position="bottom-right" />` in `app/layout.tsx` for transient confirmations only (never blocking errors).
+- **`Sonner`:** Single `<Toaster position="bottom-right" />` in `app/layout.tsx` for transient confirmations only (never blocking errors). It stays above the bottom nav below 768px (`--toast-bottom`), its button has the normal focus ring, and a message with a button stays 10 seconds.
 - **`Separator` / `Tooltip`:** Essential labels must never live solely inside a `Tooltip`.
 
 ---
@@ -230,7 +231,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 ## 5. Empty, Loading, Error & Overdue States
 Every authenticated route needs a `loading.tsx` and a `'use client' error.tsx`. The `error.tsx` may sit in a parent folder. Home uses its own boundaries instead (section 4).
 - **Empty:** Centered `max-w-sm py-12 text-center` with a `40px` icon (the section's drawing, or a muted line icon), 1-line heading, 1-sentence guidance, 1 primary `Button`. Empty Taskboard columns use `border-dashed border-border`.
-- **Loading:** `Skeleton` matching exact column/row geometry. Submitting buttons set `disabled` + `aria-busy="true"` + 16px spinner. No blocking modals during Note/Journal autosave.
+- **Loading:** `Skeleton` matching exact column/row geometry. Submitting buttons stay enabled and set `aria-busy="true"` + 16px spinner (section 6). No blocking modals during Note/Journal autosave.
 - **Error:** `error.tsx` renders `Alert` (`variant="destructive"`) + `Try again` (`reset()`). Form errors use `aria-describedby` + `text-status-danger`. Notes/Journal offline state keeps `localStorage` draft and shows persistent recovery `Alert` + `Retry sync` (never silently overwrite newer local drafts).
 - **Overdue (`To-Do` / `In-Progress` only):** Non-interactive `Badge` (`bg-status-danger-bg text-status-danger border border-status-danger/30`) + 14px clock icon + `"Past due · [Date]"`. **Zero** full-card red fills, streak counters, or scolding copy. Completed tasks never show overdue badges.
 
@@ -239,7 +240,9 @@ Every authenticated route needs a `loading.tsx` and a `'use client' error.tsx`. 
 ## 6. Keyboard, Focus & WAI-ARIA
 - **Focus Ring:** `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`. `scroll-margin` on focused elements keeps them clear of whatever stays in view (WCAG 2.4.11): `--sticky-top` (64px, more under the Focus timer), `--sticky-row` for an editor's status row, and 72px at the bottom.
 - **After a link:** `components/shell/page-focus.tsx` moves the focus to the new `<main>` when the link that was followed is gone, so Tab continues in the new page.
-- **Skip Link & Titles:** First tab stop in `app/layout.tsx` is a `Skip to main content` link targeting `<main id="main-content" tabIndex={-1}>`. Every route exports a unique `metadata.title`.
+- **Skip Link & Titles:** First tab stop in `app/layout.tsx` is a `Skip to main content` link targeting `<main id="main-content" tabIndex={-1}>`. Every route exports a unique `metadata.title`; a note's or entry's page uses its own name. A layout must not set a plain `title`, because that removes `| Simply Study` from the pages below it. `PageAnnouncer` reads the title to screen readers after a navigation.
+- **Buttons that wait:** Never disable the button that was pressed, because the browser then drops the keyboard focus. Use `aria-busy` and ignore a second press.
+- **High contrast mode:** The browser removes backgrounds and shows transparent borders there. A state that is only a background, or a hidden border, needs a `forced-colors:` rule.
 - **Calendar Grid:** Roving `tabIndex` (`0` on selected day, `-1` on others), `role="grid"`, arrow/Home/End/PageUp/PageDown navigation, `aria-live="polite"` on month/year heading.
 - **Focus Timer:** Countdown inside `role="timer" aria-live="off"`. Separate `sr-only aria-live="polite" aria-atomic="true"` region announces only start, 5 min left, 1 min left, phase switch, and pause/resume.
 

@@ -81,3 +81,66 @@ test("the timer never covers the task that has the focus", async ({ userPage: pa
     expect(covered).toBeLessThanOrEqual(0);
   }
 });
+
+test("a save that fails keeps the focus on what was pressed", async ({ userPage: page }) => {
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Title").fill("Essay");
+  await page.context().setOffline(true);
+  const add = dialog.getByRole("button", { name: "Add task" });
+  await add.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("didn't save");
+  await expect(add).toBeFocused();
+  await dialog.getByLabel("Title").press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("didn't save");
+  await expect(dialog.getByLabel("Title")).toBeFocused();
+  await page.context().setOffline(false);
+
+  await page.goto("/focus");
+  const start = page.getByRole("button", { name: "Start focusing" });
+  await expect(start).toBeVisible();
+  await page.context().setOffline(true);
+  await start.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "didn't reach" })).toBeVisible();
+  await expect(start).toBeFocused();
+});
+
+test("removing a due date leads back to the date", async ({ userPage: page }) => {
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).click();
+  const day = page.getByRole("button", { name: /^Due date/ });
+  await day.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(day).not.toHaveText("Choose a day");
+  await page.getByRole("button", { name: "Remove due date" }).press("Enter");
+  await expect(day).toHaveText("Choose a day");
+  await expect(day).toBeFocused();
+});
+
+test("the import error belongs to the field it is about", async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `INSERT INTO calendar_sources (user_id, name, kind, color_token) VALUES ($1, 'Canvas', 'ics_upload', 'info')`,
+    [user.id],
+  );
+  await page.goto("/calendar");
+  await page.getByRole("button", { name: /Import/ }).first().click();
+  const preview = page.getByRole("button", { name: "Preview events" });
+  await preview.press("Enter");
+  const file = page.getByRole("dialog").locator("input[type=file]");
+  await expect(file).toBeFocused();
+  await expect(file).toHaveAccessibleDescription("Choose an .ics file.");
+
+  await file.setInputFiles({ name: "a.ics", mimeType: "text/calendar", buffer: Buffer.from("no") });
+  await preview.press("Enter");
+  const target = page.getByRole("combobox", { name: /Update a calendar/ });
+  await expect(target).toBeFocused();
+  await expect(target).toHaveAccessibleDescription("Choose where the events should go.");
+  await expect(file).toHaveAccessibleDescription("");
+
+  await target.press("Enter");
+  await page.getByRole("option", { name: "Import as new calendar" }).click();
+  await preview.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+  await expect(preview).toBeFocused();
+});

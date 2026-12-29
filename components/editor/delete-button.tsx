@@ -34,6 +34,8 @@ export function DeleteButton({
   function confirm(event: React.MouseEvent) {
     // The dialog would close before the answer is known.
     event.preventDefault();
+    // The button stays enabled, because disabling it would drop the keyboard focus.
+    if (isDeleting) return;
     startDeleting(async () => {
       try {
         await onDelete();
@@ -75,7 +77,7 @@ export function DeleteButton({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={confirm} disabled={isDeleting} aria-busy={isDeleting}>
+          <AlertDialogAction onClick={confirm} aria-busy={isDeleting}>
             {isDeleting && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
             Delete
           </AlertDialogAction>

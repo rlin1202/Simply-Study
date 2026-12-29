@@ -96,7 +96,10 @@ export function TaskCard({
 
 function Deadline({ task, timeZone }: { task: BoardTask; timeZone: string }) {
   const now = useNow();
-  if (now === null) return null;
+  // The server can't know if it is overdue. An empty line keeps the cards below from moving later.
+  if (now === null) {
+    return (task.dueAt ?? task.dueDate) && <span aria-hidden className="h-5.5" />;
+  }
   const label = formatDeadline(task, now, timeZone);
   if (label === null) return null;
 
@@ -109,7 +112,8 @@ function Deadline({ task, timeZone }: { task: BoardTask; timeZone: string }) {
     );
   }
   return (
-    <span className="flex items-center gap-1.5">
+    // As high as the badge of an overdue task.
+    <span className="flex min-h-5.5 items-center gap-1.5">
       <CalendarIcon aria-hidden className="size-3.5" />
       <span className="sr-only">Due</span>
       {label}

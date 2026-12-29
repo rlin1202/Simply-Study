@@ -4,7 +4,8 @@
 @import "shadcn/tailwind.css";
 @custom-variant dark (&:is(.dark *));
 /* While a focus session is open on the Focus page. See components/shell/focus-page-marker.tsx. */
-@custom-variant focus-mode (&:is(:has(> [data-focus-page]):has([data-focus-session]) *));
+/* data-session-hint is on <html> while the page loads and a session is probably running. */
+@custom-variant focus-mode (&:is(:has(> [data-focus-page]):is([data-session-hint] *, :has([data-focus-session])) *));
 /* Phones, and larger screens used with a finger. A laptop with a touchpad and a touch screen
    counts as a mouse. Use it for the size of targets and fields, and widths for the layout. */
 @custom-variant touch {
@@ -159,6 +160,14 @@ html:not(.dark) [data-scene="afternoon"] {
   :root {
     --sticky-top: 4rem;
     --sticky-row: 0rem;
+    --toast-bottom: 1.5rem;
+  }
+
+  /* A confirmation message stays above the bottom bar. */
+  @media (width < 48rem) {
+    :root {
+      --toast-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom));
+    }
   }
 
   /* An open text has a status row under the top bar (components/editor/status-bar.tsx). The text

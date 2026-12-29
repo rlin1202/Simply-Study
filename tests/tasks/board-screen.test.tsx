@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
+import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/tasks/actions";
@@ -207,6 +209,15 @@ describe("removing", () => {
 
     expect(mocked.archiveTaskAction).toHaveBeenCalledExactlyOnceWith("B");
   });
+
+  it("leaves enough time to reach Undo", async () => {
+    mocked.archiveTaskAction.mockResolvedValue(ok);
+    const success = vi.spyOn(toast, "success");
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
+    await choose("B", "Archive");
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    expect(success.mock.calls[0][1]?.duration).toBeGreaterThanOrEqual(10_000);
+  });
 });
 
 it("shows a deadline in the saved timezone", () => {
@@ -214,4 +225,21 @@ it("shows a deadline in the saved timezone", () => {
   render(<Board tasks={[{ ...task("Essay"), dueAt }]} tags={[]} timeZone="Asia/Tokyo" />);
 
   expect(screen.getByText("Past due · Jan 15, 2020, 9:30 AM")).toBeTruthy();
+});
+
+it("keeps room for a deadline in the server's HTML, so that cards don't move later", () => {
+  const placeholders = (one: BoardTask) =>
+    renderToString(<Board tasks={[one]} tags={[]} timeZone="Asia/Tokyo" />).split("h-5.5").length - 1;
+
+  expect(placeholders({ ...task("Essay"), dueDate: "2027-01-15" })).toBe(1);
+  expect(placeholders(task("Essay"))).toBe(0);
+});
+
+it("announces a move even while the menu still hides the page", async () => {
+  mocked.moveTaskAction.mockResolvedValue(ok);
+  render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
+  await choose("A", "Move down");
+  // The menu hides everything from screen readers except what has aria-live itself.
+  const region = screen.getByText("A moved to To-Do, 2 of 2");
+  expect(region.getAttribute("aria-live")).toBe("polite");
 });
