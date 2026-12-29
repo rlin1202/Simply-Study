@@ -398,6 +398,26 @@
 - **Ask when a guess can be 12 hours off.** `9:30` could be morning or evening. The message names both, and with the columns open one tap on PM is enough.
 - **A test gesture can fail by itself.** Chromium's ready-made swipe did nothing, which looked like a broken picker. Raw touch events moved it, and also moved the dialog as a control.
 
+## 2026-12-29: Upcoming days on the calendar
+
+- **Leaving out empty days comes for free.** Items are grouped in a map by day, and a day without items never gets a key. Home builds its seven days first and fills them, because it shows empty ones too.
+- **"Has something on it" needs a rule for long events.** With one entry per day, a three-week break took all five visible days and hid the exam behind the button. Now it is listed once, with its last day.
+- **A card that is one big button:** the button holds only the day's name, and its `::after` covers the card. There is one Tab stop per day, and a screen reader still reads the items as a list.
+- **Choosing a day moves the focus to the grid,** like the arrow keys do. On a phone that also scrolls up to the day, which would otherwise change out of sight.
+
+## 2026-12-29: Home's week follows the calendar's rules
+
+- **One function decides what is coming up.** Home, Focus and the calendar call `buildUpcoming` and only differ in how many days they look ahead, so they can't disagree about a long break or a deadline that has passed.
+- **A shared card leaves its button to the page.** The calendar needs a button that moves the focus, and Home needs a link. Both cover the whole card with the same classes.
+- **Let the browser count the columns.** With empty days gone, the number of cards changes from day to day. `repeat(auto-fit, minmax(13rem, 1fr))` fills the row for two cards and for eight.
+
+## 2026-12-29: Past due on every screen
+
+- **"Late" is for tasks, "over" is for events.** A task has a state, so the app knows whether something is still open. An event has none, so calling it late would be a guess.
+- **A short list needs the right end first.** Home shows five late tasks. Sorted from the oldest, five forgotten ones hid the task from this morning for good.
+- **A task due on a day is late after one due at a time on it,** because it had until midnight. Sorting by the date alone gets that wrong.
+- **One query can serve two lists.** The open tasks up to 30 days ahead include every late one, so counting them needed no query of its own.
+
 ## 2026-12-29: The Journal is an open book
 
 - **One frame for two things makes them look the same.** Notes and Journal shared the whole page, so they could only be told apart by their text. Now they share what they do (bar, saving, formatting: `DocumentFrame`) and not how they look (`DocumentPage` and `Book`).

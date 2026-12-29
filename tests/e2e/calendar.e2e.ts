@@ -74,6 +74,43 @@ test("turn an event into a task, and delete another", async ({ userPage: page, u
   await expect(page.getByRole("heading", { level: 3, name: "Essay due" })).toBeVisible();
 });
 
+test("open a day from the upcoming ones", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  // More than a month of distance in the address: the list counts from today, not from there.
+  await pool.query(
+    `WITH source AS (
+       INSERT INTO calendar_sources (user_id, name, kind, color_token)
+       VALUES ($1, 'Canvas', 'ics_upload', 'info') RETURNING id
+     ), today AS (SELECT (now() AT TIME ZONE 'America/New_York')::date AS day)
+     INSERT INTO calendar_events (user_id, calendar_source_id, title, is_all_day, start_date, end_date)
+     SELECT $1, source.id, title, true, day + ahead, day + ahead + 1
+     FROM source, today, (VALUES ('Lab report', 3), ('Final exam', 12), ('Far away', 60)) e (title, ahead)`,
+    [user.id],
+  );
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, status, due_date)
+     VALUES ($1, 'Return books', 'a1', 'todo', '2020-01-15'), ($1, 'Old essay', 'a2', 'done', '2020-01-15')`,
+    [user.id],
+  );
+  await page.goto("/calendar?date=2030-01-15");
+  const upcoming = page.getByRole("region", { name: "Upcoming" });
+  // However old it is, and only the one that is still open.
+  await expect(upcoming.getByRole("link", { name: /^1 task past due/ })).toBeVisible();
+  await expect(upcoming.getByRole("heading", { level: 3 })).toHaveCount(2);
+  await expect(upcoming.getByText("Far away")).toHaveCount(0);
+  await expectAccessible(page);
+
+  // Another month, so it loads first. Then the focus is on the day, and the agenda shows it.
+  await upcoming.getByRole("listitem").filter({ hasText: "Final exam" }).getByRole("button").click();
+  await expect(page.getByRole("gridcell", { selected: true })).toBeFocused();
+  const remove = page.getByRole("button", { name: "Delete Final exam" });
+  await expect(remove).toBeVisible();
+
+  await remove.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(upcoming.getByRole("heading", { level: 3 })).toHaveCount(1);
+  await expect(upcoming.getByText("Lab report")).toBeVisible();
+});
+
 test("the calendar fits on a phone", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
   await addEvents(pool, user.id);
   await page.setViewportSize({ width: 320, height: 640 });

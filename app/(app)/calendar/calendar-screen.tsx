@@ -11,10 +11,13 @@ import type { CalendarTask } from "@/db/queries/calendar";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import { formatDate, groupByDay } from "@/lib/calendar/agenda";
 import { addMonths, type EventEntry } from "@/lib/calendar/month";
+import type { UpcomingDay } from "@/lib/calendar/upcoming";
+import { useNow } from "@/lib/hooks/use-now";
 
 import { CalendarList } from "./calendar-list";
 import { DayAgenda, type CalendarEvent } from "./day-agenda";
 import { MonthGrid } from "./month-grid";
+import { UpcomingList } from "./upcoming-list";
 import { UploadDialog } from "./upload-dialog";
 
 const monthOf = (day: string) => day.slice(0, 7);
@@ -36,6 +39,8 @@ export function CalendarScreen({
   entries,
   tasks,
   calendars,
+  pastDueCount,
+  upcoming,
 }: {
   /** The 42 days of the grid. */
   days: string[];
@@ -45,6 +50,9 @@ export function CalendarScreen({
   entries: EventEntry[];
   tasks: CalendarTask[];
   calendars: UploadedCalendar[];
+  /** All open tasks that are past due, however old. */
+  pastDueCount: number;
+  upcoming: UpcomingDay[];
 }) {
   const router = useRouter();
   const requested = useSearchParams().get("date");
@@ -52,6 +60,7 @@ export function CalendarScreen({
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const headingId = useId();
+  const now = useNow();
 
   // The second week always lies in the month, whatever weekday the month starts on.
   const month = monthOf(days[7]);
@@ -83,6 +92,8 @@ export function CalendarScreen({
     startTransition(() => router.push(address, { scroll: false }));
   }
 
+  const selectAndFocus = (day: string) => select(day, `[data-day="${day}"]`);
+
   const monthButton = (label: string, count: number, icon: React.ReactNode) => (
     <Button
       variant="outline"
@@ -103,7 +114,7 @@ export function CalendarScreen({
           {error}
         </Alert>
       )}
-      <div ref={root} className="grid items-start gap-6 xl:grid-cols-[1fr_320px]">
+      <div ref={root} className="grid items-start gap-6 xl:grid-cols-[1fr_320px] xl:grid-rows-[auto_1fr]">
         <section aria-labelledby={headingId} aria-busy={isLoading} className="flex min-w-0 flex-col gap-3">
           <div className="flex items-center gap-2">
             <h2 id={headingId} aria-live="polite" className="min-w-0 flex-1 text-lg font-extrabold">
@@ -120,23 +131,35 @@ export function CalendarScreen({
             days={days}
             month={month}
             today={today}
+            now={now}
+            timeZone={timeZone}
             selected={selected}
             itemsByDay={itemsByDay}
             eventsById={eventsById}
-            onSelect={(day) => select(day, `[data-day="${day}"]`)}
+            onSelect={selectAndFocus}
           />
         </section>
-        <DayAgenda
-          // A new day starts without the last one's open question or busy button.
-          key={selected}
-          day={selected}
-          timeZone={timeZone}
-          items={itemsByDay.get(selected) ?? []}
-          eventsById={eventsById}
-          onError={setError}
-        />
+        {/* As high as both rows, so the imported calendars stay right under the month. */}
+        <div className="flex min-w-0 flex-col gap-6 xl:row-span-2">
+          <DayAgenda
+            // A new day starts without the last one's open question or busy button.
+            key={selected}
+            day={selected}
+            now={now}
+            timeZone={timeZone}
+            items={itemsByDay.get(selected) ?? []}
+            eventsById={eventsById}
+            onError={setError}
+          />
+          <UpcomingList
+            days={upcoming}
+            today={today}
+            pastDueCount={pastDueCount}
+            onSelect={selectAndFocus}
+          />
+        </div>
+        <CalendarList calendars={calendars} onError={setError} />
       </div>
-      <CalendarList calendars={calendars} onError={setError} />
     </AppPage>
   );
 }
