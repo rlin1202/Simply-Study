@@ -57,16 +57,28 @@
 
 - **Production checks:** some bugs only appear on the live app. With wrong database settings the build passed and `/login` returned 200, but nobody could sign up.
   - **Live check after every deploy:** ask the live app to run a real database query, and report a failure. A page that loads proves nothing, because some pages never touch the database. The answer says only whether it worked, never the host or the error.
+    - *Trade-off:* it finds a bad release only once it is live, but it is the only check that uses the real settings. Instant Rollback on Vercel undoes the release. Anyone can open its address, so the query must stay tiny.
   - **A test for every production-only bug:** reproduce it in a test that fails without the fix. The first cases are a wrong database host, a malformed or wrong database certificate, and a database connection that times out.
+    - *Trade-off:* a local stand-in never behaves exactly like Vercel and Supabase, so these tests stop known bugs from coming back and the live check catches new ones.
   - **Find the cause of the live database timeouts:** "Connection terminated due to connection timeout" hit three page requests on 2026-12-29 (Notes, Focus and Home). Each failed less than 0.1 seconds after its request started, although the app waits 10 seconds for a connection. One unproven guess is that Vercel paused the server while it was connecting. Start with a test that reproduces it.
 - **Landing page:** shows signed-out visitors the app's goal and its features. Design chosen: "The desk", where each tool is an object on a desk and then gets its own color block.
+  - *Trade-off:* it explains the features most clearly of the three mockups, but it is the loudest and needs new drawings. "A study day" would have reused the art from Home.
 - **New browser tab icon:** replaces the Next.js default. Chosen: the book roof, a house with an open book as its roof.
+  - *Trade-off:* it matches the house in the emails, but a lit window would have been clearer at tab size.
 - **Better looking emails:** design chosen: "The view", with the house from Home on top at a different time of day in each email. Each email is sent as HTML with the plain text next to it, and still works when a mail app blocks the picture.
+  - *Trade-off:* every email then has two versions to keep in step, and the pictures must be hosted, because many mail apps don't show SVG.
 - **"Your password was changed" email:** sent right after a new password is saved. It says when that happened and links to "Set a new password" in case it was someone else. It uses the same design.
+  - *Trade-off:* it uses up part of the daily email limit. If it can't be sent, the new password must still count.
 
 **Suggested, not decided:**
-- **Daily check of the live app:** a scheduled GitHub Action runs the same check as after a deploy, about once a day. The database query should help keep the free Supabase project from pausing, and a failure tells Ryan that the app is down. It doesn't fix the timeouts. GitHub may start scheduled jobs late, and turns them off in a public repository after 60 days without activity.
 - Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
+
+**Considered, left for now:**
+- **Pinging the live app on a schedule** with a GitHub Action.
+  - *Would help with:* keeping the free Supabase project from pausing after about a week with little use, and emailing Ryan when the app is down. Both need only about one real database query a day.
+  - *Would not fix:* the database timeouts. Vercel can pause a server right after it answers, even if it was pinged a minute ago, and busy times start extra servers that a ping never reaches. Frequent pings also use up free CPU time.
+  - *Limits:* GitHub may start scheduled jobs late, and turns them off in a public repository after 60 days without activity.
+  - *If it comes back:* reuse the live check above, once a day.
 
 ---
 
