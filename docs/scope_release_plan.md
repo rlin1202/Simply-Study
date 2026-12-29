@@ -62,6 +62,7 @@
 - **Landing page:** shows visitors the app's goal and its features. Design not chosen yet: Ryan picks from three mockups.
 - **New browser tab icon:** not chosen yet either.
 - **Better looking emails:** a new design for the emails the app sends, such as the one that confirms an address and the one that resets a password. Design not chosen yet: mockups are being drawn.
+- **"Your password was changed" email:** sent right after a new password is saved. It says when that happened and links to "Set a new password" in case it was someone else. Its design comes with the other emails.
 
 **Suggested, not decided:**
 - Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
