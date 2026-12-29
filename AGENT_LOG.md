@@ -245,3 +245,10 @@
 
 - **Three files, because browsers differ.** Most use the 192px PNG. `favicon.ico` is for browsers and tools that ask for that address without reading the page, and iPhones only take their own PNG.
 - **An icon file can't use CSS variables from the app,** because the browser loads it outside the page. An SVG would therefore need raw colors in `app/`, which the review rules forbid. The app ships pictures instead, and the SVG they are drawn from is in `docs/assets/`.
+
+## 2026-12-29: The desk landing page
+
+- **One address, two pages.** `proxy.ts` rewrites `/` to `/landing` when there is no session cookie. It checks one cookie (O(1)) and no database, so the landing page stays static and also works when the database is down.
+- **A cookie is a hint, not proof.** The proxy never decides what someone may see. Home still checks the session, so a made-up or expired cookie leads to the login page.
+- **The examples are the app's own components,** not screenshots. They follow both themes and never go out of date in style, but their content is made up and must only show what is built.
+- **Colors that only pass with one text color belong together.** Each block's background has its own token in both themes, and axe checks the text on it in light and dark.
