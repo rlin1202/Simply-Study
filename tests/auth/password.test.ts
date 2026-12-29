@@ -294,6 +294,59 @@ describe("sign-in", () => {
   });
 });
 
+describe("Remember me", () => {
+  const HOUR = 60 * 60 * 1000;
+  const sessionCookie = (response: Response) =>
+    response.headers.getSetCookie().find((cookie) => cookie.includes("session_token="))!;
+
+  /** Signs in and returns the cookie, plus how many hours the session in the database lasts. */
+  async function signInWith(path: string, body: object) {
+    const { email, username } = await signUpAndVerify();
+    const account = path === "/sign-in/email" ? { email } : { username };
+    const response = await post(path, { ...account, password: PASSWORD, ...body });
+    const { id } = (await findUser(email))!;
+    const [{ expiresAt }] = await db.select().from(session).where(eq(session.userId, id));
+    const hours = Math.round((expiresAt.getTime() - Date.now()) / HOUR);
+    return { response, cookie: sessionCookie(response), hours };
+  }
+
+  it.each(["/sign-in/email", "/sign-in/username"])("decides how long %s lasts", async (path) => {
+    const ticked = await signInWith(path, { rememberMe: true });
+    expect(ticked.hours).toBe(30 * 24);
+    expect(ticked.cookie).toContain(`Max-Age=${30 * 24 * 60 * 60}`);
+
+    // Without an age, the browser drops the cookie when it closes.
+    const unticked = await signInWith(path, { rememberMe: false });
+    expect(unticked.hours).toBe(24);
+    expect(unticked.cookie).not.toMatch(/Max-Age|Expires/i);
+  });
+
+  it("stays unticked when the profile is saved", async () => {
+    const { response } = await signInWith("/sign-in/email", { rememberMe: false });
+
+    const saved = await authRequest("/update-user", {
+      cookie: cookieHeader(response),
+      body: { firstName: "Grace", lastName: "Hopper" },
+    });
+
+    expect(saved.ok).toBe(true);
+    expect(sessionCookie(saved)).not.toMatch(/Max-Age|Expires/i);
+  });
+
+  it("does not carry over to Google and GitHub", async () => {
+    const { response } = await signInWith("/sign-in/email", { rememberMe: false });
+    expect(cookieHeader(response)).toContain("dont_remember=");
+
+    const start = await authRequest("/sign-in/social", {
+      cookie: cookieHeader(response),
+      body: { provider: "google", callbackURL: "/" },
+    });
+
+    expect(start.ok).toBe(true);
+    expect(start.headers.getSetCookie().join("\n")).toMatch(/dont_remember=;.*Max-Age=0/);
+  });
+});
+
 describe("password reset", () => {
   const resetTokenFor = async (email: string) => {
     await post("/request-password-reset", { email });

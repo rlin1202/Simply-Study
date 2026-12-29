@@ -240,3 +240,9 @@
 - **An answer doesn't mean the work is done.** Next.js answers a prefetch without waiting for queries, and Vercel may pause the server right after. The connection it was opening then fails when the next visitor wakes the server.
 - **`await io()` before the session lookup** stops a prefetch there, because every private query needs the session first. It also saves about 50 queries on a visit to Home. A query that runs without the session needs its own `io()`.
 - **A row can show that a query ran.** Better Auth deletes an expired session when it looks it up, so the test checks whether the row is still there. No query counting, and other tests can run at the same time.
+
+## 2026-12-29: Show password and "Remember me"
+
+- **Hide a shown password before sending it.** Browsers may save the text of ordinary fields and suggest it later. React applies state after the handler, so `flushSync` changes the field first.
+- **A shown password is an ordinary text field to the browser too.** Spelling checks are off for it, because some browsers send that text to a server.
+- **A choice can outlive the login it was made for.** Better Auth remembers "don't remember me" in its own cookie and would apply it to a later Google or GitHub login, so starting one of those clears it.

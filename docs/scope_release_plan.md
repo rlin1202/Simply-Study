@@ -75,7 +75,7 @@
   - *Trade-off:* safer on shared computers, but whoever leaves it unticked signs in at least once a day, even in the middle of work. The 24 hours are fixed in Better Auth, and browsers that reopen the last tabs may keep the cookie.
   - *Works with* `disableSessionRefresh`: neither kind of login gets longer while it is used.
   - *Google and GitHub* logins have no such option in Better Auth, so they stay at 30 days.
-  - *Still open:* whether the box starts ticked. Ticked is recommended, because it changes nothing for people who ignore it.
+  - *Starts ticked,* because that changes nothing for people who ignore it.
 
 **Suggested, not decided:**
 - Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
