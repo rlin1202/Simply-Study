@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canSendEmail, sendEmail } from "@/lib/email/send";
 
-const EMAIL = { to: "ada@example.test", subject: "Hello", text: "https://secret.example/token" };
+const EMAIL = {
+  to: "ada@example.test",
+  subject: "Hello",
+  text: "https://secret.example/token",
+  html: "<p>Hello in HTML</p>",
+};
 
 const smtp = vi.hoisted(() => ({ port: 0, options: {} as Record<string, unknown> }));
 
@@ -82,6 +87,7 @@ describe("with Gmail settings", () => {
     expect(received).toContain(`RCPT TO:<${EMAIL.to}>`);
     expect(received).toContain("From: Simply Study <app@gmail.example>");
     expect(received).toContain(EMAIL.text);
+    expect(received).toContain(EMAIL.html);
   });
 
   it("connects to Gmail with encryption from the start", async () => {

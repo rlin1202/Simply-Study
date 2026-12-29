@@ -1,8 +1,10 @@
 export interface Email {
   to: string;
   subject: string;
-  /** Plain text only. HTML would need escaping, because some of it comes from strangers. */
+  /** For mail apps that don't show HTML, and for the terminal of a local server. */
   text: string;
+  /** Says the same as `text`. Build both with renderEmail(), which also escapes what people typed. */
+  html: string;
 }
 
 export interface EmailService {

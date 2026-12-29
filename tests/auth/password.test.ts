@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
-import { account, session, user } from "@/db/schema";
+import { account, session, user, userProfiles } from "@/db/schema";
 import type { Email } from "@/lib/email/send";
 
 import {
@@ -18,13 +18,17 @@ import {
 } from "./oauth-harness";
 
 const server = vi.hoisted(() => ({
-  outbox: [] as { to: string; subject: string; text: string }[],
+  outbox: [] as { to: string; subject: string; text: string; html: string }[],
+  isDown: false,
   afterResponse: [] as Promise<unknown>[],
 }));
 
 vi.mock("@/lib/email/send", () => ({
   canSendEmail: () => true,
-  sendEmail: async (email: Email) => void server.outbox.push(email),
+  sendEmail: async (email: Email) => {
+    if (server.isDown) throw new Error("Gmail didn't send the email (ETIMEDOUT).");
+    server.outbox.push(email);
+  },
 }));
 vi.mock("next/server", () => ({
   after: (task: Promise<unknown>) => void server.afterResponse.push(task),
@@ -32,6 +36,7 @@ vi.mock("next/server", () => ({
 
 beforeEach(() => {
   server.outbox.length = 0;
+  server.isDown = false;
 });
 afterEach(deleteTestUsers);
 
@@ -366,6 +371,51 @@ describe("password reset", () => {
     expect((await post("/sign-in/email", { email, password: PASSWORD })).status).toBe(401);
     expect((await post("/sign-in/email", { email, password: newPassword })).ok).toBe(true);
     expect((await post("/reset-password", { token, newPassword })).status).toBe(400);
+  });
+
+  it("tells the owner afterwards, in their own time and without a limit", async () => {
+    const { email } = await signUpAndVerify();
+    const { id } = (await findUser(email))!;
+    await db.insert(userProfiles).values({ userId: id, timezone: "America/New_York" });
+    let token: string | null = null;
+    // Uses up the limit of this inbox, which must not hide the change.
+    for (let i = 0; i < 6; i++) token = await resetTokenFor(email);
+
+    await post("/reset-password", { token, newPassword: "a brand new password" });
+
+    const notice = server.outbox.at(-1)!;
+    expect(notice).toMatchObject({ to: email, subject: "Your Simply Study password was changed" });
+    expect(notice.text).toMatch(/\d{4} at \d{1,2}:\d{2} [AP]M, New York time\. Every device/);
+    expect(new URL(notice.text.match(/https?:\S+/)![0]).pathname).toBe("/forgot-password");
+  });
+
+  it("sends no notice when the link was wrong", async () => {
+    const body = { token: "made-up", newPassword: "a brand new password" };
+    expect((await post("/reset-password", body)).status).toBe(400);
+    expect(server.outbox).toEqual([]);
+  });
+
+  it("keeps the new password when the notice can't be sent", async () => {
+    const { email } = await signUpAndVerify();
+    const token = await resetTokenFor(email);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    server.isDown = true;
+
+    const newPassword = "a brand new password";
+    expect((await post("/reset-password", { token, newPassword })).ok).toBe(true);
+
+    expect((await post("/sign-in/email", { email, password: newPassword })).ok).toBe(true);
+    expect(logged).toHaveBeenCalledOnce();
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(email);
+    logged.mockRestore();
+  });
+
+  it("is the only way to change a password, so the notice can't be skipped", async () => {
+    const { email } = await signUpAndVerify();
+    const cookie = cookieHeader(await post("/sign-in/email", { email, password: PASSWORD }));
+    const body = { currentPassword: PASSWORD, newPassword: "a brand new password" };
+
+    expect((await authRequest("/change-password", { cookie, body })).status).toBe(404);
   });
 
   it("answers the same for an unknown email and sends nothing", async () => {

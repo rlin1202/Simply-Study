@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canSendEmail, sendEmail } from "@/lib/email/send";
 
-const EMAIL = { to: "ada@example.test", subject: "Hello", text: "https://secret.example/token" };
+const EMAIL = {
+  to: "ada@example.test",
+  subject: "Hello",
+  text: "https://secret.example/token",
+  html: "<p>Hello in HTML</p>",
+};
 
 let printed: ReturnType<typeof vi.spyOn>;
 
@@ -84,7 +89,11 @@ describe("with Resend settings", () => {
     const [url, init] = request.mock.calls[0];
     expect(url).toBe("https://api.resend.com/emails");
     expect(init.headers.authorization).toBe("Bearer key");
-    expect(JSON.parse(init.body)).toMatchObject({ to: [EMAIL.to], text: EMAIL.text });
+    expect(JSON.parse(init.body)).toMatchObject({
+      to: [EMAIL.to],
+      text: EMAIL.text,
+      html: EMAIL.html,
+    });
     expect(printed).not.toHaveBeenCalled();
   });
 

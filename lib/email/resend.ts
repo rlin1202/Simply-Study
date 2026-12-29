@@ -4,11 +4,11 @@ import { SEND_TIMEOUT_MS, type Email, type EmailService } from "./types";
 export function resend(apiKey: string, from: string): EmailService {
   return {
     name: "Resend",
-    async send({ to, subject, text }: Email) {
+    async send({ to, subject, text, html }: Email) {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify({ from, to: [to], subject, text }),
+        body: JSON.stringify({ from, to: [to], subject, text, html }),
         signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       });
       // The response can repeat the address, so only the status goes into the logs.

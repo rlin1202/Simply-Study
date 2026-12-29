@@ -73,7 +73,7 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
 Use the address from `BETTER_AUTH_URL`. Vercel's Visit button may open the address of a single deployment, where signing in fails.
 
 - [ ] `https://<address>/api/auth/ok` answers `{"ok":true}`. A page such as `/login` loads even when the database can't be reached.
-- [ ] Signing up by email delivers the email, and its link opens the live address. If Gmail refuses the server, Vercel's log says so. Then move to Resend (`.env.example`).
+- [ ] Signing up by email delivers the email with the house on top, and its button opens the live address. If Gmail refuses the server, Vercel's log says so. Then move to Resend (`.env.example`).
 - [ ] Google and GitHub sign-in work.
 - [ ] A task, a note and an uploaded .ics file are still there after a reload.
 - [ ] In Supabase's Table Editor, `rate_limit` has keys that start with your own IP address, not `no-trusted-ip`. The sign-in limits per network depend on it.

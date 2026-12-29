@@ -10,7 +10,7 @@ import { SEND_TIMEOUT_MS, type Email, type EmailService } from "./types";
 export function gmail(user: string, appPassword: string): EmailService {
   return {
     name: "Gmail",
-    async send({ to, subject, text }: Email) {
+    async send({ to, subject, text, html }: Email) {
       // One connection per email. A server that is put to sleep between requests, as on Vercel,
       // would find a shared one closed.
       const transport = createTransport({
@@ -31,6 +31,7 @@ export function gmail(user: string, appPassword: string): EmailService {
           to: { name: "", address: to },
           subject,
           text,
+          html,
         });
       } catch (error) {
         throw new Error(explain(error));
