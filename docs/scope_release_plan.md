@@ -5,13 +5,13 @@
 
 ## Hard Engineering Guardrails
 - **Data Access:** All Drizzle queries live in `db/queries/` and require `userId`. ESLint blocks raw `db` imports outside `db/**` and `tests/**`.
-- **Supabase Lockdown:** Never use `@supabase/supabase-js` for DB queries (`auth.uid()` is empty with Better Auth). Enable RLS with zero public policies on all `public` tables. *(v2 exception: one server-only module strictly for Supabase Storage.)*
+- **Supabase Lockdown:** Never use `@supabase/supabase-js` for DB queries (`auth.uid()` is empty with Better Auth). Enable RLS with zero public policies on all `public` tables. *(v3 exception: one server-only module strictly for Supabase Storage.)*
 - **Isolation Tests:** Every API route and Server Action must have a test verifying User B cannot read or mutate User A's rows.
 - **Migrations & CI:** Use versioned migrations (`drizzle-kit generate` + `migrate`), never `drizzle-kit push`. CI must pass `typecheck`, `lint`, `test`, and Playwright E2E against Docker Postgres. Agents never receive production DB credentials.
 
 ---
 
-## v1 — Barebones Test (Current Target)
+## v1 — Barebones Test (Released)
 *Ship a reliable daily loop: import deadlines → manage tasks → focus → take notes/journal.*
 
 - **Auth:** Self-hosted Better Auth (`@better-auth/drizzle-adapter`), lazy `user_profiles` upsert. Anyone can sign up.
@@ -35,8 +35,8 @@
 
 ---
 
-## v1.1 — Settings & Tags (Next)
-*Four small pull requests, in this order, after email and password sign-up. No migration.*
+## v1.1 — Settings & Tags (Released)
+*Built as four small pull requests without a migration.*
 
 1. **Settings with tabs, Profile and Account.** Each tab has its own address, so the back button, refresh and links work and a tab loads only its own data. `/settings` opens `/settings/profile`.
    - **Profile:** first name, last name and username, with the same rules as at sign-up. A unique index decides who gets a username.
@@ -52,7 +52,124 @@
 
 ---
 
-## v2 — Refined Core (Future)
+## v2 — Reliability & First Impression (Next)
+*The list is complete for now, but it is a plan only: build nothing from it until Ryan says to start. Items marked "suggested" still need a yes.*
+
+- **Production checks:** some bugs only appear on the live app. With wrong database settings the build passed and `/login` returned 200, but nobody could sign up.
+  - **Live check after every deploy:** ask the live app to run a real database query, and report a failure. A page that loads proves nothing, because some pages never touch the database. The answer says only whether it worked, never the host or the error.
+    - *Trade-off:* it finds a bad release only once it is live, but it is the only check that uses the real settings. Instant Rollback on Vercel undoes the release. Anyone can open its address, so the query must stay tiny.
+  - **A test for every production-only bug:** reproduce it in a test that fails without the fix. The first cases are a wrong database host, a malformed or wrong database certificate, and a database connection that times out.
+    - *Trade-off:* a local stand-in never behaves exactly like Vercel and Supabase, so these tests stop known bugs from coming back and the live check catches new ones.
+  - **Fix the live database timeouts:** the cause is found and a fix is recommended. See "Live database timeouts" below.
+- **Landing page:** shows signed-out visitors the app's goal and its features. Design chosen: "The desk", where each tool is an object on a desk and then gets its own color block.
+  - *Trade-off:* it explains the features most clearly of the three mockups, but it is the loudest and needs new drawings. "A study day" would have reused the art from Home.
+- **New browser tab icon:** replaces the Next.js default. Chosen: the book roof, a house with an open book as its roof.
+  - *Trade-off:* it matches the house in the emails, but a lit window would have been clearer at tab size.
+- **Better looking emails:** design chosen: "The view", with the house from Home on top at a different time of day in each email. Each email is sent as HTML with the plain text next to it, and still works when a mail app blocks the picture.
+  - *Trade-off:* every email then has two versions to keep in step, and the pictures must be hosted, because many mail apps don't show SVG.
+- **"Your password was changed" email:** sent right after a new password is saved. It says when that happened and links to "Set a new password" in case it was someone else. It uses the same design.
+  - *Trade-off:* it uses up part of the daily email limit. If it can't be sent, the new password must still count.
+- **Show password button:** on sign-up, login and "Set a new password". Hidden by default, works with the keyboard, and says "Show password" or "Hide password" to screen readers.
+  - *Trade-off:* fewer typos and no need for a second "repeat password" field, but anyone looking at the screen can read it. The field must be hidden again before the form is sent, or the browser may save the password as ordinary text for autofill.
+- **"Remember me" at login:** a checkbox for signing in with a password. Ticked keeps today's fixed 30 days. Unticked uses Better Auth's `rememberMe: false`: the cookie goes when the browser closes, and the session ends after 24 hours at most.
+  - *Trade-off:* safer on shared computers, but whoever leaves it unticked signs in at least once a day, even in the middle of work. The 24 hours are fixed in Better Auth, and browsers that reopen the last tabs may keep the cookie.
+  - *Works with* `disableSessionRefresh`: neither kind of login gets longer while it is used.
+  - *Google and GitHub* logins have no such option in Better Auth, so they stay at 30 days.
+  - *Still open:* whether the box starts ticked. Ticked is recommended, because it changes nothing for people who ignore it.
+
+**Suggested, not decided:**
+- Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
+- **Pinging the live app on a schedule,** most likely with UptimeRobot.
+  - *Would help with:* telling Ryan by email when the app is down, and keeping the free Supabase project from pausing after about a week with little use.
+  - *Would not fix:* the database timeouts. Vercel can pause a server right after it answers, even if it was pinged a minute ago, and busy times start extra servers that a ping never reaches.
+  - *UptimeRobot:* needs no code. The free plan checks every 5 minutes and can look for a word in the answer. That is about 8,600 requests a month, of Vercel's free 1,000,000. But it is one more outside account, and it checks from one place only.
+  - *A scheduled GitHub Action:* needs no new account, but it may start late, and GitHub turns it off in a public repository after 60 days without activity.
+  - *What to ping:* an address that queries the database, because `/login` loads even when the database is down. `/api/auth/ok` works today (look for `"ok":true`), but it only reaches the database through its rate limit. The live check after each deploy may need its own address, and both could use it.
+
+### Live database timeouts
+
+**What happens:** Vercel's log shows page loads failing with "Connection terminated due to connection timeout" or "timeout exceeded when trying to connect", within about 0.1 seconds, although the limit in `db/index.ts` is 10 seconds.
+
+**Cause:** a signed-in page prefetches the other sections in the background. Next.js answers a prefetch as soon as the part without uncached data is ready, but `getSession()` has already started its query by then. Nothing is left to answer, so Vercel pauses the server while the connection is still opening. `attachDatabasePool` doesn't prevent this, because it only starts to hold the server awake once a connection is released. When the next request wakes the server, the 10-second timer has already run out.
+
+**Evidence**
+- Live: a request to `/login` without any cookie logged a failed session lookup, so that lookup belonged to an earlier request on the same server.
+- Local: a production build that is paused whenever it has no work, with a slow connection to the database, gave the same messages in every run once the connection was slow enough to still be open at the pause.
+- Not seen directly: Vercel's pause itself. The local copy imitates it, and which earlier request was cut off on the live app is inferred.
+
+**What a visitor sees:** usually nothing, because the leftover error is logged under their request while their own page loads. In the local copy it could be worse when the paused connections had gone silent: pages took 8 seconds, or parts of them failed after 10 seconds. No such failed page is confirmed on the live app.
+
+**Options and trade-offs**
+
+| Option | Local result | Cost |
+| :--- | :--- | :--- |
+| **A. `await io()` before the session lookup in `lib/auth/session.ts` (recommended)** | No errors in 12 of 12 runs. Prefetches no longer query the database. | 2 lines of code. Prefetches answer the same loading placeholders as today, within a few bytes. Any future query that doesn't go through the session lookup needs the same line. |
+| B. Keep the server awake with `waitUntil` while a connection opens | No errors in 12 of 12 runs | About 15 lines that wrap `pg`'s `connect`. Prefetches still run queries whose results are thrown away, and the server stays awake longer, which uses more of the free plan. It would also cover causes other than prefetches. |
+| C. Turn `partialPrefetching` off | Not tested for the timeout. A tester counted 8 queries instead of 59 for one visit to Home. | Changes how every link loads. Next.js plans to remove the option and always turn it on. |
+| D. Retry a failed connection once | Not tested | Hides the error and doesn't stop the wasted queries. A silent connection still costs up to 10 seconds before the retry. |
+| E. Longer timeout | Not tested | Doesn't help: the pause can last longer than any limit, and real outages would show later. |
+| F. Request the live app on a schedule to keep it awake | Not tested | Vercel can still pause between requests and run several servers, so it can't guarantee anything. Uses the free plan all day. The ping above is for noticing outages, not for this. |
+
+**Why A:** it removes the cause instead of the symptom, is the smallest change, and saves work: today each prefetch opens the database for a result that nobody uses. If timeouts still appear in the log afterwards, add B.
+
+**Test that guards it:** a browser test sends each section's prefetch request with an *expired* session and checks that the session's row still exists. Better Auth deletes an expired session as soon as it looks it up, so a deleted row proves that the prefetch reached the database. A normal page load must delete it, which proves that the test can fail. Tried locally: today 10 of 11 prefetches reach the database, and none do with A.
+
+**Before merging A:** run the full checks. Only the build, the type check and the runs above were done.
+
+### Findings from the test of 2026-12-29
+
+Three testers used a local copy of `main` with made-up data (responsiveness, accessibility, what can break in production) and then checked each other's findings. The main flows were also run on the live site: tasks, notes, journal, .ics import and focus all worked, and no page overflowed sideways at phone or desktop width. Only Chromium was used, without a screen reader or a real phone. *Suggested, not decided:* Ryan picks what goes in. The most useful ones come first in each list.
+
+**Can break in production**
+- **Lost connections can block a server until it restarts (medium).** Drizzle runs `begin` before its own error handling, so a connection that drops at that moment is never given back. With two connections per server, two such drops made every later page fail after 10 seconds, although the database was fine again. A connection that goes silent does the same. Not seen live.
+  - *Fix:* one transaction helper in `db/` that releases a broken connection, a query time limit, and an error listener on each connection. All three are needed: each one alone left a gap.
+  - *Trade-off:* all transactions must move to the helper, and a query that is slow but healthy would now be cut off.
+- **When the database is down, pages show Next.js's bare error (medium).** The app's own error page, with navigation and "Try again", is skipped because the sign-in check in the layout fails first. The answer is also HTTP 200, so a monitor that only reads the status sees nothing wrong.
+  - *Fix:* let the check in the layout ignore database errors, since every page checks the session itself. `/login` needs its own error page.
+  - *Trade-off:* redirects to the login page must still pass through, so this needs a test.
+- **The app says "We sent a message" when no email went out (medium).** Failed attempts also use up the 5 emails per hour for that address.
+  - *Fix:* give failed attempts back, and show everyone "Email isn't working right now" while sending fails.
+  - *Trade-off:* the notice must not depend on the account, or it reveals who has one.
+- **Missing or malformed settings are only noticed by visitors (medium).** The build passes with an empty database address or an empty secret.
+  - *Fix:* check the variables during the build.
+  - *Trade-off:* it can't tell that a well-formed password or host is wrong. The live check does that.
+- **An open tab can stop saving after a deploy (low).** If the ids of the server actions change, saving a task or ending a focus session fails until a reload, and the message blames the connection.
+  - *Fix:* set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` for the build, and say "The app was updated. Copy your text and reload."
+  - *Trade-off:* one more secret to keep, and old tabs can then call newer actions, which must refuse input they don't know.
+- **The board slows down as finished tasks pile up (low for now).** With 2,000 tasks a save took 1 second, and 8 on a slow computer. *Fix:* show the newest 50 finished tasks and "Show all". *Trade-off:* the count and moving cards must still work for hidden ones.
+- **A tab left open overnight still shows yesterday as "Today" (low).** *Fix:* refresh when the tab is opened again on a new day. *Trade-off:* it must not touch text that is being typed.
+- **Opening the app at another address blames the password (low).** *Fix:* a separate message for that case. It matters once there is a domain.
+
+**Phones, tablets and computers**
+- **The chosen due date is cut off in the task form on phones (medium).** Also seen on the live site. At 320px only the icon shows, at 390px the date runs into the time field.
+  - *Fix:* let the time field and its X wrap to the next line. *Trade-off:* the form gets one row taller on phones.
+- **"Not saved" warnings are off screen in long notes and journal entries (medium).** Offline, signed out and changed in another tab: the warning sat 900 to 1,400px above the place where one types, in 12 of 12 tries.
+  - *Fix:* keep the status row visible while scrolling. *Trade-off:* it takes height on phones, and focused fields must not end up behind it.
+- **The date picker can't be reached fully on a phone on its side (medium).** At 667x375, 28 of 35 days were below the screen, with no way to scroll. *Fix:* open it as a dialog on short screens. *Trade-off:* a second layout to test.
+- **Calendar entries are unreadable at 1024 to about 1280px (medium).** The sidebar and the day list appear at the same width, so a day shrinks from 139 to 56px. *Fix:* put the day list beside the month from 1280px only. *Trade-off:* tablets on their side must scroll to the day list, entries are still shortened, and the design spec has to change.
+- **Past due titles on Home are squeezed on small phones (medium).** At 320px a title gets 61px and breaks inside words. *Fix:* put the date under the title. *Trade-off:* short titles take one more line.
+- **Phones on their side and tablets get mouse-sized buttons (medium).** Buttons are 36px instead of 44px, and fields use 14px text, which iPhones probably zoom into (not tested). *Fix:* also use the touch sizes when the main pointer is a finger. *Trade-off:* less fits on a tablet.
+- **Small ones (low):** the confirmation message covers three links in the bottom bar at 601 to 767px. The timezone list has 419 names and no search. Checkboxes are 2px smaller to hit than the design spec says. Cards on the board jump when their dates load. The Focus page jumps when a session is running.
+
+**Accessibility (WCAG 2.2 AA)**
+
+Automatic checks found nothing, and contrast, the Kanban moves by keyboard and the timer announcements held up. These need a fix:
+- **The Focus timer card hides the focused task (medium, 2.4.11).** On screens under 1024px, going back up with the keyboard. *Fix:* reserve the card's height when the page scrolls to a task. *Trade-off:* the number must follow the card's height.
+- **Keyboard users lose their place after following a link (medium on phones, 2.4.3).** After "Back" or "All notes", the next Tab lands in the bottom bar, past the whole page. *Fix:* move focus to the new page's content. *Trade-off:* it must not take focus from a field that already has it, and it needs a test with a screen reader.
+- **"Undo" in the confirmation message has no visible focus in the dark theme (low, 2.4.7).** It also disappears after 4 seconds. *Fix:* the app's own focus ring and a longer time. *Trade-off:* the message covers the page for longer.
+- **The import error for the calendar choice is linked to the wrong field (low, 1.3.1).** *Fix:* link it to the select.
+
+Improvements, not failures:
+- **Windows high contrast mode** hides which day, note or tab is chosen, and main buttons have no border.
+- **Page names for screen readers:** opening a note announces "Notes", every note is titled "Edit note", and Settings titles lack the app's name.
+- **Focus falls back to the page** when a save or an import fails, because the button is disabled while it works.
+- **Small ones:** broken group labels under "This week", "Select all" shows a tick when only some events are chosen, moving a card up or down may not be announced (not proven), and long event descriptions are Tab stops without a name.
+
+**Already covered elsewhere:** Home runs about 60 database queries instead of about 10, because of the prefetches. Option A under "Live database timeouts" fixes that too.
+
+---
+
+## v3 — Refined Core (Future)
 - **v1 Polish:** Fix UX/autosave friction from v1 dogfooding. Color accent on the current section.
 - **Taskboard:** File/link attachments (Supabase Storage) + Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard). Filters, priority on the card, and checking off steps on the card.
 - **Calendar:**
@@ -68,7 +185,7 @@
 
 ---
 
-## v3 — Expansion & Automation (Future)
+## v4 — Expansion & Automation (Future)
 - **Active Recall:** FSRS/Leitner scheduling, confidence ratings (*Again / Hard / Good / Easy*), "Retry Missed Questions".
 - **Automation:** Live `.ics` feed sync (on-open TTL + sparse polling), Guided 10-Min Weekly Review (pulls next 14 days + weekly Journal reflections + Do Blocks).
 

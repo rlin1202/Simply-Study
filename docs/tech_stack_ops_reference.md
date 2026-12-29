@@ -12,9 +12,9 @@
 | **ORM / Driver** | Drizzle ORM + `pg` driver | Interactive transactions + versioned SQL migrations (`generate` + `migrate`) |
 | **Auth** | Self-hosted Better Auth (`@better-auth/drizzle-adapter`) | Lives in Postgres; Google, GitHub, or email and password with a username. Open sign-up, verified email required |
 | **Email** | Gmail over SMTP (`nodemailer`), or Resend (HTTP API) | Gmail: free, no domain, 500 recipients per 24 hours, may block servers. Resend: free for 3,000/month and 100/day, needs a verified domain, and wins when both are set. With neither, links are printed locally, and email and password accounts are off online |
-| **Storage (v2+)** | Supabase Storage | 1 GB free, 50 MB max file size; single server-only storage module |
+| **Storage (v3+)** | Supabase Storage | 1 GB free, 50 MB max file size; single server-only storage module |
 | **Testing** | Vitest + Playwright + ESLint + TS strict | CI merge gate against Docker Postgres |
-| **Backups** | Daily `pg_dump` (GitHub Actions) | Covers Supabase Free's lack of automatic backups |
+| **Backups** | None yet. Planned: daily `pg_dump` (GitHub Actions) | Supabase Free has no automatic backups. The dump must be encrypted, because this repository's workflow files are public |
 
 ## Connection Strings & Ops Rules
 Steps for going live and for updates: `deployment.md`.
@@ -22,7 +22,7 @@ Steps for going live and for updates: `deployment.md`.
 - **Vercel Runtime (`DATABASE_URL`):** Supabase **Transaction Pooler**, port 6543 (`pg.Pool` capped at `max: 2`).
 - **Live migrations (`pnpm db:migrate:live`):** Supabase **Session Pooler**, port 5432, from `.env.deploy` (run manually by human, never by agents). The direct host is IPv6-only on Supabase Free.
 - **TLS:** a database that is not on localhost needs `DATABASE_CA_CERT`, or `db/connection.ts` refuses to connect.
-- **GitHub Actions Backups (`pg_dump`):** Use Supabase **Session Pooler on port 5432** (`pooler.supabase.com:5432`), because GitHub Actions runners are IPv4-only while Supabase Free's direct host is IPv6-only.
+- **GitHub Actions Backups (`pg_dump`, not built yet):** Use Supabase **Session Pooler on port 5432** (`pooler.supabase.com:5432`), because GitHub Actions runners are IPv4-only while Supabase Free's direct host is IPv6-only.
 - **No `@supabase/supabase-js` for DB:** Always query through `db/queries/` with Drizzle + `userId`.
 
 ## AI Agent Roles

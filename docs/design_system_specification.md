@@ -200,7 +200,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 ---
 
 ## 5. Empty, Loading, Error & Overdue States
-Every authenticated route must ship co-located `loading.tsx` and `'use client' error.tsx`.
+Every authenticated route needs a `loading.tsx` and a `'use client' error.tsx`. The `error.tsx` may sit in a parent folder. Home uses its own boundaries instead (section 4).
 - **Empty:** Centered `max-w-sm py-12 text-center` with a `40px` icon (the section's drawing, or a muted line icon), 1-line heading, 1-sentence guidance, 1 primary `Button`. Empty Taskboard columns use `border-dashed border-border`.
 - **Loading:** `Skeleton` matching exact column/row geometry. Submitting buttons set `disabled` + `aria-busy="true"` + 16px spinner. No blocking modals during Note/Journal autosave.
 - **Error:** `error.tsx` renders `Alert` (`variant="destructive"`) + `Try again` (`reset()`). Form errors use `aria-describedby` + `text-status-danger`. Notes/Journal offline state keeps `localStorage` draft and shows persistent recovery `Alert` + `Retry sync` (never silently overwrite newer local drafts).

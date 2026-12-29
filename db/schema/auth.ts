@@ -98,19 +98,6 @@ export const rateLimit = pgTable("rate_limit", {
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
-/** Not used since sign-up opened to everyone. Kept so that it can be closed again. */
-export const allowedEmails = pgTable(
-  "allowed_emails",
-  {
-    email: text("email").primaryKey(),
-    invitedByUserId: text("invited_by_user_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
-    createdAt: instant("created_at").notNull().defaultNow(),
-  },
-  (t) => [check("allowed_emails_email_lowercase_check", sql`${t.email} = lower(${t.email})`)],
-);
-
 export const USER_ROLES = ["student", "admin"] as const;
 
 // One row per user, keyed by `user_id` itself, so it needs no separate `(user_id, id)` key.
