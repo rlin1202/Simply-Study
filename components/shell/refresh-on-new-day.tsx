@@ -34,8 +34,9 @@ export function RefreshOnNewDay({ day, timeZone }: { day: string; timeZone: stri
     // the browser's error page. A computer that just woke up is often still offline.
     const probe = new AbortController();
     fetch(PROBE, { method: "HEAD", cache: "no-store", signal: probe.signal })
-      .then(() => {
-        if (isBusy()) return;
+      .then(({ ok }) => {
+        // A server in trouble answers too. Then this day's one refresh is kept for later.
+        if (!ok || isBusy()) return;
         refreshedFor.current = today;
         refresh();
       })

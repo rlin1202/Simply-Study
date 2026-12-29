@@ -64,8 +64,11 @@ it("waits until the student has finished typing", async () => {
   expect(router.refresh).toHaveBeenCalledTimes(1);
 });
 
-it("waits until the computer is online again, because a failed refresh loses the page", async () => {
-  probe.mockRejectedValue(new TypeError("Failed to fetch"));
+it.each([
+  ["the computer is online again", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ["the server has recovered", async () => new Response(null, { status: 503 })],
+])("waits until %s, because a failed refresh loses the page", async (_name, answer) => {
+  probe.mockImplementation(answer);
   render(page());
   await pass(3 * HOUR);
   expect(router.refresh).not.toHaveBeenCalled();
