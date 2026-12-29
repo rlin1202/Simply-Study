@@ -235,6 +235,12 @@
 - **Docs go stale where they describe a state** ("current", "next", "untested"). Schema, tokens and limits still matched the code, because tests or migrations depend on them.
 - **The first deployment tested the guide:** each wrong setting built without errors, so the guide now says where to look and which message means what.
 
+## 2026-12-29: Show password and "Remember me"
+
+- **Hide a shown password before sending it.** Browsers may save the text of ordinary fields and suggest it later. React applies state after the handler, so `flushSync` changes the field first.
+- **A shown password is an ordinary text field to the browser too.** Spelling checks are off for it, because some browsers send that text to a server.
+- **A choice can outlive the login it was made for.** Better Auth remembers "don't remember me" in its own cookie and would apply it to a later Google or GitHub login, so starting one of those clears it.
+
 ## 2026-12-29: Book roof tab icon
 
 - **Three files, because browsers differ.** Most use the 192px PNG. `favicon.ico` is for browsers and tools that ask for that address without reading the page, and iPhones only take their own PNG.

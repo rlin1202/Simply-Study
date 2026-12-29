@@ -64,6 +64,14 @@ const beforeRequest = createAuthMiddleware(async (ctx) => {
     return { context: { body: { ...input.data, name: fullName(firstName, lastName) } } };
   }
 
+  if (ctx.path === "/sign-in/social") {
+    // Signing in without "Remember me" leaves a cookie that outlives the 24 hours in an open
+    // browser. Better Auth would apply it to Google and GitHub too, which have no such choice.
+    const { name, attributes } = ctx.context.authCookies.dontRememberToken;
+    ctx.setCookie(name, "", { ...attributes, maxAge: 0 });
+    return;
+  }
+
   if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") {
     // Read only the field that this path signs in with, in the form that it looks up. Otherwise
     // an extra field or a space would give the same account a fresh set of attempts.

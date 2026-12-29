@@ -36,6 +36,11 @@ async function signIn(page: Page, identifier: string, password: string) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
+async function sessionCookieExpiry(page: Page) {
+  const cookies = await page.context().cookies();
+  return cookies.find(({ name }) => name === "better-auth.session_token")!.expires;
+}
+
 test("someone signs up, confirms, signs in and changes a forgotten password", { tag: "@phone" }, async ({
   page,
   pool,
@@ -73,9 +78,18 @@ test("someone signs up, confirms, signs in and changes a forgotten password", { 
     await expectAccessible(page);
     await signIn(page, username, "not the password");
     await expect(page.getByRole("alert").filter({ hasText: "isn't right" })).toBeVisible();
+    await field(page, "Password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(field(page, "Password")).toHaveAttribute("type", "text");
+    await expect(field(page, "Password")).toHaveValue(PASSWORD);
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+    await page.getByText("Remember me", { exact: true }).click();
     await signIn(page, username, PASSWORD);
     await expect(page).toHaveURL("/");
     await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+    // -1 means that the browser drops the cookie when it closes.
+    expect(await sessionCookieExpiry(page)).toBe(-1);
 
     await page.context().clearCookies();
     await page.goto("/forgot-password");
@@ -95,6 +109,8 @@ test("someone signs up, confirms, signs in and changes a forgotten password", { 
     await expect(page.getByText("Your password is changed.")).toBeVisible();
     await signIn(page, email, "a brand new password");
     await expect(page).toHaveURL("/");
+    const daysLeft = ((await sessionCookieExpiry(page)) - Date.now() / 1000) / 86_400;
+    expect(daysLeft).toBeCloseTo(30, 1);
   } finally {
     await pool.query(`DELETE FROM "user" WHERE email = $1`, [email]);
   }

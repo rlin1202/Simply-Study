@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 
-import { Field, FormError, SubmitButton } from "@/components/auth/form-parts";
+import { FormError, SubmitButton } from "@/components/auth/form-parts";
+import { PasswordField } from "@/components/auth/password-field";
 import { useAuthForm } from "@/components/auth/use-auth-form";
 import { openPage, postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
 import { newPasswordSchema, PASSWORD_MIN } from "@/lib/auth/input";
@@ -22,10 +23,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
   return (
     <form {...formProps} className="flex flex-col gap-4">
       <FormError>{formError}</FormError>
-      <Field
+      <PasswordField
         label="New password"
         name="newPassword"
-        type="password"
         autoComplete="new-password"
         hint={`At least ${PASSWORD_MIN} characters. A few random words work well.`}
         error={fieldErrors.newPassword}
