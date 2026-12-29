@@ -16,8 +16,10 @@ test("the login page still shows its form while the database is down", async ({ 
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Sign in to Simply Study" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-  // The check for a session arrives after the form. Give its failure time to replace the page.
-  await page.waitForLoadState("networkidle");
+  // The check for a session arrives after the form, and its failure must not replace it. The page
+  // has loaded completely by now, and this button only works once React has gone through it.
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(page.getByRole("button", { name: "Hide password" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
 });
 

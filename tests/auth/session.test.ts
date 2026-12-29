@@ -2,10 +2,12 @@ import { ADMIN_EMAIL } from "./env";
 
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { io } from "next/cache";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
 import { session, user, userProfiles } from "@/db/schema";
+import { auth } from "@/lib/auth";
 import { getUserId, requireAccount, requireProfile, requireUserId } from "@/lib/auth/session";
 
 import { authRequest, deleteTestUsers, newProviderUser, signIn } from "./oauth-harness";
@@ -13,6 +15,7 @@ import { authRequest, deleteTestUsers, newProviderUser, signIn } from "./oauth-h
 // Next only provides headers() and cookies() inside a request, so the test supplies the browser's.
 const browser = vi.hoisted(() => ({ cookie: "", timezone: undefined as string | undefined }));
 
+vi.mock("next/cache", () => ({ io: vi.fn() }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ cookie: browser.cookie }),
   cookies: async () => ({
@@ -35,6 +38,20 @@ async function signInAs(email?: string) {
 }
 
 describe("userId", () => {
+  it("is not looked up during a prefetch", async () => {
+    // In a prefetch, `io` never resolves.
+    let resume!: () => void;
+    vi.mocked(io).mockReturnValueOnce(new Promise((resolve) => (resume = resolve)));
+    const lookUp = vi.spyOn(auth.api, "getSession");
+    const userId = getUserId();
+    await vi.waitFor(() => expect(io).toHaveBeenCalled());
+    expect(lookUp).not.toHaveBeenCalled();
+    resume();
+    await userId;
+    expect(lookUp).toHaveBeenCalledOnce();
+    lookUp.mockRestore();
+  });
+
   it("is the user the cookie belongs to", async () => {
     const userA = await signInAs();
     const userB = await signInAs();

@@ -361,3 +361,9 @@
 
 - **Check a finding before believing it.** Codex wrote that a prefetch of the sign-up page asks the database whether emails work. It doesn't: `connection()` in the component above stops a prefetch just like `io()`. A lock on the table showed no waiting query for any prefetch, and one for a real visit.
 - **It still pointed at something.** The query relied on a guard in another component, so moving the notice would have lost it. Now it has its own `io()`.
+
+## 2026-12-29: The last tests that waited a fixed time
+
+- **A new rule needs one look at the old code.** The rule against fixed waits is newer than some tests, so Codex found them one by one in the release. Checking all tests at once is quicker than a review for each.
+- **To prove that nothing happens, wait for something that comes after it.** The prefetch test now makes real visits after the prefetches. The server handles queries in order, so once the visits are looked up, a query of a prefetch would have been too.
+- **A clock in the test beats a pause.** The paused timer is checked by moving the browser's clock, which takes no time.
