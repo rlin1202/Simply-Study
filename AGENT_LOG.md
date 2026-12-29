@@ -237,5 +237,5 @@
 
 ## 2026-12-29: Book roof tab icon
 
-- **Three files, because browsers differ.** Most use the SVG, which stays sharp at any size. `favicon.ico` is for browsers and tools that ask for that address without reading the page, and iPhones only take the PNG.
-- **An icon file can't use CSS variables from the app.** The browser loads it outside the page, so this is the one place where colors are written out.
+- **Three files, because browsers differ.** Most use the 192px PNG. `favicon.ico` is for browsers and tools that ask for that address without reading the page, and iPhones only take their own PNG.
+- **An icon file can't use CSS variables from the app,** because the browser loads it outside the page. An SVG would therefore need raw colors in `app/`, which the review rules forbid. The app ships pictures instead, and the SVG they are drawn from is in `docs/assets/`.

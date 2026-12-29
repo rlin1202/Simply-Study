@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- A browser loads this file by itself, so it can't use the tokens in globals.css.
+  <!-- The source of app/icon.png, app/apple-icon.png and app/favicon.ico. No page uses it.
        A house with an open book as its roof: a place to study. -->
   <rect width="32" height="32" rx="8" fill="#FBC9DC"/>
   <path d="M8 15h16v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 8 25.5z" fill="#FFFFFF"/>
