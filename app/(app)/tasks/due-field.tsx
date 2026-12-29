@@ -1,10 +1,17 @@
 "use client";
 
 import { CalendarIcon, XIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -12,6 +19,19 @@ import { formatDate } from "@/lib/calendar/agenda";
 import { useNow } from "@/lib/hooks/use-now";
 import { dayIn } from "@/lib/journal/day";
 import type { DueForm } from "@/lib/tasks/deadline";
+
+/** Below this height the month fits neither above nor below its button, wherever that is. */
+const MIN_HEIGHT_FOR_POPOVER = 660;
+
+/** Focuses the day that Tab leads to: the chosen one or today. Otherwise the button for the
+ * previous month gets the focus, and the arrow keys do nothing. */
+function focusDay(event: Event) {
+  const content = event.currentTarget as HTMLElement;
+  const day = content.querySelector<HTMLElement>('[role="grid"] button[tabindex="0"]');
+  if (!day) return;
+  event.preventDefault();
+  day.focus();
+}
 
 /*
  * The calendar component works with dates at midnight in the browser's timezone. These two only
@@ -38,7 +58,8 @@ export function DueField({
   onChange: (value: DueForm) => void;
 }) {
   const id = useId();
-  const [isOpen, setIsOpen] = useState(false);
+  const [opened, setOpened] = useState<"popover" | "dialog" | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const now = useNow();
   // "Today" in the saved timezone, which can be another day than the device's.
   const today = now === null ? undefined : toPickerDate(dayIn(timeZone, new Date(now)));
@@ -47,13 +68,35 @@ export function DueField({
     value.day &&
     formatDate(value.day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
+  const month = (
+    <Calendar
+      mode="single"
+      today={today}
+      selected={selected}
+      defaultMonth={selected}
+      onSelect={(date) => {
+        // Clicking the chosen day again clears it.
+        onChange(date ? { ...value, day: fromPickerDate(date) } : { day: null, time: "" });
+        setOpened(null);
+      }}
+    />
+  );
+
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      {/* Wide enough for the longest date, so on a phone the time goes to the next line. */}
+      <div className="flex min-w-48 flex-1 flex-col gap-2">
         <Label id={`${id}-day`}>Due date</Label>
-        <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <Popover
+          open={opened === "popover"}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setOpened(null);
+            else setOpened(window.innerHeight < MIN_HEIGHT_FOR_POPOVER ? "dialog" : "popover");
+          }}
+        >
           <PopoverTrigger asChild>
             <Button
+              ref={trigger}
               id={`${id}-day-button`}
               variant="outline"
               className="justify-start px-3 font-normal tabular-nums"
@@ -67,32 +110,31 @@ export function DueField({
           <PopoverContent
             align="start"
             aria-labelledby={`${id}-day`}
-            // The day that Tab leads to: the chosen one or today. Otherwise the button for the
-            // previous month gets the focus, and the arrow keys do nothing.
-            onOpenAutoFocus={(event) => {
-              const content = event.currentTarget as HTMLElement;
-              const day = content.querySelector<HTMLElement>('[role="grid"] button[tabindex="0"]');
-              if (!day) return;
-              event.preventDefault();
-              day.focus();
-            }}
+            onOpenAutoFocus={focusDay}
           >
-            <Calendar
-              mode="single"
-              today={today}
-              selected={selected}
-              defaultMonth={selected}
-              onSelect={(date) => {
-                // Clicking the chosen day again clears it.
-                onChange(date ? { ...value, day: fromPickerDate(date) } : { day: null, time: "" });
-                setIsOpen(false);
-              }}
-            />
+            {month}
           </PopoverContent>
         </Popover>
+        <Dialog open={opened === "dialog"} onOpenChange={(isOpen) => !isOpen && setOpened(null)}>
+          <DialogContent
+            className="w-fit"
+            onOpenAutoFocus={focusDay}
+            // The button belongs to the popover, so the dialog doesn't know where to return to.
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              trigger.current?.focus();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Due date</DialogTitle>
+              <DialogDescription>Choose a day.</DialogDescription>
+            </DialogHeader>
+            {month}
+          </DialogContent>
+        </Dialog>
       </div>
       {value.day !== null && (
-        <>
+        <div className="flex items-end gap-3">
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-time`}>Time (optional)</Label>
             <Input
@@ -112,7 +154,7 @@ export function DueField({
           >
             <XIcon aria-hidden />
           </Button>
-        </>
+        </div>
       )}
     </div>
   );

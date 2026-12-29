@@ -89,6 +89,8 @@ async function finishAnimations(page: Page) {
  * axe only sees hidden elements that could still get focus.
  */
 export async function expectAccessible(page: Page, within = "html") {
+  // Reducing motion cancels what is still closing, and Radix then never removes it from the page.
+  await finishAnimations(page);
   // A toast can appear after the wait below, and would then fade in while axe is looking at it.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await finishAnimations(page);

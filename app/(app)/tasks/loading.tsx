@@ -4,7 +4,7 @@ import { COLUMNS } from "@/lib/tasks/board";
 
 export default function TasksLoading() {
   return (
-    <AppPage title="Tasks" action={<Skeleton className="h-9 w-28 max-md:h-11" />}>
+    <AppPage title="Tasks" action={<Skeleton className="h-9 w-28 touch:h-11" />}>
       <p role="status" className="sr-only">
         Loading tasks
       </p>

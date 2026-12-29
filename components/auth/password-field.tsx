@@ -39,7 +39,7 @@ export function PasswordField(
       ref={input}
       type={isShown ? "text" : "password"}
       // Edge adds a button of its own.
-      className="pr-10 max-md:pr-12 [&::-ms-reveal]:hidden"
+      className="pr-10 touch:pr-12 [&::-ms-reveal]:hidden"
       action={
         <Button
           type="button"

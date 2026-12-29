@@ -11,9 +11,9 @@ export const insetFocusRing =
 export const fadeMotion =
   "motion-safe:duration-150 motion-safe:data-open:animate-in motion-safe:data-open:fade-in-0 motion-safe:data-open:ease-out motion-safe:data-closed:animate-out motion-safe:data-closed:fade-out-0 motion-safe:data-closed:ease-in";
 
-/** Text fields. 16px on phones, because iOS zooms the page when a smaller field gets focus. */
+/** Text fields. 16px on touch screens, because iOS zooms the page when a smaller field gets focus. */
 export const fieldClasses =
-  "w-full min-w-0 rounded-md border border-input bg-background px-3 text-base placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm";
+  "w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive touch:text-base";
 
 export const modalOverlay = "fixed inset-0 z-50 bg-background/80";
 
@@ -24,4 +24,4 @@ export const popoverPanel =
   "z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-sm dark:shadow-none";
 
 export const menuItem =
-  "relative flex min-h-9 cursor-default items-center gap-2 rounded-md px-2 text-sm select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 max-md:min-h-11 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
+  "relative flex min-h-9 cursor-default items-center gap-2 rounded-md px-2 text-sm select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 touch:min-h-11 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";

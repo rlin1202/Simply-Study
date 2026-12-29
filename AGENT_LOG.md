@@ -240,3 +240,11 @@
 - **Hide a shown password before sending it.** Browsers may save the text of ordinary fields and suggest it later. React applies state after the handler, so `flushSync` changes the field first.
 - **A shown password is an ordinary text field to the browser too.** Spelling checks are off for it, because some browsers send that text to a server.
 - **A choice can outlive the login it was made for.** Better Auth remembers "don't remember me" in its own cookie and would apply it to a later Google or GitHub login, so starting one of those clears it.
+
+## 2026-12-29: Layout on phones and tablets, and keyboard focus
+
+- **Width doesn't say how someone points.** A phone on its side is 844px wide. The `touch:` variant asks for a finger or a narrow screen, so targets and fields get their size from that and the layout from the width.
+- **`scroll-margin` moves an element, not the text cursor.** Going up in a long text, the cursor went behind the status row. Only `scroll-padding` on the page stops it.
+- **Next.js keeps the page that was left, hidden.** The link that was followed is still in it, so the browser drops the focus. The new page now takes it, unless something visible has it already.
+- **Measure what changes.** The timer card's height depends on its state, so a `ResizeObserver` puts it into a CSS variable instead of a fixed number.
+- **A test helper caused a flaky test.** Turning on reduced motion cancels a closing animation, and Radix waits for its end forever. The helper now lets animations finish first.

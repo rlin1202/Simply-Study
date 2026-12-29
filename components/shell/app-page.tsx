@@ -1,6 +1,7 @@
 import { cn } from "cn";
 
 import { NavDrawer } from "./nav-drawer";
+import { PageFocus } from "./page-focus";
 
 /**
  * The frame of every signed-in page. It owns the page's only <h1>, which sits in the top bar
@@ -26,6 +27,7 @@ export function AppPage({
       tabIndex={-1}
       className="mx-auto flex w-full max-w-6xl flex-1 flex-col lg:p-6 focus-mode:max-w-none focus-mode:p-0"
     >
+      <PageFocus />
       <header
         className={cn(
           "sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border bg-background px-2 focus-mode:hidden",

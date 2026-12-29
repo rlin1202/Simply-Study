@@ -36,7 +36,7 @@ export function BodyField({
         readOnly={!isLoaded}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          "min-h-80 flex-1 resize-none text-base leading-6 md:text-base",
+          "min-h-80 flex-1 resize-none text-base leading-6 touch:text-base",
           !isBoxed && "-mx-2 w-[calc(100%+1rem)] border-0 px-2",
         )}
       />

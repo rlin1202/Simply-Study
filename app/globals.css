@@ -5,6 +5,13 @@
 @custom-variant dark (&:is(.dark *));
 /* While a focus session is open on the Focus page. See components/shell/focus-page-marker.tsx. */
 @custom-variant focus-mode (&:is(:has(> [data-focus-page]):has([data-focus-session]) *));
+/* Phones, and larger screens used with a finger. A laptop with a touchpad and a touch screen
+   counts as a mouse. Use it for the size of targets and fields, and widths for the layout. */
+@custom-variant touch {
+  @media (width < 48rem), (pointer: coarse) {
+    @slot;
+  }
+}
 
 :root {
   --background: #FFFFFF;           --foreground: #262124;
@@ -127,9 +134,31 @@ html:not(.dark) [data-scene="afternoon"] {
     @apply bg-background font-sans text-sm text-foreground;
   }
 
-  /* Keeps a focused element clear of the top bar and the mobile bottom nav. */
+  /*
+   * Keeps a focused element clear of whatever stays at the top of the window, and of the mobile
+   * bottom nav. --sticky-top covers the top bar and a gap of 1rem.
+   */
+  :root {
+    --sticky-top: 4rem;
+    --sticky-row: 0rem;
+  }
+
+  /* An open text has a status row under the top bar (components/editor/status-bar.tsx). The text
+     cursor follows only the padding, not the margin below. */
+  :root:has([data-status-bar]) {
+    --sticky-row: 3rem;
+    scroll-padding-top: calc(var(--sticky-top) + var(--sticky-row) - 1rem);
+  }
+
+  /* During a focus session the timer stays under the top bar, where there is room for it. */
+  @media (width < 64rem) and (min-height: 600px) {
+    :root:has([data-focus-page]):has([data-focus-session]) {
+      --sticky-top: calc(5rem + var(--timer-height, 0px));
+    }
+  }
+
   :focus-visible {
-    scroll-margin-top: 64px;
+    scroll-margin-top: calc(var(--sticky-top) + var(--sticky-row));
     scroll-margin-bottom: 72px;
   }
 }

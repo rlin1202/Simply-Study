@@ -14,6 +14,7 @@ import { rememberOpenNote, useOpenNoteId } from "@/lib/focus/open-note";
 import type { WeekGroup } from "@/lib/focus/week";
 import type { PartOfDay } from "@/lib/home/greeting";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
+import { useHeightVariable } from "@/lib/hooks/use-height-variable";
 
 import { LinkSelect } from "./link-select";
 import { NotePanel } from "./note-panel";
@@ -56,6 +57,8 @@ export function SessionPanel({
 }) {
   const id = useId();
   const router = useRouter();
+  // Below 1024px the timer stays on top, so globals.css makes what gets the focus stop under it.
+  const timerRef = useHeightVariable("--timer-height");
   const scratchpad = useScratchpad(session.id, session.scratchpadMd);
   const noteId = useOpenNoteId(session.id);
   const [chosenView, setChosenView] = useState<View | null>(null);
@@ -128,7 +131,10 @@ export function SessionPanel({
               : "lg:grid-cols-[minmax(0,40rem)]"),
         )}
       >
-        <div className="z-20 flex flex-col gap-4 lg:col-start-1 lg:row-start-1 [@media(max-width:1023px)_and_(min-height:600px)]:sticky [@media(max-width:1023px)_and_(min-height:600px)]:top-16">
+        <div
+          ref={timerRef}
+          className="z-20 flex flex-col gap-4 lg:col-start-1 lg:row-start-1 [@media(max-width:1023px)_and_(min-height:600px)]:sticky [@media(max-width:1023px)_and_(min-height:600px)]:top-16"
+        >
           {alert}
           <TimerCard
             session={session}
@@ -192,7 +198,7 @@ export function SessionPanel({
             inView("note"),
             "max-lg:flex-1",
             noteId
-              ? "lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:overflow-y-auto"
+              ? "lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:scroll-pt-12 lg:overflow-y-auto"
               : "lg:col-start-1 lg:row-start-2",
           )}
         />
