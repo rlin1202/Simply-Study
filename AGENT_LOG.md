@@ -388,3 +388,10 @@
 - **Scrolling by code and by hand send the same event.** Code only scrolls a column when the wrong row is in the middle, and a scroll only counts when the middle row changes. So neither can set off the other, without a timer or a flag.
 - **Ask when a guess can be 12 hours off.** `9:30` could be morning or evening. The message names both, and with the columns open one tap on PM is enough.
 - **A test gesture can fail by itself.** Chromium's ready-made swipe did nothing, which looked like a broken picker. Raw touch events moved it, and also moved the dialog as a control.
+
+## 2026-12-29: Upcoming days on the calendar
+
+- **Leaving out empty days comes for free.** Items are grouped in a map by day, and a day without items never gets a key. Home builds its seven days first and fills them, because it shows empty ones too.
+- **"Has something on it" needs a rule for long events.** With one entry per day, a three-week break took all five visible days and hid the exam behind the button. Now it is listed once, with its last day.
+- **A card that is one big button:** the button holds only the day's name, and its `::after` covers the card. There is one Tab stop per day, and a screen reader still reads the items as a list.
+- **Choosing a day moves the focus to the grid,** like the arrow keys do. On a phone that also scrolls up to the day, which would otherwise change out of sight.

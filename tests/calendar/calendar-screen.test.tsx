@@ -60,6 +60,7 @@ function show(events: CalendarEvent[] = [], extra: Partial<React.ComponentProps<
       entries={events.map(({ id }) => entry(id))}
       tasks={[]}
       calendars={[]}
+      upcoming={[]}
       {...extra}
     />,
   );
@@ -163,6 +164,54 @@ describe("the agenda", () => {
     await user.click(remove);
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture");
+  });
+});
+
+describe("the upcoming days", () => {
+  const upcoming = (...days: string[]) =>
+    days.map((day) => ({
+      day,
+      items: [{ key: `task/${day}`, kind: "task" as const, title: `Quiz ${day}`, when: "Due" }],
+    }));
+  const list = () => within(screen.getByRole("region", { name: "Upcoming" }));
+
+  it("shows a chosen day in the calendar and moves the focus there", async () => {
+    const replace = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+    const user = show([], { upcoming: upcoming("2025-03-11", "2025-03-20", "2025-04-08") });
+    expect(list().getByRole("button", { name: "Tomorrow, Mar 11" })).toBeDefined();
+
+    await user.click(list().getByRole("button", { name: "Thu, Mar 20" }));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/calendar?date=2025-03-20");
+    expect(document.activeElement).toBe(day(/March 20/));
+
+    await user.click(list().getByRole("button", { name: "Tue, Apr 8" }));
+    expect(router.push).toHaveBeenLastCalledWith("/calendar?date=2025-04-08", { scroll: false });
+    replace.mockRestore();
+  });
+
+  it("starts with five days, and continues at the first new one", async () => {
+    const days = Array.from({ length: 7 }, (_, i) => `2025-03-${11 + i}`);
+    const user = show([], { upcoming: upcoming(...days) });
+    expect(list().getAllByRole("heading", { level: 3 })).toHaveLength(5);
+    await user.click(list().getByRole("button", { name: "Show 2 more days" }));
+    expect(list().getAllByRole("heading", { level: 3 })).toHaveLength(7);
+    expect(document.activeElement).toBe(list().getByRole("button", { name: "Sun, Mar 16" }));
+    expect(list().queryByRole("button", { name: /more/ })).toBeNull();
+  });
+
+  it("counts what doesn't fit on a day, and says when nothing is coming", () => {
+    const items = Array.from({ length: 6 }, (_, i) => ({
+      key: `${i}`,
+      kind: "event" as const,
+      title: `Lecture ${i}`,
+      when: "All day",
+    }));
+    show([], { upcoming: [{ day: "2025-03-10", items }] });
+    expect(list().getByRole("button", { name: "Today, Mar 10" })).toBeDefined();
+    expect(list().getByText("2 more")).toBeDefined();
+    cleanup();
+    show();
+    expect(list().getByText("Nothing coming up")).toBeDefined();
   });
 });
 
