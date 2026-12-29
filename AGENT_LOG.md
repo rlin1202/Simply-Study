@@ -356,3 +356,8 @@
 - **A test that fails at random can be right.** It failed in one of two runs of the same commit. The page has parts that load side by side, and the bug only shows when the focus card arrives after the week.
 - **A placeholder has to be as high as what replaces it, at every width.** The card is 146 px high on a phone and 86 px from 768 px. The placeholder was 96 px everywhere. A card with a long note from the last session is still higher.
 - **Force the order in the test.** The card first closes a forgotten session, so a lock on that one row holds back only that card. Locking the whole table also used up both connections of the server, and then the week never came.
+
+## 2026-12-29: The guard against prefetches stands beside the query
+
+- **Check a finding before believing it.** Codex wrote that a prefetch of the sign-up page asks the database whether emails work. It doesn't: `connection()` in the component above stops a prefetch just like `io()`. A lock on the table showed no waiting query for any prefetch, and one for a real visit.
+- **It still pointed at something.** The query relied on a guard in another component, so moving the notice would have lost it. Now it has its own `io()`.
