@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { focusRing } from "@/components/ui/styles";
 import type { TagWithTaskCount } from "@/db/queries/tags";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { toTagColor } from "@/lib/tasks/tag-colors";
@@ -57,7 +58,7 @@ export function TagList({ tags }: { tags: TagWithTaskCount[] }) {
 
   return (
     // Gets the focus after a tag is deleted, also when it was the last one.
-    <div id={listId} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+    <div id={listId} tabIndex={-1} role="group" aria-label="Tags" className={`flex flex-col gap-4 rounded-lg ${focusRing}`}>
       <FormError>{error}</FormError>
       {tags.length === 0 ? (
         <EmptyState

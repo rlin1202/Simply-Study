@@ -274,3 +274,12 @@
 - **An email about a finished change must never undo it.** Better Auth waits for `onPasswordReset`, so an error there would tell the student that the reset failed. The email goes out after the response and only logs an error.
 - **A security notice has no limit per inbox.** Otherwise someone could use up the limit first and hide the change. The link needed for each change is limited already.
 - **Unused endpoints are still open.** Better Auth's `/change-password` worked without any page for it and would have skipped the notice, so it is switched off.
+
+## 2026-12-29: Smaller layout and accessibility fixes
+
+- **Disabling a pressed button drops the keyboard focus,** and nothing gives it back when the save fails. The buttons now stay enabled with `aria-busy`, and a second press returns early.
+- **An id must not contain a space.** `aria-labelledby` takes a list of ids separated by spaces, so "Wed, Dec 30" became three ids that don't exist, and no automatic check failed.
+- **React's `cache` compares arguments like `===`.** The page and its title share one query only when both pass the note's id. Next.js may give each its own `params` object.
+- **The server can't know about a running session before it asks the database.** A small script reads a hint from `localStorage` before the first paint and hides the navigation. A wrong hint only lasts until the page has loaded.
+- **High contrast mode keeps borders and drops backgrounds.** Transparent borders become visible, so every tab looked chosen.
+- **Searching 419 timezones needs no index.** Each key compares every name, O(n · length), which is far below one frame.

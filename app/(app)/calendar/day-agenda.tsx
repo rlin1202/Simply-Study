@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import {
   CircleCheckIcon,
   CircleIcon,
@@ -15,6 +16,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarMonthEvent, CalendarTask } from "@/db/queries/calendar";
 import { formatDate, formatTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
 import { COLUMNS } from "@/lib/tasks/board";
@@ -177,9 +179,7 @@ function EventRow({
         <span className="truncate">{event.calendarName}</span>
       </Badge>
       {event.description && (
-        <p className="max-h-40 overflow-y-auto text-sm break-words whitespace-pre-line" tabIndex={0}>
-          {event.description}
-        </p>
+        <Description title={event.title}>{event.description}</Description>
       )}
       {event.url && (
         <a
@@ -187,7 +187,7 @@ function EventRow({
           target="_blank"
           rel="noreferrer"
           aria-label={`Open link for ${event.title} in a new tab`}
-          className="flex w-fit items-center gap-1.5 text-sm text-primary underline"
+          className="flex w-fit items-center gap-1.5 text-sm text-primary underline touch:min-h-11"
         >
           Open link
           <ExternalLinkIcon aria-hidden className="size-3.5" />
@@ -235,6 +235,31 @@ function EventRow({
         />
       </div>
     </li>
+  );
+}
+
+/** A long one scrolls on its own, so the keyboard must be able to reach it. A short one doesn't. */
+function Description({ title, children }: { title: string; children: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    // The number of lines changes with the width.
+    const observer = new ResizeObserver(() =>
+      setScrolls(element.scrollHeight > element.clientHeight),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <p
+      ref={ref}
+      className={cn("max-h-40 overflow-y-auto text-sm break-words whitespace-pre-line", insetFocusRing)}
+      {...(scrolls && { tabIndex: 0, role: "region", "aria-label": `Description of ${title}` })}
+    >
+      {children}
+    </p>
   );
 }
 

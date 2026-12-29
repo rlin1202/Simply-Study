@@ -40,6 +40,7 @@ export function TagsField({
   const id = useId();
   const nameInput = useRef<HTMLInputElement>(null);
   const [color, setColor] = useState<TagColor>("neutral");
+  const [added, setAdded] = useState("");
   const [addError, setError] = useState<string | null>(null);
   const error = addError ?? nameError;
 
@@ -48,7 +49,10 @@ export function TagsField({
   }, [nameError]);
 
   function add() {
+    // The button stays enabled, because disabling it would drop the keyboard focus.
+    if (isAdding) return;
     setError(null);
+    setAdded("");
     startAdding(async () => {
       try {
         const result = await createTagAction({ name, colorToken: color });
@@ -57,6 +61,7 @@ export function TagsField({
         // The selection may have changed while waiting, so add to the current one.
         onChange((current) => [...current, result.data.id]);
         setName("");
+        setAdded(`${name.trim()} added and selected`);
         // The button turns off without a name, which would drop the keyboard focus.
         nameInput.current?.focus();
       } catch {
@@ -68,6 +73,9 @@ export function TagsField({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">Tags</legend>
+      <p role="status" className="sr-only">
+        {added}
+      </p>
       {tags.length > 0 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-2">
           {tags.map((tag) => (
@@ -104,7 +112,7 @@ export function TagsField({
               // Enter would submit the whole form.
               if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
               event.preventDefault();
-              if (name.trim() !== "" && !isAdding) add();
+              if (name.trim() !== "") add();
             }}
             maxLength={LIMITS.tagName}
             autoComplete="off"
@@ -119,7 +127,7 @@ export function TagsField({
         <Button
           type="button"
           variant="outline"
-          disabled={name.trim() === "" || isAdding}
+          disabled={name.trim() === ""}
           aria-busy={isAdding}
           onClick={add}
         >

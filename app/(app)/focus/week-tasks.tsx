@@ -24,10 +24,11 @@ export function WeekTasks({
   }
   return (
     <div className="-mx-2 flex flex-col gap-3">
-      {week.map(({ label, tasks }) => (
-        <section key={label} aria-labelledby={`${id}-${label}`} className="flex flex-col gap-1">
+      {/* A label has spaces, which an id must not have. */}
+      {week.map(({ label, tasks }, index) => (
+        <section key={label} aria-labelledby={`${id}-${index}`} className="flex flex-col gap-1">
           <h3
-            id={`${id}-${label}`}
+            id={`${id}-${index}`}
             className="px-2 text-xs font-medium text-muted-foreground tabular-nums"
           >
             {label}

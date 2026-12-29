@@ -59,6 +59,8 @@ export function UploadChecklist({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    // The button stays enabled, because disabling it would drop the keyboard focus.
+    if (isPending) return;
     const form = new FormData();
     form.set("file", target.file);
     form.set("calendarId", target.calendarId ?? "");
@@ -143,7 +145,7 @@ export function UploadChecklist({
         <Problems problems={problems} />
       </div>
       <DialogFooter>
-        <Button type="submit" disabled={isPending || count === 0} aria-busy={isPending}>
+        <Button type="submit" disabled={count === 0} aria-busy={isPending}>
           {isPending && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
           {isUpdate
             ? `Apply ${count} ${count === 1 ? "change" : "changes"}`

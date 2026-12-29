@@ -68,6 +68,8 @@ describe("choosing a file", () => {
     await user.upload(screen.getByLabelText("Choose a file"), file);
     await user.click(button("Preview events"));
     expect((await screen.findByRole("alert")).textContent).toContain("cut off");
+    // Disabling the button while it waits would drop the keyboard focus.
+    expect(document.activeElement).toBe(button("Preview events"));
   });
 
   it("asks whether to update a calendar only if there is one", async () => {
@@ -83,6 +85,12 @@ describe("choosing a file", () => {
     await user.upload(screen.getByLabelText("Choose a file"), file);
     await user.click(button("Preview events"));
     expect(screen.getByRole("alert").textContent).toContain("Choose where");
+    // The message belongs to this field, so a screen reader reads both together.
+    expect(document.activeElement).toBe(screen.getByRole("combobox"));
+    expect(screen.getByRole("combobox").getAttribute("aria-describedby")).toBe(
+      screen.getByRole("alert").id,
+    );
+    expect(screen.getByLabelText("Choose a file").getAttribute("aria-describedby")).toBeNull();
 
     await user.click(screen.getByRole("combobox"));
     await user.click(screen.getByRole("option", { name: "Update existing: Canvas" }));
@@ -138,6 +146,14 @@ describe("choosing events", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(sent()).toMatchObject({ name: "Fall", calendarId: "", update: '["essay"]', restore: '["party"]' });
+  });
+
+  it("sends nothing twice while it waits", async () => {
+    const user = await preview([row("essay")]);
+    mocked.importUploadAction.mockReturnValue(new Promise(() => {}));
+    await user.click(button("Import 1 event"));
+    await user.click(button("Import 1 event"));
+    expect(mocked.importUploadAction).toHaveBeenCalledOnce();
   });
 
   it("ticks and unticks everything except deleted events", async () => {

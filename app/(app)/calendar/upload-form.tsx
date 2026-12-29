@@ -31,7 +31,7 @@ export function UploadForm({
   const id = useId();
   const [file, setFile] = useState<File | null>(null);
   const [target, setTarget] = useState(calendars.length === 0 ? NEW_CALENDAR : "");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; field: "file" | "target" } | null>(null);
   const [isPending, startTransition] = useTransition();
   // Closing the dialog removes this form, and an answer that arrives later must not reopen it.
   const isShown = useRef(false);
@@ -42,14 +42,28 @@ export function UploadForm({
     };
   }, []);
 
+  function refuse(field: "file" | "target", message: string) {
+    setError({ field, message });
+    document.getElementById(`${id}-${field}`)?.focus();
+  }
+  const errorFor = (field: "file" | "target") =>
+    error?.field === field
+      ? { "aria-invalid": true, "aria-describedby": `${id}-error` }
+      : undefined;
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!file) return setError("Choose an .ics file.");
+    // The button stays enabled, because disabling it would drop the keyboard focus.
+    if (isPending) return;
+    if (!file) return refuse("file", "Choose an .ics file.");
     // Next.js would refuse a much larger request without saying why.
     if (file.size > MAX_FILE_BYTES) {
-      return setError("This file is larger than 2 MB. Export a shorter time span and try again.");
+      return refuse(
+        "file",
+        "This file is larger than 2 MB. Export a shorter time span and try again.",
+      );
     }
-    if (!target) return setError("Choose where the events should go.");
+    if (!target) return refuse("target", "Choose where the events should go.");
 
     const calendarId = target === NEW_CALENDAR ? null : target;
     const form = new FormData();
@@ -61,9 +75,12 @@ export function UploadForm({
         const result = await previewUploadAction(form);
         if (!isShown.current) return;
         if (result.ok) onPreview({ file, calendarId }, result.data);
-        else setError(result.error);
+        else setError({ field: "file", message: result.error });
       } catch {
-        setError("The file couldn't be sent. Check your connection and try again.");
+        setError({
+          field: "file",
+          message: "The file couldn't be sent. Check your connection and try again.",
+        });
       }
     });
   }
@@ -73,7 +90,7 @@ export function UploadForm({
       {error && (
         <Alert id={`${id}-error`} variant="destructive">
           <CircleAlertIcon aria-hidden />
-          {error}
+          {error.message}
         </Alert>
       )}
       <div className="flex flex-col gap-1.5">
@@ -84,7 +101,7 @@ export function UploadForm({
             id={`${id}-file`}
             type="file"
             accept=".ics,text/calendar"
-            aria-describedby={error ? `${id}-error` : undefined}
+            {...errorFor("file")}
             className="peer sr-only"
             onChange={(event) => {
               setFile(event.target.files?.[0] ?? null);
@@ -109,8 +126,14 @@ export function UploadForm({
       {calendars.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-target`}>Update a calendar or add a new one?</Label>
-          <Select value={target} onValueChange={setTarget}>
-            <SelectTrigger id={`${id}-target`}>
+          <Select
+            value={target}
+            onValueChange={(next) => {
+              setTarget(next);
+              setError(null);
+            }}
+          >
+            <SelectTrigger id={`${id}-target`} {...errorFor("target")}>
               <SelectValue placeholder="Choose" />
             </SelectTrigger>
             <SelectContent>
@@ -129,7 +152,7 @@ export function UploadForm({
         graded.
       </p>
       <DialogFooter>
-        <Button type="submit" disabled={isPending} aria-busy={isPending}>
+        <Button type="submit" aria-busy={isPending}>
           {isPending && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
           Preview events
         </Button>

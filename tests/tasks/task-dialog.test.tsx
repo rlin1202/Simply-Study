@@ -159,6 +159,7 @@ describe("saving", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain("didn't save");
     expect((await title()).value).toBe("Lab report");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add task" }));
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -219,6 +220,16 @@ it("opens the calendar on a day, so the arrow keys work", async () => {
   screen.getByRole("button", { name: /Due date/ }).focus();
   await user.keyboard("{Enter}");
   await waitFor(() => expect(document.activeElement?.closest("[role=grid]")).toBeTruthy());
+});
+
+it("goes back to the date when the due date is removed", async () => {
+  mocked.loadTaskAction.mockResolvedValue({ ok: true, data: saved });
+  const { user } = open(saved.id);
+  await title();
+  await click(user, "Remove due date");
+  const day = screen.getByRole("button", { name: /^Due date/ });
+  expect(day.textContent).toBe("Choose a day");
+  expect(document.activeElement).toBe(day);
 });
 
 describe("the due date on a short screen, such as a phone on its side", () => {
@@ -286,6 +297,7 @@ describe("tags", () => {
     await click(user, "Add tag");
     await waitFor(() => expect(name.value).toBe(""));
     expect(document.activeElement).toBe(name);
+    expect(screen.getByText("Bio added and selected").getAttribute("role")).toBe("status");
   });
 
   it("keeps a selection made while a new tag is being added", async () => {

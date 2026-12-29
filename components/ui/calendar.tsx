@@ -34,7 +34,7 @@ function Calendar({ className, classNames, labels, ...props }: React.ComponentPr
         disabled: "opacity-50",
         today: "[&>button]:font-bold [&>button]:underline [&>button]:underline-offset-4",
         selected:
-          "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover [&>button]:hover:text-primary-foreground",
+          "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover [&>button]:hover:text-primary-foreground forced-colors:[&>button]:border-2",
         ...classNames,
       }}
       labels={{

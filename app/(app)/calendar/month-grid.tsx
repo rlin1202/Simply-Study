@@ -125,7 +125,8 @@ function DayCell({
         className={cn(
           "grid size-6 place-content-center rounded-full text-xs font-medium tabular-nums",
           isSelected && "border border-input",
-          isToday && "bg-primary text-primary-foreground",
+          isToday &&
+            "bg-primary text-primary-foreground forced-colors:underline forced-colors:underline-offset-4",
         )}
       >
         {Number(day.slice(-2))}
@@ -165,7 +166,7 @@ function Pill({
       className={cn(
         badgeVariants({ variant: event ? toTagColor(event.colorToken) : "neutral" }),
         "w-full shrink max-md:h-1.5 max-md:border-current max-md:p-0",
-        event ? "max-md:bg-current" : "max-md:bg-transparent",
+        event ? "max-md:bg-current max-md:forced-colors:bg-[CanvasText]" : "max-md:bg-transparent",
       )}
     >
       {task && <TaskIcon className="max-md:hidden" />}
