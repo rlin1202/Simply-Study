@@ -46,6 +46,8 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 - `docs/database_schema_reference.md` — 15-table v1 schema, constraints, and SQL invariants
 - `docs/design_system_specification.md` — WCAG 2.2 AA tokens, shadcn/ui contract, and layout rules
 - `docs/tech_stack_ops_reference.md` — Stack rationale and free-tier limits
+- `docs/deployment.md` — How the live app is set up and updated
+- `docs/missing_and_nice_to_have.md` — Known gaps and ideas without a version
 
 ### Commands
 - `pnpm dev` — Local dev server (requires `docker compose up -d` for Postgres on port `55432`)

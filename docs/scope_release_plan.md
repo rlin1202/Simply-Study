@@ -11,7 +11,7 @@
 
 ---
 
-## v1 — Barebones Test (Current Target)
+## v1 — Barebones Test (Released)
 *Ship a reliable daily loop: import deadlines → manage tasks → focus → take notes/journal.*
 
 - **Auth:** Self-hosted Better Auth (`@better-auth/drizzle-adapter`), lazy `user_profiles` upsert. Anyone can sign up.
@@ -35,8 +35,8 @@
 
 ---
 
-## v1.1 — Settings & Tags (Next)
-*Four small pull requests, in this order, after email and password sign-up. No migration.*
+## v1.1 — Settings & Tags (Released)
+*Built as four small pull requests without a migration.*
 
 1. **Settings with tabs, Profile and Account.** Each tab has its own address, so the back button, refresh and links work and a tab loads only its own data. `/settings` opens `/settings/profile`.
    - **Profile:** first name, last name and username, with the same rules as at sign-up. A unique index decides who gets a username.
@@ -52,8 +52,8 @@
 
 ---
 
-## v2 — Still Being Decided
-*Ryan is still adding to this list. It is a plan only: build nothing from it until Ryan says to start.*
+## v2 — Reliability & First Impression (Next)
+*The list is complete for now, but it is a plan only: build nothing from it until Ryan says to start. Items marked "suggested" still need a yes.*
 
 - **Production checks:** some bugs only appear on the live app. With wrong database settings the build passed and `/login` returned 200, but nobody could sign up.
   - **Live check after every deploy:** ask the live app to run a real database query, and report a failure. A page that loads proves nothing, because some pages never touch the database. The answer says only whether it worked, never the host or the error.
@@ -139,7 +139,6 @@ Three testers used a local copy of `main` with made-up data (responsiveness, acc
 - **The board slows down as finished tasks pile up (low for now).** With 2,000 tasks a save took 1 second, and 8 on a slow computer. *Fix:* show the newest 50 finished tasks and "Show all". *Trade-off:* the count and moving cards must still work for hidden ones.
 - **A tab left open overnight still shows yesterday as "Today" (low).** *Fix:* refresh when the tab is opened again on a new day. *Trade-off:* it must not touch text that is being typed.
 - **Opening the app at another address blames the password (low).** *Fix:* a separate message for that case. It matters once there is a domain.
-- **`docs/deployment.md` names the wrong error for a paused database (low).** *Fix:* list both timeout messages.
 
 **Phones, tablets and computers**
 - **The chosen due date is cut off in the task form on phones (medium).** Also seen on the live site. At 320px only the icon shows, at 390px the date runs into the time field.

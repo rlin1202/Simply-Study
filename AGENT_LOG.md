@@ -228,3 +228,9 @@
 
 - **Drop tables with a migration, not in Supabase's Table Editor.** The older migrations still create the table, so a manual delete changes one database only, and a later `DROP TABLE` fails there because the table is already gone.
 - **Migration history stays as it is.** `0000` creates the table and `0005` drops it, so an empty database and the live one end up the same.
+
+## 2026-12-29: Version 2 plan and documentation check
+
+- **Version numbers moved up by one:** what was called v2 before this day is now v3, and v3 is now v4.
+- **Docs go stale where they describe a state** ("current", "next", "untested"). Schema, tokens and limits still matched the code, because tests or migrations depend on them.
+- **The first deployment tested the guide:** each wrong setting built without errors, so the guide now says where to look and which message means what.

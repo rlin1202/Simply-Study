@@ -7,8 +7,6 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 
 ## Missing from v1
 
-- **Real sign-in is untested:** Google and GitHub sign-in needs OAuth apps that only Ryan can create.
-- **Email and password accounts online:** they stay off until the server has the settings for Gmail or Resend. They work locally.
 - **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
 - **Markdown in task descriptions:** it is saved, but shown as plain text in the form.
 - **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
