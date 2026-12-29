@@ -60,7 +60,7 @@
   - **A test for every production-only bug:** reproduce it in a test that fails without the fix. The first cases are a wrong database host, a malformed or wrong database certificate, and a database connection that times out.
   - **Find the cause of the live database timeouts:** "Connection terminated due to connection timeout" hit three page requests on 2026-12-29 (Notes, Focus and Home). Each failed less than 0.1 seconds after its request started, although the app waits 10 seconds for a connection. One unproven guess is that Vercel paused the server while it was connecting. Start with a test that reproduces it.
 - **Landing page:** shows signed-out visitors the app's goal and its features. Design chosen: "The desk", where each tool is an object on a desk and then gets its own color block.
-- **New browser tab icon:** replaces the Next.js default. Not chosen yet.
+- **New browser tab icon:** replaces the Next.js default. Chosen: the book roof, a house with an open book as its roof.
 - **Better looking emails:** design chosen: "The view", with the house from Home on top at a different time of day in each email. Each email is sent as HTML with the plain text next to it, and still works when a mail app blocks the picture.
 - **"Your password was changed" email:** sent right after a new password is saved. It says when that happened and links to "Set a new password" in case it was someone else. It uses the same design.
 
