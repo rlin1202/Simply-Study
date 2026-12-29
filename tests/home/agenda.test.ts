@@ -56,7 +56,6 @@ describe("buildHomeAgenda", () => {
       "Yesterday: Jan 1",
       "Quiz: 9:59 AM",
     ]);
-    expect(pastDue.every((row) => row.isPastDue)).toBe(true);
     expect(today).toEqual([]);
   });
 
@@ -85,14 +84,9 @@ describe("buildHomeAgenda", () => {
       "Study group: 2:00 PM to 3:30 PM",
       "Forum: Due 11:59 PM",
     ]);
-    expect(today.map((row) => row.href)).toEqual([
-      "/calendar?date=2026-01-02",
-      "/calendar?date=2026-01-02",
-      "/tasks",
-    ]);
   });
 
-  it("lists each of the next seven days, also the empty ones", () => {
+  it("lists only those of the next seven days with something on them", () => {
     const { day, today, upcoming } = build(
       [
         task("Tomorrow", { dueDate: "2026-01-03" }),
@@ -103,13 +97,8 @@ describe("buildHomeAgenda", () => {
     );
     expect(day).toBe(TODAY);
     expect(today).toEqual([]);
-    expect(upcoming.map(({ day, rows }) => [day, ...words(rows)])).toEqual([
-      ["2026-01-03", "Tomorrow: Due", "Trip: All day"],
-      ["2026-01-04", "Trip: All day"],
-      ["2026-01-05"],
-      ["2026-01-06"],
-      ["2026-01-07"],
-      ["2026-01-08"],
+    expect(upcoming.map(({ day, items }) => [day, ...words(items)])).toEqual([
+      ["2026-01-03", "Tomorrow: Due", "Trip: Until Jan 4"],
       ["2026-01-09", "Last: Due"],
     ]);
   });

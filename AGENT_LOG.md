@@ -395,3 +395,9 @@
 - **"Has something on it" needs a rule for long events.** With one entry per day, a three-week break took all five visible days and hid the exam behind the button. Now it is listed once, with its last day.
 - **A card that is one big button:** the button holds only the day's name, and its `::after` covers the card. There is one Tab stop per day, and a screen reader still reads the items as a list.
 - **Choosing a day moves the focus to the grid,** like the arrow keys do. On a phone that also scrolls up to the day, which would otherwise change out of sight.
+
+## 2026-12-29: Home's week follows the calendar's rules
+
+- **One function decides what is coming up.** Home, Focus and the calendar call `buildUpcoming` and only differ in how many days they look ahead, so they can't disagree about a long break or a deadline that has passed.
+- **A shared card leaves its button to the page.** The calendar needs a button that moves the focus, and Home needs a link. Both cover the whole card with the same classes.
+- **Let the browser count the columns.** With empty days gone, the number of cards changes from day to day. `repeat(auto-fit, minmax(13rem, 1fr))` fills the row for two cards and for eight.

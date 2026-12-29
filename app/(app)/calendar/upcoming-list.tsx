@@ -2,14 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-import { CalendarArt, TasksArt } from "@/components/illustrations/section-icons";
+import { UpcomingDayCard, upcomingDayName, upcomingDayTarget } from "@/components/calendar/upcoming-day";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/calendar/agenda";
-import { toDate, toDayNumber } from "@/lib/calendar/days";
-import { UPCOMING_DAYS, type UpcomingDay, type UpcomingItem } from "@/lib/calendar/upcoming";
+import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
 
 const FIRST_DAYS = 5;
-const MAX_ITEMS = 4;
 
 /** The coming days that have something on them. Choosing one shows it in the calendar. */
 export function UpcomingList({
@@ -47,31 +44,11 @@ export function UpcomingList({
       ) : (
         <ol ref={list} className="flex flex-col gap-2">
           {shown.map(({ day, items }) => (
-            <li
-              key={day}
-              className="relative flex flex-col gap-2 rounded-md border border-border bg-card p-3 text-card-foreground hover:bg-accent hover:text-accent-foreground"
-            >
-              <h3 className="text-sm font-bold">
-                {/* The button covers the whole card, so there is one Tab stop for each day. */}
-                <button
-                  type="button"
-                  onClick={() => onSelect(day)}
-                  className="text-left tabular-nums outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
-                >
-                  {dayName(day, today)}
-                </button>
-              </h3>
-              <ul className="flex flex-col gap-2">
-                {items.slice(0, MAX_ITEMS).map((item) => (
-                  <Item key={item.key} item={item} />
-                ))}
-                {items.length > MAX_ITEMS && (
-                  <li className="text-sm text-muted-foreground tabular-nums">
-                    {items.length - MAX_ITEMS} more
-                  </li>
-                )}
-              </ul>
-            </li>
+            <UpcomingDayCard key={day} items={items}>
+              <button type="button" onClick={() => onSelect(day)} className={upcomingDayTarget}>
+                {upcomingDayName(day, today)}
+              </button>
+            </UpcomingDayCard>
           ))}
         </ol>
       )}
@@ -82,26 +59,4 @@ export function UpcomingList({
       )}
     </section>
   );
-}
-
-function Item({ item: { kind, title, when } }: { item: UpcomingItem }) {
-  const Art = kind === "task" ? TasksArt : CalendarArt;
-  return (
-    <li className="flex items-start gap-2 text-sm">
-      <Art className="size-5" />
-      <span className="sr-only">{kind === "task" ? "Task:" : "Event:"}</span>
-      <span className="min-w-0 flex-1 wrap-anywhere">
-        <span className="line-clamp-2">{title}</span>{" "}
-        <span className="block text-xs font-medium text-muted-foreground tabular-nums">{when}</span>
-      </span>
-    </li>
-  );
-}
-
-/** "Today, Jan 2", "Tomorrow, Jan 3", then "Sun, Jan 4". */
-function dayName(day: string, today: string): string {
-  const date = formatDate(day, { month: "short", day: "numeric" });
-  if (day === today) return `Today, ${date}`;
-  if (day === toDate(toDayNumber(today) + 1)) return `Tomorrow, ${date}`;
-  return `${formatDate(day, { weekday: "short" })}, ${date}`;
 }
