@@ -52,8 +52,16 @@
 
 ---
 
-## v2 — To Be Decided
-*Ryan is choosing what goes in here. Build nothing for v2 until this section lists it.*
+## v2 — Still Being Decided
+*Ryan is still adding to this list. It is a plan only: build nothing from it until Ryan says to start.*
+
+- **Production checks:** some bugs only appear on the live app. With wrong database settings the build passed and `/login` returned 200, but nobody could sign up.
+  - **Live check after every deploy:** ask the live app to run a real database query, and report a failure. A page that loads proves nothing, because some pages never touch the database. The answer says only whether it worked, never the host or the error.
+  - **A test for every production-only bug:** reproduce it in a test that fails without the fix. The first cases are a wrong database host, a malformed or wrong database certificate, and a database connection that times out.
+  - **Find the cause of the timeout on `/notes`:** "Connection terminated due to connection timeout" appeared once in the live log on 2026-12-29.
+
+**Suggested, not decided:**
+- Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
 
 ---
 
