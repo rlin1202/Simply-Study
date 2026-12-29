@@ -4,9 +4,10 @@ import { useState } from "react";
 
 import { CheckEmail } from "@/components/auth/check-email";
 import { Field, FormError, SubmitButton } from "@/components/auth/form-parts";
+import { PasswordField } from "@/components/auth/password-field";
 import { PersonFields } from "@/components/auth/person-fields";
 import { useAuthForm } from "@/components/auth/use-auth-form";
-import { postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
+import { authProblem, postAuth } from "@/lib/auth/client";
 import { fullName, PASSWORD_MIN, signUpSchema } from "@/lib/auth/input";
 
 export function SignUpForm() {
@@ -18,14 +19,14 @@ export function SignUpForm() {
     if (error === "USERNAME_IS_ALREADY_TAKEN") {
       return { username: "This username is taken. Try another." };
     }
-    return error === "TOO_MANY_REQUESTS" ? TOO_MANY_ATTEMPTS : TRY_AGAIN;
+    return authProblem(error);
   });
 
   if (sentTo) {
     return (
       <CheckEmail>
         <p>
-          We sent a message to <strong className="break-words">{sentTo}</strong>. Open the link in
+          We&apos;re sending a message to <strong className="break-words">{sentTo}</strong>. Open the link in
           it to finish.
         </p>
         <p className="text-muted-foreground">
@@ -47,10 +48,9 @@ export function SignUpForm() {
         autoComplete="email"
         error={fieldErrors.email}
       />
-      <Field
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="new-password"
         hint={`At least ${PASSWORD_MIN} characters. A few random words work well.`}
         error={fieldErrors.password}

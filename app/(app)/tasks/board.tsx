@@ -13,9 +13,17 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BoardTask, Tag, TaskStatus } from "@/db/queries/tasks";
+import { actionError } from "@/lib/action-error";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
-import { applyChange, COLUMNS, dropAfter, neighbourMoves, type BoardChange } from "@/lib/tasks/board";
+import {
+  applyChange,
+  COLUMNS,
+  dropAfter,
+  neighbourMoves,
+  newestFinished,
+  type BoardChange,
+} from "@/lib/tasks/board";
 import type { Move } from "@/lib/tasks/input";
 
 import {
@@ -83,8 +91,8 @@ export function Board({
         const result = await action();
         if (result.ok) onDone?.();
         else setError(result.error);
-      } catch {
-        setError(UNREACHABLE);
+      } catch (reason) {
+        setError(actionError(reason, UNREACHABLE));
       }
     });
   }
@@ -114,6 +122,8 @@ export function Board({
       run({ type: "remove", id: task.id }, () => archiveTaskAction(task.id), () =>
         toast.success("Task archived", {
           action: { label: "Undo", onClick: () => undoArchive(task) },
+          // Reading it and reaching the button takes longer than the usual 4 seconds.
+          duration: 10_000,
         }),
       ),
     onDelete: (task) => {
@@ -126,9 +136,10 @@ export function Board({
     startTransition(async () => {
       try {
         const result = await unarchiveTaskAction(task.id);
-        if (!result.ok) setError(result.error);
-      } catch {
-        setError(UNREACHABLE);
+        if (result.ok) setAnnouncement(`${task.title} is back on the board`);
+        else setError(result.error);
+      } catch (reason) {
+        setError(actionError(reason, UNREACHABLE));
       }
     });
   }
@@ -173,7 +184,9 @@ export function Board({
 
   return (
     <AppPage title="Tasks" action={tasks.length > 0 && newTaskButton}>
-      <p role="status" className="sr-only">
+      {/* A menu hides the page from screen readers until it has closed, and a change in a hidden
+          part is not read. It leaves out parts that have aria-live themselves. */}
+      <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
       {error && (
@@ -285,6 +298,13 @@ function Column({
   dropAfterId: string | null | undefined;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  const [showsAll, setShowsAll] = useState(false);
+  const shown = status === "done" && !showsAll ? newestFinished(tasks) : tasks;
+
+  // "Show all" is gone after it was pressed, so the first card takes over the keyboard focus.
+  useEffect(() => {
+    if (showsAll) list.current?.querySelector<HTMLElement>("button")?.focus();
+  }, [showsAll]);
   const headingId = `column-${status}`;
 
   function targetAt(y: number): Move {
@@ -333,6 +353,14 @@ function Column({
           <span className="sr-only"> tasks</span>
         </span>
       </h2>
+      {shown.length < tasks.length && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2 pl-2 text-xs font-medium text-muted-foreground">
+          Newest {shown.length} shown
+          <Button variant="ghost" onClick={() => setShowsAll(true)}>
+            Show all
+          </Button>
+        </div>
+      )}
       {tasks.length === 0 ? (
         <p
           className={cn(
@@ -344,7 +372,7 @@ function Column({
         </p>
       ) : (
         <ul ref={list} className="flex flex-col gap-2">
-          {tasks.map((task, index) => (
+          {shown.map((task, index) => (
             <li
               key={task.id}
               data-task-id={task.id}
@@ -364,7 +392,7 @@ function Column({
               {index === 0 && dropAfterId === null && <DropLine className="-top-1.5" />}
               <TaskCard
                 task={task}
-                moves={neighbourMoves(tasks, task.id)}
+                moves={neighbourMoves(shown, task.id)}
                 actions={actions}
                 timeZone={timeZone}
               />

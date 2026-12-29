@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { loadEnvFile } from "node:process";
 
+import { renderEmail } from "@/lib/email/render";
 import { emailService } from "@/lib/email/send";
 import { emailSchema } from "@/lib/auth/input";
 
@@ -16,11 +17,19 @@ async function main(): Promise<string> {
   if (!service) {
     throw new Error("Set GMAIL_USER and GMAIL_APP_PASSWORD in .env.local first. See .env.example.");
   }
-  await service.send({
-    to: to.data,
-    subject: "Simply Study can send email",
-    text: "This is a test. If you can read it, your email settings work.",
-  });
+  const siteUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+  const message = renderEmail(
+    {
+      subject: "Simply Study can send email",
+      scene: "morning",
+      heading: "Your email settings work",
+      paragraphs: ["This is a test. If you can read it, Simply Study can send email."],
+      buttons: [{ label: "Open Simply Study", url: siteUrl }],
+      ending: "The picture on top only loads when the app is online, not from localhost.",
+    },
+    siteUrl,
+  );
+  await service.send({ to: to.data, ...message });
   return `${service.name} accepted the email. Look in your inbox and the spam folder.`;
 }
 

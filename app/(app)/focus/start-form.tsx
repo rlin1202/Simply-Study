@@ -44,6 +44,7 @@ export function StartForm({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    // The button stays enabled, because disabling it would drop the keyboard focus.
     if (isPending) return;
     if (!workIsValid || !breakIsValid) {
       setShowErrors(true);
@@ -97,7 +98,7 @@ export function StartForm({
                 isInvalid={showErrors && !breakIsValid}
               />
             </div>
-            <Button type="submit" size="lg" disabled={isPending} aria-busy={isPending}>
+            <Button type="submit" size="lg" aria-busy={isPending}>
               {isPending ? (
                 <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />
               ) : (

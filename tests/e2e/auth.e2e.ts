@@ -1,3 +1,4 @@
+import { BASE_URL } from "./env";
 import { expect, expectAccessible, test } from "./test";
 
 test("a signed-out visitor is sent to the login page", { tag: "@phone" }, async ({ page }) => {
@@ -27,7 +28,7 @@ test("login does not blame the password when the server can't be reached", async
   await page.goto("/login");
   await page.route("**/api/auth/**", (route) => route.abort());
   await page.getByLabel("Username or email").fill("ada");
-  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Check your connection" })).toBeVisible();
 });
@@ -57,14 +58,14 @@ for (const { path, field } of [
   }) => {
     await page.route("**/*.js*", (route) => route.abort());
     await page.goto(path);
-    await page.getByLabel(field).fill("correct horse battery");
+    await page.getByLabel(field, { exact: true }).fill("correct horse battery");
     const sent = page.waitForRequest((request) => request.method() === "POST");
-    await page.getByLabel(field).press("Enter");
+    await page.getByLabel(field, { exact: true }).press("Enter");
     await sent;
     await page.waitForLoadState("domcontentloaded");
 
     expect(page.url()).toBe(new URL(path, page.url()).href);
-    await expect(page.getByLabel(field)).toBeVisible();
+    await expect(page.getByLabel(field, { exact: true })).toBeVisible();
   });
 }
 
@@ -74,4 +75,16 @@ test("no other site may show the app in a frame", async ({ request }) => {
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
   expect(headers["x-content-type-options"]).toBe("nosniff");
+});
+
+test("another address of the app doesn't blame the password", async ({ page }) => {
+  // The same server, but not the address in BETTER_AUTH_URL.
+  await page.goto(`${BASE_URL.replace("localhost", "127.0.0.1")}/login`);
+  await page.getByLabel("Username or email").fill("ada");
+  await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("Signing in doesn't work at this address.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page.getByText("Signing in doesn't work at this address.")).toHaveCount(2);
 });

@@ -5,8 +5,10 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
-import { account, session, user } from "@/db/schema";
+import { account, session, user, userProfiles } from "@/db/schema";
+import { isEmailDown, markEmailWorking } from "@/db/queries/email-status";
 import type { Email } from "@/lib/email/send";
+import { EmailServiceDown } from "@/lib/email/types";
 
 import {
   authRequest,
@@ -18,13 +20,20 @@ import {
 } from "./oauth-harness";
 
 const server = vi.hoisted(() => ({
-  outbox: [] as { to: string; subject: string; text: string }[],
+  outbox: [] as { to: string; subject: string; text: string; html: string }[],
+  isDown: false,
+  refusesAddress: false,
   afterResponse: [] as Promise<unknown>[],
 }));
 
 vi.mock("@/lib/email/send", () => ({
+  EmailServiceDown,
   canSendEmail: () => true,
-  sendEmail: async (email: Email) => void server.outbox.push(email),
+  sendEmail: async (email: Email) => {
+    if (server.isDown) throw new EmailServiceDown("Gmail didn't send the email (ETIMEDOUT).");
+    if (server.refusesAddress) throw new Error("Gmail didn't send the email (550).");
+    server.outbox.push(email);
+  },
 }));
 vi.mock("next/server", () => ({
   after: (task: Promise<unknown>) => void server.afterResponse.push(task),
@@ -32,6 +41,8 @@ vi.mock("next/server", () => ({
 
 beforeEach(() => {
   server.outbox.length = 0;
+  server.isDown = false;
+  server.refusesAddress = false;
 });
 afterEach(deleteTestUsers);
 
@@ -294,6 +305,59 @@ describe("sign-in", () => {
   });
 });
 
+describe("Remember me", () => {
+  const HOUR = 60 * 60 * 1000;
+  const sessionCookie = (response: Response) =>
+    response.headers.getSetCookie().find((cookie) => cookie.includes("session_token="))!;
+
+  /** Signs in and returns the cookie, plus how many hours the session in the database lasts. */
+  async function signInWith(path: string, body: object) {
+    const { email, username } = await signUpAndVerify();
+    const account = path === "/sign-in/email" ? { email } : { username };
+    const response = await post(path, { ...account, password: PASSWORD, ...body });
+    const { id } = (await findUser(email))!;
+    const [{ expiresAt }] = await db.select().from(session).where(eq(session.userId, id));
+    const hours = Math.round((expiresAt.getTime() - Date.now()) / HOUR);
+    return { response, cookie: sessionCookie(response), hours };
+  }
+
+  it.each(["/sign-in/email", "/sign-in/username"])("decides how long %s lasts", async (path) => {
+    const ticked = await signInWith(path, { rememberMe: true });
+    expect(ticked.hours).toBe(30 * 24);
+    expect(ticked.cookie).toContain(`Max-Age=${30 * 24 * 60 * 60}`);
+
+    // Without an age, the browser drops the cookie when it closes.
+    const unticked = await signInWith(path, { rememberMe: false });
+    expect(unticked.hours).toBe(24);
+    expect(unticked.cookie).not.toMatch(/Max-Age|Expires/i);
+  });
+
+  it("stays unticked when the profile is saved", async () => {
+    const { response } = await signInWith("/sign-in/email", { rememberMe: false });
+
+    const saved = await authRequest("/update-user", {
+      cookie: cookieHeader(response),
+      body: { firstName: "Grace", lastName: "Hopper" },
+    });
+
+    expect(saved.ok).toBe(true);
+    expect(sessionCookie(saved)).not.toMatch(/Max-Age|Expires/i);
+  });
+
+  it("does not carry over to Google and GitHub", async () => {
+    const { response } = await signInWith("/sign-in/email", { rememberMe: false });
+    expect(cookieHeader(response)).toContain("dont_remember=");
+
+    const start = await authRequest("/sign-in/social", {
+      cookie: cookieHeader(response),
+      body: { provider: "google", callbackURL: "/" },
+    });
+
+    expect(start.ok).toBe(true);
+    expect(start.headers.getSetCookie().join("\n")).toMatch(/dont_remember=;.*Max-Age=0/);
+  });
+});
+
 describe("password reset", () => {
   const resetTokenFor = async (email: string) => {
     await post("/request-password-reset", { email });
@@ -313,6 +377,51 @@ describe("password reset", () => {
     expect((await post("/sign-in/email", { email, password: PASSWORD })).status).toBe(401);
     expect((await post("/sign-in/email", { email, password: newPassword })).ok).toBe(true);
     expect((await post("/reset-password", { token, newPassword })).status).toBe(400);
+  });
+
+  it("tells the owner afterwards, in their own time and without a limit", async () => {
+    const { email } = await signUpAndVerify();
+    const { id } = (await findUser(email))!;
+    await db.insert(userProfiles).values({ userId: id, timezone: "America/New_York" });
+    let token: string | null = null;
+    // Uses up the limit of this inbox, which must not hide the change.
+    for (let i = 0; i < 6; i++) token = await resetTokenFor(email);
+
+    await post("/reset-password", { token, newPassword: "a brand new password" });
+
+    const notice = server.outbox.at(-1)!;
+    expect(notice).toMatchObject({ to: email, subject: "Your Simply Study password was changed" });
+    expect(notice.text).toMatch(/\d{4} at \d{1,2}:\d{2} [AP]M, New York time\. Every device/);
+    expect(new URL(notice.text.match(/https?:\S+/)![0]).pathname).toBe("/forgot-password");
+  });
+
+  it("sends no notice when the link was wrong", async () => {
+    const body = { token: "made-up", newPassword: "a brand new password" };
+    expect((await post("/reset-password", body)).status).toBe(400);
+    expect(server.outbox).toEqual([]);
+  });
+
+  it("keeps the new password when the notice can't be sent", async () => {
+    const { email } = await signUpAndVerify();
+    const token = await resetTokenFor(email);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    server.isDown = true;
+
+    const newPassword = "a brand new password";
+    expect((await post("/reset-password", { token, newPassword })).ok).toBe(true);
+
+    expect((await post("/sign-in/email", { email, password: newPassword })).ok).toBe(true);
+    expect(logged).toHaveBeenCalledOnce();
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(email);
+    logged.mockRestore();
+  });
+
+  it("is the only way to change a password, so the notice can't be skipped", async () => {
+    const { email } = await signUpAndVerify();
+    const cookie = cookieHeader(await post("/sign-in/email", { email, password: PASSWORD }));
+    const body = { currentPassword: PASSWORD, newPassword: "a brand new password" };
+
+    expect((await authRequest("/change-password", { cookie, body })).status).toBe(404);
   });
 
   it("answers the same for an unknown email and sends nothing", async () => {
@@ -362,5 +471,63 @@ describe("tenant isolation", () => {
     expect(await errorCode(response)).toBe("USERNAME_IS_ALREADY_TAKEN");
     expect(await findUser(userA.email)).toEqual(before);
     expect(await findUser(userB.email)).toMatchObject({ username: userB.username });
+  });
+});
+
+describe("while emails can't be sent", () => {
+  beforeEach(markEmailWorking);
+  afterEach(markEmailWorking);
+
+  /** The sixth email within an hour is not sent, so this counts what is left of the five. */
+  async function emailsLeft(email: string) {
+    server.outbox.length = 0;
+    for (let i = 0; i < 6; i++) await post("/request-password-reset", { email });
+    return server.outbox.length;
+  }
+
+  it("says so to everyone, until an email gets through", async () => {
+    const { email } = await signUpAndVerify();
+    expect(await isEmailDown()).toBe(false);
+
+    server.isDown = true;
+    expect((await post("/request-password-reset", { email })).ok).toBe(true);
+    expect(await isEmailDown()).toBe(true);
+
+    server.isDown = false;
+    await post("/request-password-reset", { email });
+    expect(await isEmailDown()).toBe(false);
+  });
+
+  it("forgets a failure after an hour, when nobody knows whether it lasts", async () => {
+    const { email } = await signUpAndVerify();
+    server.isDown = true;
+    await post("/request-password-reset", { email });
+
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 59 * 60 * 1000);
+    expect(await isEmailDown()).toBe(true);
+    clock.mockReturnValue(now + 61 * 60 * 1000);
+    expect(await isEmailDown()).toBe(false);
+    clock.mockRestore();
+  });
+
+  it("gives back the attempts, so they don't use up the five per hour", async () => {
+    const { email } = await signUpAndVerify();
+    server.isDown = true;
+    for (let i = 0; i < 6; i++) await post("/request-password-reset", { email });
+
+    server.isDown = false;
+    // The email that confirmed the account was the first of the five.
+    expect(await emailsLeft(email)).toBe(4);
+  });
+
+  it("counts a refused address, and doesn't tell everyone about it", async () => {
+    const { email } = await signUpAndVerify();
+    server.refusesAddress = true;
+    for (let i = 0; i < 2; i++) await post("/request-password-reset", { email });
+    expect(await isEmailDown()).toBe(false);
+
+    server.refusesAddress = false;
+    expect(await emailsLeft(email)).toBe(2);
   });
 });

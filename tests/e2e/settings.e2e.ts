@@ -154,16 +154,16 @@ test("one timezone drives the board and the calendar", { tag: "@phone" }, async 
     .click();
 
   // The browser is in New York too, so there is nothing to offer yet.
-  const field = page.getByRole("combobox", { name: "Your timezone" });
+  const field = page.getByRole("button", { name: "Your timezone" });
   await expect(field).toHaveText("New York");
   await expect(page.getByText("This device is set to")).toHaveCount(0);
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
   await field.press("Enter");
-  await expectAccessible(page, "[role=listbox]");
-  await page.keyboard.type("Tokyo");
-  // The list moves the focus just after each key, by way of Toronto.
-  await expect(page.getByRole("option", { name: "Tokyo" })).toBeFocused();
+  await expectAccessible(page, "[data-slot=popover-content]");
+  await expect(page.getByRole("option", { name: "New York" })).toBeInViewport();
+  await page.keyboard.type("tokyo");
+  await expect(page.getByRole("option")).toHaveText(["Tokyo"]);
   await page.keyboard.press("Enter");
   await expect(field).toHaveText("Tokyo");
   await expect(page.getByText("Timezone saved")).toBeVisible();

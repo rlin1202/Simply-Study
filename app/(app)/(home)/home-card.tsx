@@ -24,7 +24,7 @@ export function SectionHeader({
       </h2>
       <Link
         href={link.href}
-        className={`${focusRing} inline-flex items-center rounded-sm text-sm font-bold text-primary hover:underline max-md:min-h-11`}
+        className={`${focusRing} inline-flex items-center rounded-sm text-sm font-bold text-primary hover:underline touch:min-h-11`}
       >
         {link.label}
       </Link>

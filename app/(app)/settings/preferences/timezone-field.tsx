@@ -5,16 +5,8 @@ import { toast } from "sonner";
 
 import { FormError } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchSelect } from "@/components/ui/search-select";
+import { actionError } from "@/lib/action-error";
 import { useNow } from "@/lib/hooks/use-now";
 import { haveSameClock, timezoneLabel, type TimezoneGroup } from "@/lib/settings/timezones";
 
@@ -30,6 +22,11 @@ export function TimezoneField({ saved, groups }: { saved: string; groups: Timezo
   const [error, setError] = useState<string | null>(null);
   const [, startSaving] = useTransition();
   const now = useNow();
+  const options = groups.map(({ region, zones }) => ({
+    label: region,
+    // The full name has the region in it, so "europe" finds all of Europe.
+    options: zones.map(({ name, label }) => ({ value: name, label, keywords: name })),
+  }));
   // Only the browser knows this, so it is null in the server's HTML.
   const device = useSyncExternalStore<string | null>(never, deviceTimezone, () => null);
   const isElsewhere = device !== null && now !== null && !haveSameClock(device, timezone, now);
@@ -42,8 +39,8 @@ export function TimezoneField({ saved, groups }: { saved: string; groups: Timezo
         const result = await updateTimezoneAction(next);
         if (result.ok) toast.success("Timezone saved");
         else setError(result.error);
-      } catch {
-        setError("That didn't save. Check your connection and try again.");
+      } catch (reason) {
+        setError(actionError(reason, "That didn't save. Check your connection and try again."));
       }
     });
   }
@@ -52,25 +49,16 @@ export function TimezoneField({ saved, groups }: { saved: string; groups: Timezo
     <div className="flex flex-col gap-4">
       <FormError>{error}</FormError>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <Label htmlFor={id}>Your timezone</Label>
-        <Select value={timezone} onValueChange={save}>
-          <SelectTrigger id={id} aria-describedby={`${id}-hint`}>
-            {/* Given as text, or the server's HTML would show an empty field. */}
-            <SelectValue>{timezoneLabel(timezone)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {groups.map(({ region, zones }) => (
-              <SelectGroup key={region}>
-                <SelectLabel>{region}</SelectLabel>
-                {zones.map(({ name, label }) => (
-                  <SelectItem key={name} value={name}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
+        <SearchSelect
+          id={id}
+          label="Your timezone"
+          value={timezone}
+          valueLabel={timezoneLabel(timezone)}
+          groups={options}
+          searchLabel="Search timezones"
+          onChange={save}
+          aria-describedby={`${id}-hint`}
+        />
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           Used for due dates and the calendar. Changing it never moves a deadline, it only shows it
           in your local time.

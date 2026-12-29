@@ -1,6 +1,6 @@
 import { createTransport } from "nodemailer";
 
-import { SEND_TIMEOUT_MS, type Email, type EmailService } from "./types";
+import { EmailServiceDown, SEND_TIMEOUT_MS, type Email, type EmailService } from "./types";
 
 /**
  * Sends from a normal Gmail account. Gmail has no simple HTTP call for this, so it speaks SMTP,
@@ -10,7 +10,7 @@ import { SEND_TIMEOUT_MS, type Email, type EmailService } from "./types";
 export function gmail(user: string, appPassword: string): EmailService {
   return {
     name: "Gmail",
-    async send({ to, subject, text }: Email) {
+    async send({ to, subject, text, html }: Email) {
       // One connection per email. A server that is put to sleep between requests, as on Vercel,
       // would find a shared one closed.
       const transport = createTransport({
@@ -31,9 +31,10 @@ export function gmail(user: string, appPassword: string): EmailService {
           to: { name: "", address: to },
           subject,
           text,
+          html,
         });
       } catch (error) {
-        throw new Error(explain(error));
+        throw explain(error);
       } finally {
         transport.close();
       }
@@ -42,18 +43,25 @@ export function gmail(user: string, appPassword: string): EmailService {
 }
 
 /** Gmail's own answer can repeat the address, so only its codes are used. */
-function explain(error: unknown): string {
+function explain(error: unknown): Error {
   const { code, responseCode, response } = error as {
     code?: string;
     responseCode?: number;
     response?: string;
   };
   if (code === "EAUTH") {
-    return `Gmail refused the sign-in (${responseCode}). Check GMAIL_USER and GMAIL_APP_PASSWORD, and look for a blocked sign-in at https://myaccount.google.com/notifications.`;
+    return new EmailServiceDown(
+      `Gmail refused the sign-in (${responseCode}). Check GMAIL_USER and GMAIL_APP_PASSWORD, and look for a blocked sign-in at https://myaccount.google.com/notifications.`,
+    );
   }
   // 5.4.5 is Gmail's code for "daily sending limit exceeded".
   if (response?.includes("5.4.5")) {
-    return "Gmail's daily sending limit is reached. It sends again within 24 hours.";
+    return new EmailServiceDown(
+      "Gmail's daily sending limit is reached. It sends again within 24 hours.",
+    );
   }
-  return `Gmail didn't send the email (${responseCode ?? code ?? "unknown error"}).`;
+  const message = `Gmail didn't send the email (${responseCode ?? code ?? "unknown error"}).`;
+  // nodemailer's codes for a refused address and a refused text.
+  const isAboutThisEmail = code === "EENVELOPE" || code === "EMESSAGE";
+  return isAboutThisEmail ? new Error(message) : new EmailServiceDown(message);
 }

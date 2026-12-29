@@ -25,11 +25,14 @@ export function PastDueList({ rows, max, more }: ListProps) {
         <li key={row.key}>
           <Link href={row.href} className={cardRow}>
             <TasksArt />
-            <span className="min-w-0 flex-1 font-bold break-words">{row.title}</span>{" "}
-            <Badge variant="danger" className="tabular-nums">
-              <ClockIcon aria-hidden />
-              Past due · {row.when}
-            </Badge>
+            {/* The badge goes under the title where a row is too narrow for both. */}
+            <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+              <span className="min-w-0 flex-1 font-bold wrap-anywhere">{row.title}</span>{" "}
+              <Badge variant="danger" className="tabular-nums">
+                <ClockIcon aria-hidden />
+                Past due · {row.when}
+              </Badge>
+            </span>
           </Link>
         </li>
       ))}
@@ -72,7 +75,7 @@ export function DayList({ rows, max, more }: ListProps) {
         <li>
           <Link
             href={more.href}
-            className={`${insetFocusRing} flex min-h-9 items-center rounded-md px-2 text-sm text-muted-foreground tabular-nums hover:bg-accent hover:text-accent-foreground max-md:min-h-11`}
+            className={`${insetFocusRing} flex min-h-9 items-center rounded-md px-2 text-sm text-muted-foreground tabular-nums hover:bg-accent hover:text-accent-foreground touch:min-h-11`}
           >
             {rows.length - max} more {more.label}
           </Link>

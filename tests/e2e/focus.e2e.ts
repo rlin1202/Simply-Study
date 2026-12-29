@@ -12,6 +12,7 @@ async function startSession(page: Page) {
 const timer = (page: Page) => page.getByRole("timer", { name: "Time left" });
 
 test("run, pause and end a session", async ({ userPage: page }) => {
+  await page.clock.install();
   await startSession(page);
   // The seconds must not be read out one by one.
   await expect(timer(page)).toHaveAttribute("aria-live", "off");
@@ -23,11 +24,14 @@ test("run, pause and end a session", async ({ userPage: page }) => {
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByRole("button", { name: "Resume" })).toBeFocused();
   const pausedAt = await timer(page).innerText();
-  // Long enough for a timer that still runs to show another second.
-  await page.waitForTimeout(1_500);
+  // A timer that still runs would show another time.
+  await page.clock.fastForward(5_000);
   await expect(timer(page)).toHaveText(pausedAt);
   await page.getByRole("button", { name: "Resume" }).click();
-  await expect(timer(page)).not.toHaveText(pausedAt);
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  const resumedAt = await timer(page).innerText();
+  await page.clock.fastForward(5_000);
+  await expect(timer(page)).not.toHaveText(resumedAt);
 
   await page.getByRole("button", { name: "End session" }).click();
   await page.getByLabel("Where I stopped").fill("Question 4b");

@@ -20,7 +20,7 @@ function PopoverContent({
         data-slot="popover-content"
         sideOffset={sideOffset}
         collisionPadding={8}
-        className={cn(popoverPanel, fadeMotion, focusRing, "p-3", className)}
+        className={cn(popoverPanel, fadeMotion, focusRing, "max-h-(--radix-popover-content-available-height) overflow-y-auto p-3", className)}
         {...props}
       />
     </PopoverPrimitive.Portal>

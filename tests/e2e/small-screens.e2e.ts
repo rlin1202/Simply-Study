@@ -1,0 +1,337 @@
+import { devices, type Locator, type Page } from "@playwright/test";
+
+import { renderEmail } from "@/lib/email/render";
+
+import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+
+const LONG_TITLE = "Read chapter 7 and write down three questions for Thursday's seminar";
+
+async function box(locator: Locator) {
+  const found = await locator.boundingBox();
+  if (!found) throw new Error("This element is not on the page.");
+  return found;
+}
+
+async function openTaskWithDueDate(page: Page) {
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).first().click();
+  await page.getByRole("button", { name: /Due date/ }).click();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Time (optional)")).toBeVisible();
+}
+
+for (const width of [320, 390]) {
+  test(`the whole due date fits in its button at ${width}px`, async ({ userPage: page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openTaskWithDueDate(page);
+    const button = page.getByRole("button", { name: /Due date,? \w{3}, \w{3} \d/ });
+    expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+test("every day can be chosen on a phone on its side", async ({ userPage: page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).first().click();
+  const trigger = page.getByRole("button", { name: /Due date/ });
+  await trigger.click();
+  const picker = page.getByRole("dialog", { name: "Due date" });
+  await expectAccessible(page, '[role="dialog"]:has([role="grid"])');
+  const lastDay = picker.getByRole("gridcell").last().getByRole("button");
+  await lastDay.scrollIntoViewIfNeeded();
+  await expect(lastDay).toBeInViewport({ ratio: 1 });
+  await lastDay.click();
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByLabel("Time (optional)")).toBeVisible();
+});
+
+test("past due titles get the width of the row on a small phone", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_date) VALUES ($1, $2, 'aB', '2026-01-05')`,
+    [user.id, LONG_TITLE],
+  );
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  const row = page.getByRole("link", { name: new RegExp(LONG_TITLE) });
+  const title = await box(row.getByText(LONG_TITLE));
+  expect(title.width).toBeGreaterThan(180);
+  await expectNoSidewaysScroll(page);
+});
+
+test("the day list goes below the month until there is room for both", async ({
+  userPage: page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/calendar?date=2030-01-15");
+  const day = page.getByRole("gridcell").first();
+  expect((await box(day)).width).toBeGreaterThan(90);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const agenda = page.getByRole("heading", { name: "Tuesday, January 15" });
+  await expect
+    .poll(async () => (await box(agenda)).x > (await box(page.getByRole("grid"))).x + 500)
+    .toBe(true);
+});
+
+test.describe("with a finger on a tablet", () => {
+  const { viewport, userAgent, hasTouch, isMobile } = devices["iPad (gen 7) landscape"];
+  test.use({ viewport, userAgent, hasTouch, isMobile });
+
+  test("buttons and fields have the touch sizes", async ({ userPage: page }) => {
+    await page.goto("/tasks");
+    const newTask = page.getByRole("button", { name: "New task" }).first();
+    expect((await box(newTask)).height).toBeGreaterThanOrEqual(44);
+    await newTask.click();
+    const title = page.getByLabel("Title", { exact: true });
+    expect((await box(title)).height).toBeGreaterThanOrEqual(44);
+    await expect(title).toHaveCSS("font-size", "16px");
+    await page.getByRole("button", { name: /Due date/ }).click();
+    const day = await box(page.getByRole("gridcell").first().getByRole("button"));
+    expect(Math.min(day.width, day.height)).toBeGreaterThanOrEqual(44);
+  });
+});
+
+test("a mouse keeps the smaller sizes", async ({ userPage: page }) => {
+  await page.goto("/tasks");
+  const newTask = page.getByRole("button", { name: "New task" }).first();
+  expect((await box(newTask)).height).toBe(36);
+});
+
+for (const kind of ["note", "journal entry"] as const) {
+  test(`someone writing at the end of a long ${kind} sees that it isn't saved`, async ({
+    userPage: page,
+    user,
+    pool,
+  }) => {
+    const body = "A line of text.\n".repeat(90);
+    const { rows } = await pool.query(
+      kind === "note"
+        ? `INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, 'Long', $2, 2) RETURNING id`
+        : `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md, content_version)
+           VALUES ($1, 1, '2030-01-15', $2, 2) RETURNING id`,
+      [user.id, body],
+    );
+    const path = kind === "note" ? "notes" : "journal";
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto(`/${path}/${rows[0].id}`);
+      const text = page.getByLabel("Text", { exact: true });
+      await expect(text).toBeEditable();
+      await page.route(`**/api/${path}/**`, (route) => route.abort());
+      await text.press("Control+End");
+      await page.keyboard.type("The end.");
+      const status = page.getByRole("status").filter({ hasText: "Saved locally" });
+      await expect(status).toBeInViewport({ ratio: 1 });
+
+      // The text cursor stops under the status row on its way up, so the line can be read.
+      const row = page.locator("[data-status-bar]").filter({ visible: true });
+      const rowEnd = (await box(row)).y + (await box(row)).height;
+      for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowUp");
+      const line = await text.evaluate((field: HTMLTextAreaElement) => {
+        const number = field.value.slice(0, field.selectionStart).split("\n").length - 1;
+        const style = getComputedStyle(field);
+        const top = field.getBoundingClientRect().top + parseFloat(style.paddingTop);
+        return top + number * parseFloat(style.lineHeight);
+      });
+      // The cursor is a little shorter than its line.
+      expect(line).toBeGreaterThanOrEqual(rowEnd - 2);
+
+      const problem = page.getByText("Can't reach the server");
+      await expect(problem).not.toBeInViewport();
+      await page.getByRole("button", { name: "Details" }).click();
+      await expect(problem).toBeInViewport({ ratio: 1 });
+      await expectAccessible(page);
+      await page.unroute(`**/api/${path}/**`);
+      await page.getByRole("button", { name: "Retry sync" }).click();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    }
+  });
+}
+
+test("the confirmation message is clear of the bottom bar, and Undo shows its focus", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(`INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V')`, [user.id]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  // Sonner calls this a large screen, but the app still has its bottom bar.
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "Actions for Essay" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  const undo = page.getByRole("button", { name: "Undo" });
+  const message = page.locator("[data-sonner-toast]");
+  const bar = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+  await expect
+    .poll(async () => {
+      const [a, b] = [await message.boundingBox(), await bar.boundingBox()];
+      return a && b ? a.y + a.height <= b.y : false;
+    })
+    .toBe(true);
+
+  await page.keyboard.press("Alt+T");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(undo).toBeFocused();
+  await expect(undo).toHaveCSS("outline-style", "solid");
+  await expect(undo).toHaveCSS("outline-width", "2px");
+});
+
+test("a running session hides the sidebar from the first moment", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at, started_at, planned_work_minutes, planned_break_minutes)
+     VALUES ($1, 'pomodoro', 'running', 'work', now(), now(), 25, 5)`,
+    [user.id],
+  );
+  await page.goto("/focus");
+  await expect(page.getByRole("group", { name: "Focus session" })).toBeVisible();
+  // The browser remembers it once React runs.
+  await expect(page.locator("html")).toHaveAttribute("data-session-hint");
+
+  // Looks at every frame, because the sidebar was only there until the session had loaded.
+  await page.addInitScript(() => {
+    const look = () => {
+      const sidebar = document.querySelector("aside");
+      if (sidebar?.checkVisibility()) document.documentElement.dataset.sawSidebar = "";
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Focus session" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-saw-sidebar");
+
+  // Ended on another device, so the browser expects a session that is gone.
+  await pool.query(`UPDATE focus_sessions SET status = 'completed', ended_at = now() WHERE user_id = $1`, [
+    user.id,
+  ]);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+});
+
+test("the line someone types stays above the bottom bar", async ({ userPage: page, user, pool }) => {
+  const { rows } = await pool.query(
+    `INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, 'Long', $2, 2) RETURNING id`,
+    [user.id, "A line of text.\n".repeat(90)],
+  );
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(`/notes/${rows[0].id}`);
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toBeEditable();
+  await text.press("Control+Home");
+  // Every line is as high as the next, so the cursor's place follows from its number.
+  for (let i = 0; i < 40; i++) await page.keyboard.press("ArrowDown");
+  const lineEnd = await text.evaluate((field: HTMLTextAreaElement) => {
+    const number = field.value.slice(0, field.selectionStart).split("\n").length;
+    const style = getComputedStyle(field);
+    const top = field.getBoundingClientRect().top + parseFloat(style.paddingTop);
+    return top + number * parseFloat(style.lineHeight);
+  });
+  const bar = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+  expect(lineEnd).toBeLessThanOrEqual((await box(bar)).y + 2);
+});
+
+test("the import preview ends where its content ends", async ({ userPage: page }) => {
+  const events = Array.from(
+    { length: 60 },
+    (_, i) => `BEGIN:VEVENT\r\nUID:${i}\r\nSUMMARY:Lecture ${i}\r\nDTSTART:20300115T140000Z\r\nEND:VEVENT`,
+  );
+  const file = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:test", ...events, "END:VCALENDAR", ""];
+  await page.goto("/calendar");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.getByLabel("Choose a file").setInputFiles({
+    name: "fall.ics",
+    mimeType: "text/calendar",
+    buffer: Buffer.from(file.join("\r\n")),
+  });
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await expect(page.getByRole("button", { name: "Import 60 events" })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+test("Home doesn't jump when its parts arrive one after the other", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_date)
+     SELECT $1, 'Task ' || n, 'a' || n, '2026-01-05' FROM generate_series(1, 5) n`,
+    [user.id],
+  );
+  // The focus card closes a forgotten session first, so a lock on it holds back only that card.
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at)
+     VALUES ($1, 'pomodoro', 'running', 'work', now() - interval '3 days')`,
+    [user.id],
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Notes how far down the week starts in every frame, from the first time it is there.
+  await page.addInitScript(() => {
+    const places = new Set<number>();
+    Object.assign(window, { places });
+    const look = () => {
+      const week = document.getElementById("home-week");
+      if (week?.checkVisibility()) places.add(Math.round(week.getBoundingClientRect().top));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const places = () =>
+    page.evaluate(() => [...(window as unknown as { places: Set<number> }).places]);
+
+  // The card has to come after the week. Without the lock it mostly comes first.
+  const lock = await pool.connect();
+  try {
+    await lock.query("BEGIN");
+    await lock.query("SELECT id FROM focus_sessions WHERE user_id = $1 FOR UPDATE", [user.id]);
+    await page.goto("/", { waitUntil: "commit" });
+    await expect.poll(places).toHaveLength(1);
+    await expect(page.getByRole("region", { name: "Focus" })).toHaveCount(0);
+  } finally {
+    await lock.query("ROLLBACK");
+    lock.release();
+  }
+  await expect(page.getByRole("region", { name: "Focus" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Past due" }).filter({ visible: true })).toBeVisible();
+  await expect(page.locator("[data-slot=skeleton]").filter({ visible: true })).toHaveCount(0);
+  // Two frames, so that the last change has been noted too.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await places()).toHaveLength(1);
+});
+
+test("an email with the longest username fits a small phone", async ({ page }) => {
+  const username = "w".repeat(30);
+  const { html } = renderEmail(
+    {
+      subject: "Hello",
+      scene: "morning",
+      heading: "Hello",
+      paragraphs: [`Your username is ${username}.`],
+      buttons: [{ label: "Open", url: "https://study.example" }],
+      ending: `This is about ${username}.`,
+    },
+    "https://study.example",
+  );
+  await page.route("https://study.example/**", (route) => route.abort());
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.setContent(html);
+  await expectNoSidewaysScroll(page);
+});

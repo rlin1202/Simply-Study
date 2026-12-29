@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { actionError } from "@/lib/action-error";
 import type { PreviewRow, UploadPreview } from "@/lib/calendar/upload-preview";
 import { MAX_CALENDAR_NAME_LENGTH } from "@/lib/ics/limits";
 
@@ -59,6 +60,8 @@ export function UploadChecklist({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    // The button stays enabled, because disabling it would drop the keyboard focus.
+    if (isPending) return;
     const form = new FormData();
     form.set("file", target.file);
     form.set("calendarId", target.calendarId ?? "");
@@ -72,8 +75,10 @@ export function UploadChecklist({
         const result = await importUploadAction(form);
         if (result.ok) onImported();
         else setError(result.error);
-      } catch {
-        setError("The events couldn't be saved. Check your connection and try again.");
+      } catch (reason) {
+        setError(
+          actionError(reason, "The events couldn't be saved. Check your connection and try again."),
+        );
       }
       onSaving(false);
     });
@@ -129,7 +134,8 @@ export function UploadChecklist({
         tabIndex={0}
         role="region"
         aria-label="Events in the file"
-        className="flex max-h-[50vh] flex-col gap-4 overflow-y-auto rounded-md border border-border p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        // `relative` keeps the checkboxes' hidden inputs in here. Otherwise they stretch the dialog.
+        className="relative flex max-h-[50vh] flex-col gap-4 overflow-y-auto rounded-md border border-border p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Rows rows={updates} ticked={update} onChange={setUpdate} />
         {deleted.length > 0 && (
@@ -143,7 +149,7 @@ export function UploadChecklist({
         <Problems problems={problems} />
       </div>
       <DialogFooter>
-        <Button type="submit" disabled={isPending || count === 0} aria-busy={isPending}>
+        <Button type="submit" disabled={count === 0} aria-busy={isPending}>
           {isPending && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
           {isUpdate
             ? `Apply ${count} ${count === 1 ? "change" : "changes"}`

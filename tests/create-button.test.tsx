@@ -21,3 +21,12 @@ it("explains a refusal and gives the focus back", async () => {
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "New note" }));
   expect(action).toHaveBeenCalledOnce();
 });
+
+it("doesn't claim to know what happened when the answer is lost", async () => {
+  const user = userEvent.setup();
+  render(<CreateButton action={() => Promise.reject(new Error("lost"))} label="New note" />);
+
+  await user.click(screen.getByRole("button", { name: "New note" }));
+  const dialog = await screen.findByRole("alertdialog", { name: "We didn't get an answer" });
+  expect(dialog.textContent).toContain("It may have been created anyway.");
+});

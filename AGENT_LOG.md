@@ -234,3 +234,136 @@
 - **Version numbers moved up by one:** what was called v2 before this day is now v3, and v3 is now v4.
 - **Docs go stale where they describe a state** ("current", "next", "untested"). Schema, tokens and limits still matched the code, because tests or migrations depend on them.
 - **The first deployment tested the guide:** each wrong setting built without errors, so the guide now says where to look and which message means what.
+
+## 2026-12-29: Prefetches no longer query the database
+
+- **An answer doesn't mean the work is done.** Next.js answers a prefetch without waiting for queries, and Vercel may pause the server right after. The connection it was opening then fails when the next visitor wakes the server.
+- **`await io()` before the session lookup** stops a prefetch there, because every private query needs the session first. It also saves about 50 queries on a visit to Home. A query that runs without the session needs its own `io()`.
+- **A row can show that a query ran.** Better Auth deletes an expired session when it looks it up, so the test checks whether the row is still there. No query counting, and other tests can run at the same time.
+
+## 2026-12-29: Show password and "Remember me"
+
+- **Hide a shown password before sending it.** Browsers may save the text of ordinary fields and suggest it later. React applies state after the handler, so `flushSync` changes the field first.
+- **A shown password is an ordinary text field to the browser too.** Spelling checks are off for it, because some browsers send that text to a server.
+- **A choice can outlive the login it was made for.** Better Auth remembers "don't remember me" in its own cookie and would apply it to a later Google or GitHub login, so starting one of those clears it.
+
+## 2026-12-29: Layout on phones and tablets, and keyboard focus
+
+- **Width doesn't say how someone points.** A phone on its side is 844px wide. The `touch:` variant asks for a finger or a narrow screen, so targets and fields get their size from that and the layout from the width.
+- **`scroll-margin` moves an element, not the text cursor.** Going up in a long text, the cursor went behind the status row. Only `scroll-padding` on the page stops it.
+- **Next.js keeps the page that was left, hidden.** The link that was followed is still in it, so the browser drops the focus. The new page now takes it, unless something visible has it already.
+- **Measure what changes.** The timer card's height depends on its state, so a `ResizeObserver` puts it into a CSS variable instead of a fixed number.
+- **A test helper caused a flaky test.** Turning on reduced motion cancels a closing animation, and Radix waits for its end forever. The helper now lets animations finish first.
+
+## 2026-12-29: Book roof tab icon
+
+- **Three files, because browsers differ.** Most use the 192px PNG. `favicon.ico` is for browsers and tools that ask for that address without reading the page, and iPhones only take their own PNG.
+- **An icon file can't use CSS variables from the app,** because the browser loads it outside the page. An SVG would therefore need raw colors in `app/`, which the review rules forbid. The app ships pictures instead, and the SVG they are drawn from is in `docs/assets/`.
+
+## 2026-12-29: The desk landing page
+
+- **One address, two pages.** `proxy.ts` rewrites `/` to `/landing` when there is no session cookie. It checks one cookie (O(1)) and no database, so the landing page stays static and also works when the database is down.
+- **A cookie is a hint, not proof.** The proxy never decides what someone may see. Home still checks the session, so a made-up or expired cookie leads to the login page.
+- **The examples are the app's own components,** not screenshots. They follow both themes and never go out of date in style, but their content is made up and must only show what is built.
+- **Colors that only pass with one text color belong together.** Each block's background has its own token in both themes, and axe checks the text on it in light and dark.
+
+## 2026-12-29: Designed emails and "Your password was changed"
+
+- **Two versions, one source.** Each email is a small `Message` object, and `renderEmail()` turns it into HTML and plain text in O(n). Writing both by hand would let them drift apart.
+- **HTML needs escaping, plain text did not.** All values are escaped in one place, also the ones that are safe today.
+- **An email about a finished change must never undo it.** Better Auth waits for `onPasswordReset`, so an error there would tell the student that the reset failed. The email goes out after the response and only logs an error.
+- **A security notice has no limit per inbox.** Otherwise someone could use up the limit first and hide the change. The link needed for each change is limited already.
+- **Unused endpoints are still open.** Better Auth's `/change-password` worked without any page for it and would have skipped the notice, so it is switched off.
+
+## 2026-12-29: Smaller layout and accessibility fixes
+
+- **Disabling a pressed button drops the keyboard focus,** and nothing gives it back when the save fails. The buttons now stay enabled with `aria-busy`, and a second press returns early.
+- **An id must not contain a space.** `aria-labelledby` takes a list of ids separated by spaces, so "Wed, Dec 30" became three ids that don't exist, and no automatic check failed.
+- **React's `cache` compares arguments like `===`.** The page and its title share one query only when both pass the note's id. Next.js may give each its own `params` object.
+- **The server can't know about a running session before it asks the database.** A small script reads a hint from `localStorage` before the first paint and hides the navigation. A wrong hint only lasts until the page has loaded.
+- **High contrast mode keeps borders and drops backgrounds.** Transparent borders become visible, so every tab looked chosen.
+- **Searching 419 timezones needs no index.** Each key compares every name, O(n · length), which is far below one frame.
+
+## 2026-12-29: Lost database connections
+
+- **Drizzle's `transaction` on a pool runs `begin` outside its `try`.** A connection that drops there is never released, and two of those block a server that has two. `db.transaction` now takes the connection itself, so no caller had to change.
+- **A limit on connecting is not a limit on queries.** Without `query_timeout`, a connection that goes silent stays in use forever.
+- **After a timeout, don't roll back: close.** The old query still occupies the connection, so a rollback would wait as long again. Postgres rolls back by itself when the connection closes.
+- **Errors carry only the SQL and the cause.** The SQL has placeholders, which is enough to find the query.
+
+## 2026-12-29: Live check and settings check
+
+- **"The page loads" proves nothing.** `/login` answers 200 with the database down, and a build passed with an empty secret. The check after a deploy asks for a real query and for the version that was just built.
+- **A time limit has to count the time spent waiting.** 90 tries with a pause of 10 seconds looked like 15 minutes, but each try could also wait 30 seconds for an answer.
+- **List every problem at once, and never the value.** One failed build then names all bad settings, and the build log holds no secret.
+
+## 2026-12-29: Errors that say what happened
+
+- **A layout's error replaces everything below it.** The sign-in check in the layout hid the page's own error screen. It now ignores database errors, and `unstable_rethrow` lets redirects through, which Next.js sends as errors too.
+- **A Server Action's id belongs to a build.** A tab from an older build can't save, and trying again never helps. Two builds with the same encryption key kept the ids in our test.
+- **Tell "nothing gets through" apart from "this one failed".** A refused address must not switch on a notice for everyone, or give back its attempt.
+- **Better Auth checks the address only when the request has a cookie,** and never in Vitest. So that case is tested in the browser.
+
+## 2026-12-29: The new day and the long board
+
+- **A refresh that can't reach the server loses the page.** Next.js then loads it in full, which ends on the browser's error page. A small request goes first, and it must also answer with success.
+- **Anything that repeats needs a stop.** With a wrong clock, "is it a new day?" stays true, so there is one refresh for each day at most.
+- **Hide by finish time, not by place.** The last 50 places could hide a card that was just dropped at the top.
+- **Measure before and after.** Drawing 2,000 cards was the slow part, not the database, so the fix needed no second query.
+- **A test can be too early.** One checked the focus when the message appeared, a render before the button could have it. Under load it failed 29 of 30 times, and 0 of 30 after it waited.
+
+## 2026-12-29: Testing the tests
+
+- **Break the code on purpose to see what the tests miss.** Of 30 planted bugs, the Vitest suite caught 27. The three it missed were a missing user check on restoring a task and two missing locks.
+- **`Promise.all` rarely makes two requests collide.** The test for two tabs passed without its lock. Holding the row open in a transaction makes the bad timing happen every time.
+- **A browser test must wait for the save, not for the screen.** The board shows a move before it is saved, and a reload in that moment cancels the save. The test failed 4 of 4 times with slow saves, and 0 of 8 once it asked the database.
+- **"Nothing changed" can mean "nothing could change".** User B failing to restore User A's task proves nothing while the task isn't archived.
+
+## 2026-12-29: One check for every screen
+
+- **Each layout bug had its own test, so the next one was always missed.** `tests/e2e/every-screen.e2e.ts` opens every page with a full account at five sizes. It reads the page list from `app/`, so a new page fails until it is added.
+- **It found a bug on its first run.** Shift+Tab from a dialog's first field goes to Close, and Radix moves the focus there without scrolling. In a long form the button was above the visible part.
+- **A check nobody trusts is worse than none.** False alarms came from text the student wrote ("…" is fine there), hyphenated words (they depend on the browser's dictionary) and fields taller than the window.
+- **Prove that it can fail.** Four planted layout bugs were all reported.
+
+## 2026-12-29: Layout findings of the tester round
+
+- **A check sees only the states it opens.** The new screen check missed a session with a task and an open list. Both are in it now, and it also looks for lists and dialogs that leave the window.
+- **`scroll-padding` and `scroll-margin` do different jobs.** The margin helps an element that gets the focus. Only the padding keeps the text cursor clear of a fixed bar.
+- **A hidden input still takes up room.** Radix places one per checkbox with `position: absolute`. Without a `relative` parent in the scrolling list, they stretched the dialog around it.
+- **Two things that load together should appear together.** A panel with no placeholder pushed down what was already on screen.
+
+## 2026-12-29: Failure tests as a review rule
+
+- **A rule that only lives in a document gets forgotten.** Codex now reports new code that calls the database or email without a test in which that call fails.
+- **A rule needs its limit in the same sentence.** Without "one test per kind of failure is enough", it would ask for a test in every action.
+
+## 2026-12-29: Messages after the tester round
+
+- **"No error" is not "it worked".** Better Auth clears the cookie on sign-out even when it can't delete the session, and answers the same when an email limit was reached. Both looked fine to the student.
+- **`catchError` around a form keeps its action on the server.** A `try` in the browser would break the button before JavaScript has loaded.
+- **Catching a Server Action's error also catches its redirect.** `unstable_rethrow` has to come first, or "New note" would never open the note.
+- **A lost answer is not a failure.** The server may have finished before the connection dropped. Codex found that our new message said "Nothing was created" in that case.
+- **What disappears takes the focus with it.** React sends no blur event for an element that it removes, so a flag from the last focus event still tells whether the focus was inside.
+
+## 2026-12-29: The last fixed wait in the lost-connection test
+
+- **Wait for the event the test is about.** After 50 ms, a slow computer might not have noticed the lost connection yet, and the test would pass without the listener that it checks. It now waits for the connection's own "end" event.
+- **A helper can hide the bug.** `once` from `node:events` also listens to "error", so it could hide that ours is missing.
+
+## 2026-12-29: Home jumped when the focus card came last
+
+- **A test that fails at random can be right.** It failed in one of two runs of the same commit. The page has parts that load side by side, and the bug only shows when the focus card arrives after the week.
+- **A placeholder has to be as high as what replaces it, at every width.** The card is 146 px high on a phone and 86 px from 768 px. The placeholder was 96 px everywhere. A card with a long note from the last session is still higher.
+- **Force the order in the test.** The card first closes a forgotten session, so a lock on that one row holds back only that card. Locking the whole table also used up both connections of the server, and then the week never came.
+
+## 2026-12-29: The guard against prefetches stands beside the query
+
+- **Check a finding before believing it.** Codex wrote that a prefetch of the sign-up page asks the database whether emails work. It doesn't: `connection()` in the component above stops a prefetch just like `io()`. A lock on the table showed no waiting query for any prefetch, and one for a real visit.
+- **It still pointed at something.** The query relied on a guard in another component, so moving the notice would have lost it. Now it has its own `io()`.
+
+## 2026-12-29: The last tests that waited a fixed time
+
+- **A new rule needs one look at the old code.** The rule against fixed waits is newer than some tests, so Codex found them one by one in the release. Checking all tests at once is quicker than a review for each.
+- **To prove that nothing happens, wait for something that comes after it.** Next.js ends a prefetch by aborting it, so a unit test aborts one and checks that nothing was looked up. The browser test can't see that end. It only shows that real prefetches behave the same.
+- **A clock in the test beats a pause.** The paused timer is checked by moving the browser's clock, which takes no time.

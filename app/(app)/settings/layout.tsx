@@ -1,12 +1,11 @@
-import type { Metadata } from "next";
-
 import { AppPage } from "@/components/shell/app-page";
 
 import { SettingsTabs } from "./settings-tabs";
 
-export const metadata: Metadata = { title: "Settings" };
-
-/** Each tab is a page of its own, so opening one loads only its data. */
+/**
+ * Each tab is a page of its own, so opening one loads only its data. It has no title here, because
+ * that would take "| Simply Study" away from the titles of the tabs.
+ */
 export default function SettingsLayout({ children }: LayoutProps<"/settings">) {
   return (
     <AppPage title="Settings">

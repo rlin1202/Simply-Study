@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Tag, TaskDetails } from "@/db/queries/tasks";
+import { actionError } from "@/lib/action-error";
 
 import { loadTaskAction, type ActionResult } from "./actions";
 import { TaskForm } from "./task-form";
@@ -112,9 +113,12 @@ function EditForm({
     // Ignores the answer if the dialog was closed before it arrived.
     let isCurrent = true;
     loadTaskAction(taskId)
-      .catch(() => ({
+      .catch((reason) => ({
         ok: false as const,
-        error: "This task couldn't load. Check your connection, then open it again.",
+        error: actionError(
+          reason,
+          "This task couldn't load. Check your connection, then open it again.",
+        ),
       }))
       .then((loaded) => {
         if (isCurrent) setResult(loaded);
@@ -130,9 +134,9 @@ function EditForm({
         <p role="status" className="sr-only">
           Loading the task
         </p>
-        <Skeleton className="h-9 max-md:h-11" />
+        <Skeleton className="h-9 touch:h-11" />
         <Skeleton className="h-20" />
-        <Skeleton className="h-9 max-md:h-11" />
+        <Skeleton className="h-9 touch:h-11" />
       </div>
     );
   }

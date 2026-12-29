@@ -17,7 +17,7 @@ function localDatabaseUrl(): string {
 }
 
 /** The cookie Better Auth would set: the session token and its signature. */
-function sessionCookie(token: string) {
+export function sessionCookie(token: string) {
   const signature = createHmac("sha256", AUTH_SECRET).update(token).digest("base64");
   return {
     name: "better-auth.session_token",
@@ -89,6 +89,8 @@ async function finishAnimations(page: Page) {
  * axe only sees hidden elements that could still get focus.
  */
 export async function expectAccessible(page: Page, within = "html") {
+  // Reducing motion cancels what is still closing, and Radix then never removes it from the page.
+  await finishAnimations(page);
   // A toast can appear after the wait below, and would then fade in while axe is looking at it.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await finishAnimations(page);

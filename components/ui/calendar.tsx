@@ -8,8 +8,10 @@ import { DayPicker } from "react-day-picker";
 import { buttonVariants } from "./button";
 import { focusRing } from "./styles";
 
+const dayLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "full" });
+
 /** A month for picking a date. DayPicker supplies the grid roles and arrow-key movement. */
-function Calendar({ className, classNames, ...props }: React.ComponentProps<typeof DayPicker>) {
+function Calendar({ className, classNames, labels, ...props }: React.ComponentProps<typeof DayPicker>) {
   return (
     <DayPicker
       showOutsideDays
@@ -20,20 +22,27 @@ function Calendar({ className, classNames, ...props }: React.ComponentProps<type
         nav: "absolute inset-x-0 top-0 z-10 flex justify-between",
         button_previous: buttonVariants({ variant: "ghost", size: "icon" }),
         button_next: buttonVariants({ variant: "ghost", size: "icon" }),
-        month_caption: "flex h-9 items-center justify-center max-md:h-11",
+        month_caption: "flex h-9 items-center justify-center touch:h-11",
         caption_label: "text-sm font-bold",
-        weekday: "size-9 text-xs font-medium text-muted-foreground",
+        weekday: "size-9 min-[360px]:touch:w-11 text-xs font-medium text-muted-foreground",
         day: "p-0 text-center",
         day_button: cn(
-          "size-9 rounded-md text-sm tabular-nums hover:bg-accent hover:text-accent-foreground",
+          // Seven days of 44px don't fit in the picker on the narrowest phones.
+          "size-9 rounded-md text-sm tabular-nums touch:h-11 min-[360px]:touch:w-11 hover:bg-accent hover:text-accent-foreground",
           focusRing,
         ),
         outside: "text-muted-foreground",
         disabled: "opacity-50",
         today: "[&>button]:font-bold [&>button]:underline [&>button]:underline-offset-4",
         selected:
-          "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover [&>button]:hover:text-primary-foreground",
+          "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover [&>button]:hover:text-primary-foreground forced-colors:[&>button]:border-2",
         ...classNames,
+      }}
+      labels={{
+        // "January 15, 2027" instead of "15th", so that saying the number on the button works.
+        labelDayButton: (date, { today, selected }) =>
+          `${today ? "Today, " : ""}${dayLabel.format(date)}${selected ? ", selected" : ""}`,
+        ...labels,
       }}
       components={{
         Chevron: ({ orientation }) =>

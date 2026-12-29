@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
+import { actionError } from "@/lib/action-error";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import type { ActionResult } from "../tasks/actions";
@@ -54,8 +55,8 @@ export function CalendarList({
         const result = await action();
         if (!result.ok) onError(result.error);
         else if (success) toast.success(success);
-      } catch {
-        onError(UNREACHABLE);
+      } catch (reason) {
+        onError(actionError(reason, UNREACHABLE));
       }
     });
   }

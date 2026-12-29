@@ -10,6 +10,11 @@ const ERRORS = new Map([
     "That link has expired. Sign in with your password and we'll email you a new one.",
   ],
   ["INVALID_TOKEN", "That link doesn't work anymore. Use the newest one, or sign up again."],
+  // Not from Better Auth, but from our own signOut().
+  [
+    "SIGN_OUT_INCOMPLETE",
+    "You're signed out in this browser, but the server couldn't end the session. Later, sign in and choose \"Sign out all\" in Settings, under Account.",
+  ],
   ["USER_NOT_FOUND", "That sign-up has expired. Please sign up again."],
 ]);
 

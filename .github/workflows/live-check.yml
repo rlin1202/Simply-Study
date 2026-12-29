@@ -1,0 +1,30 @@
+name: Live check
+
+# A push to main is what Vercel deploys. After changing a variable and redeploying on Vercel, start
+# this by hand from the Actions page.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer release replaces the one this was waiting for.
+concurrency:
+  group: live-check
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: node .github/scripts/live-check.mjs
+        env:
+          LIVE_URL: https://simply-study-ashy.vercel.app
+          COMMIT: ${{ github.sha }}

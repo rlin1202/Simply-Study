@@ -20,7 +20,7 @@ export function SaveStatus({ status, hasBackup }: { status: AutosaveStatus; hasB
   const { text, icon: Icon } = isLocalOnly && !hasBackup ? NOT_SAVED : LABELS[status];
   return (
     <p role="status" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-      <Icon aria-hidden className="size-3.5" />
+      <Icon aria-hidden className="size-3.5 shrink-0" />
       {text}
     </p>
   );

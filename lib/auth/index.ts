@@ -6,10 +6,16 @@ import { after } from "next/server";
 
 import { authDatabase } from "@/db/auth-adapter";
 import { deletePendingSignUps } from "@/db/queries/pending-sign-ups";
+import { getTimezone } from "@/db/queries/profiles";
 import { takeAttempt } from "@/db/queries/rate-limits";
 import { canSendEmail } from "@/lib/email/send";
 
-import { sendAlreadyRegistered, sendPasswordResetLink, sendVerificationLink } from "./emails";
+import {
+  sendAlreadyRegistered,
+  sendPasswordChanged,
+  sendPasswordResetLink,
+  sendVerificationLink,
+} from "./emails";
 import {
   firstNameSchema,
   fullName,
@@ -26,8 +32,8 @@ const HOUR_SECONDS = 60 * 60;
 const THIRTY_DAYS_SECONDS = HOUR_SECONDS * 24 * 30;
 
 /**
- * Per account, on top of the limit per network. Someone who guesses from many networks at once
- * still gets only this many tries. They can also use them up and block password sign-in for the
+ * Per email and per username, on top of the limit per network. Someone who guesses from many
+ * networks at once gets this many tries with each. They can also use them up and block password sign-in for the
  * real owner for a while, so it is not lower.
  */
 const ACCOUNT_LIMIT = { action: "sign-in", max: 20, windowMs: 15 * 60 * 1000 };
@@ -49,6 +55,18 @@ const dropProviderTokens = async () => ({
   data: { accessToken: null, refreshToken: null, idToken: null },
 });
 
+/** Never rejects: the new password is already saved, and a missing email must not undo that. */
+async function tellPasswordChanged({ id, email }: { id: string; email: string }) {
+  const changedAt = new Date();
+  try {
+    const timezone = await getTimezone(id).catch(() => "UTC");
+    await sendPasswordChanged(email, changedAt, timezone);
+  } catch (error) {
+    // Errors from sendEmail never hold the address or the text.
+    console.error("The email about a changed password was not sent:", (error as Error).message);
+  }
+}
+
 /** Checks sign-up and sign-in requests before Better Auth handles them. */
 const beforeRequest = createAuthMiddleware(async (ctx) => {
   if (ctx.path === "/sign-up/email") {
@@ -62,6 +80,14 @@ const beforeRequest = createAuthMiddleware(async (ctx) => {
     await deletePendingSignUps(input.data.email);
     const { firstName, lastName } = input.data;
     return { context: { body: { ...input.data, name: fullName(firstName, lastName) } } };
+  }
+
+  if (ctx.path === "/sign-in/social") {
+    // Signing in without "Remember me" leaves a cookie that outlives the 24 hours in an open
+    // browser. Better Auth would apply it to Google and GitHub too, which have no such choice.
+    const { name, attributes } = ctx.context.authCookies.dontRememberToken;
+    ctx.setCookie(name, "", { ...attributes, maxAge: 0 });
+    return;
   }
 
   if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") {
@@ -114,6 +140,7 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: HOUR_SECONDS,
     // A new password should also lock out whoever knew the old one.
     revokeSessionsOnPasswordReset: true,
+    onPasswordReset: async ({ user }) => after(tellPasswordChanged(user)),
   },
 
   emailVerification: {
@@ -215,9 +242,10 @@ export const auth = betterAuth({
     backgroundTasks: { handler: (task) => after(task) },
   },
 
-  // Sign-up already says when a username is taken. This would let bots check them in bulk, and
-  // the other would send verification emails without a password.
-  disabledPaths: ["/is-username-available", "/send-verification-email"],
+  // Sign-up already says when a username is taken. The first would let bots check them in bulk,
+  // and the second would send verification emails without a password. No page uses the third, and
+  // it would change a password without the email about it.
+  disabledPaths: ["/is-username-available", "/send-verification-email", "/change-password"],
 
   // The login page reads `?error=<code>` and shows the matching message.
   onAPIError: { errorURL: "/login" },

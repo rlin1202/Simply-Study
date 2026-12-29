@@ -3,9 +3,14 @@ import { createInterface } from "node:readline";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { canSendEmail, sendEmail } from "@/lib/email/send";
+import { canSendEmail, EmailServiceDown, sendEmail } from "@/lib/email/send";
 
-const EMAIL = { to: "ada@example.test", subject: "Hello", text: "https://secret.example/token" };
+const EMAIL = {
+  to: "ada@example.test",
+  subject: "Hello",
+  text: "https://secret.example/token",
+  html: "<p>Hello in HTML</p>",
+};
 
 const smtp = vi.hoisted(() => ({ port: 0, options: {} as Record<string, unknown> }));
 
@@ -82,6 +87,7 @@ describe("with Gmail settings", () => {
     expect(received).toContain(`RCPT TO:<${EMAIL.to}>`);
     expect(received).toContain("From: Simply Study <app@gmail.example>");
     expect(received).toContain(EMAIL.text);
+    expect(received).toContain(EMAIL.html);
   });
 
   it("connects to Gmail with encryption from the start", async () => {
@@ -90,17 +96,23 @@ describe("with Gmail settings", () => {
   });
 
   it.each([
-    ["a refused sign-in", { AUTH: `535 5.7.8 ${EMAIL.to}` }, /^Gmail refused the sign-in \(535\)/],
-    ["the daily limit", { RCPT: `550 5.4.5 ${EMAIL.to}` }, /^Gmail's daily sending limit/],
-    ["any other refusal", { RCPT: `550 5.1.1 ${EMAIL.to}` }, /^Gmail didn't send .* \(550\)\.$/],
-  ])("explains %s without the address", async (_name, refusal, message) => {
+    ["a refused sign-in", { AUTH: `535 5.7.8 ${EMAIL.to}` }, /^Gmail refused the sign-in \(535\)/, true],
+    ["the daily limit", { RCPT: `550 5.4.5 ${EMAIL.to}` }, /^Gmail's daily sending limit/, true],
+    ["any other refusal", { RCPT: `550 5.1.1 ${EMAIL.to}` }, /^Gmail didn't send .* \(550\)\.$/, false],
+  ])("explains %s without the address", async (_name, refusal, message, isDown) => {
     answers = refusal;
     const error: Error = await sendEmail(EMAIL).then(
       () => expect.unreachable(),
       (reason) => reason,
     );
     expect(error.message).toMatch(message);
+    expect(error instanceof EmailServiceDown).toBe(isDown);
     expect(`${error.stack}`).not.toContain(EMAIL.to);
     expect(error.cause).toBeUndefined();
+  });
+
+  it("counts an unreachable server as down", async () => {
+    smtp.port = 1;
+    await expect(sendEmail(EMAIL)).rejects.toThrow(EmailServiceDown);
   });
 });

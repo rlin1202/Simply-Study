@@ -8,13 +8,13 @@ import { focusRing } from "./styles";
 const buttonVariants = cva(
   [
     focusRing,
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-bold whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 motion-safe:transition-colors motion-safe:duration-150 max-md:min-h-11 max-md:min-w-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-bold whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 motion-safe:transition-colors motion-safe:duration-150 touch:min-h-11 touch:min-w-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   ],
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive-hover",
+        default: "forced-colors:border bg-primary text-primary-foreground hover:bg-primary-hover",
+        destructive: "forced-colors:border bg-destructive text-destructive-foreground hover:bg-destructive-hover",
         outline:
           "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
         ghost: "hover:bg-accent hover:text-accent-foreground",

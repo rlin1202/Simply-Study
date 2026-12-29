@@ -2,9 +2,10 @@
 
 import { z } from "zod";
 
-import { Field, FormError, SubmitButton } from "@/components/auth/form-parts";
+import { FormError, SubmitButton } from "@/components/auth/form-parts";
+import { PasswordField } from "@/components/auth/password-field";
 import { useAuthForm } from "@/components/auth/use-auth-form";
-import { openPage, postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
+import { authProblem, openPage, postAuth } from "@/lib/auth/client";
 import { newPasswordSchema, PASSWORD_MIN } from "@/lib/auth/input";
 
 const schema = z.object({ newPassword: newPasswordSchema });
@@ -16,16 +17,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
     const error = await postAuth("/reset-password", { ...data, token });
     if (!error) return openPage("/login?reset=1");
     if (error === "INVALID_TOKEN") return BAD_LINK;
-    return error === "TOO_MANY_REQUESTS" ? TOO_MANY_ATTEMPTS : TRY_AGAIN;
+    return authProblem(error);
   });
 
   return (
     <form {...formProps} className="flex flex-col gap-4">
       <FormError>{formError}</FormError>
-      <Field
+      <PasswordField
         label="New password"
         name="newPassword"
-        type="password"
         autoComplete="new-password"
         hint={`At least ${PASSWORD_MIN} characters. A few random words work well.`}
         error={fieldErrors.newPassword}

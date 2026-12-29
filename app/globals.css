@@ -4,7 +4,15 @@
 @import "shadcn/tailwind.css";
 @custom-variant dark (&:is(.dark *));
 /* While a focus session is open on the Focus page. See components/shell/focus-page-marker.tsx. */
-@custom-variant focus-mode (&:is(:has(> [data-focus-page]):has([data-focus-session]) *));
+/* data-session-hint is on <html> while the page loads and a session is probably running. */
+@custom-variant focus-mode (&:is(:has(> [data-focus-page]):is([data-session-hint] *, :has([data-focus-session])) *));
+/* Phones, and larger screens used with a finger. A laptop with a touchpad and a touch screen
+   counts as a mouse. Use it for the size of targets and fields, and widths for the layout. */
+@custom-variant touch {
+  @media (width < 48rem), (pointer: coarse) {
+    @slot;
+  }
+}
 
 :root {
   --background: #FFFFFF;           --foreground: #262124;
@@ -31,6 +39,13 @@
   --art-blue: #3D5BC9; --art-blue-dark: #1F3283; --art-blue-medium: #8FA2E4;
   --art-blue-light: #E8EDFB; --art-yellow: #F2BE4B; --art-yellow-dark: #A86A08;
   --art-purple: #7B5AA6; --art-purple-light: #F5EFFB;
+  --art-pink: #A8326F; --art-pink-dark: #7F2152; --art-pink-light: #FBC9DC;
+  --art-white: #FFFFFF;
+  /* The desk on the landing page, and the color block of each tool. The text on the wall, Focus
+     and Notes is `foreground`. On the other blocks it is `feature-foreground`. */
+  --desk-wall: #FFE1A6; --desk-light: #FFF1CF; --desk-wood: #8C2F1C; --desk-edge: #B4513A;
+  --feature-calendar: #18265F; --feature-tasks: #17493E; --feature-journal: #5E4185;
+  --feature-focus: #F0957A; --feature-notes: #FFE1A6; --feature-foreground: #FFFFFF;
 }
 
 .dark {
@@ -51,6 +66,9 @@
   --status-warning: #E3B341;       --status-warning-bg: #2B210B;
   --status-danger: #FFA48C;        --status-danger-bg: #431D14;
   --status-info: #58A6FF;          --status-info-bg: #12243B;
+  --desk-wall: #2B2131; --desk-light: #54412F; --desk-wood: #5B2116; --desk-edge: #7A3324;
+  --feature-calendar: #18265F; --feature-tasks: #17493E; --feature-journal: #503774;
+  --feature-focus: #6B2E20; --feature-notes: #513C14; --feature-foreground: #FFFFFF;
 }
 
 /* The illustrated view. The evening is also what the dark theme shows at any time of day. */
@@ -100,6 +118,14 @@ html:not(.dark) [data-scene="afternoon"] {
   --color-art-blue-medium: var(--art-blue-medium); --color-art-blue-light: var(--art-blue-light);
   --color-art-yellow: var(--art-yellow); --color-art-yellow-dark: var(--art-yellow-dark);
   --color-art-purple: var(--art-purple); --color-art-purple-light: var(--art-purple-light);
+  --color-art-pink: var(--art-pink); --color-art-pink-dark: var(--art-pink-dark);
+  --color-art-pink-light: var(--art-pink-light); --color-art-white: var(--art-white);
+  --color-desk-wall: var(--desk-wall); --color-desk-light: var(--desk-light);
+  --color-desk-wood: var(--desk-wood); --color-desk-edge: var(--desk-edge);
+  --color-feature-calendar: var(--feature-calendar); --color-feature-tasks: var(--feature-tasks);
+  --color-feature-journal: var(--feature-journal); --color-feature-focus: var(--feature-focus);
+  --color-feature-notes: var(--feature-notes);
+  --color-feature-foreground: var(--feature-foreground);
   --color-highlight: var(--highlight);
   --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
   --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
@@ -127,9 +153,46 @@ html:not(.dark) [data-scene="afternoon"] {
     @apply bg-background font-sans text-sm text-foreground;
   }
 
-  /* Keeps a focused element clear of the top bar and the mobile bottom nav. */
+  /*
+   * Keeps a focused element clear of whatever stays at the top of the window, and of the mobile
+   * bottom nav. --sticky-top covers the top bar and a gap of 1rem.
+   */
+  :root {
+    --sticky-top: 4rem;
+    --sticky-row: 0rem;
+    --toast-bottom: 1.5rem;
+  }
+
+  /* A confirmation message stays above the bottom bar. */
+  @media (width < 48rem) {
+    :root {
+      --toast-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* An open text has a status row under the top bar (components/editor/status-bar.tsx). The text
+     cursor follows only the padding, not the margin below. */
+  :root:has([data-status-bar]) {
+    --sticky-row: 3rem;
+    scroll-padding-top: calc(var(--sticky-top) + var(--sticky-row) - 1rem);
+  }
+
+  /* The bottom bar and a gap of 1rem, for the same reason. */
+  @media (width < 48rem) {
+    :root:has([data-status-bar]) {
+      scroll-padding-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* During a focus session the timer stays under the top bar, where there is room for it. */
+  @media (width < 64rem) and (min-height: 600px) {
+    :root:has([data-focus-page]):has([data-focus-session]) {
+      --sticky-top: calc(5rem + var(--timer-height, 0px));
+    }
+  }
+
   :focus-visible {
-    scroll-margin-top: 64px;
+    scroll-margin-top: calc(var(--sticky-top) + var(--sticky-row));
     scroll-margin-bottom: 72px;
   }
 }

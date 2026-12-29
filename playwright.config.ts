@@ -3,7 +3,7 @@ import { loadEnvFile } from "node:process";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { AUTH_SECRET, BASE_URL } from "./tests/e2e/env";
+import { AUTH_SECRET, BASE_URL, NO_DATABASE_URL } from "./tests/e2e/env";
 
 // Same rule as vitest.config.mts: variables that are already set win over the file.
 if (existsSync(".env")) loadEnvFile(".env");
@@ -26,17 +26,26 @@ export default defineConfig({
     { name: "desktop", use: devices["Desktop Chrome"] },
     { name: "phone", use: devices["Pixel 7"], grep: /@phone/ },
   ],
-  webServer: {
-    command: `pnpm start --port ${new URL(BASE_URL).port}`,
-    url: `${BASE_URL}/login`,
+  webServer: [
+    server(BASE_URL),
+    // The same build with a database that refuses every connection.
+    server(NO_DATABASE_URL, { DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:1/none" }),
+  ],
+});
+
+function server(url: string, env: Record<string, string> = {}) {
+  return {
+    command: `pnpm start --port ${new URL(url).port}`,
+    url: `${url}/login`,
     env: {
-      BETTER_AUTH_URL: BASE_URL,
+      BETTER_AUTH_URL: url,
       BETTER_AUTH_SECRET: AUTH_SECRET,
       // Empty values win over .env.local, so tests never send real email to made-up addresses.
       GMAIL_USER: "",
       GMAIL_APP_PASSWORD: "",
       RESEND_API_KEY: "",
       EMAIL_FROM: "",
+      ...env,
     },
-  },
-});
+  };
+}

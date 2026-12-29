@@ -42,6 +42,13 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --art-blue: #3D5BC9; --art-blue-dark: #1F3283; --art-blue-medium: #8FA2E4;
   --art-blue-light: #E8EDFB; --art-yellow: #F2BE4B; --art-yellow-dark: #A86A08;
   --art-purple: #7B5AA6; --art-purple-light: #F5EFFB;
+  --art-pink: #A8326F; --art-pink-dark: #7F2152; --art-pink-light: #FBC9DC;
+  --art-white: #FFFFFF;
+  /* The desk on the landing page, and the color block of each tool. The text on the wall, Focus
+     and Notes is `foreground`. On the other blocks it is `feature-foreground`. */
+  --desk-wall: #FFE1A6; --desk-light: #FFF1CF; --desk-wood: #8C2F1C; --desk-edge: #B4513A;
+  --feature-calendar: #18265F; --feature-tasks: #17493E; --feature-journal: #5E4185;
+  --feature-focus: #F0957A; --feature-notes: #FFE1A6; --feature-foreground: #FFFFFF;
 }
 
 .dark {
@@ -62,6 +69,9 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --status-warning: #E3B341;       --status-warning-bg: #2B210B;
   --status-danger: #FFA48C;        --status-danger-bg: #431D14;
   --status-info: #58A6FF;          --status-info-bg: #12243B;
+  --desk-wall: #2B2131; --desk-light: #54412F; --desk-wood: #5B2116; --desk-edge: #7A3324;
+  --feature-calendar: #18265F; --feature-tasks: #17493E; --feature-journal: #503774;
+  --feature-focus: #6B2E20; --feature-notes: #513C14; --feature-foreground: #FFFFFF;
 }
 
 /* The illustrated view. The evening is also what the dark theme shows at any time of day. */
@@ -110,6 +120,14 @@ html:not(.dark) [data-scene="afternoon"] {
   --color-art-blue-medium: var(--art-blue-medium); --color-art-blue-light: var(--art-blue-light);
   --color-art-yellow: var(--art-yellow); --color-art-yellow-dark: var(--art-yellow-dark);
   --color-art-purple: var(--art-purple); --color-art-purple-light: var(--art-purple-light);
+  --color-art-pink: var(--art-pink); --color-art-pink-dark: var(--art-pink-dark);
+  --color-art-pink-light: var(--art-pink-light); --color-art-white: var(--art-white);
+  --color-desk-wall: var(--desk-wall); --color-desk-light: var(--desk-light);
+  --color-desk-wood: var(--desk-wood); --color-desk-edge: var(--desk-edge);
+  --color-feature-calendar: var(--feature-calendar); --color-feature-tasks: var(--feature-tasks);
+  --color-feature-journal: var(--feature-journal); --color-feature-focus: var(--feature-focus);
+  --color-feature-notes: var(--feature-notes);
+  --color-feature-foreground: var(--feature-foreground);
   --color-highlight: var(--highlight);
   --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
   --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
@@ -156,25 +174,29 @@ html:not(.dark) [data-scene="afternoon"] {
 - **The view:** One illustration of a house in the hills (`components/illustrations/study-view.tsx`), `aria-hidden` and drawn with the `--scene-*` tokens. It shows the morning, afternoon or evening of the profile's timezone, like the greeting. The dark theme always shows the evening, so nothing glares. It appears only on Home and above the running Focus timer, never moves and never shows progress. Text on it uses `text-scene-foreground` in the upper half, where contrast is at least 4.5:1. Everything else sits in a `Card`.
 - **Motion:** Max `150ms` (`ease-out` enter, `ease-in` exit), always prefixed with `motion-safe:`.
 - **Icons:** `lucide-react` (`14px` badges, `16px` buttons, `18px` Settings, Theme and Sign out, `40px` empty states). The six sections have one illustrated set, `components/illustrations/section-icons.tsx` (`26px` in the navigation and in rows, `20px` in Home's day columns), drawn with the `--art-*` tokens. They are `aria-hidden`, always sit next to a text label, and never stand for an action or a status.
+- **App icon:** a house with an open book as its roof (source: `docs/assets/icon.svg`, with its own copies of `primary`, `--art-yellow`, white and a light pink). `app/icon.png` (192px), `app/favicon.ico` (16, 32 and 48px) and `app/apple-icon.png` (180px, square, because phones round the corners) are drawn from it. Replace all three together.
 
 ---
 
 ## 3. `shadcn/ui` Component Contract
 Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, toasts, or `window.confirm()`):
-- **`Button`:** `h-9` desktop, `min-h-11 min-w-11` mobile touch; outline uses `border-input`; icon-only requires `aria-label`.
+- **Touch sizes:** The `touch:` variant in `app/globals.css` covers every screen under 768px and any larger one whose main pointer is a finger, such as a tablet or a phone on its side. Use it for the size of targets and field text, and width breakpoints for the layout.
+- **`Button`:** `h-9` with a mouse, `touch:min-h-11 touch:min-w-11`; outline uses `border-input`; icon-only requires `aria-label`.
 - **`Card`:** Flat `shadow-none border border-border`; never nest `Card` inside `Card`. A `Panel` is not a `Card`, so it can hold them.
 - **`Badge`:** `rounded-full`; overdue/status pills must pair color + icon + text.
-- **`Checkbox`:** Paired with `<Label htmlFor>`; hit target ≥ 24×24px desktop / ≥ 44×44px mobile.
+- **`Checkbox`:** A dash, not a tick, when only some of its items are chosen. Paired with `<Label htmlFor>`; hit target ≥ 24×24px with a mouse / ≥ 44×44px on touch.
+- **Password fields:** Always `components/auth/password-field.tsx`. A ghost icon button inside the field, named `Show password` or `Hide password`, shows the text. It starts hidden, and hides again when the form is sent or the page is left.
 - **`Dialog`:** `max-w-lg`; must include `DialogTitle` and `DialogDescription` (Task create/edit, `.ics` preview checklist, Ready-to-Resume exit prompt).
 - **`AlertDialog`:** Mandatory for all destructive actions (delete task/note/journal entry, discard `.ics` preview).
 - **`Sheet`:** Tablet/mobile nav drawer (`side="left"`) and mobile task detail slide-over.
-- **`Popover` + `Calendar`:** Deadline picker; use the timezone saved in the profile, never the browser's, so the Taskboard and the Calendar agree.
-- **`Input` / `Textarea` / `Label`:** Visible `<Label htmlFor>` required (never placeholder-only); use `border-input`.
+- **`Popover` + `Calendar`:** Deadline picker; use the timezone saved in the profile, never the browser's, so the Taskboard and the Calendar agree. In a window under 660px high the month opens in a `Dialog`, because it fits neither above nor below its button.
+- **`Input` / `Textarea` / `Label`:** Visible `<Label htmlFor>` required (never placeholder-only); use `border-input`. Text is `text-sm`, and `touch:text-base` because iOS zooms the page for smaller fields.
+- **`SearchSelect`** (`components/ui/search-select.tsx`)**:** A `Popover` with a search field over a grouped list, for lists too long to scroll, such as the timezones. The keyboard focus stays in the search field.
 - **`Select` & `DropdownMenu`:** Required non-drag, keyboard-accessible status transitions on every Taskboard card (WCAG 2.5.7).
 - **`Tabs`:** Mobile Taskboard column switcher (`To-Do`, `In-Progress`, `Complete`). Settings tabs look the same but are links in a `<nav>` with `aria-current="page"`, because each one opens its own address.
 - **`Skeleton`:** Co-located `loading.tsx` matching exact final geometry.
 - **`Alert`:** Inline persistent errors (`variant="destructive"`, `role="alert"`) and offline backup notices (`role="status"`).
-- **`Sonner`:** Single `<Toaster position="bottom-right" />` in `app/layout.tsx` for transient confirmations only (never blocking errors).
+- **`Sonner`:** Single `<Toaster position="bottom-right" />` in `app/layout.tsx` for transient confirmations only (never blocking errors). It stays above the bottom nav below 768px (`--toast-bottom`), its button has the normal focus ring, and a message with a button stays 10 seconds.
 - **`Separator` / `Tooltip`:** Essential labels must never live solely inside a `Tooltip`.
 
 ---
@@ -188,29 +210,39 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 
 | Screen & Route | Desktop (≥ 1024px) | Mobile (320–767px) | Key Rules |
 | :--- | :--- | :--- | :--- |
-| **Login** (`/login`) | Centered `Card` (`max-w-[400px] p-6`), no shell | Full-width `px-4` centered card, `min-h-dvh` | Username or email, password, `Sign in`, links to sign-up and forgotten password, then two full-width `h-11` OAuth buttons (Google, GitHub). Errors show in an inline `Alert` (`variant="destructive"`) and never say whether the account exists. |
+| **Landing** (`/`, signed out) | `48px` bar (icon, name, links to the sections from 1024px, `Sign in`, `Create an account`), no shell. Centered headline over the desk on `bg-desk-wall`, then one color block per tool in `grid-cols-2 gap-5` (Focus takes the full row), then a closing band and a footer | Left-aligned headline, its own desk drawing without the lamp, blocks stacked, bar without the button | `proxy.ts` shows it when there is no session cookie. It is built ahead of time and never queries the database, and its links have `prefetch={false}`. The desk and the examples in the blocks are pictures (`aria-hidden`), so the text beside them must say the same. The examples use the real `Card`, `Panel` and `Badge` with made-up content and hold no controls. |
+| **Login** (`/login`) | Centered `Card` (`max-w-[400px] p-6`), no shell | Full-width `px-4` centered card, `min-h-dvh` | Username or email, password, `Remember me` (ticked, with a one-line hint), `Sign in`, links to sign-up and forgotten password, then two full-width `h-11` OAuth buttons (Google, GitHub). Errors show in an inline `Alert` (`variant="destructive"`) and never say whether the account exists. |
 | **Sign-up, passwords, welcome** (`/sign-up`, `/forgot-password`, `/reset-password`, `/welcome`) | Same card as Login (`components/auth/auth-card.tsx`) | Same as Login, name fields stacked | Errors sit under their field and focus moves to the first one. Submit buttons stay enabled with `aria-busy`, so focus is not lost. |
-| **Home** (`/`) | The view with the greeting, the date and the Focus `Card`. Then today and the next 7 days in eight columns (from 1280px; below that one row per day, without empty days). Then `grid-cols-2 gap-6`: Recent notes, and Past due over Journal | The view from edge to edge with the Focus `Card` over its lower end, then Past due, the week as rows, Recent notes, Journal | Signing in leads here. Each part has its own `Suspense` and error boundary instead of `loading.tsx`, so one slow or failed query never blocks the rest. Today has `bg-highlight` and the word `Today`. The Past due panel uses the badge in section 5 and is left out when nothing is past due. The `<h1>` is `Home`, which only screen readers get from 1024px, because the greeting stands there. |
+| **Home** (`/`) | The view with the greeting, the date and the Focus `Card`. Then today and the next 7 days in eight columns (from 1280px; below that one row per day, without empty days). Then `grid-cols-2 gap-6`: Recent notes, and Past due over Journal | The view from edge to edge with the Focus `Card` over its lower end, then Past due, the week as rows, Recent notes, Journal | Signing in leads here. Each part has its own `Suspense` and error boundary instead of `loading.tsx`, so one slow or failed query never blocks the rest. Today has `bg-highlight` and the word `Today`. The Past due panel uses the badge in section 5, under the title below 640px, and is left out when nothing is past due. The `<h1>` is `Home`, which only screen readers get from 1024px, because the greeting stands there. |
 | **Taskboard** (`/tasks`) | `48px` toolbar + `grid-cols-3 gap-4` of `Panel`s (`To-Do`, `In-Progress`, `Complete`) with `gap-2` between cards | `Tabs` switcher above single-column list (`gap-3`) | Max 4 elements per card: title, ≤ 3 tag badges (`+N`), checklist count (`2/5`), deadline. Card `DropdownMenu` has explicit `Move to…` actions. |
-| **Calendar** (`/calendar`) | `grid-cols-[1fr_320px] gap-6`: month grid (`min-h-[540px]`) + day agenda in a `Panel`, and the imported calendars in another below | Stacked month grid + day agenda | Max 2 truncated pills + `+N more` per cell. `.ics` upload opens `Dialog` with Select All, scrollable checklist (`max-h-[50vh]`), and re-upload prompt ("Update existing" vs. "Import as new"). |
-| **Notes & Journal** (`/notes`, `/journal`) | `grid-cols-[260px_1fr]`: flat list in a `Panel`, the open item as a white row + borderless editor (`max-w-[68ch]`) in a `Card` | Single-column list → full-height editor with `← Back` | Strictly flat list (no folders). Header shows live `role="status"` (`Saved`, `Saving…`, `Saved locally — retrying`). Per-keystroke `localStorage` backup + `800ms` debounced DB save. |
+| **Calendar** (`/calendar`) | `grid-cols-[1fr_320px] gap-6` from 1280px, stacked below that because the sidebar leaves too little room: month grid (`min-h-[540px]`) + day agenda in a `Panel`, and the imported calendars in another below | Stacked month grid + day agenda | Max 2 truncated pills + `+N more` per cell. `.ics` upload opens `Dialog` with Select All, scrollable checklist (`max-h-[50vh]`), and re-upload prompt ("Update existing" vs. "Import as new"). |
+| **Notes & Journal** (`/notes`, `/journal`) | `grid-cols-[260px_1fr]`: flat list in a `Panel`, the open item as a white row + borderless editor (`max-w-[68ch]`) in a `Card` | Single-column list → full-height editor with `← Back` | Strictly flat list (no folders). Header shows live `role="status"` (`Saved`, `Saving…`, `Saved locally — retrying`). That row stays under the top bar while the text scrolls, and gets a `Details` button that leads to the explanation when something isn't saved. Per-keystroke `localStorage` backup + `800ms` debounced DB save. |
 | **Focus** (`/focus`) | **Before:** `max-w-5xl grid-cols-2 gap-6`: start form + this week's tasks, with the app's navigation. **During:** `bg-muted` page with one `Card` per panel: the view (if the window is tall enough), timer and task over the scratchpad (`20rem`), the note (`max 48rem`), and on breaks this week's tasks (`15rem`). Without a note, one `40rem` column. | Sticky timer `Card` with icon + text controls, a row of buttons (`aria-pressed`) that picks Note, Scratchpad or This week, and that one panel | Task and note are both optional. The week's tasks are hidden during work unless opened with the button, and shown on breaks. On a phone the break only adds the button and never switches panels. No text sits outside a panel, and the note's fields have borders here. Modifiable intervals (25/5 default; 5–90m work / 1–30m break), wall-clock `Date.now()` math. Returning to active session prompts **"Resume or end?"**. Ending triggers Ready-to-Resume `Dialog` (2 optional fields: *Where I stopped* + *First step next time*). |
 | **Settings, v1.1** (`/settings/profile`, `/preferences`, `/tags`, `/account`) | Link above Theme in the sidebar. Centered `max-w-3xl`: tab row + one `Card` | Link in the menu, not in the bottom nav. Four tabs in one row, `min-h-11`, no sideways scroll at `320px` | Tag rows: badge, task count, icon buttons with an `aria-label` that names the tag. Deleting a tag opens an `AlertDialog` that says how many tasks use it. |
+
+### Emails
+- **One source:** `lib/email/render.ts` builds the HTML and the plain text from one `Message`, so both say the same. It escapes every value.
+- **Layout:** the house on top at a different time of day per email, then the icon and name, heading, text, buttons, and a small ending under a line. One column, at most `560px`, light theme only.
+- **Mail apps are not browsers:** tables and inline styles, with the light tokens copied as hex. Pictures are PNGs in `public/email` (drawn from `docs/assets/email`), because many mail apps don't show SVG. Emails that were already sent keep loading them, so never rename or delete one.
+- **Pictures can be blocked:** nothing important may be only in a picture.
 
 ---
 
 ## 5. Empty, Loading, Error & Overdue States
 Every authenticated route needs a `loading.tsx` and a `'use client' error.tsx`. The `error.tsx` may sit in a parent folder. Home uses its own boundaries instead (section 4).
 - **Empty:** Centered `max-w-sm py-12 text-center` with a `40px` icon (the section's drawing, or a muted line icon), 1-line heading, 1-sentence guidance, 1 primary `Button`. Empty Taskboard columns use `border-dashed border-border`.
-- **Loading:** `Skeleton` matching exact column/row geometry. Submitting buttons set `disabled` + `aria-busy="true"` + 16px spinner. No blocking modals during Note/Journal autosave.
+- **Loading:** `Skeleton` matching exact column/row geometry. Submitting buttons stay enabled and set `aria-busy="true"` + 16px spinner (section 6). No blocking modals during Note/Journal autosave.
 - **Error:** `error.tsx` renders `Alert` (`variant="destructive"`) + `Try again` (`reset()`). Form errors use `aria-describedby` + `text-status-danger`. Notes/Journal offline state keeps `localStorage` draft and shows persistent recovery `Alert` + `Retry sync` (never silently overwrite newer local drafts).
 - **Overdue (`To-Do` / `In-Progress` only):** Non-interactive `Badge` (`bg-status-danger-bg text-status-danger border border-status-danger/30`) + 14px clock icon + `"Past due · [Date]"`. **Zero** full-card red fills, streak counters, or scolding copy. Completed tasks never show overdue badges.
 
 ---
 
 ## 6. Keyboard, Focus & WAI-ARIA
-- **Focus Ring:** `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`. Set `scroll-margin-top: 64px` and `scroll-margin-bottom: 72px` on focusable elements so sticky chrome never obscures focus (WCAG 2.4.11).
-- **Skip Link & Titles:** First tab stop in `app/layout.tsx` is a `Skip to main content` link targeting `<main id="main-content" tabIndex={-1}>`. Every route exports a unique `metadata.title`.
+- **Focus Ring:** `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`. `scroll-margin` on focused elements keeps them clear of whatever stays in view (WCAG 2.4.11): `--sticky-top` (64px, more under the Focus timer), `--sticky-row` for an editor's status row, and 72px at the bottom.
+- **After a link:** `components/shell/page-focus.tsx` moves the focus to the new `<main>` when the link that was followed is gone, so Tab continues in the new page.
+- **Skip Link & Titles:** First tab stop in `app/layout.tsx` is a `Skip to main content` link targeting `<main id="main-content" tabIndex={-1}>`. Every route exports a unique `metadata.title`; a note's or entry's page uses its own name. A layout must not set a plain `title`, because that removes `| Simply Study` from the pages below it. `PageAnnouncer` reads the title to screen readers after a navigation.
+- **Buttons that wait:** Never disable the button that was pressed, because the browser then drops the keyboard focus. Use `aria-busy` and ignore a second press.
+- **High contrast mode:** The browser removes backgrounds and shows transparent borders there. A state that is only a background, or a hidden border, needs a `forced-colors:` rule.
 - **Calendar Grid:** Roving `tabIndex` (`0` on selected day, `-1` on others), `role="grid"`, arrow/Home/End/PageUp/PageDown navigation, `aria-live="polite"` on month/year heading.
 - **Focus Timer:** Countdown inside `role="timer" aria-live="off"`. Separate `sr-only aria-live="polite" aria-atomic="true"` region announces only start, 5 min left, 1 min left, phase switch, and pause/resume.
 

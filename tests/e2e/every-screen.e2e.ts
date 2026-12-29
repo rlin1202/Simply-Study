@@ -1,0 +1,197 @@
+import { readdirSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import type { Pool } from "pg";
+
+import { coveredFocus, cutOffText, missingIds, outsideWindow } from "./screen-checks";
+import { expect, expectNoSidewaysScroll, test } from "./test";
+
+/**
+ * Opens every screen with a full account at five sizes and looks for the layout and keyboard
+ * problems that axe can't see. A new page fails the first test until it is listed here.
+ */
+
+/** The phone project has a touch screen, which makes buttons and fields larger. */
+const PHONE_SIZES = [
+  { width: 320, height: 640 },
+  { width: 390, height: 844 },
+  { width: 667, height: 375 },
+];
+const DESKTOP_SIZES = [
+  { width: 1024, height: 768 },
+  { width: 1280, height: 800 },
+];
+
+type Ids = { note: string; entry: string };
+type Screen = {
+  /** The folder of its page in `app/`, without route groups. */
+  route: string;
+  name?: string;
+  path?: (ids: Ids) => string;
+  signedOut?: boolean;
+  /** What has to happen before the check: SQL for this user, then steps on the page. */
+  sql?: string;
+  open?: (page: Page) => Promise<void>;
+};
+
+const SESSION = (phase: string, minutesAgo: number) =>
+  `INSERT INTO focus_sessions (user_id, task_id, mode, status, current_phase, phase_started_at)
+   SELECT $1, id, 'pomodoro', 'running', '${phase}', now() - interval '${minutesAgo} minutes'
+   FROM tasks WHERE user_id = $1 AND archived_at IS NULL ORDER BY length(title) DESC LIMIT 1`;
+const showWeek = (page: Page) =>
+  page.getByRole("button", { name: "This week" }).filter({ visible: true }).first().click();
+
+const SCREENS: Screen[] = [
+  { route: "/" },
+  { route: "/tasks" },
+  {
+    route: "/tasks",
+    name: "task form",
+    async open(page) {
+      await page.getByRole("button", { name: "New task" }).first().click();
+      await page.getByRole("button", { name: /Due date/ }).click();
+      await page.keyboard.press("Enter");
+      await page.getByLabel("Time (optional)").waitFor();
+    },
+  },
+  { route: "/tasks/archived" },
+  { route: "/calendar", path: () => "/calendar?date=2030-01-15" },
+  { route: "/notes" },
+  { route: "/notes/[noteId]", path: ({ note }) => `/notes/${note}` },
+  { route: "/journal" },
+  { route: "/journal/[entryId]", path: ({ entry }) => `/journal/${entry}` },
+  { route: "/focus" },
+  {
+    route: "/focus",
+    name: "task list",
+    async open(page) {
+      await page.getByRole("combobox", { name: /Task/ }).click();
+      await page.getByRole("listbox").waitFor();
+    },
+  },
+  { route: "/focus", name: "working", sql: SESSION("work", 1) },
+  {
+    route: "/focus",
+    name: "break",
+    sql: SESSION("break", 1),
+    async open(page) {
+      // Large screens show the week without a button.
+      if (page.viewportSize()!.width < 1024) await showWeek(page);
+    },
+  },
+  { route: "/settings/profile" },
+  { route: "/settings/preferences" },
+  { route: "/settings/tags" },
+  { route: "/settings/account" },
+  { route: "/welcome", sql: `UPDATE "user" SET username = NULL WHERE id = $1` },
+  { route: "/landing", path: () => "/", signedOut: true },
+  { route: "/login", signedOut: true },
+  { route: "/sign-up", signedOut: true },
+  { route: "/forgot-password", signedOut: true },
+  { route: "/reset-password", path: () => "/reset-password?token=a", signedOut: true },
+];
+
+/** Pages that only send the visitor on. */
+const REDIRECTS = ["/settings"];
+
+const TITLES = [
+  "Prepare presentation on thermodynamics",
+  "Email Professor Whittaker about the extension",
+  "Read chapter 7 and write down three questions for Thursday's seminar",
+  "Finish lab report",
+  "Buy notebook",
+  "Statistics worksheet",
+  "Revise vocabulary",
+  "Group meeting notes",
+];
+const TAGS = ["Introduction to Psychology", "Math"];
+
+/** Every kind of thing a student can make, with long and short names. */
+async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, status, due_date, archived_at)
+     SELECT $1, title, 'V' || n, CASE n % 4 WHEN 0 THEN 'in_progress' ELSE 'todo' END,
+            (now() AT TIME ZONE 'America/New_York')::date + n::int - 4,
+            CASE WHEN copy = 2 THEN now() END
+     FROM unnest($2::text[]) WITH ORDINALITY AS t (title, n), generate_series(1, 2) copy`,
+    [userId, TITLES],
+  );
+  await pool.query(
+    `WITH new_tags AS (
+       INSERT INTO tags (user_id, name, color_token)
+       SELECT $1, name, 'info' FROM unnest($2::text[]) name RETURNING id
+     )
+     INSERT INTO task_tags (user_id, task_id, tag_id)
+     SELECT $1, tasks.id, new_tags.id FROM tasks, new_tags WHERE tasks.user_id = $1`,
+    [userId, TAGS],
+  );
+  await pool.query(
+    `WITH source AS (
+       INSERT INTO calendar_sources (user_id, name, kind, color_token)
+       VALUES ($1, 'Canvas', 'ics_upload', 'info') RETURNING id
+     )
+     INSERT INTO calendar_events (user_id, calendar_source_id, title, is_all_day, start_date, end_date)
+     SELECT $1, source.id, title, true, '2030-01-15', '2030-01-16'
+     FROM source, unnest($2::text[]) title`,
+    [userId, TITLES],
+  );
+  const notes = await pool.query(
+    `INSERT INTO notes (user_id, title, body_md, excerpt, content_version)
+     SELECT $1, title, repeat(E'A line of text.\n', 60), 'A line of text.', 2
+     FROM unnest($2::text[]) title RETURNING id`,
+    [userId, TITLES],
+  );
+  const entries = await pool.query(
+    `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md, content_version)
+     SELECT $1, n, '2030-01-15', repeat(E'A line of text.\n', 60), 2
+     FROM generate_series(1, 8) n RETURNING id`,
+    [userId],
+  );
+  return { note: notes.rows[0].id, entry: entries.rows[0].id };
+}
+
+test("every page is on the list", () => {
+  const routes = readdirSync("app", { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith("page.tsx"))
+    .map((file) => {
+      const folders = file.split("/").slice(0, -1);
+      return "/" + folders.filter((folder) => !folder.startsWith("(")).join("/");
+    });
+  const listed = new Set([...SCREENS.map(({ route }) => route), ...REDIRECTS]);
+  expect(routes.sort()).toEqual([...listed].sort());
+});
+
+for (const { route, name, path = () => route, signedOut, sql, open } of SCREENS) {
+  test(`${route}${name ? ` (${name})` : ""} fits every size and shows the focus`, { tag: "@phone" }, async ({
+    page,
+    userPage,
+    user,
+    pool,
+    isMobile,
+  }) => {
+    const ids = await fillAccount(pool, user.id);
+    if (signedOut) await page.context().clearCookies();
+    if (sql) await pool.query(sql, [user.id]);
+    await userPage.emulateMedia({ reducedMotion: "reduce" });
+
+    const problems: string[] = [];
+    for (const size of isMobile ? PHONE_SIZES : DESKTOP_SIZES) {
+      await page.setViewportSize(size);
+      await page.goto(path(ids));
+      // Pages stream in, and every one of them has loaded once nothing says "busy".
+      await expect(page.getByRole("heading").filter({ visible: true }).first()).toBeVisible();
+      await expect(page.locator("[data-slot=skeleton]").filter({ visible: true })).toHaveCount(0);
+      expect(new URL(page.url()).pathname).toBe(new URL(path(ids), page.url()).pathname);
+      await open?.(page);
+
+      await expectNoSidewaysScroll(page);
+      const found = [
+        ...(await cutOffText(page, [...TITLES, ...TAGS, "A line of text."])),
+        ...(await outsideWindow(page)),
+        ...(await missingIds(page)),
+        ...(await coveredFocus(page)),
+      ];
+      problems.push(...found.map((problem) => `${size.width}x${size.height}: ${problem}`));
+    }
+    expect(problems).toEqual([]);
+  });
+}

@@ -103,7 +103,7 @@ export function CalendarScreen({
           {error}
         </Alert>
       )}
-      <div ref={root} className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
+      <div ref={root} className="grid items-start gap-6 xl:grid-cols-[1fr_320px]">
         <section aria-labelledby={headingId} aria-busy={isLoading} className="flex min-w-0 flex-col gap-3">
           <div className="flex items-center gap-2">
             <h2 id={headingId} aria-live="polite" className="min-w-0 flex-1 text-lg font-extrabold">

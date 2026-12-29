@@ -18,7 +18,7 @@
   - Google, GitHub, or email and password. Signing in with a password takes the username or the email.
   - Everyone has a first name, last name and unique username. Google and GitHub users choose theirs at `/welcome` after their first sign-in.
   - No account works before its email is verified. Unverified sign-ups are deleted after 24 hours or when the same email signs up again.
-  - Errors never reveal whether an email has an account. Attempts are limited per network, account and inbox, and counted in Postgres.
+  - The answers to sign-up and "Forgot password?" are the same for every email, with or without an account. Attempts are limited per network, account and inbox, and counted in Postgres.
 - **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks and today, the next 7 days, the 3 newest notes and the newest journal entry. It only reads, except for the "New entry" button.
 - **Taskboard:** Cards (title, Markdown description, color-token tags, optional `due_date`/`due_at`), `todo` → `in_progress` → `done` workflow, optional sub-task checklists.
 - **Calendar & `.ics` Upload:**
@@ -56,9 +56,9 @@
 *The list is complete for now, but it is a plan only: build nothing from it until Ryan says to start. Items marked "suggested" still need a yes.*
 
 - **Production checks:** some bugs only appear on the live app. With wrong database settings the build passed and `/login` returned 200, but nobody could sign up.
-  - **Live check after every deploy:** ask the live app to run a real database query, and report a failure. A page that loads proves nothing, because some pages never touch the database. The answer says only whether it worked, never the host or the error.
+  - **Live check after every deploy (built):** `.github/workflows/live-check.yml` and `/api/health` ask the live app to run a real database query, and report a failure. A page that loads proves nothing, because some pages never touch the database. The answer says only whether it worked, never the host or the error.
     - *Trade-off:* it finds a bad release only once it is live, but it is the only check that uses the real settings. Instant Rollback on Vercel undoes the release. Anyone can open its address, so the query must stay tiny.
-  - **A test for every production-only bug:** reproduce it in a test that fails without the fix. The first cases are a wrong database host, a malformed or wrong database certificate, and a database connection that times out.
+  - **A test for every production-only bug (first cases built, in `tests/db/live-settings.test.ts`):** reproduce it in a test that fails without the fix. The first cases are a wrong database host, a malformed or wrong database certificate, and a database connection that times out.
     - *Trade-off:* a local stand-in never behaves exactly like Vercel and Supabase, so these tests stop known bugs from coming back and the live check catches new ones.
   - **Fix the live database timeouts:** the cause is found and a fix is recommended. See "Live database timeouts" below.
 - **Landing page:** shows signed-out visitors the app's goal and its features. Design chosen: "The desk", where each tool is an object on a desk and then gets its own color block.
@@ -75,7 +75,7 @@
   - *Trade-off:* safer on shared computers, but whoever leaves it unticked signs in at least once a day, even in the middle of work. The 24 hours are fixed in Better Auth, and browsers that reopen the last tabs may keep the cookie.
   - *Works with* `disableSessionRefresh`: neither kind of login gets longer while it is used.
   - *Google and GitHub* logins have no such option in Better Auth, so they stay at 30 days.
-  - *Still open:* whether the box starts ticked. Ticked is recommended, because it changes nothing for people who ignore it.
+  - *Starts ticked,* because that changes nothing for people who ignore it.
 
 **Suggested, not decided:**
 - Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
@@ -84,7 +84,7 @@
   - *Would not fix:* the database timeouts. Vercel can pause a server right after it answers, even if it was pinged a minute ago, and busy times start extra servers that a ping never reaches.
   - *UptimeRobot:* needs no code. The free plan checks every 5 minutes and can look for a word in the answer. That is about 8,600 requests a month, of Vercel's free 1,000,000. But it is one more outside account, and it checks from one place only.
   - *A scheduled GitHub Action:* needs no new account, but it may start late, and GitHub turns it off in a public repository after 60 days without activity.
-  - *What to ping:* an address that queries the database, because `/login` loads even when the database is down. `/api/auth/ok` works today (look for `"ok":true`), but it only reaches the database through its rate limit. The live check after each deploy may need its own address, and both could use it.
+  - *What to ping:* an address that queries the database, because `/login` loads even when the database is down. `/api/auth/ok` works today (look for `"ok":true`), but it only reaches the database through its rate limit. `/api/health` was added for the live check after each deploy, and answers 503 when the database is down.
 
 ### Live database timeouts
 
@@ -114,58 +114,79 @@
 
 **Test that guards it:** a browser test sends each section's prefetch request with an *expired* session and checks that the session's row still exists. Better Auth deletes an expired session as soon as it looks it up, so a deleted row proves that the prefetch reached the database. A normal page load must delete it, which proves that the test can fail. Tried locally: today 10 of 11 prefetches reach the database, and none do with A.
 
-**Before merging A:** run the full checks. Only the build, the type check and the runs above were done.
+**Status:** option A is built, and `tests/e2e/prefetch.e2e.ts` guards it. After the next release, look for these messages in Vercel's log.
 
 ### Findings from the test of 2026-12-29
 
-Three testers used a local copy of `main` with made-up data (responsiveness, accessibility, what can break in production) and then checked each other's findings. The main flows were also run on the live site: tasks, notes, journal, .ics import and focus all worked, and no page overflowed sideways at phone or desktop width. Only Chromium was used, without a screen reader or a real phone. *Suggested, not decided:* Ryan picks what goes in. The most useful ones come first in each list.
+Three testers used a local copy of `main` with made-up data (responsiveness, accessibility, what can break in production) and then checked each other's findings. The main flows were also run on the live site: tasks, notes, journal, .ics import and focus all worked, and no page overflowed sideways at phone or desktop width. Only Chromium was used, without a screen reader or a real phone. Ryan decided on 2026-12-29 to fix all of them, the medium ones first. ✅ marks what is built. The most useful ones come first in each list.
 
 **Can break in production**
-- **Lost connections can block a server until it restarts (medium).** Drizzle runs `begin` before its own error handling, so a connection that drops at that moment is never given back. With two connections per server, two such drops made every later page fail after 10 seconds, although the database was fine again. A connection that goes silent does the same. Not seen live.
-  - *Fix:* one transaction helper in `db/` that releases a broken connection, a query time limit, and an error listener on each connection. All three are needed: each one alone left a gap.
-  - *Trade-off:* all transactions must move to the helper, and a query that is slow but healthy would now be cut off.
-- **When the database is down, pages show Next.js's bare error (medium).** The app's own error page, with navigation and "Try again", is skipped because the sign-in check in the layout fails first. The answer is also HTTP 200, so a monitor that only reads the status sees nothing wrong.
-  - *Fix:* let the check in the layout ignore database errors, since every page checks the session itself. `/login` needs its own error page.
-  - *Trade-off:* redirects to the login page must still pass through, so this needs a test.
-- **The app says "We sent a message" when no email went out (medium).** Failed attempts also use up the 5 emails per hour for that address.
-  - *Fix:* give failed attempts back, and show everyone "Email isn't working right now" while sending fails.
-  - *Trade-off:* the notice must not depend on the account, or it reveals who has one.
-- **Missing or malformed settings are only noticed by visitors (medium).** The build passes with an empty database address or an empty secret.
-  - *Fix:* check the variables during the build.
-  - *Trade-off:* it can't tell that a well-formed password or host is wrong. The live check does that.
-- **An open tab can stop saving after a deploy (low).** If the ids of the server actions change, saving a task or ending a focus session fails until a reload, and the message blames the connection.
-  - *Fix:* set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` for the build, and say "The app was updated. Copy your text and reload."
-  - *Trade-off:* one more secret to keep, and old tabs can then call newer actions, which must refuse input they don't know.
-- **The board slows down as finished tasks pile up (low for now).** With 2,000 tasks a save took 1 second, and 8 on a slow computer. *Fix:* show the newest 50 finished tasks and "Show all". *Trade-off:* the count and moving cards must still work for hidden ones.
-- **A tab left open overnight still shows yesterday as "Today" (low).** *Fix:* refresh when the tab is opened again on a new day. *Trade-off:* it must not touch text that is being typed.
-- **Opening the app at another address blames the password (low).** *Fix:* a separate message for that case. It matters once there is a domain.
+- ✅ **Lost connections can block a server until it restarts (medium).** `db/transaction.ts` always gives the connection back and closes a broken one, every query has a limit of 15 seconds, and each connection has an error listener. `tests/db/lost-connection.test.ts` breaks connections on purpose.
+  - *Trade-off:* a query that is healthy but takes longer than 15 seconds is now cut off. The slowest known one, in a large calendar import, takes about 2.
+- ✅ **When the database is down, pages showed Next.js's bare error (medium).** The sign-in checks in the app's layout and on `/login` ignore database errors, because every page checks the session itself. Pages outside the app got `app/error.tsx`. `tests/e2e/database-down.e2e.ts` runs the app without a database.
+  - *Trade-off:* these pages still answer with HTTP 200, because the answer has already started when the query fails. A monitor needs an address that asks the database.
+- ✅ **The app said "We sent a message" when no email went out (medium).** While sending fails, everyone sees "Email isn't working right now". It goes away with the next email that gets through, or after an hour without a new failure. Failed attempts are given back.
+  - *Trade-off:* the notice doesn't depend on the address, so it doesn't reveal who has an account. The first failed email of an outage does switch it on, and an unknown address sends none. That is one hint an hour at most, and only during an outage.
+- ✅ **Missing or malformed settings were only noticed by visitors (medium).** On Vercel, the build stops and names each variable that is missing or malformed (`lib/live-settings.ts`). The version that is already live stays up.
+  - *Trade-off:* it can't tell that a well-formed password or host is wrong. The live check does that. A new required variable must be added on Vercel before the release that needs it.
+- ✅ **An open tab could stop saving after a deploy (low).** It now says "The app was updated. Copy any text you typed, then reload the page." instead of blaming the connection. Setting `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` on Vercel makes this rarer (`deployment.md`, step 3).
+  - *Trade-off:* the key is one more secret to keep, and old tabs can then call newer actions, which must refuse input they don't know.
+- ✅ **The board slowed down as finished tasks piled up (low).** Complete shows the 50 that were finished last, with "Show all". With 2,000 finished tasks and a processor slowed down 4 times, a move went from 2.9 to 5.6 seconds down to 0.4 to 0.7.
+  - *Trade-off:* the server still sends all tasks, which keeps the count and the moves right. "Show all" is as slow as before.
+- ✅ **A tab left open overnight still showed yesterday as "Today" (low).** Home, Calendar and Focus load the new day by themselves, at most once a day.
+  - *Trade-off:* they wait while a text field has the focus or a dialog is open, so "Today" can stay old for that long.
+- ✅ **Opening the app at another address blamed the password (low).** The login page now says that signing in doesn't work at this address.
 
 **Phones, tablets and computers**
-- **The chosen due date is cut off in the task form on phones (medium).** Also seen on the live site. At 320px only the icon shows, at 390px the date runs into the time field.
+- ✅ **The chosen due date is cut off in the task form on phones (medium).** Also seen on the live site. At 320px only the icon shows, at 390px the date runs into the time field.
   - *Fix:* let the time field and its X wrap to the next line. *Trade-off:* the form gets one row taller on phones.
-- **"Not saved" warnings are off screen in long notes and journal entries (medium).** Offline, signed out and changed in another tab: the warning sat 900 to 1,400px above the place where one types, in 12 of 12 tries.
+- ✅ **"Not saved" warnings are off screen in long notes and journal entries (medium).** Offline, signed out and changed in another tab: the warning sat 900 to 1,400px above the place where one types, in 12 of 12 tries.
   - *Fix:* keep the status row visible while scrolling. *Trade-off:* it takes height on phones, and focused fields must not end up behind it.
-- **The date picker can't be reached fully on a phone on its side (medium).** At 667x375, 28 of 35 days were below the screen, with no way to scroll. *Fix:* open it as a dialog on short screens. *Trade-off:* a second layout to test.
-- **Calendar entries are unreadable at 1024 to about 1280px (medium).** The sidebar and the day list appear at the same width, so a day shrinks from 139 to 56px. *Fix:* put the day list beside the month from 1280px only. *Trade-off:* tablets on their side must scroll to the day list, entries are still shortened, and the design spec has to change.
-- **Past due titles on Home are squeezed on small phones (medium).** At 320px a title gets 61px and breaks inside words. *Fix:* put the date under the title. *Trade-off:* short titles take one more line.
-- **Phones on their side and tablets get mouse-sized buttons (medium).** Buttons are 36px instead of 44px, and fields use 14px text, which iPhones probably zoom into (not tested). *Fix:* also use the touch sizes when the main pointer is a finger. *Trade-off:* less fits on a tablet.
-- **Small ones (low):** the confirmation message covers three links in the bottom bar at 601 to 767px. The timezone list has 419 names and no search. Checkboxes are 2px smaller to hit than the design spec says. Cards on the board jump when their dates load. The Focus page jumps when a session is running.
+- ✅ **The date picker can't be reached fully on a phone on its side (medium).** At 667x375, 28 of 35 days were below the screen, with no way to scroll. *Fix:* open it as a dialog on short screens. *Trade-off:* a second layout to test.
+- ✅ **Calendar entries are unreadable at 1024 to about 1280px (medium).** The sidebar and the day list appear at the same width, so a day shrinks from 139 to 56px. *Fix:* put the day list beside the month from 1280px only. *Trade-off:* tablets on their side must scroll to the day list, entries are still shortened, and the design spec has to change.
+- ✅ **Past due titles on Home are squeezed on small phones (medium).** At 320px a title gets 61px and breaks inside words. *Fix:* put the date under the title. *Trade-off:* short titles take one more line.
+- ✅ **Phones on their side and tablets get mouse-sized buttons (medium).** Buttons are 36px instead of 44px, and fields use 14px text, which iPhones probably zoom into (not tested). *Fix:* also use the touch sizes when the main pointer is a finger. *Trade-off:* less fits on a tablet.
+- ✅ **Small ones (low):** the confirmation message covers three links in the bottom bar at 601 to 767px. The timezone list has 419 names and no search. Checkboxes are 2px smaller to hit than the design spec says. Cards on the board jump when their dates load. The Focus page jumps when a session is running.
 
 **Accessibility (WCAG 2.2 AA)**
 
 Automatic checks found nothing, and contrast, the Kanban moves by keyboard and the timer announcements held up. These need a fix:
-- **The Focus timer card hides the focused task (medium, 2.4.11).** On screens under 1024px, going back up with the keyboard. *Fix:* reserve the card's height when the page scrolls to a task. *Trade-off:* the number must follow the card's height.
-- **Keyboard users lose their place after following a link (medium on phones, 2.4.3).** After "Back" or "All notes", the next Tab lands in the bottom bar, past the whole page. *Fix:* move focus to the new page's content. *Trade-off:* it must not take focus from a field that already has it, and it needs a test with a screen reader.
-- **"Undo" in the confirmation message has no visible focus in the dark theme (low, 2.4.7).** It also disappears after 4 seconds. *Fix:* the app's own focus ring and a longer time. *Trade-off:* the message covers the page for longer.
-- **The import error for the calendar choice is linked to the wrong field (low, 1.3.1).** *Fix:* link it to the select.
+- ✅ **The Focus timer card hides the focused task (medium, 2.4.11).** On screens under 1024px, going back up with the keyboard. *Fix:* reserve the card's height when the page scrolls to a task. *Trade-off:* the number must follow the card's height.
+- ✅ **Keyboard users lose their place after following a link (medium on phones, 2.4.3).** After "Back" or "All notes", the next Tab lands in the bottom bar, past the whole page. *Fix:* move focus to the new page's content. *Trade-off:* it must not take focus from a field that already has it, and it needs a test with a screen reader.
+- ✅ **"Undo" in the confirmation message has no visible focus in the dark theme (low, 2.4.7).** It also disappears after 4 seconds. *Fix:* the app's own focus ring and a longer time. *Trade-off:* the message covers the page for longer.
+- ✅ **The import error for the calendar choice is linked to the wrong field (low, 1.3.1).** *Fix:* link it to the select.
 
 Improvements, not failures:
-- **Windows high contrast mode** hides which day, note or tab is chosen, and main buttons have no border.
-- **Page names for screen readers:** opening a note announces "Notes", every note is titled "Edit note", and Settings titles lack the app's name.
-- **Focus falls back to the page** when a save or an import fails, because the button is disabled while it works.
-- **Small ones:** broken group labels under "This week", "Select all" shows a tick when only some events are chosen, moving a card up or down may not be announced (not proven), and long event descriptions are Tab stops without a name.
+- ✅ **Windows high contrast mode** hides which day, note or tab is chosen, and main buttons have no border.
+- ✅ **Page names for screen readers:** opening a note announces "Notes", every note is titled "Edit note", and Settings titles lack the app's name.
+- ✅ **Focus falls back to the page** when a save or an import fails, because the button is disabled while it works.
+- ✅ **Small ones:** broken group labels under "This week", "Select all" shows a tick when only some events are chosen, moving a card up or down may not be announced (not proven), and long event descriptions are Tab stops without a name.
 
 **Already covered elsewhere:** Home runs about 60 database queries instead of about 10, because of the prefetches. Option A under "Live database timeouts" fixes that too.
+
+### Findings from the tester round before the release, 2026-12-29
+
+Three testers tried version 2 on a local copy of `dev`, with the new features first (`testing.md` describes the round). None of the findings was serious. No typed text was lost while the database was cut off or silent. Each fix has a test that fails without it. Only Chromium was used, without a real phone, a screen reader or real mail apps.
+
+**Phones, tablets and computers**
+- ✅ **The line being typed went behind the bottom bar in long notes and entries (medium).** The page now leaves room for the bar when it follows the text cursor. *Trade-off:* it scrolls a little earlier.
+- ✅ **The import preview scrolled far into blank space (medium).** Hidden inputs of the checkboxes stretched the dialog. *Trade-off:* none.
+- ✅ **Lists of tasks and calendars were wider than a phone when a title was long (medium).** Long titles now wrap. *Trade-off:* such a list gets taller.
+- ✅ **A focus session with a long task title scrolled sideways on phones (medium).** *Trade-off:* the title is shortened with "…" in the closed field.
+- ✅ **Home jumped by about 280px on phones when something was past due (low).** Past due and the week now appear together. *Trade-off:* the heading of the week appears a moment later.
+- ✅ **The confirmation email was wider than a small phone with a long username (low).** *Trade-off:* a very long username breaks in the middle.
+- ✅ **Days in the date picker were 36px on touch screens (low).** They are 44px now, and 36px wide only below 360px, where seven larger days don't fit. *Trade-off:* the picker is taller.
+
+**Messages and sign-in**
+- ✅ **Settings said "The link is on its way" when no email was sent (medium).** After five emails in an hour it now says so. *Trade-off:* one more small query per click. The login and "Forgot password?" pages only name the limit, because an answer about one address would show whether it has an account.
+- ✅ **Signing out while the database is down looked finished (low).** The browser is still signed out, and the login page now says that the server couldn't end the session. *Trade-off:* one more query for each sign-out. Keeping the student signed in would be worse on a shared computer.
+- ✅ **"Sign out" in a tab from before an update ended on a general error (low).** It now says "You may still be signed in" and offers to reload. *Trade-off:* the message takes the place of the button.
+- ✅ **"New note" and "New entry" lost the page when the server couldn't be reached (low).** A dialog now asks the student to look at the list first, because the answer can get lost after the note was created. *Trade-off:* that is less clear than "nothing was created", but always true.
+
+**Accessibility (WCAG 2.2 AA)**
+- ✅ **"Retry sync" dropped the keyboard focus when it worked (low, 2.4.3).** The focus goes to the text. *Trade-off:* on a phone this opens the keyboard.
+- ✅ **The error of the field that already had the focus wasn't announced (low, 4.1.3).** It is an alert now, only for that one field, so an empty form doesn't read five errors at once. *Trade-off:* some screen readers may read that error twice.
+- ✅ **"Undo" after archiving a task said nothing to a screen reader (low, 4.1.3).** *Trade-off:* one more text to maintain.
 
 ---
 

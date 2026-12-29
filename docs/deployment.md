@@ -57,6 +57,7 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    | `ADMIN_EMAIL` | Your email |
    | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | The app's Gmail account, with a new app password for the live app |
    | `ENABLE_EXPERIMENTAL_COREPACK` | `1`, so that Vercel uses the pnpm version from `package.json` |
+   | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Optional. A new secret, made like `BETTER_AUTH_SECRET`. It keeps the ids of the app's actions the same between builds, so a tab that is open during a release can usually go on saving |
 
 3. Deploy.
 
@@ -73,18 +74,20 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
 Use the address from `BETTER_AUTH_URL`. Vercel's Visit button may open the address of a single deployment, where signing in fails.
 
 - [ ] `https://<address>/api/auth/ok` answers `{"ok":true}`. A page such as `/login` loads even when the database can't be reached.
-- [ ] Signing up by email delivers the email, and its link opens the live address. If Gmail refuses the server, Vercel's log says so. Then move to Resend (`.env.example`).
+- [ ] Signing up by email delivers the email with the house on top, and its button opens the live address. If Gmail refuses the server, Vercel's log says so. Then move to Resend (`.env.example`).
 - [ ] Google and GitHub sign-in work.
 - [ ] A task, a note and an uploaded .ics file are still there after a reload.
 - [ ] In Supabase's Table Editor, `rate_limit` has keys that start with your own IP address, not `no-trusted-ip`. The sign-in limits per network depend on it.
 
 ## Updating the live app
 
-Merging `dev` into `main` deploys within minutes. If it contains new files in `drizzle/`:
+Run the tester round in `testing.md` first. Merging `dev` into `main` deploys within minutes. If it contains new files in `drizzle/`:
 
 1. Run `pnpm db:migrate:live` from the `dev` branch **before** merging. The old code keeps running against the new tables for a moment, so a migration may add things but not remove or rename what the old code uses.
 2. Merge.
 3. Remove old columns in a later release.
+
+After every push to `main`, the **Live check** workflow waits until the new version is live. Then it asks `/api/health` for a real database query and `/api/auth/ok` for the sign-in settings. If it fails, GitHub emails you, and Vercel's log has the reason. After changing a variable on Vercel and redeploying, start it by hand: GitHub, Actions, Live check, Run workflow.
 
 To undo a bad release, use Instant Rollback on Vercel. It brings back the old code, not the old database.
 
@@ -98,6 +101,7 @@ To undo a bad release, use Instant Rollback on Vercel. It brings back the old co
 
 | Message in the log | Fix |
 | :--- | :--- |
+| `Settings on Vercel need fixing` (build log) | Correct the variables it names, for Production, and redeploy. The old version stays live meanwhile. |
 | `DATABASE_CA_CERT is not set` | Add the certificate for Production and redeploy. |
 | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `self-signed certificate in certificate chain` | The certificate is cut off or from another project. Paste the whole file again. |
 | `getaddrinfo ENOTFOUND db.<project>.supabase.co` | `DATABASE_URL` is the direct address. Use the Transaction pooler and redeploy. |

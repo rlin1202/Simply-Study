@@ -47,7 +47,7 @@ export function ChecklistField({
       {items.length > 0 && (
         <ul ref={list} className="flex flex-col gap-2">
           {items.map((item, index) => (
-            <li key={item.key} className="flex items-center gap-2 max-md:pl-3">
+            <li key={item.key} className="flex items-center gap-2 touch:pl-3">
               <Checkbox
                 checked={item.isCompleted}
                 onCheckedChange={(checked) => update(item.key, { isCompleted: checked === true })}
@@ -64,7 +64,7 @@ export function ChecklistField({
                 }}
                 aria-label={`Step ${index + 1}`}
                 maxLength={LIMITS.title}
-                className="max-md:ml-3"
+                className="touch:ml-3"
               />
               <Button
                 type="button"

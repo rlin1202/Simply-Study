@@ -1,4 +1,4 @@
-export type ScratchpadAnswer = "saved" | "ended" | "signed-out";
+export type ScratchpadAnswer = "saved" | "ended" | "signed-out" | "app-updated";
 export type SaveState = "idle" | "saving" | "retrying" | ScratchpadAnswer;
 
 const SAVE_DELAY_MS = 800;
@@ -45,11 +45,12 @@ export function createScratchpadSaver({
       if (answer === "ended") {
         unsaved = null;
         onState("ended");
-      } else if (answer === "signed-out") {
-        // Works again as soon as the student has signed in in another tab.
+      } else if (answer === "signed-out" || answer === "app-updated") {
+        // Works again as soon as the student has signed in in another tab. After an update of the
+        // app it never does, but the text is still not saved.
         unsaved ??= text;
         nextDelay = RETRY_DELAY_MS;
-        onState("signed-out");
+        onState(answer);
       } else if (unsaved === null) {
         onState("saved");
       }

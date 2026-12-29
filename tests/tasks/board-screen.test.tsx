@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
+import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/tasks/actions";
@@ -34,6 +36,7 @@ const task = (id: string, status: TaskStatus = "todo"): BoardTask => ({
   priority: "none",
   dueDate: null,
   dueAt: null,
+  completedAt: null,
   tags: [],
   checklistDone: 0,
   checklistTotal: 0,
@@ -207,6 +210,28 @@ describe("removing", () => {
 
     expect(mocked.archiveTaskAction).toHaveBeenCalledExactlyOnceWith("B");
   });
+
+  it("leaves enough time to reach Undo", async () => {
+    mocked.archiveTaskAction.mockResolvedValue(ok);
+    const success = vi.spyOn(toast, "success");
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
+    await choose("B", "Archive");
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    expect(success.mock.calls[0][1]?.duration).toBeGreaterThanOrEqual(10_000);
+  });
+
+  it("tells a screen reader that Undo worked", async () => {
+    mocked.archiveTaskAction.mockResolvedValue(ok);
+    mocked.unarchiveTaskAction.mockResolvedValue(ok);
+    const success = vi.spyOn(toast, "success");
+    render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
+    await choose("B", "Archive");
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    const { onClick } = success.mock.calls[0][1]!.action as unknown as { onClick: () => void };
+    act(onClick);
+    const announcement = await screen.findByText("B is back on the board");
+    expect(announcement.closest("[aria-live], [role=status]")).not.toBeNull();
+  });
 });
 
 it("shows a deadline in the saved timezone", () => {
@@ -214,4 +239,57 @@ it("shows a deadline in the saved timezone", () => {
   render(<Board tasks={[{ ...task("Essay"), dueAt }]} tags={[]} timeZone="Asia/Tokyo" />);
 
   expect(screen.getByText("Past due · Jan 15, 2020, 9:30 AM")).toBeTruthy();
+});
+
+it("keeps room for a deadline in the server's HTML, so that cards don't move later", () => {
+  const placeholders = (one: BoardTask) =>
+    renderToString(<Board tasks={[one]} tags={[]} timeZone="Asia/Tokyo" />).split("h-5.5").length - 1;
+
+  expect(placeholders({ ...task("Essay"), dueDate: "2027-01-15" })).toBe(1);
+  expect(placeholders(task("Essay"))).toBe(0);
+});
+
+it("announces a move even while the menu still hides the page", async () => {
+  mocked.moveTaskAction.mockResolvedValue(ok);
+  render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
+  await choose("A", "Move down");
+  // The menu hides everything from screen readers except what has aria-live itself.
+  const region = screen.getByText("A moved to To-Do, 2 of 2");
+  expect(region.getAttribute("aria-live")).toBe("polite");
+});
+
+describe("many finished tasks", () => {
+  // F0 is the oldest and stands first, as when each one was moved to the end.
+  const finished = Array.from({ length: 52 }, (_, n) => ({
+    ...task(`F${n}`, "done"),
+    completedAt: new Date(Date.UTC(2027, 0, 1, n)),
+  }));
+  const show = () => render(<Board tasks={[task("A"), ...finished]} tags={[]} timeZone="UTC" />);
+
+  it("shows the 50 finished last, counts all, and shows the rest on request", async () => {
+    show();
+    expect(column("Complete")).toHaveLength(50);
+    expect(column("Complete")[0]).toBe("F2");
+    expect(screen.getByRole("heading", { name: /^Complete\s*52\s*tasks$/ })).toBeDefined();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show all" }));
+    expect(column("Complete")).toHaveLength(52);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Actions for F0" }));
+  });
+
+  it("moves past the hidden cards", async () => {
+    mocked.moveTaskAction.mockResolvedValue(ok);
+    show();
+    await choose("F3", "Move up");
+    // Above F2, the first one shown. Null is the top of the whole column.
+    expect(mocked.moveTaskAction).toHaveBeenCalledWith("F3", { status: "done", afterId: null });
+  });
+
+  it("puts a card that is finished now at the end", async () => {
+    mocked.moveTaskAction.mockReturnValue(new Promise(() => {}));
+    show();
+    await choose("A", "Move to Complete");
+    expect(column("Complete").at(-1)).toBe("A");
+    expect(column("Complete")).toHaveLength(50);
+  });
 });

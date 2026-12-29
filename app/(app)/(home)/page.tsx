@@ -8,6 +8,7 @@ import { ListErrorBoundary } from "@/components/editor/load-error";
 import { JournalArt, NotesArt } from "@/components/illustrations/section-icons";
 import { StudyView } from "@/components/illustrations/study-view";
 import { AppPage } from "@/components/shell/app-page";
+import { RefreshOnNewDay } from "@/components/shell/refresh-on-new-day";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listMonthEvents, listOpenTasksDueBy } from "@/db/queries/calendar";
 import { getActiveFocusSession, getReadyToResumeNote } from "@/db/queries/focus";
@@ -38,21 +39,27 @@ export default function HomePage() {
   return (
     <AppPage title="Home" hideTitleOnDesktop>
       <div className="flex flex-col gap-6">
-        <Suspense fallback={<Skeleton className="h-72 rounded-xl" />}>
+        {/* Placeholders as high as what replaces them, or the page jumps when it arrives. */}
+        <Suspense fallback={<Skeleton className="h-90.5 rounded-xl md:h-72" />}>
           <Banner>
             <ListErrorBoundary what="your focus session">
-              <Suspense fallback={<Skeleton className="h-24" />}>
+              <Suspense fallback={<Skeleton className="h-36.5 md:h-21.5" />}>
                 <Focus />
               </Suspense>
             </ListErrorBoundary>
           </Banner>
         </Suspense>
         {/* On a phone past due tasks come before the week. Moving one copy with CSS would leave
-            the keyboard order behind, so there are two and one is always hidden. */}
-        <div className="empty:hidden lg:hidden">
-          <PastDue />
-        </div>
-        <Week />
+            the keyboard order behind, so there are two and one is always hidden. This one appears
+            together with the week, which would jump down otherwise. */}
+        <Suspense fallback={<Skeleton className="h-56 rounded-lg" />}>
+          <div className="empty:hidden lg:hidden">
+            <ListErrorBoundary what="your past due tasks">
+              <PastDuePanel />
+            </ListErrorBoundary>
+          </div>
+          <Week />
+        </Suspense>
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <HomePanel title="Recent notes" link={{ href: "/notes", label: "All notes" }}>
             <LoadsAlone what="your notes">
@@ -61,7 +68,11 @@ export default function HomePage() {
           </HomePanel>
           <div className="flex min-w-0 flex-col gap-6">
             <div className="empty:hidden max-lg:hidden">
-              <PastDue />
+              <ListErrorBoundary what="your past due tasks">
+                <Suspense fallback={null}>
+                  <PastDuePanel />
+                </Suspense>
+              </ListErrorBoundary>
             </div>
             <HomePanel title="Journal" link={{ href: "/journal", label: "All entries" }}>
               <LoadsAlone what="your journal">
@@ -83,8 +94,10 @@ async function Banner({ children }: { children: React.ReactNode }) {
   const [{ firstName }, { timezone }] = await Promise.all([requireAccount(), requireProfile()]);
   const now = new Date();
   const time = partOfDay(now, timezone);
+  const today = dayIn(timezone, now);
   return (
     <div className="relative -mx-4 -mt-4 flex flex-col gap-6 md:mx-0 md:mt-0 md:min-h-72 md:justify-between md:p-6">
+      <RefreshOnNewDay day={today} timeZone={timezone} />
       <StudyView time={time} className="absolute inset-x-0 top-0 h-68 w-full md:h-full md:rounded-xl" />
       <div
         data-scene={time}
@@ -94,7 +107,7 @@ async function Banner({ children }: { children: React.ReactNode }) {
           {greeting(firstName, now, timezone)}
         </p>
         <p className="text-base font-semibold tabular-nums">
-          {formatDate(dayIn(timezone, now), { weekday: "long", month: "long", day: "numeric" })}
+          {formatDate(today, { weekday: "long", month: "long", day: "numeric" })}
         </p>
       </div>
       <div className="relative px-4 md:w-full md:max-w-xl md:px-0">{children}</div>
@@ -131,16 +144,6 @@ const loadAgenda = cache(async (): Promise<HomeAgenda> => {
 });
 
 /** Nothing at all when nothing is past due, so the panel never scolds anyone for no reason. */
-function PastDue() {
-  return (
-    <ListErrorBoundary what="your past due tasks">
-      <Suspense fallback={null}>
-        <PastDuePanel />
-      </Suspense>
-    </ListErrorBoundary>
-  );
-}
-
 async function PastDuePanel() {
   const { pastDue } = await loadAgenda();
   if (pastDue.length === 0) return null;
@@ -164,9 +167,7 @@ function Week() {
         link={{ href: "/calendar", label: "Calendar" }}
       />
       <ListErrorBoundary what="your week">
-        <Suspense fallback={<Skeleton className="h-44 rounded-lg" />}>
-          <Days />
-        </Suspense>
+        <Days />
       </ListErrorBoundary>
     </section>
   );

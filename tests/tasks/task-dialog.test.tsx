@@ -44,6 +44,7 @@ function deferred<T>() {
 beforeAll(() => {
   // Radix measures elements, which jsdom does not support.
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = () => {};
 });
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
@@ -159,6 +160,9 @@ describe("saving", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain("didn't save");
     expect((await title()).value).toBe("Lab report");
+    // The message is drawn first. The button gets the focus back once it can be used again.
+    const button = screen.getByRole("button", { name: "Add task" });
+    await waitFor(() => expect(document.activeElement).toBe(button));
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -221,6 +225,57 @@ it("opens the calendar on a day, so the arrow keys work", async () => {
   await waitFor(() => expect(document.activeElement?.closest("[role=grid]")).toBeTruthy());
 });
 
+it("goes back to the date when the due date is removed", async () => {
+  mocked.loadTaskAction.mockResolvedValue({ ok: true, data: saved });
+  const { user } = open(saved.id);
+  await title();
+  await click(user, "Remove due date");
+  const day = screen.getByRole("button", { name: /^Due date/ });
+  expect(day.textContent).toBe("Choose a day");
+  expect(document.activeElement).toBe(day);
+});
+
+describe("the due date on a short screen, such as a phone on its side", () => {
+  const height = window.innerHeight;
+  beforeEach(() => void (window.innerHeight = 375));
+  afterEach(() => void (window.innerHeight = height));
+  const day = () => screen.getByRole("button", { name: /^Due date/ });
+
+  it("opens in a dialog of its own, and a chosen day closes it", async () => {
+    mocked.loadTaskAction.mockResolvedValue({ ok: true, data: saved });
+    mocked.updateTaskAction.mockResolvedValue(ok);
+    const { user } = open(saved.id);
+    await title();
+    day().focus();
+    await user.keyboard("{Enter}");
+
+    const picker = screen.getByRole("dialog", { name: "Due date" });
+    // A popover has no description. It would not fit on this screen.
+    expect(picker.textContent).toContain("Choose a day.");
+    expect(document.activeElement?.textContent).toBe("15");
+    await user.keyboard("{ArrowRight}{Enter}");
+
+    expect(screen.queryByRole("dialog", { name: "Due date" })).toBeNull();
+    expect(day().textContent).toBe("Sat, Jan 16, 2027");
+    await waitFor(() => expect(document.activeElement).toBe(day()));
+    await click(user, "Save");
+    expect(mocked.updateTaskAction.mock.calls[0][1]).toMatchObject({ dueDate: "2027-01-16" });
+  });
+
+  it("gives the focus back when it is closed without a choice", async () => {
+    const { user, onClose } = open();
+    await title();
+    await user.click(day());
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: "Due date" })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(day()));
+    expect(day().textContent).toBe("Choose a day");
+    // Only the date picker closed, not the task.
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
 describe("tags", () => {
   it("does not save while a new tag is typed but not added", async () => {
     const { user, onClose } = open();
@@ -245,6 +300,7 @@ describe("tags", () => {
     await click(user, "Add tag");
     await waitFor(() => expect(name.value).toBe(""));
     expect(document.activeElement).toBe(name);
+    expect(screen.getByText("Bio added and selected").getAttribute("role")).toBe("status");
   });
 
   it("keeps a selection made while a new tag is being added", async () => {

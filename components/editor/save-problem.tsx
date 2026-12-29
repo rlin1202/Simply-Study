@@ -2,10 +2,11 @@
 
 import { CloudOffIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { focusRing } from "@/components/ui/styles";
 import type { Autosaver, AutosaveState } from "@/lib/autosave/autosaver";
 import { MAX_BODY_LENGTH } from "@/lib/text/schema";
 
@@ -16,6 +17,7 @@ export function SaveProblem<Draft>({
   noun,
   toText,
   textRef,
+  ref,
 }: {
   state: AutosaveState<Draft>;
   saver: Autosaver<Draft>;
@@ -25,11 +27,31 @@ export function SaveProblem<Draft>({
   toText: (draft: Draft) => string;
   /** Where the focus goes once a version is chosen, because the buttons are gone by then. */
   textRef: React.RefObject<HTMLTextAreaElement | null>;
+  /** The message itself, for the button in StatusBar that leads to it. */
+  ref: React.Ref<HTMLDivElement>;
 }) {
   const { status, theirs, hasBackup, draft } = state;
   const whereItIs = hasBackup
     ? "Your changes are kept in this browser."
     : "This browser could not keep a copy, so leave this page open.";
+
+  // Saving can succeed at any moment, and the message then disappears with whatever had the focus.
+  const hadFocus = useRef(false);
+  const isShown = status !== "saved" && status !== "saving";
+  useEffect(() => {
+    if (isShown || !hadFocus.current) return;
+    hadFocus.current = false;
+    if (document.activeElement === document.body) textRef.current?.focus();
+  }, [isShown, textRef]);
+
+  const shared = {
+    ref,
+    tabIndex: -1,
+    className: focusRing,
+    // React sends no blur for something that it removes, so this stays true until then.
+    onFocus: () => void (hadFocus.current = true),
+    onBlur: () => void (hadFocus.current = false),
+  };
 
   function choose(version: "mine" | "theirs") {
     saver.resolve(version);
@@ -43,7 +65,7 @@ export function SaveProblem<Draft>({
 
     case "retrying":
       return (
-        <Alert>
+        <Alert {...shared}>
           <CloudOffIcon aria-hidden />
           <Message title="Can't reach the server" text={`${whereItIs} Saving is retried by itself.`}>
             <Button variant="outline" onClick={saver.flush}>
@@ -55,7 +77,7 @@ export function SaveProblem<Draft>({
 
     case "signed-out":
       return (
-        <Alert variant="destructive">
+        <Alert {...shared} variant="destructive">
           <TriangleAlertIcon aria-hidden />
           <Message title="You are signed out" text={`${whereItIs} Sign in to save them.`}>
             <Button variant="outline" asChild>
@@ -67,7 +89,7 @@ export function SaveProblem<Draft>({
 
     case "rejected":
       return (
-        <Alert variant="destructive">
+        <Alert {...shared} variant="destructive">
           <TriangleAlertIcon aria-hidden />
           <Message
             title={`This ${noun} is too long to save`}
@@ -78,7 +100,7 @@ export function SaveProblem<Draft>({
 
     case "missing":
       return (
-        <Alert variant="destructive">
+        <Alert {...shared} variant="destructive">
           <TriangleAlertIcon aria-hidden />
           <Message
             title={`This ${noun} was deleted`}
@@ -91,7 +113,7 @@ export function SaveProblem<Draft>({
 
     case "conflict":
       return (
-        <Alert variant="destructive">
+        <Alert {...shared} variant="destructive">
           <TriangleAlertIcon aria-hidden />
           <Message
             title={`This ${noun} was changed somewhere else`}
@@ -104,7 +126,7 @@ export function SaveProblem<Draft>({
               Use the other version
             </Button>
             <details className="w-full">
-              <summary className="min-h-6 cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:py-3">
+              <summary className="min-h-6 cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring touch:py-3">
                 Show the other version
               </summary>
               <p className="mt-2 max-h-[50vh] overflow-y-auto wrap-anywhere whitespace-pre-wrap text-foreground">

@@ -2,10 +2,12 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity } from "react";
+import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/focus/actions";
 import { FocusScreen } from "@/app/(app)/focus/focus-screen";
+import { APP_UPDATED } from "@/lib/action-error";
 import type { ActiveFocusSession } from "@/db/queries/focus";
 
 vi.mock("@/app/(app)/focus/actions", () => ({
@@ -19,7 +21,10 @@ vi.mock("@/app/(app)/focus/actions", () => ({
 }));
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => router,
+}));
 
 const MINUTE = 60_000;
 const START = new Date("2027-03-10T12:00:00Z");
@@ -56,6 +61,7 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: START });
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   // By default the server can't be reached, and a running session goes on without it.
   vi.mocked(actions.resumeSession).mockReset().mockRejectedValue(new Error("offline"));
   Element.prototype.scrollIntoView = vi.fn();
@@ -117,6 +123,17 @@ it("does not resume a session that has ended in another tab", async () => {
   await pass(0);
   expect(screen.getByRole("alert").textContent).toContain("no longer active");
   expect(screen.getByRole("button", { name: "Start focusing" })).toBeDefined();
+});
+
+it("asks for a reload instead of retrying forever after the app was updated", async () => {
+  vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
+  vi.mocked(actions.completePhase).mockReset().mockRejectedValue(new UnrecognizedActionError("gone"));
+  render(page("visible"));
+  fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+  await pass(26 * MINUTE);
+
+  expect(screen.getByRole("alert").textContent).toBe(APP_UPDATED);
+  expect(actions.completePhase).toHaveBeenCalledTimes(1);
 });
 
 describe("focus mode", () => {

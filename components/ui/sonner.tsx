@@ -4,6 +4,9 @@ import { CircleCheckIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
+const ring =
+  "focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-ring! focus-visible:shadow-none!";
+
 /** For short confirmations only. Show errors next to what failed, where they stay readable. */
 function Toaster() {
   const { theme = "system" } = useTheme();
@@ -12,8 +15,13 @@ function Toaster() {
       position="bottom-right"
       theme={theme as ToasterProps["theme"]}
       icons={{ success: <CircleCheckIcon aria-hidden className="size-4" /> }}
-      // Above the bottom bar on phones.
-      mobileOffset={{ bottom: "calc(3.5rem + 1rem + env(safe-area-inset-bottom))" }}
+      // Sonner uses mobileOffset up to 600px, but the bottom bar stays up to 768px.
+      offset={{ bottom: "var(--toast-bottom)" }}
+      mobileOffset={{ bottom: "var(--toast-bottom)" }}
+      toastOptions={{
+        // Sonner's own styles are outside Tailwind's layers, so these have to be important.
+        classNames: { toast: ring, actionButton: `${ring} touch:min-h-11! touch:min-w-11!` },
+      }}
       style={
         {
           "--normal-bg": "var(--popover)",
