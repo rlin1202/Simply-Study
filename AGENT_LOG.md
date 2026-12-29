@@ -332,3 +332,8 @@
 - **`scroll-padding` and `scroll-margin` do different jobs.** The margin helps an element that gets the focus. Only the padding keeps the text cursor clear of a fixed bar.
 - **A hidden input still takes up room.** Radix places one per checkbox with `position: absolute`. Without a `relative` parent in the scrolling list, they stretched the dialog around it.
 - **Two things that load together should appear together.** A panel with no placeholder pushed down what was already on screen.
+
+## 2026-12-29: Failure tests as a review rule
+
+- **A rule that only lives in a document gets forgotten.** Codex now reports new code that calls the database or email without a test in which that call fails.
+- **A rule needs its limit in the same sentence.** Without "one test per kind of failure is enough", it would ask for a test in every action.
