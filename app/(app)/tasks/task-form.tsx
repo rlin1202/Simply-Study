@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { Tag, TaskDetails } from "@/db/queries/tasks";
+import { actionError } from "@/lib/action-error";
 import { dueToForm, formToDue } from "@/lib/tasks/deadline";
 import type { TaskFormValues } from "@/lib/tasks/input";
 
@@ -105,8 +106,11 @@ export function TaskForm({
         } else {
           setError(result);
         }
-      } catch {
-        setError({ ok: false, error: "That didn't save. Check your connection and try again." });
+      } catch (reason) {
+        setError({
+          ok: false,
+          error: actionError(reason, "That didn't save. Check your connection and try again."),
+        });
       }
     });
   }

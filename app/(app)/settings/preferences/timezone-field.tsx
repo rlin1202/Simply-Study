@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { FormError } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { SearchSelect } from "@/components/ui/search-select";
+import { actionError } from "@/lib/action-error";
 import { useNow } from "@/lib/hooks/use-now";
 import { haveSameClock, timezoneLabel, type TimezoneGroup } from "@/lib/settings/timezones";
 
@@ -38,8 +39,8 @@ export function TimezoneField({ saved, groups }: { saved: string; groups: Timezo
         const result = await updateTimezoneAction(next);
         if (result.ok) toast.success("Timezone saved");
         else setError(result.error);
-      } catch {
-        setError("That didn't save. Check your connection and try again.");
+      } catch (reason) {
+        setError(actionError(reason, "That didn't save. Check your connection and try again."));
       }
     });
   }

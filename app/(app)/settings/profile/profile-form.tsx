@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { FormError, SubmitButton } from "@/components/auth/form-parts";
 import { PersonFields } from "@/components/auth/person-fields";
 import { useAuthForm } from "@/components/auth/use-auth-form";
-import { postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
+import { authProblem, postAuth } from "@/lib/auth/client";
 import { personSchema } from "@/lib/auth/input";
 
 export function ProfileForm({
@@ -20,7 +20,7 @@ export function ProfileForm({
     if (error === "USERNAME_IS_ALREADY_TAKEN") {
       return { username: "This username is taken. Try another." };
     }
-    if (error) return error === "TOO_MANY_REQUESTS" ? TOO_MANY_ATTEMPTS : TRY_AGAIN;
+    if (error) return authProblem(error);
 
     // Show what was saved: usernames become lowercase and spaces around a name are dropped.
     for (const [name, value] of Object.entries(data)) {

@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarMonthEvent, CalendarTask } from "@/db/queries/calendar";
+import { actionError } from "@/lib/action-error";
 import { formatDate, formatTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
 import { COLUMNS } from "@/lib/tasks/board";
 import { toTagColor } from "@/lib/tasks/tag-colors";
@@ -75,8 +76,8 @@ export function DayAgenda({
         const result = await action();
         if (result.ok) toast.success(success);
         else onError(result.error);
-      } catch {
-        onError(UNREACHABLE);
+      } catch (reason) {
+        onError(actionError(reason, UNREACHABLE));
       }
       shouldKeepFocus.current = true;
       startTransition(() => setBusyId(null));

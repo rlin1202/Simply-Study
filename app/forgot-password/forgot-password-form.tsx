@@ -6,7 +6,7 @@ import { z } from "zod";
 import { CheckEmail } from "@/components/auth/check-email";
 import { Field, FormError, SubmitButton } from "@/components/auth/form-parts";
 import { useAuthForm } from "@/components/auth/use-auth-form";
-import { postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
+import { authProblem, postAuth } from "@/lib/auth/client";
 import { emailSchema } from "@/lib/auth/input";
 
 const schema = z.object({ email: emailSchema });
@@ -16,7 +16,7 @@ export function ForgotPasswordForm() {
   const { formProps, pending, formError, fieldErrors } = useAuthForm(schema, async (data) => {
     const error = await postAuth("/request-password-reset", data);
     if (!error) return setIsSent(true);
-    return error === "TOO_MANY_REQUESTS" ? TOO_MANY_ATTEMPTS : TRY_AGAIN;
+    return authProblem(error);
   });
 
   if (isSent) {

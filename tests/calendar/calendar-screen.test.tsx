@@ -22,7 +22,8 @@ vi.mock("@/components/shell/app-page", () => ({
   AppPage: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
 }));
 const router = vi.hoisted(() => ({ push: vi.fn(), search: "" }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
   useRouter: () => router,
   useSearchParams: () => new URLSearchParams(router.search),
 }));

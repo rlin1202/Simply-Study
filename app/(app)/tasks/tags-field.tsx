@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Tag } from "@/db/queries/tasks";
+import { actionError } from "@/lib/action-error";
 import { LIMITS } from "@/lib/tasks/limits";
 import { toTagColor, type TagColor } from "@/lib/tasks/tag-colors";
 
@@ -64,8 +65,8 @@ export function TagsField({
         setAdded(`${name.trim()} added and selected`);
         // The button turns off without a name, which would drop the keyboard focus.
         nameInput.current?.focus();
-      } catch {
-        setError("That tag didn't save. Check your connection and try again.");
+      } catch (reason) {
+        setError(actionError(reason, "That tag didn't save. Check your connection and try again."));
       }
     });
   }

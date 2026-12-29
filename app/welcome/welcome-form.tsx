@@ -3,7 +3,7 @@
 import { FormError, SubmitButton } from "@/components/auth/form-parts";
 import { PersonFields } from "@/components/auth/person-fields";
 import { useAuthForm } from "@/components/auth/use-auth-form";
-import { openPage, postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
+import { authProblem, openPage, postAuth } from "@/lib/auth/client";
 import { personSchema } from "@/lib/auth/input";
 
 export function WelcomeForm({
@@ -17,7 +17,7 @@ export function WelcomeForm({
     if (error === "USERNAME_IS_ALREADY_TAKEN") {
       return { username: "This username is taken. Try another." };
     }
-    return error === "TOO_MANY_REQUESTS" ? TOO_MANY_ATTEMPTS : TRY_AGAIN;
+    return authProblem(error);
   });
 
   return (

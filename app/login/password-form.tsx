@@ -10,7 +10,7 @@ import { useAuthForm } from "@/components/auth/use-auth-form";
 import { useEmailCheck } from "@/components/auth/use-email-check";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { openPage, postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
+import { authProblem, openPage, postAuth } from "@/lib/auth/client";
 import { rememberTimezone } from "@/lib/auth/timezone";
 
 const loginSchema = z.object({
@@ -38,8 +38,9 @@ export function PasswordForm() {
     rememberTimezone();
     const error = await signIn(data);
     if (!error) return openPage("/");
-    if (error === "TOO_MANY_REQUESTS") return TOO_MANY_ATTEMPTS;
-    if (error === "UNREACHABLE") return TRY_AGAIN;
+    if (error === "TOO_MANY_REQUESTS" || error === "UNREACHABLE" || error === "INVALID_ORIGIN") {
+      return authProblem(error);
+    }
     if (error === "EMAIL_NOT_VERIFIED") {
       setLinksSent((count) => count + 1);
       return "Confirm your email first. We're sending you a new link.";

@@ -1,3 +1,4 @@
+import { BASE_URL } from "./env";
 import { expect, expectAccessible, test } from "./test";
 
 test("a signed-out visitor is sent to the login page", { tag: "@phone" }, async ({ page }) => {
@@ -74,4 +75,16 @@ test("no other site may show the app in a frame", async ({ request }) => {
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
   expect(headers["x-content-type-options"]).toBe("nosniff");
+});
+
+test("another address of the app doesn't blame the password", async ({ page }) => {
+  // The same server, but not the address in BETTER_AUTH_URL.
+  await page.goto(`${BASE_URL.replace("localhost", "127.0.0.1")}/login`);
+  await page.getByLabel("Username or email").fill("ada");
+  await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("Signing in doesn't work at this address.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page.getByText("Signing in doesn't work at this address.")).toHaveCount(2);
 });

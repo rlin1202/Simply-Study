@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Tag } from "@/db/queries/tasks";
+import { actionError } from "@/lib/action-error";
 import { LIMITS } from "@/lib/tasks/limits";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
@@ -50,8 +51,8 @@ export function EditTagDialog({
           return onClose();
         }
         setError(result.error);
-      } catch {
-        setError("That tag didn't save. Check your connection and try again.");
+      } catch (reason) {
+        setError(actionError(reason, "That tag didn't save. Check your connection and try again."));
       }
       document.getElementById(`${id}-name`)?.focus();
     });
