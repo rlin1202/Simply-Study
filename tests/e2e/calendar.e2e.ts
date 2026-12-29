@@ -86,8 +86,15 @@ test("open a day from the upcoming ones", { tag: "@phone" }, async ({ userPage: 
      FROM source, today, (VALUES ('Lab report', 3), ('Final exam', 12), ('Far away', 60)) e (title, ahead)`,
     [user.id],
   );
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, status, due_date)
+     VALUES ($1, 'Return books', 'a1', 'todo', '2020-01-15'), ($1, 'Old essay', 'a2', 'done', '2020-01-15')`,
+    [user.id],
+  );
   await page.goto("/calendar?date=2030-01-15");
   const upcoming = page.getByRole("region", { name: "Upcoming" });
+  // However old it is, and only the one that is still open.
+  await expect(upcoming.getByRole("link", { name: /^1 task past due/ })).toBeVisible();
   await expect(upcoming.getByRole("heading", { level: 3 })).toHaveCount(2);
   await expect(upcoming.getByText("Far away")).toHaveCount(0);
   await expectAccessible(page);

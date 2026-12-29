@@ -28,6 +28,11 @@
     - *Trade-off:* an event over several days is listed once, on its first day still ahead, with its last day. A long break would otherwise push the deadlines out of the first five days.
     - *Trade-off:* each visit to the page, and each change of month, runs three more small queries.
     - Home follows the same rules with 7 days. *Trade-off:* clicking a task there opens its day in the calendar and no longer the Taskboard, which is one click further.
+  - **Past due and over (added 2026-12-29):** an open task whose deadline has passed says "Past due" here too, as on every other screen, and one line above Upcoming counts all of them. An event that has passed turns grey and says "Over".
+    - *Trade-off:* only tasks can be past due. An event has no "done", so the app can't know whether anything was left to do. A deadline from Canvas that was never added to the tasks still passes quietly.
+    - *Trade-off:* over events lose the color of their calendar in the month. The day's list still shows it.
+    - *Trade-off:* on a phone the bars in the month don't show what is past due, because a color alone must not say it. The day's list and the line above Upcoming do.
+    - Home and Focus list the most recently late task first. *Trade-off:* on Home very old tasks end up behind "more past due", but they no longer hide what became late today.
   - Dedupe key: `(user_id, calendar_source_id, ics_uid, recurrence_id)` (`recurrence_id` defaults to `''`).
   - Imported events are **read-only**; edits happen on the linked `tasks` row.
   - Re-upload prompts **"Update existing calendar"** or **"Import as new calendar"**. Updating compares the event's old date to the task's due date: untouched tasks move, user-edited tasks stay put, soft-deleted events stay deleted unless toggled.
@@ -233,7 +238,11 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 - **Calendar:**
   - Adding, editing and deleting your own events by hand: one-time first, then repeating with the same form. They go into the user's `native` calendar and need a storage limit too.
   - Week and day views next to the month view.
-  - Visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks, reminders.
+  - Visual split of Due Dates vs. Do Blocks, one-click Roll Forward for overdue tasks.
+  - **Reminders (chosen 2026-12-29):** first one optional morning email, off by default, with what is due soon. It names each late task once, the morning after it became late.
+    - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
+    - *Needs:* something that runs every hour, so that it is morning in each student's timezone, a setting, a link to turn it off, and a record of what was sent with a unique key on student and day, so that a repeated run can't send twice.
+  - Offer to add Canvas assignments as tasks during an import, so that none passes quietly.
   - Tasks from repeating events, deleting one date of a series, renaming or recoloring a calendar, full and readable event descriptions.
 - **Focus:** Flowtime mode toggle. Alert when a phase ends, time left in the tab's title, finishing a phase early and counting partial work, long breaks, default lengths under Preferences, session history, and a scratchpad backup.
 - **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting in task descriptions (Notes and Journal get it earlier, right after their document look), search, and undo after deleting.

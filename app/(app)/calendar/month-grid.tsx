@@ -1,12 +1,15 @@
 "use client";
 
 import { cn } from "cn";
-import { CircleCheckIcon, CircleIcon } from "lucide-react";
+import { CircleCheckIcon, CircleIcon, ClockIcon } from "lucide-react";
 
 import { badgeVariants } from "@/components/ui/badge";
 import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarTask } from "@/db/queries/calendar";
 import { dayAfterKey, formatDate, type DayItem } from "@/lib/calendar/agenda";
+import { isOver } from "@/lib/calendar/upcoming";
+import { dayIn } from "@/lib/journal/day";
+import { isOverdue } from "@/lib/tasks/deadline";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import type { CalendarEvent } from "./day-agenda";
@@ -23,6 +26,8 @@ export function MonthGrid({
   days,
   month,
   today,
+  now,
+  timeZone,
   selected,
   itemsByDay,
   eventsById,
@@ -33,6 +38,9 @@ export function MonthGrid({
   /** The month to show, such as "2026-01". Days around it are dimmed. */
   month: string;
   today: string;
+  /** Null until the browser has told the time. Nothing is past due or over before that. */
+  now: number | null;
+  timeZone: string;
   selected: string;
   itemsByDay: Map<string, DayItem<CalendarTask>[]>;
   eventsById: Map<string, CalendarEvent>;
@@ -64,6 +72,8 @@ export function MonthGrid({
               isOutside={!day.startsWith(month)}
               isToday={day === today}
               isSelected={day === selected}
+              now={now}
+              timeZone={timeZone}
               items={itemsByDay.get(day) ?? []}
               eventsById={eventsById}
               onSelect={onSelect}
@@ -80,6 +90,8 @@ function DayCell({
   isOutside,
   isToday,
   isSelected,
+  now,
+  timeZone,
   items,
   eventsById,
   onSelect,
@@ -88,11 +100,20 @@ function DayCell({
   isOutside: boolean;
   isToday: boolean;
   isSelected: boolean;
+  now: number | null;
+  timeZone: string;
   items: DayItem<CalendarTask>[];
   eventsById: Map<string, CalendarEvent>;
   onSelect: (day: string) => void;
 }) {
   const hiddenCount = items.length - MAX_PILLS;
+  const isLate = (item: DayItem<CalendarTask>) =>
+    now !== null && item.kind === "task" && isOverdue(item.task, now, timeZone);
+  const hasPassed = (item: DayItem<CalendarTask>) =>
+    now !== null &&
+    item.kind === "event" &&
+    isOver(item.entry, new Date(now), dayIn(timeZone, new Date(now)));
+  const lateCount = items.filter(isLate).length;
   return (
     <div
       role="gridcell"
@@ -119,6 +140,7 @@ function DayCell({
       <span className="sr-only">
         {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
         {items.length > 0 && `, ${items.length} ${items.length === 1 ? "item" : "items"}`}
+        {lateCount > 0 && `, ${lateCount} past due`}
       </span>
       <span
         aria-hidden
@@ -133,7 +155,13 @@ function DayCell({
       </span>
       {/* The agenda lists the same items in full, so a screen reader only hears how many. */}
       {items.slice(0, MAX_PILLS).map((item) => (
-        <Pill key={item.key} item={item} eventsById={eventsById} />
+        <Pill
+          key={item.key}
+          item={item}
+          eventsById={eventsById}
+          isLate={isLate(item)}
+          hasPassed={hasPassed(item)}
+        />
       ))}
       {hiddenCount > 0 && (
         <span aria-hidden className="text-xs font-medium text-muted-foreground tabular-nums">
@@ -148,28 +176,34 @@ function DayCell({
 /**
  * On a phone a cell has room for about four letters, so the pill is only a bar there. The bar takes
  * the text color, because a badge's fill and border are too faint to be seen without the text.
- * Events are solid and tasks are outlined, so that color isn't the only difference.
+ * Events are solid and tasks are outlined, so that color isn't the only difference. For the same
+ * reason a bar doesn't show that its task is past due: only the day's list has room to say it.
  */
 function Pill({
   item,
   eventsById,
+  isLate,
+  hasPassed,
 }: {
   item: DayItem<CalendarTask>;
   eventsById: Map<string, CalendarEvent>;
+  isLate: boolean;
+  hasPassed: boolean;
 }) {
   const event = item.kind === "event" ? eventsById.get(item.entry.eventId) : undefined;
   const task = item.kind === "task" ? item.task : undefined;
-  const TaskIcon = task?.status === "done" ? CircleCheckIcon : CircleIcon;
+  const TaskIcon = isLate ? ClockIcon : task?.status === "done" ? CircleCheckIcon : CircleIcon;
   return (
     <span
       aria-hidden
       className={cn(
         badgeVariants({ variant: event ? toTagColor(event.colorToken) : "neutral" }),
         "w-full shrink max-md:h-1.5 max-md:border-current max-md:p-0",
+        hasPassed && "border-border bg-transparent text-muted-foreground",
         event ? "max-md:bg-current max-md:forced-colors:bg-[CanvasText]" : "max-md:bg-transparent",
       )}
     >
-      {task && <TaskIcon className="max-md:hidden" />}
+      {task && <TaskIcon className={cn("max-md:hidden", isLate && "text-status-danger")} />}
       <span className="truncate max-md:hidden">{event?.title ?? task?.title}</span>
     </span>
   );

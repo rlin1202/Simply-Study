@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CalendarTask } from "@/db/queries/calendar";
 import type { EventEntry } from "@/lib/calendar/month";
-import { buildUpcoming, upcomingRange } from "@/lib/calendar/upcoming";
+import { buildUpcoming, isOver, upcomingRange } from "@/lib/calendar/upcoming";
 
 // 10:00 AM on Friday, January 2, 2026 in New York.
 const NOW = new Date("2026-01-02T15:00:00Z");
@@ -37,6 +37,27 @@ const build = (tasks: CalendarTask[], entries: EventEntry[] = []) =>
     now: NOW,
     timeZone: "America/New_York",
   }).map(({ day, items }) => `${day}: ${items.map(({ title, when }) => `${title} (${when})`).join(", ")}`);
+
+describe("an event is over", () => {
+  const today = "2026-01-02";
+  const days: [string, string] = [today, today];
+  const over = (entry: EventEntry) => isOver(entry, NOW, today);
+
+  it("once it has ended, and not while it goes on", () => {
+    expect(over(timed("Ended", days, "2026-01-02T14:00:00Z", "2026-01-02T15:00:00Z"))).toBe(true);
+    expect(over(timed("Going on", days, "2026-01-02T14:00:00Z", "2026-01-02T15:01:00Z"))).toBe(false);
+  });
+
+  it("right after its moment when it has no length", () => {
+    expect(over(timed("Quiz", days, "2026-01-02T14:59:00Z", "2026-01-02T14:59:00Z"))).toBe(true);
+    expect(over(timed("Quiz", days, "2026-01-02T15:00:00Z", "2026-01-02T15:00:00Z"))).toBe(false);
+  });
+
+  it("after its last day when it lasts whole days", () => {
+    expect(over(allDay("Break", "2025-12-20", "2026-01-01"))).toBe(true);
+    expect(over(allDay("Break", "2025-12-20", today))).toBe(false);
+  });
+});
 
 describe("the upcoming days", () => {
   it("cover today and the 30 days after it", () => {

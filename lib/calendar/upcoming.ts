@@ -30,6 +30,18 @@ export const isPastDue = ({ dueAt, dueDate }: CalendarTask, now: Date, today: st
   dueAt ? dueAt < now : dueDate !== null && dueDate < today;
 
 /**
+ * Whether an event has passed. Events are never "past due", because the app can't know if there
+ * was anything left to do. `today` is the day in the student's time zone.
+ */
+export const isOver = (
+  { startsAt, endsAt, lastDay }: Pick<EventEntry, "startsAt" | "endsAt" | "lastDay">,
+  now: Date,
+  today: string,
+): boolean =>
+  // An event can end the moment it starts, such as a deadline. It is not over at that moment.
+  startsAt && endsAt ? startsAt < now && endsAt <= now : lastDay < today;
+
+/**
  * The days that have something still to come, the soonest first. Days without anything are left
  * out, and so are finished and past due tasks and what is already over today.
  *
@@ -57,13 +69,10 @@ export function buildUpcoming({
 }): UpcomingDay[] {
   const today = dayIn(timeZone, now);
   const range = upcomingRange(today, daysAhead);
-  const isAhead = ({ startsAt, endsAt }: EventEntry) =>
-    // An event can end the moment it starts, such as a deadline.
-    !startsAt || !endsAt || startsAt >= now || endsAt > now;
 
   const lastDays = new Map(entries.map(({ key, lastDay }) => [key, lastDay]));
   const byDay = groupByDay(
-    entries.filter(isAhead).map((entry) => ({
+    entries.filter((entry) => !isOver(entry, now, today)).map((entry) => ({
       ...entry,
       lastDay: entry.firstDay < today ? today : entry.firstDay,
     })),

@@ -20,6 +20,7 @@ export type PastDueTask = {
 export type HomeAgenda = {
   /** Today's date, which `today` belongs to. */
   day: string;
+  /** The most recently late first, so that old ones never hide what became late today. */
   pastDue: PastDueTask[];
   /** What is still to come today. */
   today: UpcomingItem[];
@@ -28,6 +29,19 @@ export type HomeAgenda = {
 };
 
 const DAYS_AHEAD = 7;
+
+type Late = { task: CalendarTask; day: string };
+
+/**
+ * A task due on a day is late once that day is over, so after those due at a time on it. sort()
+ * keeps the order of tasks that became late together.
+ */
+function byNewestLate(a: Late, b: Late): number {
+  // Days in this format sort as text in date order.
+  if (a.day !== b.day) return a.day < b.day ? 1 : -1;
+  if (a.task.dueAt && b.task.dueAt) return b.task.dueAt.getTime() - a.task.dueAt.getTime();
+  return Number(a.task.dueAt !== null) - Number(b.task.dueAt !== null);
+}
 
 /** Today and the seven days after it. */
 export const homeRange = (today: string): DayRange => upcomingRange(today, DAYS_AHEAD);
@@ -59,9 +73,7 @@ export function buildHomeAgenda({
   const pastDue = tasks
     .filter((task) => isPastDue(task, now, today))
     .map((task) => ({ task, day: dayOf(task) ?? today }))
-    // The oldest first. Days in this format sort as text in date order, and sort() keeps the
-    // order of tasks on the same day.
-    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+    .sort(byNewestLate)
     .map(({ task, day }) => ({ id: task.id, title: task.title, when: pastDueLabel(task, day) }));
 
   function pastDueLabel({ dueAt }: CalendarTask, day: string): string {

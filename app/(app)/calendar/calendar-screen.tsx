@@ -12,6 +12,7 @@ import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import { formatDate, groupByDay } from "@/lib/calendar/agenda";
 import { addMonths, type EventEntry } from "@/lib/calendar/month";
 import type { UpcomingDay } from "@/lib/calendar/upcoming";
+import { useNow } from "@/lib/hooks/use-now";
 
 import { CalendarList } from "./calendar-list";
 import { DayAgenda, type CalendarEvent } from "./day-agenda";
@@ -38,6 +39,7 @@ export function CalendarScreen({
   entries,
   tasks,
   calendars,
+  pastDueCount,
   upcoming,
 }: {
   /** The 42 days of the grid. */
@@ -48,6 +50,8 @@ export function CalendarScreen({
   entries: EventEntry[];
   tasks: CalendarTask[];
   calendars: UploadedCalendar[];
+  /** All open tasks that are past due, however old. */
+  pastDueCount: number;
   upcoming: UpcomingDay[];
 }) {
   const router = useRouter();
@@ -56,6 +60,7 @@ export function CalendarScreen({
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const headingId = useId();
+  const now = useNow();
 
   // The second week always lies in the month, whatever weekday the month starts on.
   const month = monthOf(days[7]);
@@ -126,6 +131,8 @@ export function CalendarScreen({
             days={days}
             month={month}
             today={today}
+            now={now}
+            timeZone={timeZone}
             selected={selected}
             itemsByDay={itemsByDay}
             eventsById={eventsById}
@@ -138,12 +145,18 @@ export function CalendarScreen({
             // A new day starts without the last one's open question or busy button.
             key={selected}
             day={selected}
+            now={now}
             timeZone={timeZone}
             items={itemsByDay.get(selected) ?? []}
             eventsById={eventsById}
             onError={setError}
           />
-          <UpcomingList days={upcoming} today={today} onSelect={selectAndFocus} />
+          <UpcomingList
+            days={upcoming}
+            today={today}
+            pastDueCount={pastDueCount}
+            onSelect={selectAndFocus}
+          />
         </div>
         <CalendarList calendars={calendars} onError={setError} />
       </div>
