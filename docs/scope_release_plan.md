@@ -190,7 +190,9 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 
 ### Found after the release: the time of a deadline
 
-**Reported by Ryan on 2026-12-29:** the time of a task's deadline can only be set to PM. Ryan's idea is to type the time as text. *Suggested, not built.*
+**Reported by Ryan on 2026-12-29:** the time of a task's deadline can only be set to PM. Ryan's idea was to type the time as text, and then also to scroll to it like on an alarm clock. Ryan chose both.
+
+**Status: ✅ built** as options A and E together. The analysis below describes the old field.
 
 **Cause: not proven.** The field in `app/(app)/tasks/due-field.tsx` is the browser's own `<input type="time">`. The app sets no limits on it and saves the time that the field reports, so nothing in our code prefers PM.
 - **Tried in Chromium at computer size, on a local production build:** typing, the arrow keys, and clicking AM in the browser's list all gave AM.
@@ -206,11 +208,17 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 | **A. One text field (Ryan's idea, recommended)** | Works the same on every device and avoids the phone's picker. Can take `9:30 am`, `9am` and `21:30`, and can show an error instead of losing the time. | We must write and test the code that reads the time. Phones show the full keyboard, which is slower than a picker. `9:30` alone is unclear, so the form must ask for AM or PM instead of guessing. |
 | B. Text field for the numbers, with AM and PM buttons | AM or PM is always visible and never has to be typed. | One more control in a narrow row on phones, and `21:30` needs a rule of its own. |
 | C. A list of times, every 30 minutes | Nothing to type or misread. | 48 entries to scroll, and 11:59 PM, a common deadline, isn't one of them. |
+| **E. Scrolling columns for hour, minute, and AM or PM (Ryan's idea, built with A)** | Quick with a thumb, looks the same on every phone, AM is always visible, and any minute such as 11:59 PM can be reached. | Slow with a mouse, and more code to make it work with a keyboard and a screen reader. |
 | D. Keep the browser's field, and only add an error for a half-filled time | The smallest change, and it keeps the picker people know. | Doesn't fix what Ryan saw. |
 
-**Why A:** it doesn't depend on the unproven cause, because the phone's picker is no longer used, and it fixes the lost time as well.
+**Why both:** neither depends on the unproven cause, because the phone's own picker is no longer used. Typing is quicker with a keyboard, and the columns are quicker with a thumb. Typing also makes up for the weak side of the columns.
 
-**Size:** small enough for its own pull request before version 3. It needs one function that reads the text, a change to the field and its error message, and tests. No migration and no new package.
+**How it works**
+- The text is the only copy of the time. The columns read it and write to it, so the two can't disagree.
+- `9:30 am`, `9am`, `930p` and `21:30` are read. The field then shows the time as the rest of the app writes it, such as 9:30 PM.
+- An hour from 1 to 12 without AM or PM isn't saved, and a message asks for it. *Trade-off:* one more step, also for someone who means 09:30 on the 24-hour clock, but never a deadline that is 12 hours off.
+- The columns open with the clock button. *Trade-off:* one more tap, but the form stays short for everyone who types or sets no time. Opening them chooses nothing, so looking at them can't add a time.
+- Not tested: a real phone and a screen reader. A swipe in Chromium's touch mode works.
 
 ---
 

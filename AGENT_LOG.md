@@ -373,3 +373,10 @@
 - **A phone-sized window is not a phone.** The browser draws `<input type="time">` itself on a computer, but Android opens its own picker. No test here can see that picker, so the cause stays unproven until someone looks at the real device.
 - **Playwright's mouse doesn't reach the browser's own pop-ups.** Its click on "AM" changed nothing and looked like the bug. A click sent to the screen itself worked.
 - **An empty time can mean half typed.** The browser reports `9:30` without AM or PM as an empty value. Only `validity.badInput` tells the two apart.
+
+## 2026-12-29: Typing a deadline's time, or scrolling to it
+
+- **Keep one copy of the value.** The form stores only the text. The columns work out their rows from it and write text back, so there is nothing to keep in step.
+- **Scrolling by code and by hand send the same event.** Code only scrolls a column when the wrong row is in the middle, and a scroll only counts when the middle row changes. So neither can set off the other, without a timer or a flag.
+- **Ask when a guess can be 12 hours off.** `9:30` could be morning or evening. The message names both, and with the columns open one tap on PM is enough.
+- **A test gesture can fail by itself.** Chromium's ready-made swipe did nothing, which looked like a broken picker. Raw touch events moved it, and also moved the dialog as a control.

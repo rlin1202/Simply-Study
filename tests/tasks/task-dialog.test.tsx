@@ -123,10 +123,10 @@ describe("saving", () => {
     const { user, onClose } = open("task-1");
 
     const time = await screen.findByLabelText<HTMLInputElement>("Time (optional)");
-    expect(time.value).toBe("09:30");
+    expect(time.value).toBe("9:30 AM");
     expect(screen.getByRole("button", { name: "Due date Fri, Jan 15, 2027" })).toBeTruthy();
     await user.clear(time);
-    await user.type(time, "10:00");
+    await user.type(time, "10:00 am");
     await click(user, "Save");
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -233,6 +233,79 @@ it("goes back to the date when the due date is removed", async () => {
   const day = screen.getByRole("button", { name: /^Due date/ });
   expect(day.textContent).toBe("Choose a day");
   expect(document.activeElement).toBe(day);
+});
+
+describe("the time of a deadline", () => {
+  const field = () => screen.findByLabelText<HTMLInputElement>("Time (optional)");
+  const chosen = () => screen.getAllByRole("option", { selected: true }).map((row) => row.textContent);
+
+  async function openSaved() {
+    mocked.loadTaskAction.mockResolvedValue({ ok: true, data: saved });
+    mocked.updateTaskAction.mockResolvedValue(ok);
+    const { user } = open(saved.id);
+    return { user, time: await field() };
+  }
+  const savedDueAt = () => (mocked.updateTaskAction.mock.calls[0][1] as { dueAt: string }).dueAt;
+
+  it("doesn't save a time without AM or PM, and says what is missing", async () => {
+    const { user, time } = await openSaved();
+    await user.type(time, "9:30{Enter}");
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Add AM or PM: 9:30 AM or 9:30 PM.");
+    expect(mocked.updateTaskAction).not.toHaveBeenCalled();
+    expect(time.value).toBe("9:30");
+    expect(document.activeElement).toBe(time);
+
+    // The message goes away once the time can be read, before saving again.
+    await user.type(time, " am");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await click(user, "Save");
+    // Tokyo is 9 hours ahead.
+    await waitFor(() => expect(savedDueAt()).toBe("2027-01-15T00:30:00.000Z"));
+  });
+
+  it("shows how a time was read when the field is left", async () => {
+    const { user, time } = await openSaved();
+    await user.type(time, "21:30");
+    await user.tab();
+    expect(time.value).toBe("9:30 PM");
+  });
+
+  it("shows the same time in the field and in the columns", async () => {
+    const { user, time } = await openSaved();
+    await click(user, "Choose a time");
+    // Opening the columns alone chooses nothing.
+    expect(screen.queryAllByRole("option", { selected: true })).toEqual([]);
+    expect(time.value).toBe("");
+
+    await user.type(time, "11:59 pm");
+    expect(chosen()).toEqual(["11", "59", "PM"]);
+    await click(user, "AM", "option");
+    expect(time.value).toBe("11:59 AM");
+    await click(user, "Save");
+    await waitFor(() => expect(savedDueAt()).toBe("2027-01-15T02:59:00.000Z"));
+  });
+
+  it("only needs a tap on PM after a time without it", async () => {
+    const { user, time } = await openSaved();
+    await click(user, "Choose a time");
+    await user.type(time, "9:30");
+    await click(user, "PM", "option");
+    expect(time.value).toBe("9:30 PM");
+  });
+
+  it("can be chosen with the keyboard alone", async () => {
+    const { user, time } = await openSaved();
+    await click(user, "Choose a time");
+    screen.getByRole("listbox", { name: "Hour" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(time.value).toBe("10:00 AM");
+    await user.tab();
+    await user.keyboard("{End}{ArrowDown}");
+    await user.tab();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(time.value).toBe("10:59 PM");
+  });
 });
 
 describe("the due date on a short screen, such as a phone on its side", () => {

@@ -21,6 +21,7 @@ import type { Tag, TaskDetails } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { dueToForm, formToDue } from "@/lib/tasks/deadline";
 import type { TaskFormValues } from "@/lib/tasks/input";
+import { readTime } from "@/lib/tasks/time-text";
 
 import { createTaskAction, updateTaskAction, type ActionError } from "./actions";
 import { ChecklistField, toDrafts, type ChecklistDraft } from "./checklist-field";
@@ -35,6 +36,7 @@ const PRIORITIES = [
 ] as const;
 
 const NEW_TAG = "newTag";
+const TIME = "time";
 
 export function TaskForm({
   task,
@@ -63,6 +65,7 @@ export function TaskForm({
   );
   const [error, setError] = useState<ActionError | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const timeField = useRef<HTMLInputElement>(null);
   const submittedFrom = useRef<HTMLElement>(null);
   const [isAddingTag, startAddingTag] = useTransition();
 
@@ -80,6 +83,13 @@ export function TaskForm({
     if (isAddingTag) return;
     if (newTagName.trim() !== "") {
       setError({ ok: false, field: NEW_TAG, error: "Press “Add tag” to use this tag, or clear it." });
+      return;
+    }
+    // Without this check, the task would be saved for the day only and the time would be lost.
+    const typedTime = readTime(due.time);
+    if ("error" in typedTime && typedTime.error) {
+      setError({ ok: false, field: TIME, error: typedTime.error });
+      timeField.current?.focus();
       return;
     }
     const values: TaskFormValues = {
@@ -116,6 +126,7 @@ export function TaskForm({
   }
 
   const titleError = error?.field === "title" ? error.error : null;
+  const isTimeRefused = error?.field === TIME;
   const newTagError = error?.field === NEW_TAG ? error.error : null;
 
   useEffect(() => {
@@ -164,7 +175,13 @@ export function TaskForm({
           </p>
         </div>
 
-        <DueField value={due} timeZone={timeZone} onChange={edit(setDue)} />
+        <DueField
+          value={due}
+          timeZone={timeZone}
+          isTimeRefused={isTimeRefused}
+          timeRef={timeField}
+          onChange={edit(setDue)}
+        />
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-priority`}>Priority</Label>
@@ -197,7 +214,7 @@ export function TaskForm({
         />
         <ChecklistField items={checklist} onChange={edit(setChecklist)} />
 
-        {error && !titleError && !newTagError && (
+        {error && !titleError && !isTimeRefused && !newTagError && (
           <Alert variant="destructive">
             <CircleAlertIcon aria-hidden />
             {error.error}
