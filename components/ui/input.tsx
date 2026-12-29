@@ -7,7 +7,7 @@ function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       data-slot="input"
-      className={cn(fieldClasses, focusRing, "h-9 max-md:min-h-11", className)}
+      className={cn(fieldClasses, focusRing, "h-9 touch:min-h-11", className)}
       {...props}
     />
   );

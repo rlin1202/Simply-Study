@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { NoteFields } from "@/components/editor/note-fields";
-import { SaveStatus } from "@/components/editor/save-status";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -96,13 +95,7 @@ function OpenedNote({ id }: { id: string }) {
   const { loaded, retry } = useNote(id);
   if (!loaded) return <Skeleton className="min-h-80 flex-1" />;
   if ("note" in loaded) {
-    return (
-      <NoteFields
-        note={loaded.note}
-        isBoxed
-        toolbar={({ status, hasBackup }) => <SaveStatus status={status} hasBackup={hasBackup} />}
-      />
-    );
+    return <NoteFields note={loaded.note} isBoxed />;
   }
   return (
     <Alert variant="destructive">

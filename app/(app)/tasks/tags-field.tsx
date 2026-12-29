@@ -71,7 +71,7 @@ export function TagsField({
       {tags.length > 0 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-2">
           {tags.map((tag) => (
-            <li key={tag.id} className="flex max-w-full items-center gap-2 max-md:min-h-11">
+            <li key={tag.id} className="flex max-w-full items-center gap-2 touch:min-h-11">
               <Checkbox
                 id={`${id}-${tag.id}`}
                 checked={selected.includes(tag.id)}

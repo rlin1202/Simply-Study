@@ -7,7 +7,7 @@ import { BackLink } from "@/components/editor/back-link";
 import { BodyField } from "@/components/editor/body-field";
 import { DeleteButton } from "@/components/editor/delete-button";
 import { SaveProblem } from "@/components/editor/save-problem";
-import { SaveStatus } from "@/components/editor/save-status";
+import { StatusBar } from "@/components/editor/status-bar";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -42,6 +42,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
   const router = useRouter();
   const id = useId();
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const problemRef = useRef<HTMLDivElement>(null);
   const { saver, ...state } = useAutosave<JournalDraft>({
     initial: entry,
     url: `/api/journal/${entry.id}`,
@@ -50,7 +51,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
     isSame,
     onSaved: router.refresh,
   });
-  const { draft, status, hasBackup } = state;
+  const { draft } = state;
 
   // A new entry is ready to type in. An existing one keeps the focus where it was.
   const isNew = entry.version === 1;
@@ -60,22 +61,30 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
 
   return (
     <div className="flex min-h-full max-w-[68ch] flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <BackLink href="/journal" />
-        <div className="flex-1">
-          <SaveStatus status={status} hasBackup={hasBackup} />
-        </div>
-        <DeleteButton
-          noun="journal entry"
-          onDelete={async () => {
-            await deleteJournalEntryAction(entry.id);
-            saver.discard();
-            router.replace("/journal");
-            router.refresh();
-          }}
-        />
-      </div>
-      <SaveProblem state={state} saver={saver} noun="entry" toText={toText} textRef={bodyRef} />
+      <StatusBar
+        state={state}
+        problemRef={problemRef}
+        before={<BackLink href="/journal" />}
+        after={
+          <DeleteButton
+            noun="journal entry"
+            onDelete={async () => {
+              await deleteJournalEntryAction(entry.id);
+              saver.discard();
+              router.replace("/journal");
+              router.refresh();
+            }}
+          />
+        }
+      />
+      <SaveProblem
+        ref={problemRef}
+        state={state}
+        saver={saver}
+        noun="entry"
+        toText={toText}
+        textRef={bodyRef}
+      />
       <div>
         <h2 className="text-lg font-extrabold tabular-nums">Entry #{entry.entryNumber}</h2>
         <p className="text-sm text-muted-foreground tabular-nums">

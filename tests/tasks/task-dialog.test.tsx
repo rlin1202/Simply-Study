@@ -221,6 +221,47 @@ it("opens the calendar on a day, so the arrow keys work", async () => {
   await waitFor(() => expect(document.activeElement?.closest("[role=grid]")).toBeTruthy());
 });
 
+describe("the due date on a short screen, such as a phone on its side", () => {
+  const height = window.innerHeight;
+  beforeEach(() => void (window.innerHeight = 375));
+  afterEach(() => void (window.innerHeight = height));
+  const day = () => screen.getByRole("button", { name: /^Due date/ });
+
+  it("opens in a dialog of its own, and a chosen day closes it", async () => {
+    mocked.loadTaskAction.mockResolvedValue({ ok: true, data: saved });
+    mocked.updateTaskAction.mockResolvedValue(ok);
+    const { user } = open(saved.id);
+    await title();
+    day().focus();
+    await user.keyboard("{Enter}");
+
+    const picker = screen.getByRole("dialog", { name: "Due date" });
+    // A popover has no description. It would not fit on this screen.
+    expect(picker.textContent).toContain("Choose a day.");
+    expect(document.activeElement?.textContent).toBe("15");
+    await user.keyboard("{ArrowRight}{Enter}");
+
+    expect(screen.queryByRole("dialog", { name: "Due date" })).toBeNull();
+    expect(day().textContent).toBe("Sat, Jan 16, 2027");
+    await waitFor(() => expect(document.activeElement).toBe(day()));
+    await click(user, "Save");
+    expect(mocked.updateTaskAction.mock.calls[0][1]).toMatchObject({ dueDate: "2027-01-16" });
+  });
+
+  it("gives the focus back when it is closed without a choice", async () => {
+    const { user, onClose } = open();
+    await title();
+    await user.click(day());
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: "Due date" })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(day()));
+    expect(day().textContent).toBe("Choose a day");
+    // Only the date picker closed, not the task.
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
 describe("tags", () => {
   it("does not save while a new tag is typed but not added", async () => {
     const { user, onClose } = open();

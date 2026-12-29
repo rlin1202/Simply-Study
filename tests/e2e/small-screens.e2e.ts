@@ -1,0 +1,152 @@
+import { devices, type Locator, type Page } from "@playwright/test";
+
+import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+
+const LONG_TITLE = "Read chapter 7 and write down three questions for Thursday's seminar";
+
+async function box(locator: Locator) {
+  const found = await locator.boundingBox();
+  if (!found) throw new Error("This element is not on the page.");
+  return found;
+}
+
+async function openTaskWithDueDate(page: Page) {
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).first().click();
+  await page.getByRole("button", { name: /Due date/ }).click();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Time (optional)")).toBeVisible();
+}
+
+for (const width of [320, 390]) {
+  test(`the whole due date fits in its button at ${width}px`, async ({ userPage: page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openTaskWithDueDate(page);
+    const button = page.getByRole("button", { name: /Due date,? \w{3}, \w{3} \d/ });
+    expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+test("every day can be chosen on a phone on its side", async ({ userPage: page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).first().click();
+  const trigger = page.getByRole("button", { name: /Due date/ });
+  await trigger.click();
+  const picker = page.getByRole("dialog", { name: "Due date" });
+  await expectAccessible(page, '[role="dialog"]:has([role="grid"])');
+  const lastDay = picker.getByRole("gridcell").last().getByRole("button");
+  await lastDay.scrollIntoViewIfNeeded();
+  await expect(lastDay).toBeInViewport({ ratio: 1 });
+  await lastDay.click();
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByLabel("Time (optional)")).toBeVisible();
+});
+
+test("past due titles get the width of the row on a small phone", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_date) VALUES ($1, $2, 'aB', '2026-01-05')`,
+    [user.id, LONG_TITLE],
+  );
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  const row = page.getByRole("link", { name: new RegExp(LONG_TITLE) });
+  const title = await box(row.getByText(LONG_TITLE));
+  expect(title.width).toBeGreaterThan(180);
+  await expectNoSidewaysScroll(page);
+});
+
+test("the day list goes below the month until there is room for both", async ({
+  userPage: page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/calendar?date=2030-01-15");
+  const day = page.getByRole("gridcell").first();
+  expect((await box(day)).width).toBeGreaterThan(90);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const agenda = page.getByRole("heading", { name: "Tuesday, January 15" });
+  await expect
+    .poll(async () => (await box(agenda)).x > (await box(page.getByRole("grid"))).x + 500)
+    .toBe(true);
+});
+
+test.describe("with a finger on a tablet", () => {
+  const { viewport, userAgent, hasTouch, isMobile } = devices["iPad (gen 7) landscape"];
+  test.use({ viewport, userAgent, hasTouch, isMobile });
+
+  test("buttons and fields have the touch sizes", async ({ userPage: page }) => {
+    await page.goto("/tasks");
+    const newTask = page.getByRole("button", { name: "New task" }).first();
+    expect((await box(newTask)).height).toBeGreaterThanOrEqual(44);
+    await newTask.click();
+    const title = page.getByLabel("Title", { exact: true });
+    expect((await box(title)).height).toBeGreaterThanOrEqual(44);
+    await expect(title).toHaveCSS("font-size", "16px");
+  });
+});
+
+test("a mouse keeps the smaller sizes", async ({ userPage: page }) => {
+  await page.goto("/tasks");
+  const newTask = page.getByRole("button", { name: "New task" }).first();
+  expect((await box(newTask)).height).toBe(36);
+});
+
+for (const kind of ["note", "journal entry"] as const) {
+  test(`someone writing at the end of a long ${kind} sees that it isn't saved`, async ({
+    userPage: page,
+    user,
+    pool,
+  }) => {
+    const body = "A line of text.\n".repeat(90);
+    const { rows } = await pool.query(
+      kind === "note"
+        ? `INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, 'Long', $2, 2) RETURNING id`
+        : `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md, content_version)
+           VALUES ($1, 1, '2030-01-15', $2, 2) RETURNING id`,
+      [user.id, body],
+    );
+    const path = kind === "note" ? "notes" : "journal";
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto(`/${path}/${rows[0].id}`);
+      const text = page.getByLabel("Text", { exact: true });
+      await expect(text).toBeEditable();
+      await page.route(`**/api/${path}/**`, (route) => route.abort());
+      await text.press("Control+End");
+      await page.keyboard.type("The end.");
+      const status = page.getByRole("status").filter({ hasText: "Saved locally" });
+      await expect(status).toBeInViewport({ ratio: 1 });
+
+      // The text cursor stops under the status row on its way up, so the line can be read.
+      const row = page.locator("[data-status-bar]").filter({ visible: true });
+      const rowEnd = (await box(row)).y + (await box(row)).height;
+      for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowUp");
+      const line = await text.evaluate((field: HTMLTextAreaElement) => {
+        const number = field.value.slice(0, field.selectionStart).split("\n").length - 1;
+        const style = getComputedStyle(field);
+        const top = field.getBoundingClientRect().top + parseFloat(style.paddingTop);
+        return top + number * parseFloat(style.lineHeight);
+      });
+      // The cursor is a little shorter than its line.
+      expect(line).toBeGreaterThanOrEqual(rowEnd - 2);
+
+      const problem = page.getByText("Can't reach the server");
+      await expect(problem).not.toBeInViewport();
+      await page.getByRole("button", { name: "Details" }).click();
+      await expect(problem).toBeInViewport({ ratio: 1 });
+      await expectAccessible(page);
+      await page.unroute(`**/api/${path}/**`);
+      await page.getByRole("button", { name: "Retry sync" }).click();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    }
+  });
+}

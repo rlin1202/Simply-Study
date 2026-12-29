@@ -118,7 +118,7 @@
 
 ### Findings from the test of 2026-12-29
 
-Three testers used a local copy of `main` with made-up data (responsiveness, accessibility, what can break in production) and then checked each other's findings. The main flows were also run on the live site: tasks, notes, journal, .ics import and focus all worked, and no page overflowed sideways at phone or desktop width. Only Chromium was used, without a screen reader or a real phone. *Suggested, not decided:* Ryan picks what goes in. The most useful ones come first in each list.
+Three testers used a local copy of `main` with made-up data (responsiveness, accessibility, what can break in production) and then checked each other's findings. The main flows were also run on the live site: tasks, notes, journal, .ics import and focus all worked, and no page overflowed sideways at phone or desktop width. Only Chromium was used, without a screen reader or a real phone. Ryan decided on 2026-12-29 to fix all of them, the medium ones first. ✅ marks what is built. The most useful ones come first in each list.
 
 **Can break in production**
 - **Lost connections can block a server until it restarts (medium).** Drizzle runs `begin` before its own error handling, so a connection that drops at that moment is never given back. With two connections per server, two such drops made every later page fail after 10 seconds, although the database was fine again. A connection that goes silent does the same. Not seen live.
@@ -141,21 +141,21 @@ Three testers used a local copy of `main` with made-up data (responsiveness, acc
 - **Opening the app at another address blames the password (low).** *Fix:* a separate message for that case. It matters once there is a domain.
 
 **Phones, tablets and computers**
-- **The chosen due date is cut off in the task form on phones (medium).** Also seen on the live site. At 320px only the icon shows, at 390px the date runs into the time field.
+- ✅ **The chosen due date is cut off in the task form on phones (medium).** Also seen on the live site. At 320px only the icon shows, at 390px the date runs into the time field.
   - *Fix:* let the time field and its X wrap to the next line. *Trade-off:* the form gets one row taller on phones.
-- **"Not saved" warnings are off screen in long notes and journal entries (medium).** Offline, signed out and changed in another tab: the warning sat 900 to 1,400px above the place where one types, in 12 of 12 tries.
+- ✅ **"Not saved" warnings are off screen in long notes and journal entries (medium).** Offline, signed out and changed in another tab: the warning sat 900 to 1,400px above the place where one types, in 12 of 12 tries.
   - *Fix:* keep the status row visible while scrolling. *Trade-off:* it takes height on phones, and focused fields must not end up behind it.
-- **The date picker can't be reached fully on a phone on its side (medium).** At 667x375, 28 of 35 days were below the screen, with no way to scroll. *Fix:* open it as a dialog on short screens. *Trade-off:* a second layout to test.
-- **Calendar entries are unreadable at 1024 to about 1280px (medium).** The sidebar and the day list appear at the same width, so a day shrinks from 139 to 56px. *Fix:* put the day list beside the month from 1280px only. *Trade-off:* tablets on their side must scroll to the day list, entries are still shortened, and the design spec has to change.
-- **Past due titles on Home are squeezed on small phones (medium).** At 320px a title gets 61px and breaks inside words. *Fix:* put the date under the title. *Trade-off:* short titles take one more line.
-- **Phones on their side and tablets get mouse-sized buttons (medium).** Buttons are 36px instead of 44px, and fields use 14px text, which iPhones probably zoom into (not tested). *Fix:* also use the touch sizes when the main pointer is a finger. *Trade-off:* less fits on a tablet.
+- ✅ **The date picker can't be reached fully on a phone on its side (medium).** At 667x375, 28 of 35 days were below the screen, with no way to scroll. *Fix:* open it as a dialog on short screens. *Trade-off:* a second layout to test.
+- ✅ **Calendar entries are unreadable at 1024 to about 1280px (medium).** The sidebar and the day list appear at the same width, so a day shrinks from 139 to 56px. *Fix:* put the day list beside the month from 1280px only. *Trade-off:* tablets on their side must scroll to the day list, entries are still shortened, and the design spec has to change.
+- ✅ **Past due titles on Home are squeezed on small phones (medium).** At 320px a title gets 61px and breaks inside words. *Fix:* put the date under the title. *Trade-off:* short titles take one more line.
+- ✅ **Phones on their side and tablets get mouse-sized buttons (medium).** Buttons are 36px instead of 44px, and fields use 14px text, which iPhones probably zoom into (not tested). *Fix:* also use the touch sizes when the main pointer is a finger. *Trade-off:* less fits on a tablet.
 - **Small ones (low):** the confirmation message covers three links in the bottom bar at 601 to 767px. The timezone list has 419 names and no search. Checkboxes are 2px smaller to hit than the design spec says. Cards on the board jump when their dates load. The Focus page jumps when a session is running.
 
 **Accessibility (WCAG 2.2 AA)**
 
 Automatic checks found nothing, and contrast, the Kanban moves by keyboard and the timer announcements held up. These need a fix:
-- **The Focus timer card hides the focused task (medium, 2.4.11).** On screens under 1024px, going back up with the keyboard. *Fix:* reserve the card's height when the page scrolls to a task. *Trade-off:* the number must follow the card's height.
-- **Keyboard users lose their place after following a link (medium on phones, 2.4.3).** After "Back" or "All notes", the next Tab lands in the bottom bar, past the whole page. *Fix:* move focus to the new page's content. *Trade-off:* it must not take focus from a field that already has it, and it needs a test with a screen reader.
+- ✅ **The Focus timer card hides the focused task (medium, 2.4.11).** On screens under 1024px, going back up with the keyboard. *Fix:* reserve the card's height when the page scrolls to a task. *Trade-off:* the number must follow the card's height.
+- ✅ **Keyboard users lose their place after following a link (medium on phones, 2.4.3).** After "Back" or "All notes", the next Tab lands in the bottom bar, past the whole page. *Fix:* move focus to the new page's content. *Trade-off:* it must not take focus from a field that already has it, and it needs a test with a screen reader.
 - **"Undo" in the confirmation message has no visible focus in the dark theme (low, 2.4.7).** It also disappears after 4 seconds. *Fix:* the app's own focus ring and a longer time. *Trade-off:* the message covers the page for longer.
 - **The import error for the calendar choice is linked to the wrong field (low, 1.3.1).** *Fix:* link it to the select.
 

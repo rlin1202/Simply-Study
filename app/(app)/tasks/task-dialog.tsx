@@ -130,9 +130,9 @@ function EditForm({
         <p role="status" className="sr-only">
           Loading the task
         </p>
-        <Skeleton className="h-9 max-md:h-11" />
+        <Skeleton className="h-9 touch:h-11" />
         <Skeleton className="h-20" />
-        <Skeleton className="h-9 max-md:h-11" />
+        <Skeleton className="h-9 touch:h-11" />
       </div>
     );
   }
