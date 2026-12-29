@@ -121,23 +121,21 @@
 Three testers used a local copy of `main` with made-up data (responsiveness, accessibility, what can break in production) and then checked each other's findings. The main flows were also run on the live site: tasks, notes, journal, .ics import and focus all worked, and no page overflowed sideways at phone or desktop width. Only Chromium was used, without a screen reader or a real phone. Ryan decided on 2026-12-29 to fix all of them, the medium ones first. ✅ marks what is built. The most useful ones come first in each list.
 
 **Can break in production**
-- **Lost connections can block a server until it restarts (medium). Fixed:** `db/transaction.ts` always gives the connection back and closes a broken one, every query has a limit of 15 seconds, and each connection has an error listener. `tests/db/lost-connection.test.ts` breaks connections on purpose.
+- ✅ **Lost connections can block a server until it restarts (medium).** `db/transaction.ts` always gives the connection back and closes a broken one, every query has a limit of 15 seconds, and each connection has an error listener. `tests/db/lost-connection.test.ts` breaks connections on purpose.
   - *Trade-off:* a query that is healthy but takes longer than 15 seconds is now cut off. The slowest known one, in a large calendar import, takes about 2.
-- **When the database is down, pages show Next.js's bare error (medium).** The app's own error page, with navigation and "Try again", is skipped because the sign-in check in the layout fails first. The answer is also HTTP 200, so a monitor that only reads the status sees nothing wrong.
-  - *Fix:* let the check in the layout ignore database errors, since every page checks the session itself. `/login` needs its own error page.
-  - *Trade-off:* redirects to the login page must still pass through, so this needs a test.
-- **The app says "We sent a message" when no email went out (medium).** Failed attempts also use up the 5 emails per hour for that address.
-  - *Fix:* give failed attempts back, and show everyone "Email isn't working right now" while sending fails.
-  - *Trade-off:* the notice must not depend on the account, or it reveals who has one.
-- **Missing or malformed settings are only noticed by visitors (medium).** The build passes with an empty database address or an empty secret.
-  - *Fix:* check the variables during the build.
-  - *Trade-off:* it can't tell that a well-formed password or host is wrong. The live check does that.
-- **An open tab can stop saving after a deploy (low).** If the ids of the server actions change, saving a task or ending a focus session fails until a reload, and the message blames the connection.
-  - *Fix:* set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` for the build, and say "The app was updated. Copy your text and reload."
-  - *Trade-off:* one more secret to keep, and old tabs can then call newer actions, which must refuse input they don't know.
-- **The board slows down as finished tasks pile up (low for now).** With 2,000 tasks a save took 1 second, and 8 on a slow computer. *Fix:* show the newest 50 finished tasks and "Show all". *Trade-off:* the count and moving cards must still work for hidden ones.
-- **A tab left open overnight still shows yesterday as "Today" (low).** *Fix:* refresh when the tab is opened again on a new day. *Trade-off:* it must not touch text that is being typed.
-- **Opening the app at another address blames the password (low).** *Fix:* a separate message for that case. It matters once there is a domain.
+- ✅ **When the database is down, pages showed Next.js's bare error (medium).** The sign-in checks in the app's layout and on `/login` ignore database errors, because every page checks the session itself. Pages outside the app got `app/error.tsx`. `tests/e2e/database-down.e2e.ts` runs the app without a database.
+  - *Trade-off:* these pages still answer with HTTP 200, because the answer has already started when the query fails. A monitor needs an address that asks the database.
+- ✅ **The app said "We sent a message" when no email went out (medium).** While sending fails, everyone sees "Email isn't working right now". It goes away with the next email that gets through, or after an hour without a new failure. Failed attempts are given back.
+  - *Trade-off:* the notice doesn't depend on the address, so it doesn't reveal who has an account. The first failed email of an outage does switch it on, and an unknown address sends none. That is one hint an hour at most, and only during an outage.
+- ✅ **Missing or malformed settings were only noticed by visitors (medium).** On Vercel, the build stops and names each variable that is missing or malformed (`lib/live-settings.ts`). The version that is already live stays up.
+  - *Trade-off:* it can't tell that a well-formed password or host is wrong. The live check does that. A new required variable must be added on Vercel before the release that needs it.
+- ✅ **An open tab could stop saving after a deploy (low).** It now says "The app was updated. Copy any text you typed, then reload the page." instead of blaming the connection. Setting `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` on Vercel makes this rarer (`deployment.md`, step 3).
+  - *Trade-off:* the key is one more secret to keep, and old tabs can then call newer actions, which must refuse input they don't know. "New note" and "New entry" still end on the general error page in this case.
+- ✅ **The board slowed down as finished tasks piled up (low).** Complete shows the 50 that were finished last, with "Show all". With 2,000 finished tasks and a processor slowed down 4 times, a move went from 2.9 to 5.6 seconds down to 0.4 to 0.7.
+  - *Trade-off:* the server still sends all tasks, which keeps the count and the moves right. "Show all" is as slow as before.
+- ✅ **A tab left open overnight still showed yesterday as "Today" (low).** Home, Calendar and Focus load the new day by themselves, at most once a day.
+  - *Trade-off:* they wait while a text field has the focus or a dialog is open, so "Today" can stay old for that long.
+- ✅ **Opening the app at another address blamed the password (low).** The login page now says that signing in doesn't work at this address.
 
 **Phones, tablets and computers**
 - ✅ **The chosen due date is cut off in the task form on phones (medium).** Also seen on the live site. At 320px only the icon shows, at 390px the date runs into the time field.

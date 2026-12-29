@@ -57,6 +57,7 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    | `ADMIN_EMAIL` | Your email |
    | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | The app's Gmail account, with a new app password for the live app |
    | `ENABLE_EXPERIMENTAL_COREPACK` | `1`, so that Vercel uses the pnpm version from `package.json` |
+   | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Optional. A new secret, made like `BETTER_AUTH_SECRET`. It keeps the ids of the app's actions the same between builds, so a tab that is open during a release can usually go on saving |
 
 3. Deploy.
 

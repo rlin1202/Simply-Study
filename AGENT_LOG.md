@@ -283,3 +283,31 @@
 - **The server can't know about a running session before it asks the database.** A small script reads a hint from `localStorage` before the first paint and hides the navigation. A wrong hint only lasts until the page has loaded.
 - **High contrast mode keeps borders and drops backgrounds.** Transparent borders become visible, so every tab looked chosen.
 - **Searching 419 timezones needs no index.** Each key compares every name, O(n · length), which is far below one frame.
+
+## 2026-12-29: Lost database connections
+
+- **Drizzle's `transaction` on a pool runs `begin` outside its `try`.** A connection that drops there is never released, and two of those block a server that has two. `db.transaction` now takes the connection itself, so no caller had to change.
+- **A limit on connecting is not a limit on queries.** Without `query_timeout`, a connection that goes silent stays in use forever.
+- **After a timeout, don't roll back: close.** The old query still occupies the connection, so a rollback would wait as long again. Postgres rolls back by itself when the connection closes.
+- **Errors carry only the SQL and the cause.** The SQL has placeholders, which is enough to find the query.
+
+## 2026-12-29: Live check and settings check
+
+- **"The page loads" proves nothing.** `/login` answers 200 with the database down, and a build passed with an empty secret. The check after a deploy asks for a real query and for the version that was just built.
+- **A time limit has to count the time spent waiting.** 90 tries with a pause of 10 seconds looked like 15 minutes, but each try could also wait 30 seconds for an answer.
+- **List every problem at once, and never the value.** One failed build then names all bad settings, and the build log holds no secret.
+
+## 2026-12-29: Errors that say what happened
+
+- **A layout's error replaces everything below it.** The sign-in check in the layout hid the page's own error screen. It now ignores database errors, and `unstable_rethrow` lets redirects through, which Next.js sends as errors too.
+- **A Server Action's id belongs to a build.** A tab from an older build can't save, and trying again never helps. Two builds with the same encryption key kept the ids in our test.
+- **Tell "nothing gets through" apart from "this one failed".** A refused address must not switch on a notice for everyone, or give back its attempt.
+- **Better Auth checks the address only when the request has a cookie,** and never in Vitest. So that case is tested in the browser.
+
+## 2026-12-29: The new day and the long board
+
+- **A refresh that can't reach the server loses the page.** Next.js then loads it in full, which ends on the browser's error page. A small request goes first, and it must also answer with success.
+- **Anything that repeats needs a stop.** With a wrong clock, "is it a new day?" stays true, so there is one refresh for each day at most.
+- **Hide by finish time, not by place.** The last 50 places could hide a card that was just dropped at the top.
+- **Measure before and after.** Drawing 2,000 cards was the slow part, not the database, so the fix needed no second query.
+- **A test can be too early.** One checked the focus when the message appeared, a render before the button could have it. Under load it failed 29 of 30 times, and 0 of 30 after it waited.
