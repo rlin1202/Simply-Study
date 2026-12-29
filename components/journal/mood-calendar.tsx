@@ -80,7 +80,7 @@ export function MoodCalendar({ entries }: { entries: CalendarEntry[] }) {
           {weeksOf(month).map((week, i) => (
             <tr key={i}>
               {week.map((day, j) => (
-                <td key={j} className="h-10 p-0 text-muted-foreground">
+                <td key={j} className="h-10 p-0 text-muted-foreground touch:h-11">
                   {day && <Day day={day} entries={byDay.get(day)} />}
                 </td>
               ))}
@@ -104,7 +104,7 @@ function Day({ day, entries }: { day: string; entries?: CalendarEntry[] }) {
       title={formatLongDay(day)}
       aria-label={`${formatLongDay(day)}${mood}${count}`}
       className={cn(
-        "inline-flex size-9 items-center justify-center rounded-full align-middle hover:bg-journal-soft",
+        "inline-flex size-9 items-center justify-center rounded-full align-middle hover:bg-journal-soft touch:h-11 touch:w-full",
         focusRing,
       )}
     >

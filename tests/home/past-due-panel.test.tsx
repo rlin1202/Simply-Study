@@ -33,6 +33,7 @@ const links = () => screen.getAllByRole("link").map((link) => link.textContent);
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 
 beforeAll(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
   // Radix measures elements, which jsdom does not support. It also has no layout, and
   // focusFirst skips what has no offsetParent.
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -172,18 +173,14 @@ describe("when a change can't be saved", () => {
     expect(await screen.findByText("Books")).toBeTruthy();
   });
 
-  it("says that an Undo failed, also when the list is empty by then", async () => {
+  it("says that an Undo failed where the button was, because Home may be gone", async () => {
     mocked.moveTaskAction.mockResolvedValueOnce(ok).mockRejectedValueOnce(new Error("offline"));
-    const success = vi.spyOn(toast, "success");
-    const { rerender } = show([late("Books")]);
+    const [success, error] = [vi.spyOn(toast, "success"), vi.spyOn(toast, "error")];
+    show([late("Books")]);
     await press("Done: Books");
     const { undo } = await undoOf(success);
-    rerender(
-      <main id="main-content" tabIndex={-1}>
-        <PastDuePanel tasks={[]} max={5} timeZone="America/New_York" />
-      </main>,
-    );
     await undo();
-    expect((await screen.findByRole("alert")).textContent).toContain("Check your connection");
+    await waitFor(() => expect(error).toHaveBeenCalled());
+    expect(error.mock.calls[0][0]).toContain("Check your connection");
   });
 });

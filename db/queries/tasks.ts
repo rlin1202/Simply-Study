@@ -263,6 +263,8 @@ export async function changeTaskDue(
       and(
         ownTask(userId, taskId),
         isNull(tasks.archivedAt),
+        // A finished task shows on no list of open work, so a new date would change nothing.
+        ne(tasks.status, "done"),
         sql`${tasks.dueDate} IS NOT DISTINCT FROM ${from.dueDate}::date`,
         // A Date only has milliseconds, and Postgres keeps microseconds.
         sql`date_trunc('milliseconds', ${tasks.dueAt}) IS NOT DISTINCT FROM ${from.dueAt?.toISOString() ?? null}::timestamptz`,

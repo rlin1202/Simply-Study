@@ -115,7 +115,8 @@ test("links go in by hand, and never run a script", async ({ userPage: page, poo
   await expect(address).toBeFocused();
   await address.fill("javascript:alert(1)");
   await address.press("Enter");
-  await expect(page.getByText("This isn't a web or email address")).toBeVisible();
+  // The focus is in the field already, so only the message itself can say that something is wrong.
+  await expect(page.getByRole("alert").filter({ hasText: "This isn't a web or email address" })).toBeVisible();
   await expect(address).toBeFocused();
   await expectAccessible(page);
   await address.fill("example.org/a");
@@ -244,4 +245,117 @@ test("the keyboard reaches every button with one Tab stop", async ({ userPage: p
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(text).toBeFocused();
+});
+
+const SIGNS = "2 * 3 * 4 = 24, 5 ** 2 ** 3, __init__ and _ blank _";
+
+test("signs that aren't formatting stay as typed", async ({ userPage: page, pool, user }) => {
+  const { text, saved } = await openNote(page, pool, user.id);
+  await text.click();
+  await page.keyboard.type(SIGNS);
+  await saved(SIGNS);
+  for (const type of ["text/plain", "text/html"]) {
+    await text.press("ControlOrMeta+a");
+    await paste(page, { [type]: `${type}: ${SIGNS}` });
+    await saved(`${type}: ${SIGNS}`);
+  }
+  // Stars that touch the text still work.
+  await text.press("ControlOrMeta+a");
+  await page.keyboard.type("**big day** and *a*");
+  await expect(text.locator("strong")).toHaveText("big day");
+  await expect(text.locator("em")).toHaveText("a");
+  await saved("**big day** and *a*");
+});
+
+test("lines and tables from a web page don't run together", async ({ userPage: page, pool, user }) => {
+  const { text, saved } = await openNote(page, pool, user.id);
+  await text.click();
+  await paste(page, {
+    "text/html":
+      "<p>Dear <b>class,<br>the exam</b> is on Friday.<br><br>Bring a calculator.<br></p>" +
+      "<table><tr><th>Term</th><th>Meaning</th></tr><tr><td>Osmosis</td><td><p>water moves</p></td></tr></table>",
+  });
+  await saved(
+    "Dear **class,**\n**the exam** is on Friday.\n\nBring a calculator.\nTerm | Meaning\nOsmosis | water moves",
+  );
+});
+
+test("passing through a list with Tab leaves it as it was", async ({ userPage: page, pool, user }) => {
+  const list = "1. one\n2. two";
+  const { text, saved } = await openNote(page, pool, user.id, list);
+  const { keyboard } = page;
+  const title = page.getByLabel("Title", { exact: true });
+  for (const key of ["Tab", "Shift+Tab"]) {
+    await title.focus();
+    await keyboard.press("Tab");
+    await expect(text).toBeFocused();
+    await keyboard.press(key);
+    await expect(text).not.toBeFocused();
+    await expect(text.locator("ol > li")).toHaveCount(2);
+    await expect(text.locator("ol ol")).toHaveCount(0);
+  }
+
+  // While writing, Tab indents. Escape lets it leave again.
+  await text.press("Control+End");
+  await keyboard.type("!");
+  await keyboard.press("Tab");
+  await saved("1. one\n   1. two!");
+  await keyboard.press("Escape");
+  await keyboard.press("Shift+Tab");
+  await expect(title).toBeFocused();
+  await saved("1. one\n   1. two!");
+});
+
+test("the keyboard reaches the buttons in a small window", async ({ userPage: page, pool, user }) => {
+  // The same as a laptop at 200% zoom.
+  await page.setViewportSize({ width: 640, height: 400 });
+  const { text } = await openNote(page, pool, user.id, "Word");
+  await text.press("End");
+  await page.keyboard.press("Shift+Tab");
+  await expect(tool(page, "Heading")).toBeFocused();
+  await expect(tool(page, "Link")).toBeInViewport();
+  await page.keyboard.press("End");
+  await expect(tool(page, "Undo")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(tool(page, "Link")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Address")).toBeFocused();
+});
+
+test("a checkbox is read once and keeps the keyboard focus", async ({ userPage: page, pool, user }) => {
+  const { text, saved } = await openNote(page, pool, user.id, "- [ ] milk\n- [ ] eggs");
+  await expect(text.getByRole("listitem").first()).toMatchAriaSnapshot(`
+    - listitem:
+      - checkbox "milk"
+      - paragraph: milk
+  `);
+  await expect(text.locator("label > span").first()).toBeHidden();
+  const milk = text.getByRole("checkbox", { name: "milk" });
+  await milk.focus();
+  await page.keyboard.press("Space");
+  await saved("- [x] milk\n- [ ] eggs");
+  // Tiptap takes the focus in the next frame.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(milk).toBeFocused();
+});
+
+test("beside the timer the cursor never hides behind the bars", async ({ userPage: page, pool, user }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const lines = Array.from({ length: 80 }, (_, i) => `Line ${i + 1}`).join("\n");
+  await openNote(page, pool, user.id, lines);
+  await page.goto("/focus");
+  await page.getByLabel("Note (optional)").click();
+  await page.getByRole("option", { name: "Lecture 3" }).click();
+  await page.getByRole("button", { name: "Start focusing" }).click();
+  const line = page.getByText("Line 40", { exact: true });
+  await line.click();
+  // Brings the line to 200px from the top, where the timer covers it.
+  await line.evaluate((element) => scrollBy(0, element.getBoundingClientRect().top - 200));
+  await page.keyboard.type("!");
+  const isInSight = () =>
+    page.evaluate(() => {
+      const { x, y, height } = getSelection()!.getRangeAt(0).getBoundingClientRect();
+      return document.elementFromPoint(x, y + height / 2)?.closest(".ProseMirror") !== null;
+    });
+  await expect.poll(isInSight).toBe(true);
 });

@@ -24,7 +24,7 @@
     - *Trade-off:* Home now changes data, so it needs error messages, Undo and tests of its own.
     - *Trade-off:* a new date has no time. The old time belonged to the old deadline and could make "Today" past due again at once. Whoever needs a time sets it with Edit on the Taskboard.
     - *Trade-off:* a finished task goes to the top of Complete, and Undo puts it at the top of its old column, because its old place isn't kept.
-    - *Two open tabs:* the update only runs while the deadline is still the one the student saw, and says so otherwise.
+    - *Two open tabs:* the update only runs while the task is open and its deadline is still the one the student saw, and says so otherwise. *Trade-off:* Done and its Undo don't check what another tab did, so Undo can also take back a move made there.
 - **Taskboard:** Cards (title, Markdown description, color-token tags, optional `due_date`/`due_at`), `todo` → `in_progress` → `done` workflow, optional sub-task checklists.
 - **Calendar & `.ics` Upload:**
   - Pulls dated tasks + one-time `.ics` file upload with preview checklist.
@@ -202,6 +202,20 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 - ✅ **"Retry sync" dropped the keyboard focus when it worked (low, 2.4.3).** The focus goes to the text. *Trade-off:* on a phone this opens the keyboard.
 - ✅ **The error of the field that already had the focus wasn't announced (low, 4.1.3).** It is an alert now, only for that one field, so an empty form doesn't read five errors at once. *Trade-off:* some screen readers may read that error twice.
 - ✅ **"Undo" after archiving a task said nothing to a screen reader (low, 4.1.3).** *Trade-off:* one more text to maintain.
+
+### Findings from the tester round before the third release, 2026-12-29
+
+Three testers tried what was new since version 2 on a local copy of `dev`: the time of a deadline, documents with formatting buttons, the journal as a book, the upcoming days, and late tasks. One finding was serious, because it changed typed text. Nothing was lost during outages or with two tabs. Each fix has a test that fails without it. Only Chromium was used, without a real phone or a screen reader.
+
+- ✅ **`2 * 3 * 4` lost its signs (high).** The editor read them as italics while typing and pasting. Stars now have to touch the text, as in the stored text, and `_` never formats. *Trade-off:* `__bold__` no longer works as a shortcut.
+- ✅ **Lines and table cells from a web page ran together when pasted (medium).** *Trade-off:* a table becomes lines such as `Term | Meaning`, because notes have no tables.
+- ✅ **Tab changed a list that someone only passed through (medium, WCAG 2.1.2).** Tab indents only after another key, a click or a change, and Escape lets it leave the text. *Trade-off:* right after coming in with Tab, indenting needs one other key first.
+- ✅ **The formatting buttons couldn't be reached with the keyboard in small windows (medium, 2.1.1).** Shift+Tab from the text leads to them. *Trade-off:* none.
+- ✅ **Beside the timer, typing could go on behind the bars (medium).** The page now scrolls the line below them. *Trade-off:* on a tablet that leaves less room for the text.
+- ✅ **A failed Undo said nothing after going to another page (medium).** The answer now comes as a message at the bottom. *Trade-off:* it closes after 10 seconds.
+- ✅ **Undo dropped the keyboard focus (medium, 2.4.3).** It goes to the task that came back.
+- ✅ **Small ones:** on phones the Undo message covered the button in focus, checkboxes in a note were read twice and lost the focus, a wrong link address wasn't announced, a task that was finished in another tab could get a new date, and the days of the journal's month were 36px on touch screens.
+- **Not changed:** a deadline at 2:30 AM on the day the clocks go forward is saved as 3:30 AM, because 2:30 doesn't exist on that day (low).
 
 ### Found after the release: the time of a deadline
 

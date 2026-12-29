@@ -26,6 +26,7 @@ import {
 import type { Due } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { formatDate } from "@/lib/calendar/agenda";
+import { focusAfterUndo } from "@/lib/focus-after-undo";
 import { focusFirst } from "@/lib/focus-first";
 import type { PastDueTask } from "@/lib/home/agenda";
 import { useNow } from "@/lib/hooks/use-now";
@@ -51,8 +52,6 @@ function focusNext(button: string | null) {
  * Past due tasks, one per line, each with two ways out of the list. Past `max`, a link says how
  * many more there are. Nothing at all when nothing is past due, so the panel never scolds anyone
  * for no reason.
- *
- * It stays on the page while it is empty, so that an Undo that fails still has a place to say so.
  */
 export function PastDuePanel({
   tasks: savedTasks,
@@ -75,6 +74,8 @@ export function PastDuePanel({
   const [choosingFor, setChoosingFor] = useState<PastDueTask | null>(null);
   const [isChoosing, setIsChoosing] = useState(false);
   const hasActed = useRef(false);
+  /** The task that Undo is bringing back. */
+  const restored = useRef<string | null>(null);
   const shown = tasks.slice(0, max);
   const dateButton = (taskId: string) => `${id}-date-${taskId}`;
   const doneButton = (taskId: string) => `${id}-done-${taskId}`;
@@ -86,16 +87,28 @@ export function PastDuePanel({
     if (hasActed.current && document.activeElement === document.body) focusNext(nextButton);
   }, [tasks.length, nextButton]);
 
-  function run(action: () => Promise<ActionResult>, onDone: () => void, hides?: string) {
+  useEffect(() => {
+    const id = restored.current;
+    if (id === null || !tasks.some((task) => task.id === id)) return;
+    restored.current = null;
+    focusAfterUndo(doneButton(id));
+  });
+
+  function run(
+    action: () => Promise<ActionResult>,
+    onDone: () => void,
+    onError: (message: string) => void,
+    hides?: string,
+  ) {
     setError(null);
     startTransition(async () => {
       if (hides) hideTask(hides);
       try {
         const result = await action();
         if (result.ok) onDone();
-        else setError(result.error);
+        else onError(result.error);
       } catch (reason) {
-        setError(actionError(reason, UNREACHABLE));
+        onError(actionError(reason, UNREACHABLE));
       }
     });
   }
@@ -107,10 +120,30 @@ export function PastDuePanel({
     undo: () => Promise<ActionResult>,
   ) {
     hasActed.current = true;
-    const onUndo = () => run(undo, () => toast.success(`${task.title} is back under Past due`));
+    const page = location.pathname;
+    const onUndo = () => {
+      // The message stays when the student goes to another page. The focus is not taken from there.
+      if (location.pathname === page) restored.current = task.id;
+      run(
+        undo,
+        () => toast.success(`Undone: ${task.title}`),
+        (problem) => {
+          restored.current = null;
+          // This list may be on another page by now, so the answer goes where the button was.
+          toast.error(problem, { duration: UNDO_TIME });
+        },
+      );
+    };
     run(
       act,
-      () => toast.success(message, { action: { label: "Undo", onClick: onUndo }, duration: UNDO_TIME }),
+      () => {
+        toast.success(message, { action: { label: "Undo", onClick: onUndo }, duration: UNDO_TIME });
+        // On a phone the message is as wide as the window and would cover the button in focus.
+        if (matchMedia("(width < 48rem)").matches && document.activeElement?.matches(":focus-visible")) {
+          document.activeElement.scrollIntoView({ block: "center" });
+        }
+      },
+      setError,
       task.id,
     );
   }

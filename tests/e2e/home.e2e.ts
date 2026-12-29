@@ -75,7 +75,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
-test("a late task is finished or gets a new date", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+test("a late task is finished or gets a new date", { tag: "@phone" }, async ({ userPage: page, user, pool }, { project }) => {
   await pool.query(
     `INSERT INTO tasks (user_id, title, position, status, due_date)
      VALUES ($1, 'Return books', 'a1', 'in_progress', '2020-01-15'), ($1, 'Lab report', 'a2', 'todo', '2020-01-16')`,
@@ -92,13 +92,32 @@ test("a late task is finished or gets a new date", { tag: "@phone" }, async ({ u
   await page.goto("/");
   const pastDue = card(page, "Past due").filter({ visible: true });
 
-  // With the keyboard, and the focus goes on to the task that is left.
-  await pastDue.getByRole("button", { name: "Done: Return books" }).press("Enter");
+  // With the keyboard, and the focus goes on to the task that is left. On a phone the window ends
+  // where the message will lie over its button.
+  const done = pastDue.getByRole("button", { name: "Done: Return books" });
+  await expect(done).toBeVisible();
+  if (project.name === "phone") {
+    const next = pastDue.getByRole("button", { name: "Done: Lab report" });
+    const { y, height } = (await next.boundingBox())!;
+    await page.setViewportSize({ width: 390, height: Math.round(y + height + 90) });
+  }
+  await done.focus();
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.keyboard.press("Enter");
   await expect(pastDue.getByRole("button", { name: "Done: Lab report" })).toBeFocused();
   await expect(page.getByText("Task done")).toBeVisible();
   await expect.poll(() => saved("Return books")).toMatchObject({ status: "done" });
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect(pastDue.getByRole("button", { name: "Done: Return books" })).toBeVisible();
+  // On a phone the message is as wide as the window. It must not cover the button in focus.
+  const isInSight = () =>
+    page.evaluate(() => {
+      const { x, y, width, height } = document.activeElement!.getBoundingClientRect();
+      return document.elementFromPoint(x + width / 2, y + height / 2)?.closest("button") === document.activeElement;
+    });
+  // The message slides in from below.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map(({ finished }) => finished)));
+  await expect.poll(isInSight).toBe(true);
+  await page.getByRole("button", { name: "Undo" }).press("Enter");
+  await expect(pastDue.getByRole("button", { name: "Done: Return books" })).toBeFocused();
   await expect.poll(() => saved("Return books")).toMatchObject({ status: "in_progress" });
 
   await pastDue.getByRole("button", { name: "New date: Lab report" }).click();
@@ -116,6 +135,21 @@ test("a late task is finished or gets a new date", { tag: "@phone" }, async ({ u
   await page.keyboard.press("Enter");
   await expect(card(page, "Past due")).toHaveCount(0);
   await expect.poll(() => saved("Return books")).toMatchObject({ ahead: true });
+});
+
+test("an Undo that fails says so on the page that is open by then", async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_date) VALUES ($1, 'Return books', 'a1', '2020-01-15')`,
+    [user.id],
+  );
+  await page.goto("/");
+  await card(page, "Past due").filter({ visible: true }).getByRole("button", { name: "Done: Return books" }).click();
+  await expect(page.getByText("Task done")).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Notes" }).click();
+  await expect(page.getByRole("heading", { name: "Notes", level: 1 })).toBeVisible();
+  await page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("That didn't save. Check your connection and try again.")).toBeVisible();
 });
 
 test("a task that is added shows up when coming back to home", async ({ userPage: page, user, pool }) => {

@@ -424,7 +424,7 @@
 - **`NOT (a = b)` is not "different" when one is empty.** It gives NULL, and `WHERE` drops the row. `IS NOT DISTINCT FROM` always answers yes or no.
 - **Compare inside the UPDATE.** `WHERE due_date IS NOT DISTINCT FROM <what the student saw>` checks and writes in one step, so two tabs need no lock.
 - **A list that closes a gap turns a double click into two actions.** The next row's button slides under the pointer. The browser counts the clicks in `event.detail`, so the second one is ignored.
-- **Undo can outlive what it belongs to.** Once the last late task is gone the panel is empty, but it stays mounted, or a failed Undo would have nowhere to say so.
+- **Undo can outlive what it belongs to.** Its message stays while the student goes to another page. So a failed Undo answers in a message too, and not on the page it came from.
 
 ## 2026-12-29: The Journal is an open book
 
@@ -432,3 +432,12 @@
 - **Native radio buttons for the moods.** Arrow keys and screen readers work without code. *Trade-off:* a radio button can't be switched off, so the optional mood needs `Clear`, and that button has to hand the keyboard focus on when it disappears.
 - **The calendar needs no query of its own.** The list already loads every entry, so the month is chosen in the browser. Grouping is O(n) for n entries.
 - **Lined paper only works while every line has the same height.** A test checks each kind of line against the paper.
+
+## 2026-12-29: What the testers found before the third release
+
+- **A library's defaults are part of the feature.** Our converter kept `2 * 3 * 4`, but Tiptap's own typing and paste rules turned it into italics before the converter saw it. The converter's random tests couldn't notice, because they never typed. The new tests type and paste into a real browser.
+- **What the schema doesn't know disappears without a word.** Pasted `<br>` and table cells ran words together. They are now turned into lines before the editor reads them (`components/rich-text/pasted-html.ts`). *Trade-off:* a table becomes `Term | Meaning`, and one with several lines in a cell becomes plain lines, because emails use tables for their layout.
+- **Splitting a text from its end costs O(n).** From the start, each split moves the whole rest again. 5,000 lines took 12 seconds in the test, and now take less than one.
+- **Tab has two jobs in a list.** It indents while someone writes and moves on while someone passes through. The difference is whether a key or click came before.
+- **While the focus moves, nothing has it.** A toolbar that shows only with `:focus-within` is hidden for that moment and then can't get the focus.
+- **Sonner hands the focus back once.** When the focus leaves a message, it goes to what had it before, also if the code had just chosen something else. A second call wins (`lib/focus-after-undo.ts`).
