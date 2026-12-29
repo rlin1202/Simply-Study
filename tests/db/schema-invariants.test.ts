@@ -22,7 +22,6 @@ const PARALLEL_WRITERS = 8;
 
 const PUBLIC_TABLES = [
   "account",
-  "allowed_emails",
   "calendar_events",
   "calendar_sources",
   "focus_sessions",
@@ -570,7 +569,7 @@ describe("concurrent journal numbering", () => {
 });
 
 describe("row level security lockdown", () => {
-  it("is enabled on exactly the 16 public tables", async () => {
+  it("is enabled on exactly the 15 public tables", async () => {
     const { rows } = await pool.query<{ tablename: string; rowsecurity: boolean }>(
       `SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public'`,
     );

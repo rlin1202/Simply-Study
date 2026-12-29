@@ -223,3 +223,8 @@
 - **A pool needs an `error` listener:** without one, an idle connection that the pooler closes stops the whole Node process.
 - **Paused servers:** Vercel freezes a server between requests, so idle timers stop too. `attachDatabasePool` keeps it awake until idle connections are closed.
 - **Testing the live setup locally:** PgBouncer in transaction mode with its own certificate behaves like Supabase's pooler. All unit and browser tests pass through it.
+
+## 2026-12-29: Dropped the unused `allowed_emails` table
+
+- **Drop tables with a migration, not in Supabase's Table Editor.** The older migrations still create the table, so a manual delete changes one database only, and a later `DROP TABLE` fails there because the table is already gone.
+- **Migration history stays as it is.** `0000` creates the table and `0005` drops it, so an empty database and the live one end up the same.

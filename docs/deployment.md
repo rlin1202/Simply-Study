@@ -39,7 +39,7 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    ...the whole content of prod-ca-2021.crt...
    -----END CERTIFICATE-----"
    ```
-3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 16 tables.
+3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 15 tables.
 
 ### 3. Create the project on Vercel
 
