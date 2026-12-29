@@ -24,10 +24,11 @@ function Calendar({ className, classNames, labels, ...props }: React.ComponentPr
         button_next: buttonVariants({ variant: "ghost", size: "icon" }),
         month_caption: "flex h-9 items-center justify-center touch:h-11",
         caption_label: "text-sm font-bold",
-        weekday: "size-9 text-xs font-medium text-muted-foreground",
+        weekday: "size-9 min-[360px]:touch:w-11 text-xs font-medium text-muted-foreground",
         day: "p-0 text-center",
         day_button: cn(
-          "size-9 rounded-md text-sm tabular-nums hover:bg-accent hover:text-accent-foreground",
+          // Seven days of 44px don't fit in the picker on the narrowest phones.
+          "size-9 rounded-md text-sm tabular-nums touch:h-11 min-[360px]:touch:w-11 hover:bg-accent hover:text-accent-foreground",
           focusRing,
         ),
         outside: "text-muted-foreground",

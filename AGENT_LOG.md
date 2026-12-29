@@ -325,3 +325,10 @@
 - **It found a bug on its first run.** Shift+Tab from a dialog's first field goes to Close, and Radix moves the focus there without scrolling. In a long form the button was above the visible part.
 - **A check nobody trusts is worse than none.** False alarms came from text the student wrote ("…" is fine there), hyphenated words (they depend on the browser's dictionary) and fields taller than the window.
 - **Prove that it can fail.** Four planted layout bugs were all reported.
+
+## 2026-12-29: Layout findings of the tester round
+
+- **A check sees only the states it opens.** The new screen check missed a session with a task and an open list. Both are in it now, and it also looks for lists and dialogs that leave the window.
+- **`scroll-padding` and `scroll-margin` do different jobs.** The margin helps an element that gets the focus. Only the padding keeps the text cursor clear of a fixed bar.
+- **A hidden input still takes up room.** Radix places one per checkbox with `position: absolute`. Without a `relative` parent in the scrolling list, they stretched the dialog around it.
+- **Two things that load together should appear together.** A panel with no placeholder pushed down what was already on screen.

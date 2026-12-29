@@ -28,6 +28,9 @@ const PRIMARY = "#A8326F";
 const WHITE = "#FFFFFF";
 const FONT = "Nunito, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
+/** For usernames, which can be wider than a small phone. The second one is for older mail apps. */
+const BREAK_LONG_WORDS = "overflow-wrap: anywhere; word-break: break-word;";
+
 const ESCAPES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -70,7 +73,7 @@ function toHtml(message: Message, siteUrl: string): string {
 ${paragraphs
   .map(
     (paragraph) =>
-      `<tr><td style="padding: 18px 22px 0;"><p style="margin: 0; font-size: 17px; line-height: 26px;">${escape(paragraph)}</p></td></tr>`,
+      `<tr><td style="padding: 18px 22px 0;"><p style="margin: 0; font-size: 17px; line-height: 26px; ${BREAK_LONG_WORDS}">${escape(paragraph)}</p></td></tr>`,
   )
   .join("\n")}
 <tr><td style="padding: 10px 22px 0;">${buttons.map(button).join(" ")}</td></tr>
@@ -79,7 +82,7 @@ ${
     ? `<tr><td style="padding: 18px 22px 0;"><p style="${small}">Button not working? Open this link:<br><a href="${escape(buttons[0].url)}" style="color: ${PRIMARY}; word-break: break-all;">${escape(buttons[0].url)}</a></p></td></tr>`
     : ""
 }
-<tr><td style="padding: 24px 22px 26px;"><p style="${small} border-top: 1px solid ${BORDER}; padding-top: 16px;">${escape(ending)}</p></td></tr>
+<tr><td style="padding: 24px 22px 26px;"><p style="${small} ${BREAK_LONG_WORDS} border-top: 1px solid ${BORDER}; padding-top: 16px;">${escape(ending)}</p></td></tr>
 </table>
 </td></tr>
 </table>

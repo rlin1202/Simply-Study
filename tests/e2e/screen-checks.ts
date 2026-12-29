@@ -46,6 +46,17 @@ export function cutOffText(page: Page, written: string[]): Promise<string[]> {
   }, written);
 }
 
+/** Lists, menus and dialogs lie over the page, so one that is too wide makes nothing scroll. */
+export function outsideWindow(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("[role=listbox], [role=menu], [role=dialog]")]
+      .filter((element) => element.checkVisibility())
+      .map((element) => ({ role: element.role, box: element.getBoundingClientRect() }))
+      .filter(({ box }) => box.left < -1 || box.right > document.documentElement.clientWidth + 1)
+      .map(({ role, box }) => `a ${role} is ${Math.round(box.width)}px wide and leaves the window`),
+  );
+}
+
 /** Labels and descriptions that point to an id that isn't there. No axe rule reports them all. */
 export function missingIds(page: Page): Promise<string[]> {
   return page.evaluate(() =>

@@ -49,11 +49,16 @@ export default function HomePage() {
           </Banner>
         </Suspense>
         {/* On a phone past due tasks come before the week. Moving one copy with CSS would leave
-            the keyboard order behind, so there are two and one is always hidden. */}
-        <div className="empty:hidden lg:hidden">
-          <PastDue />
-        </div>
-        <Week />
+            the keyboard order behind, so there are two and one is always hidden. This one appears
+            together with the week, which would jump down otherwise. */}
+        <Suspense fallback={<Skeleton className="h-56 rounded-lg" />}>
+          <div className="empty:hidden lg:hidden">
+            <ListErrorBoundary what="your past due tasks">
+              <PastDuePanel />
+            </ListErrorBoundary>
+          </div>
+          <Week />
+        </Suspense>
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <HomePanel title="Recent notes" link={{ href: "/notes", label: "All notes" }}>
             <LoadsAlone what="your notes">
@@ -62,7 +67,11 @@ export default function HomePage() {
           </HomePanel>
           <div className="flex min-w-0 flex-col gap-6">
             <div className="empty:hidden max-lg:hidden">
-              <PastDue />
+              <ListErrorBoundary what="your past due tasks">
+                <Suspense fallback={null}>
+                  <PastDuePanel />
+                </Suspense>
+              </ListErrorBoundary>
             </div>
             <HomePanel title="Journal" link={{ href: "/journal", label: "All entries" }}>
               <LoadsAlone what="your journal">
@@ -134,16 +143,6 @@ const loadAgenda = cache(async (): Promise<HomeAgenda> => {
 });
 
 /** Nothing at all when nothing is past due, so the panel never scolds anyone for no reason. */
-function PastDue() {
-  return (
-    <ListErrorBoundary what="your past due tasks">
-      <Suspense fallback={null}>
-        <PastDuePanel />
-      </Suspense>
-    </ListErrorBoundary>
-  );
-}
-
 async function PastDuePanel() {
   const { pastDue } = await loadAgenda();
   if (pastDue.length === 0) return null;
@@ -167,9 +166,7 @@ function Week() {
         link={{ href: "/calendar", label: "Calendar" }}
       />
       <ListErrorBoundary what="your week">
-        <Suspense fallback={<Skeleton className="h-44 rounded-lg" />}>
-          <Days />
-        </Suspense>
+        <Days />
       </ListErrorBoundary>
     </section>
   );
