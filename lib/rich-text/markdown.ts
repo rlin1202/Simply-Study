@@ -14,6 +14,8 @@ const LIST_LINE = /^([ \t]*)(?:[-*+] (?:\[([ xX])\] )?|(\d{1,3})\. )(.*)$/;
 const HEADING_LINE = /^(#{1,3}) (.*)$/;
 /** A line that only looks like a list or a heading starts with a backslash. */
 const ESCAPED_LINE = /^\\+[ \t]*(?:[-*+] |\d{1,3}\. |#{1,3} )/;
+/** A bullet whose text only looks like a checkbox has a backslash before it. */
+const CHECK_TEXT = /^\\*\[[ xX]\] /;
 
 const contentOf = (text: string): { content?: TextNode[] } => {
   const content = parseInline(text);
@@ -37,7 +39,10 @@ export function parseMarkdown(markdown: string): Doc {
       const number = Number(digits ?? 0);
       const item: ListItem =
         check === undefined
-          ? { type: "listItem", content: [paragraph(text)] }
+          ? {
+              type: "listItem",
+              content: [paragraph(!digits && CHECK_TEXT.test(text) ? text.slice(1) : text)],
+            }
           : { type: "taskItem", attrs: { checked: check !== " " }, content: [paragraph(text)] };
       const type = digits ? "orderedList" : check === undefined ? "bulletList" : "taskList";
 
@@ -88,8 +93,10 @@ function writeList(list: List, indent: string): string[] {
         : "- ";
     const check = item.type === "taskItem" ? `[${item.attrs.checked ? "x" : " "}] ` : "";
     const [first, ...lists] = item.content;
+    const text = oneLine(first.content);
+    const escape = list.type === "bulletList" && CHECK_TEXT.test(text) ? "\\" : "";
     return [
-      indent + sign + check + oneLine(first.content),
+      indent + sign + check + escape + text,
       ...lists.flatMap((inner) => writeList(inner, indent + " ".repeat(sign.length))),
     ];
   });
