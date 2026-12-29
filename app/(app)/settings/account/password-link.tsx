@@ -3,6 +3,7 @@
 import { LoaderCircleIcon } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 
+import { useEmailCheck } from "@/components/auth/use-email-check";
 import { Button } from "@/components/ui/button";
 import { postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
 
@@ -15,6 +16,8 @@ import { SettingRow } from "./setting-row";
 export function PasswordLink({ email }: { email: string }) {
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [linksSent, setLinksSent] = useState(0);
+  useEmailCheck(linksSent);
 
   // Next.js hides a page that was left and keeps its state. Without this, coming back tomorrow
   // would still say that the link is on its way.
@@ -22,6 +25,7 @@ export function PasswordLink({ email }: { email: string }) {
     () => () => {
       setStatus("idle");
       setError(null);
+      setLinksSent(0);
     },
     [],
   );
@@ -32,7 +36,8 @@ export function PasswordLink({ email }: { email: string }) {
     setStatus("sending");
     const problem = await postAuth("/request-password-reset", { email });
     setStatus(problem ? "idle" : "sent");
-    if (problem) setError(problem === "TOO_MANY_REQUESTS" ? TOO_MANY_ATTEMPTS : TRY_AGAIN);
+    if (!problem) setLinksSent((count) => count + 1);
+    else setError(problem === "TOO_MANY_REQUESTS" ? TOO_MANY_ATTEMPTS : TRY_AGAIN);
   }
 
   return (

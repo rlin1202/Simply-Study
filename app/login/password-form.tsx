@@ -1,12 +1,13 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { z } from "zod";
 
 import { Field, FormError, SubmitButton } from "@/components/auth/form-parts";
 import { PasswordField } from "@/components/auth/password-field";
 import { TextLink } from "@/components/auth/text-link";
 import { useAuthForm } from "@/components/auth/use-auth-form";
+import { useEmailCheck } from "@/components/auth/use-email-check";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { openPage, postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
@@ -31,6 +32,8 @@ function signIn({ identifier, ...rest }: z.infer<typeof loginSchema>) {
 
 export function PasswordForm() {
   const rememberId = useId();
+  const [linksSent, setLinksSent] = useState(0);
+  useEmailCheck(linksSent);
   const { formProps, pending, formError, fieldErrors } = useAuthForm(loginSchema, async (data) => {
     rememberTimezone();
     const error = await signIn(data);
@@ -38,6 +41,7 @@ export function PasswordForm() {
     if (error === "TOO_MANY_REQUESTS") return TOO_MANY_ATTEMPTS;
     if (error === "UNREACHABLE") return TRY_AGAIN;
     if (error === "EMAIL_NOT_VERIFIED") {
+      setLinksSent((count) => count + 1);
       return "Confirm your email first. We're sending you a new link.";
     }
     // The same for a wrong password and an unknown account, so it reveals neither.
