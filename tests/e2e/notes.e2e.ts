@@ -48,9 +48,18 @@ test("text can't be typed into a note before the page can save it", async ({ use
 test("the keyboard continues in the text after a conflict", async ({ userPage: page, pool, user }) => {
   await page.goto("/notes");
   await writeNote(page, "Lecture 3", "Mine");
-  await pool.query(
-    `UPDATE notes SET body_md = 'Theirs', content_version = content_version + 1 WHERE user_id = $1`,
-    [user.id],
+  // The other change arrives while the next save is on its way. Any earlier, and the page could
+  // still load it after the first save, which is correct but leaves no conflict to solve.
+  await page.route(
+    "**/api/notes/**",
+    async (route) => {
+      await pool.query(
+        `UPDATE notes SET body_md = 'Theirs', content_version = content_version + 1 WHERE user_id = $1`,
+        [user.id],
+      );
+      await route.continue();
+    },
+    { times: 1 },
   );
   const text = page.getByLabel("Text", { exact: true });
   await text.fill("Mine, changed");

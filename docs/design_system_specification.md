@@ -42,6 +42,13 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --art-blue: #3D5BC9; --art-blue-dark: #1F3283; --art-blue-medium: #8FA2E4;
   --art-blue-light: #E8EDFB; --art-yellow: #F2BE4B; --art-yellow-dark: #A86A08;
   --art-purple: #7B5AA6; --art-purple-light: #F5EFFB;
+  --art-pink: #A8326F; --art-pink-dark: #7F2152; --art-pink-light: #FBC9DC;
+  --art-white: #FFFFFF;
+  /* The desk on the landing page, and the color block of each tool. The text on the wall, Focus
+     and Notes is `foreground`. On the other blocks it is `feature-foreground`. */
+  --desk-wall: #FFE1A6; --desk-light: #FFF1CF; --desk-wood: #8C2F1C; --desk-edge: #B4513A;
+  --feature-calendar: #18265F; --feature-tasks: #17493E; --feature-journal: #5E4185;
+  --feature-focus: #F0957A; --feature-notes: #FFE1A6; --feature-foreground: #FFFFFF;
 }
 
 .dark {
@@ -62,6 +69,9 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
   --status-warning: #E3B341;       --status-warning-bg: #2B210B;
   --status-danger: #FFA48C;        --status-danger-bg: #431D14;
   --status-info: #58A6FF;          --status-info-bg: #12243B;
+  --desk-wall: #2B2131; --desk-light: #54412F; --desk-wood: #5B2116; --desk-edge: #7A3324;
+  --feature-calendar: #18265F; --feature-tasks: #17493E; --feature-journal: #503774;
+  --feature-focus: #6B2E20; --feature-notes: #513C14; --feature-foreground: #FFFFFF;
 }
 
 /* The illustrated view. The evening is also what the dark theme shows at any time of day. */
@@ -110,6 +120,14 @@ html:not(.dark) [data-scene="afternoon"] {
   --color-art-blue-medium: var(--art-blue-medium); --color-art-blue-light: var(--art-blue-light);
   --color-art-yellow: var(--art-yellow); --color-art-yellow-dark: var(--art-yellow-dark);
   --color-art-purple: var(--art-purple); --color-art-purple-light: var(--art-purple-light);
+  --color-art-pink: var(--art-pink); --color-art-pink-dark: var(--art-pink-dark);
+  --color-art-pink-light: var(--art-pink-light); --color-art-white: var(--art-white);
+  --color-desk-wall: var(--desk-wall); --color-desk-light: var(--desk-light);
+  --color-desk-wood: var(--desk-wood); --color-desk-edge: var(--desk-edge);
+  --color-feature-calendar: var(--feature-calendar); --color-feature-tasks: var(--feature-tasks);
+  --color-feature-journal: var(--feature-journal); --color-feature-focus: var(--feature-focus);
+  --color-feature-notes: var(--feature-notes);
+  --color-feature-foreground: var(--feature-foreground);
   --color-highlight: var(--highlight);
   --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
   --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
@@ -156,6 +174,7 @@ html:not(.dark) [data-scene="afternoon"] {
 - **The view:** One illustration of a house in the hills (`components/illustrations/study-view.tsx`), `aria-hidden` and drawn with the `--scene-*` tokens. It shows the morning, afternoon or evening of the profile's timezone, like the greeting. The dark theme always shows the evening, so nothing glares. It appears only on Home and above the running Focus timer, never moves and never shows progress. Text on it uses `text-scene-foreground` in the upper half, where contrast is at least 4.5:1. Everything else sits in a `Card`.
 - **Motion:** Max `150ms` (`ease-out` enter, `ease-in` exit), always prefixed with `motion-safe:`.
 - **Icons:** `lucide-react` (`14px` badges, `16px` buttons, `18px` Settings, Theme and Sign out, `40px` empty states). The six sections have one illustrated set, `components/illustrations/section-icons.tsx` (`26px` in the navigation and in rows, `20px` in Home's day columns), drawn with the `--art-*` tokens. They are `aria-hidden`, always sit next to a text label, and never stand for an action or a status.
+- **App icon:** a house with an open book as its roof (source: `docs/assets/icon.svg`, with its own copies of `primary`, `--art-yellow`, white and a light pink). `app/icon.png` (192px), `app/favicon.ico` (16, 32 and 48px) and `app/apple-icon.png` (180px, square, because phones round the corners) are drawn from it. Replace all three together.
 
 ---
 
@@ -165,6 +184,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 - **`Card`:** Flat `shadow-none border border-border`; never nest `Card` inside `Card`. A `Panel` is not a `Card`, so it can hold them.
 - **`Badge`:** `rounded-full`; overdue/status pills must pair color + icon + text.
 - **`Checkbox`:** Paired with `<Label htmlFor>`; hit target ≥ 24×24px desktop / ≥ 44×44px mobile.
+- **Password fields:** Always `components/auth/password-field.tsx`. A ghost icon button inside the field, named `Show password` or `Hide password`, shows the text. It starts hidden, and hides again when the form is sent or the page is left.
 - **`Dialog`:** `max-w-lg`; must include `DialogTitle` and `DialogDescription` (Task create/edit, `.ics` preview checklist, Ready-to-Resume exit prompt).
 - **`AlertDialog`:** Mandatory for all destructive actions (delete task/note/journal entry, discard `.ics` preview).
 - **`Sheet`:** Tablet/mobile nav drawer (`side="left"`) and mobile task detail slide-over.
@@ -188,7 +208,8 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 
 | Screen & Route | Desktop (≥ 1024px) | Mobile (320–767px) | Key Rules |
 | :--- | :--- | :--- | :--- |
-| **Login** (`/login`) | Centered `Card` (`max-w-[400px] p-6`), no shell | Full-width `px-4` centered card, `min-h-dvh` | Username or email, password, `Sign in`, links to sign-up and forgotten password, then two full-width `h-11` OAuth buttons (Google, GitHub). Errors show in an inline `Alert` (`variant="destructive"`) and never say whether the account exists. |
+| **Landing** (`/`, signed out) | `48px` bar (icon, name, links to the sections from 1024px, `Sign in`, `Create an account`), no shell. Centered headline over the desk on `bg-desk-wall`, then one color block per tool in `grid-cols-2 gap-5` (Focus takes the full row), then a closing band and a footer | Left-aligned headline, its own desk drawing without the lamp, blocks stacked, bar without the button | `proxy.ts` shows it when there is no session cookie. It is built ahead of time and never queries the database, and its links have `prefetch={false}`. The desk and the examples in the blocks are pictures (`aria-hidden`), so the text beside them must say the same. The examples use the real `Card`, `Panel` and `Badge` with made-up content and hold no controls. |
+| **Login** (`/login`) | Centered `Card` (`max-w-[400px] p-6`), no shell | Full-width `px-4` centered card, `min-h-dvh` | Username or email, password, `Remember me` (ticked, with a one-line hint), `Sign in`, links to sign-up and forgotten password, then two full-width `h-11` OAuth buttons (Google, GitHub). Errors show in an inline `Alert` (`variant="destructive"`) and never say whether the account exists. |
 | **Sign-up, passwords, welcome** (`/sign-up`, `/forgot-password`, `/reset-password`, `/welcome`) | Same card as Login (`components/auth/auth-card.tsx`) | Same as Login, name fields stacked | Errors sit under their field and focus moves to the first one. Submit buttons stay enabled with `aria-busy`, so focus is not lost. |
 | **Home** (`/`) | The view with the greeting, the date and the Focus `Card`. Then today and the next 7 days in eight columns (from 1280px; below that one row per day, without empty days). Then `grid-cols-2 gap-6`: Recent notes, and Past due over Journal | The view from edge to edge with the Focus `Card` over its lower end, then Past due, the week as rows, Recent notes, Journal | Signing in leads here. Each part has its own `Suspense` and error boundary instead of `loading.tsx`, so one slow or failed query never blocks the rest. Today has `bg-highlight` and the word `Today`. The Past due panel uses the badge in section 5 and is left out when nothing is past due. The `<h1>` is `Home`, which only screen readers get from 1024px, because the greeting stands there. |
 | **Taskboard** (`/tasks`) | `48px` toolbar + `grid-cols-3 gap-4` of `Panel`s (`To-Do`, `In-Progress`, `Complete`) with `gap-2` between cards | `Tabs` switcher above single-column list (`gap-3`) | Max 4 elements per card: title, ≤ 3 tag badges (`+N`), checklist count (`2/5`), deadline. Card `DropdownMenu` has explicit `Move to…` actions. |

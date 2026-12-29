@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { CheckEmail } from "@/components/auth/check-email";
 import { Field, FormError, SubmitButton } from "@/components/auth/form-parts";
+import { PasswordField } from "@/components/auth/password-field";
 import { PersonFields } from "@/components/auth/person-fields";
 import { useAuthForm } from "@/components/auth/use-auth-form";
 import { postAuth, TOO_MANY_ATTEMPTS, TRY_AGAIN } from "@/lib/auth/client";
@@ -47,10 +48,9 @@ export function SignUpForm() {
         autoComplete="email"
         error={fieldErrors.email}
       />
-      <Field
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="new-password"
         hint={`At least ${PASSWORD_MIN} characters. A few random words work well.`}
         error={fieldErrors.password}

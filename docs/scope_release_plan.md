@@ -75,7 +75,7 @@
   - *Trade-off:* safer on shared computers, but whoever leaves it unticked signs in at least once a day, even in the middle of work. The 24 hours are fixed in Better Auth, and browsers that reopen the last tabs may keep the cookie.
   - *Works with* `disableSessionRefresh`: neither kind of login gets longer while it is used.
   - *Google and GitHub* logins have no such option in Better Auth, so they stay at 30 days.
-  - *Still open:* whether the box starts ticked. Ticked is recommended, because it changes nothing for people who ignore it.
+  - *Starts ticked,* because that changes nothing for people who ignore it.
 
 **Suggested, not decided:**
 - Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
@@ -114,7 +114,7 @@
 
 **Test that guards it:** a browser test sends each section's prefetch request with an *expired* session and checks that the session's row still exists. Better Auth deletes an expired session as soon as it looks it up, so a deleted row proves that the prefetch reached the database. A normal page load must delete it, which proves that the test can fail. Tried locally: today 10 of 11 prefetches reach the database, and none do with A.
 
-**Before merging A:** run the full checks. Only the build, the type check and the runs above were done.
+**Status:** option A is built, and `tests/e2e/prefetch.e2e.ts` guards it. After the next release, look for these messages in Vercel's log.
 
 ### Findings from the test of 2026-12-29
 

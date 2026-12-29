@@ -234,3 +234,27 @@
 - **Version numbers moved up by one:** what was called v2 before this day is now v3, and v3 is now v4.
 - **Docs go stale where they describe a state** ("current", "next", "untested"). Schema, tokens and limits still matched the code, because tests or migrations depend on them.
 - **The first deployment tested the guide:** each wrong setting built without errors, so the guide now says where to look and which message means what.
+
+## 2026-12-29: Prefetches no longer query the database
+
+- **An answer doesn't mean the work is done.** Next.js answers a prefetch without waiting for queries, and Vercel may pause the server right after. The connection it was opening then fails when the next visitor wakes the server.
+- **`await io()` before the session lookup** stops a prefetch there, because every private query needs the session first. It also saves about 50 queries on a visit to Home. A query that runs without the session needs its own `io()`.
+- **A row can show that a query ran.** Better Auth deletes an expired session when it looks it up, so the test checks whether the row is still there. No query counting, and other tests can run at the same time.
+
+## 2026-12-29: Show password and "Remember me"
+
+- **Hide a shown password before sending it.** Browsers may save the text of ordinary fields and suggest it later. React applies state after the handler, so `flushSync` changes the field first.
+- **A shown password is an ordinary text field to the browser too.** Spelling checks are off for it, because some browsers send that text to a server.
+- **A choice can outlive the login it was made for.** Better Auth remembers "don't remember me" in its own cookie and would apply it to a later Google or GitHub login, so starting one of those clears it.
+
+## 2026-12-29: Book roof tab icon
+
+- **Three files, because browsers differ.** Most use the 192px PNG. `favicon.ico` is for browsers and tools that ask for that address without reading the page, and iPhones only take their own PNG.
+- **An icon file can't use CSS variables from the app,** because the browser loads it outside the page. An SVG would therefore need raw colors in `app/`, which the review rules forbid. The app ships pictures instead, and the SVG they are drawn from is in `docs/assets/`.
+
+## 2026-12-29: The desk landing page
+
+- **One address, two pages.** `proxy.ts` rewrites `/` to `/landing` when there is no session cookie. It checks one cookie (O(1)) and no database, so the landing page stays static and also works when the database is down.
+- **A cookie is a hint, not proof.** The proxy never decides what someone may see. Home still checks the session, so a made-up or expired cookie leads to the login page.
+- **The examples are the app's own components,** not screenshots. They follow both themes and never go out of date in style, but their content is made up and must only show what is built.
+- **Colors that only pass with one text color belong together.** Each block's background has its own token in both themes, and axe checks the text on it in light and dark.
