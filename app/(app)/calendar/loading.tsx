@@ -12,9 +12,16 @@ export default function CalendarLoading() {
           <Skeleton className="h-9 touch:h-11" />
           <Skeleton className="h-80 md:h-[540px]" />
         </div>
-        <div className="flex flex-col gap-2 rounded-lg bg-muted p-2">
-          <Skeleton className="mx-2 mt-1 h-7 w-40" />
-          <Skeleton className="h-24" />
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-2 rounded-lg bg-muted p-2">
+            <Skeleton className="mx-2 mt-1 h-7 w-40" />
+            <Skeleton className="h-24" />
+          </div>
+          <div className="flex flex-col gap-2 rounded-lg bg-muted p-2">
+            <Skeleton className="mx-2 mt-1 h-7 w-28" />
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+          </div>
         </div>
       </div>
     </AppPage>
