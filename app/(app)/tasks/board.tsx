@@ -16,7 +16,14 @@ import type { BoardTask, Tag, TaskStatus } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
-import { applyChange, COLUMNS, dropAfter, neighbourMoves, type BoardChange } from "@/lib/tasks/board";
+import {
+  applyChange,
+  COLUMNS,
+  dropAfter,
+  neighbourMoves,
+  newestFinished,
+  type BoardChange,
+} from "@/lib/tasks/board";
 import type { Move } from "@/lib/tasks/input";
 
 import {
@@ -290,6 +297,13 @@ function Column({
   dropAfterId: string | null | undefined;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  const [showsAll, setShowsAll] = useState(false);
+  const shown = status === "done" && !showsAll ? newestFinished(tasks) : tasks;
+
+  // "Show all" is gone after it was pressed, so the first card takes over the keyboard focus.
+  useEffect(() => {
+    if (showsAll) list.current?.querySelector<HTMLElement>("button")?.focus();
+  }, [showsAll]);
   const headingId = `column-${status}`;
 
   function targetAt(y: number): Move {
@@ -338,6 +352,14 @@ function Column({
           <span className="sr-only"> tasks</span>
         </span>
       </h2>
+      {shown.length < tasks.length && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2 pl-2 text-xs font-medium text-muted-foreground">
+          Newest {shown.length} shown
+          <Button variant="ghost" onClick={() => setShowsAll(true)}>
+            Show all
+          </Button>
+        </div>
+      )}
       {tasks.length === 0 ? (
         <p
           className={cn(
@@ -349,7 +371,7 @@ function Column({
         </p>
       ) : (
         <ul ref={list} className="flex flex-col gap-2">
-          {tasks.map((task, index) => (
+          {shown.map((task, index) => (
             <li
               key={task.id}
               data-task-id={task.id}
@@ -369,7 +391,7 @@ function Column({
               {index === 0 && dropAfterId === null && <DropLine className="-top-1.5" />}
               <TaskCard
                 task={task}
-                moves={neighbourMoves(tasks, task.id)}
+                moves={neighbourMoves(shown, task.id)}
                 actions={actions}
                 timeZone={timeZone}
               />
