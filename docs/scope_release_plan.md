@@ -109,6 +109,58 @@
 
 **Before merging A:** run the full checks. Only the build, the type check and the runs above were done.
 
+### Findings from the test of 2026-12-29
+
+Three testers used a local copy of `main` with made-up data (responsiveness, accessibility, what can break in production) and then checked each other's findings. The main flows were also run on the live site: tasks, notes, journal, .ics import and focus all worked, and no page overflowed sideways at phone or desktop width. Only Chromium was used, without a screen reader or a real phone. *Suggested, not decided:* Ryan picks what goes in. The most useful ones come first in each list.
+
+**Can break in production**
+- **Lost connections can block a server until it restarts (medium).** Drizzle runs `begin` before its own error handling, so a connection that drops at that moment is never given back. With two connections per server, two such drops made every later page fail after 10 seconds, although the database was fine again. A connection that goes silent does the same. Not seen live.
+  - *Fix:* one transaction helper in `db/` that releases a broken connection, a query time limit, and an error listener on each connection. All three are needed: each one alone left a gap.
+  - *Trade-off:* all transactions must move to the helper, and a query that is slow but healthy would now be cut off.
+- **When the database is down, pages show Next.js's bare error (medium).** The app's own error page, with navigation and "Try again", is skipped because the sign-in check in the layout fails first. The answer is also HTTP 200, so a monitor that only reads the status sees nothing wrong.
+  - *Fix:* let the check in the layout ignore database errors, since every page checks the session itself. `/login` needs its own error page.
+  - *Trade-off:* redirects to the login page must still pass through, so this needs a test.
+- **The app says "We sent a message" when no email went out (medium).** Failed attempts also use up the 5 emails per hour for that address.
+  - *Fix:* give failed attempts back, and show everyone "Email isn't working right now" while sending fails.
+  - *Trade-off:* the notice must not depend on the account, or it reveals who has one.
+- **Missing or malformed settings are only noticed by visitors (medium).** The build passes with an empty database address or an empty secret.
+  - *Fix:* check the variables during the build.
+  - *Trade-off:* it can't tell that a well-formed password or host is wrong. The live check does that.
+- **An open tab can stop saving after a deploy (low).** If the ids of the server actions change, saving a task or ending a focus session fails until a reload, and the message blames the connection.
+  - *Fix:* set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` for the build, and say "The app was updated. Copy your text and reload."
+  - *Trade-off:* one more secret to keep, and old tabs can then call newer actions, which must refuse input they don't know.
+- **The board slows down as finished tasks pile up (low for now).** With 2,000 tasks a save took 1 second, and 8 on a slow computer. *Fix:* show the newest 50 finished tasks and "Show all". *Trade-off:* the count and moving cards must still work for hidden ones.
+- **A tab left open overnight still shows yesterday as "Today" (low).** *Fix:* refresh when the tab is opened again on a new day. *Trade-off:* it must not touch text that is being typed.
+- **Opening the app at another address blames the password (low).** *Fix:* a separate message for that case. It matters once there is a domain.
+- **`docs/deployment.md` names the wrong error for a paused database (low).** *Fix:* list both timeout messages.
+
+**Phones, tablets and computers**
+- **The chosen due date is cut off in the task form on phones (medium).** Also seen on the live site. At 320px only the icon shows, at 390px the date runs into the time field.
+  - *Fix:* let the time field and its X wrap to the next line. *Trade-off:* the form gets one row taller on phones.
+- **"Not saved" warnings are off screen in long notes and journal entries (medium).** Offline, signed out and changed in another tab: the warning sat 900 to 1,400px above the place where one types, in 12 of 12 tries.
+  - *Fix:* keep the status row visible while scrolling. *Trade-off:* it takes height on phones, and focused fields must not end up behind it.
+- **The date picker can't be reached fully on a phone on its side (medium).** At 667x375, 28 of 35 days were below the screen, with no way to scroll. *Fix:* open it as a dialog on short screens. *Trade-off:* a second layout to test.
+- **Calendar entries are unreadable at 1024 to about 1280px (medium).** The sidebar and the day list appear at the same width, so a day shrinks from 139 to 56px. *Fix:* put the day list beside the month from 1280px only. *Trade-off:* tablets on their side must scroll to the day list, entries are still shortened, and the design spec has to change.
+- **Past due titles on Home are squeezed on small phones (medium).** At 320px a title gets 61px and breaks inside words. *Fix:* put the date under the title. *Trade-off:* short titles take one more line.
+- **Phones on their side and tablets get mouse-sized buttons (medium).** Buttons are 36px instead of 44px, and fields use 14px text, which iPhones probably zoom into (not tested). *Fix:* also use the touch sizes when the main pointer is a finger. *Trade-off:* less fits on a tablet.
+- **Small ones (low):** the confirmation message covers three links in the bottom bar at 601 to 767px. The timezone list has 419 names and no search. Checkboxes are 2px smaller to hit than the design spec says. Cards on the board jump when their dates load. The Focus page jumps when a session is running.
+
+**Accessibility (WCAG 2.2 AA)**
+
+Automatic checks found nothing, and contrast, the Kanban moves by keyboard and the timer announcements held up. These need a fix:
+- **The Focus timer card hides the focused task (medium, 2.4.11).** On screens under 1024px, going back up with the keyboard. *Fix:* reserve the card's height when the page scrolls to a task. *Trade-off:* the number must follow the card's height.
+- **Keyboard users lose their place after following a link (medium on phones, 2.4.3).** After "Back" or "All notes", the next Tab lands in the bottom bar, past the whole page. *Fix:* move focus to the new page's content. *Trade-off:* it must not take focus from a field that already has it, and it needs a test with a screen reader.
+- **"Undo" in the confirmation message has no visible focus in the dark theme (low, 2.4.7).** It also disappears after 4 seconds. *Fix:* the app's own focus ring and a longer time. *Trade-off:* the message covers the page for longer.
+- **The import error for the calendar choice is linked to the wrong field (low, 1.3.1).** *Fix:* link it to the select.
+
+Improvements, not failures:
+- **Windows high contrast mode** hides which day, note or tab is chosen, and main buttons have no border.
+- **Page names for screen readers:** opening a note announces "Notes", every note is titled "Edit note", and Settings titles lack the app's name.
+- **Focus falls back to the page** when a save or an import fails, because the button is disabled while it works.
+- **Small ones:** broken group labels under "This week", "Select all" shows a tick when only some events are chosen, moving a card up or down may not be announced (not proven), and long event descriptions are Tab stops without a name.
+
+**Already covered elsewhere:** Home runs about 60 database queries instead of about 10, because of the prefetches. Option A under "Live database timeouts" fixes that too.
+
 ---
 
 ## v3 — Refined Core (Future)
