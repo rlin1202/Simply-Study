@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -16,7 +17,12 @@ import { parseTimezone, TIMEZONE_COOKIE } from "./timezone";
  */
 
 /** Checks the cookie against the session table. `cache` limits it to one query per page render. */
-const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
+const getSession = cache(async () => {
+  // A prefetch stops here. Next.js answers it without waiting for queries, and Vercel may then
+  // pause the server while it still opens a database connection, which fails when it wakes up.
+  await io();
+  return auth.api.getSession({ headers: await headers() });
+});
 
 /** For route handlers, which should answer 401 when this is null. */
 export async function getUserId(): Promise<string | null> {

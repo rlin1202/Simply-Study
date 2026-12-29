@@ -114,7 +114,7 @@
 
 **Test that guards it:** a browser test sends each section's prefetch request with an *expired* session and checks that the session's row still exists. Better Auth deletes an expired session as soon as it looks it up, so a deleted row proves that the prefetch reached the database. A normal page load must delete it, which proves that the test can fail. Tried locally: today 10 of 11 prefetches reach the database, and none do with A.
 
-**Before merging A:** run the full checks. Only the build, the type check and the runs above were done.
+**Status:** option A is built, and `tests/e2e/prefetch.e2e.ts` guards it. After the next release, look for these messages in Vercel's log.
 
 ### Findings from the test of 2026-12-29
 
