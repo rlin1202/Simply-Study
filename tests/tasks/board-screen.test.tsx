@@ -36,6 +36,7 @@ const task = (id: string, status: TaskStatus = "todo"): BoardTask => ({
   priority: "none",
   dueDate: null,
   dueAt: null,
+  completedAt: null,
   tags: [],
   checklistDone: 0,
   checklistTotal: 0,
@@ -242,4 +243,40 @@ it("announces a move even while the menu still hides the page", async () => {
   // The menu hides everything from screen readers except what has aria-live itself.
   const region = screen.getByText("A moved to To-Do, 2 of 2");
   expect(region.getAttribute("aria-live")).toBe("polite");
+});
+
+describe("many finished tasks", () => {
+  // F0 is the oldest and stands first, as when each one was moved to the end.
+  const finished = Array.from({ length: 52 }, (_, n) => ({
+    ...task(`F${n}`, "done"),
+    completedAt: new Date(Date.UTC(2027, 0, 1, n)),
+  }));
+  const show = () => render(<Board tasks={[task("A"), ...finished]} tags={[]} timeZone="UTC" />);
+
+  it("shows the 50 finished last, counts all, and shows the rest on request", async () => {
+    show();
+    expect(column("Complete")).toHaveLength(50);
+    expect(column("Complete")[0]).toBe("F2");
+    expect(screen.getByRole("heading", { name: /^Complete\s*52\s*tasks$/ })).toBeDefined();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show all" }));
+    expect(column("Complete")).toHaveLength(52);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Actions for F0" }));
+  });
+
+  it("moves past the hidden cards", async () => {
+    mocked.moveTaskAction.mockResolvedValue(ok);
+    show();
+    await choose("F3", "Move up");
+    // Above F2, the first one shown. Null is the top of the whole column.
+    expect(mocked.moveTaskAction).toHaveBeenCalledWith("F3", { status: "done", afterId: null });
+  });
+
+  it("puts a card that is finished now at the end", async () => {
+    mocked.moveTaskAction.mockReturnValue(new Promise(() => {}));
+    show();
+    await choose("A", "Move to Complete");
+    expect(column("Complete").at(-1)).toBe("A");
+    expect(column("Complete")).toHaveLength(50);
+  });
 });

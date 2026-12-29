@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BoardTask, TaskStatus } from "@/db/queries/tasks";
-import { applyChange, dropAfter, neighbourMoves } from "@/lib/tasks/board";
+import { applyChange, dropAfter, neighbourMoves, newestFinished } from "@/lib/tasks/board";
 
 const task = (id: string, status: TaskStatus = "todo"): BoardTask => ({
   id,
@@ -10,6 +10,7 @@ const task = (id: string, status: TaskStatus = "todo"): BoardTask => ({
   priority: "none",
   dueDate: null,
   dueAt: null,
+  completedAt: null,
   tags: [],
   checklistDone: 0,
   checklistTotal: 0,
@@ -77,5 +78,29 @@ describe("dropAfter", () => {
 
   it("uses the top of an empty column", () => {
     expect(dropAfter([], 300)).toBeNull();
+  });
+});
+
+describe("newestFinished", () => {
+  const finished = (id: string, day: number | null) => ({
+    ...task(id, "done"),
+    completedAt: day === null ? null : new Date(Date.UTC(2027, 0, day)),
+  });
+  const ids = (tasks: BoardTask[]) => tasks.map(({ id }) => id);
+
+  it("keeps the ones finished last, in the order of the column", () => {
+    const tasks = [finished("new", 9), finished("old", 1), finished("mid", 5), finished("older", 0)];
+    expect(ids(newestFinished(tasks, 2))).toEqual(["new", "mid"]);
+    expect(newestFinished(tasks, 4)).toBe(tasks);
+  });
+
+  it("shows a card that was just moved, before the server has answered", () => {
+    const tasks = [finished("moved", null), finished("a", 1), finished("b", 2)];
+    expect(ids(newestFinished(tasks, 2))).toEqual(["moved", "b"]);
+  });
+
+  it("shows no more than the limit when several have the same time", () => {
+    const tasks = [finished("a", 1), finished("b", 2), finished("c", 1), finished("d", 1)];
+    expect(ids(newestFinished(tasks, 3))).toEqual(["a", "b", "c"]);
   });
 });

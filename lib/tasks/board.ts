@@ -29,6 +29,30 @@ export function applyChange(tasks: BoardTask[], change: BoardChange): BoardTask[
   return others.toSpliced(at, 0, { ...task, status });
 }
 
+/** Every card costs time to draw, and finished tasks pile up over a semester. */
+export const MAX_FINISHED = 50;
+
+/**
+ * The `max` tasks of Complete that were finished last, still in the order of the column. O(n log n)
+ * for the sort.
+ *
+ * It goes by time and not by place, so a card that was just finished shows wherever it was dropped.
+ * Moves only name the card above, so they also work with hidden cards in between.
+ */
+export function newestFinished(column: BoardTask[], max = MAX_FINISHED): BoardTask[] {
+  if (column.length <= max) return column;
+  // Until the server has answered, a card that was just moved here has no time yet.
+  const finishedAt = (task: BoardTask) => task.completedAt?.getTime() ?? Infinity;
+  const oldestShown = column.map(finishedAt).sort((a, b) => b - a)[max - 1];
+  const newer = column.filter((task) => finishedAt(task) > oldestShown).length;
+  // Several can have the same time, so take only as many of those as there is room for.
+  let room = max - newer;
+  return column.filter((task) => {
+    const time = finishedAt(task);
+    return time > oldestShown || (time === oldestShown && room-- > 0);
+  });
+}
+
 /** The targets for "Move up" and "Move down", or null where the card cannot go further. */
 export function neighbourMoves(column: BoardTask[], id: string): { up: Move | null; down: Move | null } {
   const at = column.findIndex((task) => task.id === id);

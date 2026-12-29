@@ -12,7 +12,10 @@ export type Tag = Omit<typeof tags.$inferSelect, "userId">;
 export type ChecklistItem = Pick<typeof taskSubtasks.$inferSelect, "title" | "isCompleted">;
 
 /** What a board card shows. The description is left out, because it can be long. */
-export type BoardTask = Pick<Task, "id" | "title" | "status" | "priority" | "dueDate" | "dueAt"> & {
+export type BoardTask = Pick<
+  Task,
+  "id" | "title" | "status" | "priority" | "dueDate" | "dueAt" | "completedAt"
+> & {
   tags: Tag[];
   checklistDone: number;
   checklistTotal: number;
@@ -66,6 +69,7 @@ export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
         priority: tasks.priority,
         dueDate: tasks.dueDate,
         dueAt: tasks.dueAt,
+        completedAt: tasks.completedAt,
         checklistDone: sql<number>`coalesce(${checklist.done}, 0)`,
         checklistTotal: sql<number>`coalesce(${checklist.total}, 0)`,
       })
