@@ -10,6 +10,9 @@ import { expect, sessionCookie, test } from "./test";
  *
  * Better Auth deletes an expired session as soon as it looks it up. So the row shows whether a
  * request reached the database, without counting queries that other tests run at the same time.
+ *
+ * Nothing in the browser shows when the server has finished with a prefetch. That no query comes
+ * later is proven in tests/auth/prefetch.test.ts. This test checks the browser's real prefetches.
  */
 test("a prefetch never queries the database", async ({ userPage, user, pool, playwright }) => {
   /** Sends a GET with a new, expired session. Returns the token of that session. */
@@ -49,9 +52,8 @@ test("a prefetch never queries the database", async ({ userPage, user, pool, pla
   const tokens = new Map<string, string>();
   for (const [path, { url, headers }] of prefetches) tokens.set(path, await visit(url, headers));
 
-  // The query of a prefetch goes on after the answer. The server runs queries in the order in which
-  // they come in, so once it has looked up these later visits, it is done with the prefetches too.
-  // This also proves that the check can fail.
+  // The query of a prefetch goes on after the answer, so let real visits go through first. They also
+  // prove that the check can fail.
   for (let i = 0; i < 3; i++) {
     const token = await visit(new URL("/tasks", userPage.url()).href);
     await expect.poll(() => isLookedUp(token)).toBe(true);
