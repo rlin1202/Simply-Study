@@ -30,6 +30,45 @@ for (const width of [320, 390]) {
   });
 }
 
+test("the time columns follow the field and can be scrolled", { tag: "@phone" }, async ({
+  userPage: page,
+}) => {
+  await openTaskWithDueDate(page);
+  const time = page.getByLabel("Time (optional)");
+  await time.fill("11:59 pm");
+  await page.getByRole("button", { name: "Choose a time" }).click();
+  const column = (name: string) => page.getByRole("listbox", { name });
+  /** The row in the middle of the column, which is what a student sees as the value. */
+  const middle = (name: string) =>
+    column(name).evaluate((list) => {
+      const { top, height } = list.getBoundingClientRect();
+      return [...list.children].find((row) => {
+        const box = row.getBoundingClientRect();
+        return Math.abs(box.top + box.height / 2 - top - height / 2) < 3;
+      })?.textContent;
+    });
+  await expect(column("Hour")).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => middle("Hour")).toBe("11");
+  await expect.poll(() => middle("Minute")).toBe("59");
+  await expect.poll(() => middle("AM or PM")).toBe("PM");
+  // The field is shown as every other screen writes a time.
+  await expect(time).toHaveValue("11:59 PM");
+  await expectAccessible(page);
+
+  // Scrolling as a finger or a wheel does it, by a distance that ends between two rows.
+  const scroll = (name: string, rows: number) =>
+    column(name).evaluate((list, rows) => {
+      list.scrollBy({ top: rows * (list.firstElementChild as HTMLElement).offsetHeight });
+    }, rows);
+  await scroll("AM or PM", -0.8);
+  await expect(time).toHaveValue("11:59 AM");
+  await scroll("Hour", -2.3);
+  await expect(time).toHaveValue("9:59 AM");
+  await expect.poll(() => middle("Hour")).toBe("9");
+  await expect.poll(() => middle("AM or PM")).toBe("AM");
+  await expectNoSidewaysScroll(page);
+});
+
 test("every day can be chosen on a phone on its side", async ({ userPage: page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
   await page.goto("/tasks");

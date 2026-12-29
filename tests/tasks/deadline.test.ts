@@ -45,7 +45,7 @@ describe("another timezone", () => {
 
   it("shows the same moment on that zone's clock", () => {
     expect(formatDeadline(time(dueAt), now, "Asia/Tokyo")).toBe("Jan 16, 12:00 AM");
-    expect(dueToForm(time(dueAt), "Asia/Tokyo")).toEqual({ day: "2027-01-16", time: "00:00" });
+    expect(dueToForm(time(dueAt), "Asia/Tokyo")).toEqual({ day: "2027-01-16", time: "12:00 AM" });
   });
 
   it("keeps a day-only deadline on its day, which ends when it ends there", () => {
@@ -61,7 +61,7 @@ describe("the form's due date", () => {
       dueDate: "2027-01-15",
       dueAt: null,
     });
-    expect(formToDue({ day: "2027-07-15", time: "09:30" }, null, zone)).toEqual({
+    expect(formToDue({ day: "2027-07-15", time: "9:30 AM" }, null, zone)).toEqual({
       dueDate: null,
       dueAt: "2027-07-15T13:30:00.000Z",
     });
@@ -69,14 +69,14 @@ describe("the form's due date", () => {
   });
 
   it("shows a saved deadline as it was entered", () => {
-    const form = { day: "2027-07-15", time: "09:30" };
+    const form = { day: "2027-07-15", time: "9:30 AM" };
     const { dueAt } = formToDue(form, null, zone);
     expect(dueToForm({ dueDate: null, dueAt: new Date(dueAt!) }, zone)).toEqual(form);
   });
 
   it("moves a time that the clock skips an hour ahead", () => {
-    const { dueAt } = formToDue({ day: "2027-03-14", time: "02:30" }, null, zone);
-    expect(dueToForm({ dueDate: null, dueAt: new Date(dueAt!) }, zone).time).toBe("03:30");
+    const { dueAt } = formToDue({ day: "2027-03-14", time: "2:30 AM" }, null, zone);
+    expect(dueToForm({ dueDate: null, dueAt: new Date(dueAt!) }, zone).time).toBe("3:30 AM");
   });
 
   it("does not shift a deadline that the student left alone", () => {
@@ -85,7 +85,9 @@ describe("the form's due date", () => {
     const form = dueToForm(saved, zone);
 
     expect(formToDue(form, saved, zone).dueAt).toBe("2026-11-01T06:30:15.000Z");
-    expect(formToDue({ ...form, time: "09:00" }, saved, zone).dueAt).toBe("2026-11-01T14:00:00.000Z");
+    // The same time in other words is not a change either.
+    expect(formToDue({ ...form, time: "1:30am" }, saved, zone).dueAt).toBe("2026-11-01T06:30:15.000Z");
+    expect(formToDue({ ...form, time: "9:00 am" }, saved, zone).dueAt).toBe("2026-11-01T14:00:00.000Z");
     expect(formToDue({ day: null, time: "" }, saved, zone)).toEqual({ dueDate: null, dueAt: null });
   });
 });

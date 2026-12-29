@@ -389,3 +389,10 @@
 - **Show the text before the editor.** The server sends the same elements the editor will draw (`static-text.tsx`), so the text can be read at once and nothing moves. A test compares every position before and after.
 - **`z-index` works on a flex child without `position`.** It made a layer of its own, so the phone's buttons lay behind the bottom bar although they had the higher number.
 - **Tiptap's typing shortcuts also fire on Enter.** A line with only "-" became a bullet, so they now need a real space (`extensions.ts`).
+
+## 2026-12-29: Typing a deadline's time, or scrolling to it
+
+- **Keep one copy of the value.** The form stores only the text. The columns work out their rows from it and write text back, so there is nothing to keep in step.
+- **Scrolling by code and by hand send the same event.** Code only scrolls a column when the wrong row is in the middle, and a scroll only counts when the middle row changes. So neither can set off the other, without a timer or a flag.
+- **Ask when a guess can be 12 hours off.** `9:30` could be morning or evening. The message names both, and with the columns open one tap on PM is enough.
+- **A test gesture can fail by itself.** Chromium's ready-made swipe did nothing, which looked like a broken picker. Raw touch events moved it, and also moved the dialog as a control.

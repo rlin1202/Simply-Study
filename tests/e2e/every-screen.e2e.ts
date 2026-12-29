@@ -53,6 +53,17 @@ const SCREENS: Screen[] = [
       await page.getByLabel("Time (optional)").waitFor();
     },
   },
+  {
+    route: "/tasks",
+    name: "time columns",
+    async open(page) {
+      await page.getByRole("button", { name: "New task" }).first().click();
+      await page.getByRole("button", { name: /Due date/ }).click();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Choose a time" }).click();
+      await page.getByRole("listbox", { name: "Hour" }).waitFor();
+    },
+  },
   { route: "/tasks/archived" },
   { route: "/calendar", path: () => "/calendar?date=2030-01-15" },
   { route: "/notes" },
