@@ -174,3 +174,29 @@ test("an entry that can't load says so, and what was typed comes back", async ({
   await expect(page.getByRole("link", { name: "Older entry: Wed, Jan 2" })).toBeVisible();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 });
+
+test("the edge of the page shows that the text has the focus", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await addEntries(pool, user.id, [["2030-01-15", 3]]);
+  await page.goto("/journal");
+  await page.getByRole("link", { name: /Entry #1/ }).click();
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toBeEditable();
+  /** The sides of the nearest box around the text that has a border, and their color. */
+  const edge = () =>
+    text.evaluate((field) => {
+      for (let box = field.parentElement; box; box = box.parentElement) {
+        const { borderWidth, borderColor } = getComputedStyle(box);
+        if (borderWidth === "1px") return borderColor;
+      }
+      return null;
+    });
+  const calm = await edge();
+  expect(calm).not.toBeNull();
+  await text.focus();
+  await expect.poll(edge).not.toBe(calm);
+  expect(await edge()).not.toBeNull();
+});

@@ -27,8 +27,10 @@ export function Book({
     >
       <div
         className={cn(
-          "grid flex-1 border border-transparent bg-card text-card-foreground max-md:grid-rows-[auto_1fr] max-md:rounded-tr-md max-md:border-0 md:min-h-[42rem] md:grid-cols-[5fr_8fr] md:rounded-sm",
-          isWriting && "border-input has-[[data-on-paper]:focus-visible]:border-ring",
+          "grid flex-1 border border-transparent bg-card text-card-foreground max-md:grid-rows-[auto_1fr] max-md:rounded-tr-md md:min-h-[42rem] md:grid-cols-[5fr_8fr] md:rounded-sm",
+          isWriting
+            ? "border-input has-[[data-on-paper]:focus-visible]:border-ring"
+            : "max-md:border-0",
         )}
       >
         <section className="flex min-w-0 flex-col gap-5 p-4 pl-6 max-md:bg-linear-to-r max-md:from-journal-fold max-md:to-transparent max-md:to-[1.25rem] md:border-r md:border-journal-line md:bg-linear-to-l md:from-journal-fold md:to-transparent md:to-[2rem] md:px-6 md:py-8 md:pr-8">
