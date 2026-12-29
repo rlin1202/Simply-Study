@@ -39,7 +39,9 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    ...the whole content of prod-ca-2021.crt...
    -----END CERTIFICATE-----"
    ```
-3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 15 tables.
+3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 15 tables. Always check there, because the command can mislead:
+   - **It says it worked, but there are no tables.** `DATABASE_URL` is missing from `.env.deploy`, so the command used the local database from `.env`.
+   - **It stops at "applying migrations..." without an error.** The connection failed, and drizzle-kit doesn't print why. Check the host, the port, the password and the certificate.
 
 ### 3. Create the project on Vercel
 
@@ -48,8 +50,8 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
 
    | Name | Value |
    | :--- | :--- |
-   | `DATABASE_URL` | The **Transaction pooler** string (port **6543**), with the password filled in |
-   | `DATABASE_CA_CERT` | The whole content of `prod-ca-2021.crt` |
+   | `DATABASE_URL` | The **Transaction pooler** string (port **6543**), with the password filled in. Not the direct one, whose host starts with `db.` |
+   | `DATABASE_CA_CERT` | The whole content of `prod-ca-2021.crt`, with the BEGIN and END lines and without quotes. On a Mac, `pbcopy < prod-ca-2021.crt` copies it |
    | `BETTER_AUTH_SECRET` | A new one, not the local one: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
    | `BETTER_AUTH_URL` | `https://<project name>.vercel.app`, corrected in step 4 if needed |
    | `ADMIN_EMAIL` | Your email |
@@ -68,6 +70,9 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
 
 ### 5. Check it
 
+Use the address from `BETTER_AUTH_URL`. Vercel's Visit button may open the address of a single deployment, where signing in fails.
+
+- [ ] `https://<address>/api/auth/ok` answers `{"ok":true}`. A page such as `/login` loads even when the database can't be reached.
 - [ ] Signing up by email delivers the email, and its link opens the live address. If Gmail refuses the server, Vercel's log says so. Then move to Resend (`.env.example`).
 - [ ] Google and GitHub sign-in work.
 - [ ] A task, a note and an uploaded .ics file are still there after a reload.
@@ -95,6 +100,8 @@ To undo a bad release, use Instant Rollback on Vercel. It brings back the old co
 | :--- | :--- |
 | `DATABASE_CA_CERT is not set` | Add the certificate for Production and redeploy. |
 | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `self-signed certificate in certificate chain` | The certificate is cut off or from another project. Paste the whole file again. |
-| `timeout exceeded when trying to connect` | Check whether Supabase is paused. |
+| `getaddrinfo ENOTFOUND db.<project>.supabase.co` | `DATABASE_URL` is the direct address. Use the Transaction pooler and redeploy. |
+| `Connection terminated due to connection timeout` or `timeout exceeded when trying to connect` | If every page fails, check whether Supabase is paused. If it happens now and then, it is the known problem under "Live database timeouts" in `scope_release_plan.md`. |
 | `password authentication failed` | Use the pooler's user, `postgres.<project>`, and percent-encode special characters. |
+| `Invalid origin` (403) | The app was opened at an address other than `BETTER_AUTH_URL`. |
 | `redirect_uri_mismatch` | The address at Google or GitHub must match `BETTER_AUTH_URL` exactly. |

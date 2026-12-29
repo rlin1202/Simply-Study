@@ -1,34 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Simply Study
 
-## Getting Started
+A calm place to study: track deadlines, manage tasks, focus, take notes and keep a journal. Anyone can sign up, and everyone sees only their own data.
 
-First, run the development server:
+Built with Next.js, Tailwind CSS and shadcn/ui, Drizzle ORM on Postgres, and Better Auth.
+
+## Run it locally
+
+You need Node 22, pnpm and Docker.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env     # then fill in BETTER_AUTH_SECRET
+docker compose up -d     # Postgres on port 55432
+pnpm db:migrate
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). Without email settings, sign-up links are printed in the terminal. `.env.example` explains the settings for email, Google and GitHub.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Check your changes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm lint
+pnpm build
+pnpm typecheck   # after the first build, which generates Next's types
+pnpm test
+pnpm test:e2e    # needs the build
+```
 
-## Learn More
+## Documentation
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy
-
-See [docs/deployment.md](docs/deployment.md).
+- [Scope and release plan](docs/scope_release_plan.md): what each version contains
+- [Missing features and ideas](docs/missing_and_nice_to_have.md)
+- [Database schema](docs/database_schema_reference.md)
+- [Design system](docs/design_system_specification.md)
+- [Tech stack](docs/tech_stack_ops_reference.md)
+- [Deployment](docs/deployment.md)
+- [Rules for contributors and agents](AGENTS.md)
+- [Lessons learned](AGENT_LOG.md)
