@@ -87,6 +87,8 @@ Merging `dev` into `main` deploys within minutes. If it contains new files in `d
 2. Merge.
 3. Remove old columns in a later release.
 
+After every push to `main`, the **Live check** workflow waits until the new version is live. Then it asks `/api/health` for a real database query and `/api/auth/ok` for the sign-in settings. If it fails, GitHub emails you, and Vercel's log has the reason. After changing a variable on Vercel and redeploying, start it by hand: GitHub, Actions, Live check, Run workflow.
+
 To undo a bad release, use Instant Rollback on Vercel. It brings back the old code, not the old database.
 
 ## Limits to know
