@@ -65,6 +65,7 @@
 - **"Your password was changed" email:** sent right after a new password is saved. It says when that happened and links to "Set a new password" in case it was someone else. It uses the same design.
 
 **Suggested, not decided:**
+- **Daily check of the live app:** a scheduled GitHub Action runs the same check as after a deploy, about once a day. The database query should help keep the free Supabase project from pausing, and a failure tells Ryan that the app is down. It doesn't fix the timeouts. GitHub may start scheduled jobs late, and turns them off in a public repository after 60 days without activity.
 - Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
 
 ---
