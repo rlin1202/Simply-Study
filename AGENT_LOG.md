@@ -248,3 +248,8 @@
 - **Next.js keeps the page that was left, hidden.** The link that was followed is still in it, so the browser drops the focus. The new page now takes it, unless something visible has it already.
 - **Measure what changes.** The timer card's height depends on its state, so a `ResizeObserver` puts it into a CSS variable instead of a fixed number.
 - **A test helper caused a flaky test.** Turning on reduced motion cancels a closing animation, and Radix waits for its end forever. The helper now lets animations finish first.
+
+## 2026-12-29: Book roof tab icon
+
+- **Three files, because browsers differ.** Most use the 192px PNG. `favicon.ico` is for browsers and tools that ask for that address without reading the page, and iPhones only take their own PNG.
+- **An icon file can't use CSS variables from the app,** because the browser loads it outside the page. An SVG would therefore need raw colors in `app/`, which the review rules forbid. The app ships pictures instead, and the SVG they are drawn from is in `docs/assets/`.
