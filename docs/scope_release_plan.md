@@ -72,13 +72,12 @@
 
 **Suggested, not decided:**
 - Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
-
-**Considered, left for now:**
-- **Pinging the live app on a schedule** with a GitHub Action.
-  - *Would help with:* keeping the free Supabase project from pausing after about a week with little use, and emailing Ryan when the app is down. Both need only about one real database query a day.
-  - *Would not fix:* the database timeouts. Vercel can pause a server right after it answers, even if it was pinged a minute ago, and busy times start extra servers that a ping never reaches. Frequent pings also use up free CPU time.
-  - *Limits:* GitHub may start scheduled jobs late, and turns them off in a public repository after 60 days without activity.
-  - *If it comes back:* reuse the live check above, once a day.
+- **Pinging the live app on a schedule,** most likely with UptimeRobot.
+  - *Would help with:* telling Ryan by email when the app is down, and keeping the free Supabase project from pausing after about a week with little use.
+  - *Would not fix:* the database timeouts. Vercel can pause a server right after it answers, even if it was pinged a minute ago, and busy times start extra servers that a ping never reaches.
+  - *UptimeRobot:* needs no code. The free plan checks every 5 minutes and can look for a word in the answer. That is about 8,600 requests a month, of Vercel's free 1,000,000. But it is one more outside account, and it checks from one place only.
+  - *A scheduled GitHub Action:* needs no new account, but it may start late, and GitHub turns it off in a public repository after 60 days without activity.
+  - *What to ping:* an address that queries the database, because `/login` loads even when the database is down. `/api/auth/ok` works today (look for `"ok":true`), but it only reaches the database through its rate limit. The live check after each deploy may need its own address, and both could use it.
 
 ---
 
