@@ -188,6 +188,30 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 - ✅ **The error of the field that already had the focus wasn't announced (low, 4.1.3).** It is an alert now, only for that one field, so an empty form doesn't read five errors at once. *Trade-off:* some screen readers may read that error twice.
 - ✅ **"Undo" after archiving a task said nothing to a screen reader (low, 4.1.3).** *Trade-off:* one more text to maintain.
 
+### Found after the release: the time of a deadline
+
+**Reported by Ryan on 2026-12-29:** the time of a task's deadline can only be set to PM. Ryan's idea is to type the time as text. *Suggested, not built.*
+
+**Cause: not proven.** The field in `app/(app)/tasks/due-field.tsx` is the browser's own `<input type="time">`. The app sets no limits on it and saves the time that the field reports, so nothing in our code prefers PM.
+- **Tried in Chromium at computer size, on a local production build:** typing, the arrow keys, and clicking AM in the browser's list all gave AM.
+- **At phone size:** typing and the arrow keys gave AM too. This only imitates a phone. A real Android phone shows its own time picker instead, which wasn't tested and which the app can't change. That is the most likely place for the problem.
+- **To confirm it:** the device and browser it happened on, and whether AM can't be tapped or jumps back to PM.
+
+**A second problem, reproduced:** typing `9:30` and leaving out AM or PM saves the task with the day only. The browser reports a half-filled time as empty, and the form doesn't check for that, so the time is lost without a message.
+
+**Where else:** nowhere. This is the app's only time field. It serves both new and edited tasks. The focus lengths are plain numbers of minutes.
+
+| Option | Good | Trade-off |
+| :--- | :--- | :--- |
+| **A. One text field (Ryan's idea, recommended)** | Works the same on every device and avoids the phone's picker. Can take `9:30 am`, `9am` and `21:30`, and can show an error instead of losing the time. | We must write and test the code that reads the time. Phones show the full keyboard, which is slower than a picker. `9:30` alone is unclear, so the form must ask for AM or PM instead of guessing. |
+| B. Text field for the numbers, with AM and PM buttons | AM or PM is always visible and never has to be typed. | One more control in a narrow row on phones, and `21:30` needs a rule of its own. |
+| C. A list of times, every 30 minutes | Nothing to type or misread. | 48 entries to scroll, and 11:59 PM, a common deadline, isn't one of them. |
+| D. Keep the browser's field, and only add an error for a half-filled time | The smallest change, and it keeps the picker people know. | Doesn't fix what Ryan saw. |
+
+**Why A:** it doesn't depend on the unproven cause, because the phone's picker is no longer used, and it fixes the lost time as well.
+
+**Size:** small enough for its own pull request before version 3. It needs one function that reads the text, a change to the field and its error message, and tests. No migration and no new package.
+
 ---
 
 ## v3 — Refined Core (Future)

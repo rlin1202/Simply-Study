@@ -367,3 +367,9 @@
 - **A new rule needs one look at the old code.** The rule against fixed waits is newer than some tests, so Codex found them one by one in the release. Checking all tests at once is quicker than a review for each.
 - **To prove that nothing happens, wait for something that comes after it.** Next.js ends a prefetch by aborting it, so a unit test aborts one and checks that nothing was looked up. The browser test can't see that end. It only shows that real prefetches behave the same.
 - **A clock in the test beats a pause.** The paused timer is checked by moving the browser's clock, which takes no time.
+
+## 2026-12-29: The deadline time that only goes to PM
+
+- **A phone-sized window is not a phone.** The browser draws `<input type="time">` itself on a computer, but Android opens its own picker. No test here can see that picker, so the cause stays unproven until someone looks at the real device.
+- **Playwright's mouse doesn't reach the browser's own pop-ups.** Its click on "AM" changed nothing and looked like the bug. A click sent to the screen itself worked.
+- **An empty time can mean half typed.** The browser reports `9:30` without AM or PM as an empty value. Only `validity.badInput` tells the two apart.
