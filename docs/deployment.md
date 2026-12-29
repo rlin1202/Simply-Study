@@ -98,6 +98,7 @@ To undo a bad release, use Instant Rollback on Vercel. It brings back the old co
 
 | Message in the log | Fix |
 | :--- | :--- |
+| `Settings on Vercel need fixing` (build log) | Correct the variables it names, for Production, and redeploy. The old version stays live meanwhile. |
 | `DATABASE_CA_CERT is not set` | Add the certificate for Production and redeploy. |
 | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `self-signed certificate in certificate chain` | The certificate is cut off or from another project. Paste the whole file again. |
 | `getaddrinfo ENOTFOUND db.<project>.supabase.co` | `DATABASE_URL` is the direct address. Use the Transaction pooler and redeploy. |

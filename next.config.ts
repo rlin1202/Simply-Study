@@ -1,4 +1,7 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
+
+import { findSettingProblems } from "./lib/live-settings";
 
 const SECURITY_HEADERS = [
   // No other site may show the app in a frame, where it could trick someone into clicking.
@@ -38,4 +41,14 @@ const nextConfig: NextConfig = {
   }
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  // Only for the live app. Builds on GitHub and on your own computer have no live settings.
+  if (phase === PHASE_PRODUCTION_BUILD && process.env.VERCEL_ENV === "production") {
+    const problems = findSettingProblems(process.env);
+    if (problems.length > 0) {
+      const list = problems.map((problem) => `- ${problem}`).join("\n");
+      throw new Error(`Settings on Vercel need fixing (docs/deployment.md, step 3):\n${list}`);
+    }
+  }
+  return nextConfig;
+}
