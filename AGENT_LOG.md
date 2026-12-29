@@ -251,3 +251,10 @@
 
 - **Three files, because browsers differ.** Most use the 192px PNG. `favicon.ico` is for browsers and tools that ask for that address without reading the page, and iPhones only take their own PNG.
 - **An icon file can't use CSS variables from the app,** because the browser loads it outside the page. An SVG would therefore need raw colors in `app/`, which the review rules forbid. The app ships pictures instead, and the SVG they are drawn from is in `docs/assets/`.
+
+## 2026-12-29: Lost database connections
+
+- **Drizzle's `transaction` on a pool runs `begin` outside its `try`.** A connection that drops there is never released, and two of those block a server that has two. `db.transaction` now takes the connection itself, so no caller had to change.
+- **A limit on connecting is not a limit on queries.** Without `query_timeout`, a connection that goes silent stays in use forever.
+- **After a timeout, don't roll back: close.** The old query still occupies the connection, so a rollback would wait as long again. Postgres rolls back by itself when the connection closes.
+- **Errors carry only the SQL and the cause.** The SQL has placeholders, which is enough to find the query.
