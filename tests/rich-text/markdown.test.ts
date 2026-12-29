@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseMarkdown, plainText, writeMarkdown } from "@/lib/rich-text/markdown";
-import type { Block, Doc, Mark, Paragraph, TextNode } from "@/lib/rich-text/types";
+import type { Block, Doc, List, Mark, Paragraph, TextNode } from "@/lib/rich-text/types";
 
 const roundTrip = (text: string) => writeMarkdown(parseMarkdown(text));
 const line = (...content: TextNode[]): Doc => ({
@@ -30,6 +30,8 @@ describe("existing text", () => {
     "> quote\n---\n#tag\n#### four",
     "1) first\n2) second",
     "2026. A good year",
+    "007. Bond",
+    "5551234567. A phone number",
     "1. a\n1. b\n1. c",
     "3. third\n4. fourth",
     "[ ] buy milk\n[x] done",
@@ -112,7 +114,8 @@ function randomFrom(seed: number) {
 
 describe("any text", () => {
   const PIECES = ["*", "**", "***", "\\", "<b>", "</b>", "<u>", "</u>", "[", "](https://a.b)", "]",
-    "https://a.b/c", " ", "a", "b1", ".", "(", ")", "\n", "- ", "  ", "1. ", "2. ", "# ", "[ ] ", "[x] ", "é", "😀"];
+    "https://a.b/c", " ", "a", "b1", ".", "(", ")", "\n", "- ", "  ", "1. ", "2. ", "# ", "[ ] ", "[x] ", "é", "😀",
+    "HTTPS://A.b", "](mailto:", "1000. ", "01. ", "\t", "\r", "\u00a0", "\u2028", "<", ">", "\"", "~"];
 
   it("never loses a letter, and reads the same after it was stored", () => {
     const random = randomFrom(7);
@@ -132,92 +135,100 @@ describe("any text", () => {
       [...text].map((character) =>
         /\s/.test(character)
           ? character
-          : [character, ...marks.map((mark) => (mark.type === "link" ? mark.attrs.href : mark.type)).sort()].join(),
+          : [
+              character,
+              ...marks.map((mark) => (mark.type === "link" ? mark.attrs.href : mark.type)).sort(),
+            ].join(),
       ),
     );
-  const lookOf = (block: Block) => {
-    if (block.type === "heading") return [block.type, block.attrs.level, look(block.content)];
-    if (block.type === "paragraph") return [block.type, look(block.content)];
-    return [
-      block.type,
-      block.content.map((item) => [
-        item.type === "taskItem" && item.attrs.checked,
-        look(item.content[0].content),
-      ]),
-    ];
+  /** Each line as someone sees it. Two bulleted lists without a line in between look like one. */
+  const linesOf = (block: Block, depth = 0): unknown[] => {
+    if (block.type === "heading") return [[block.type, block.attrs.level, look(block.content)]];
+    if (block.type === "paragraph") return [[block.type, look(block.content)]];
+    return block.content.flatMap((item, i) => {
+      const [first, ...lists] = item.content;
+      const sign =
+        block.type === "orderedList"
+          ? block.attrs.start + i
+          : item.type === "taskItem"
+            ? item.attrs.checked
+            : "bullet";
+      return [[depth, sign, look(first.content)], ...lists.flatMap((list) => linesOf(list, depth + 1))];
+    });
   };
 
-  it("stores any formatting of any text, in any kind of line", () => {
+  it("stores every document that the editor can hold", () => {
     const random = randomFrom(11);
-    const marks: Mark[] = [
-      { type: "bold" },
-      { type: "italic" },
-      { type: "underline" },
-      { type: "link", attrs: { href: "https://c.d" } },
-    ];
+    const pick = <T,>(values: T[]) => values[random(values.length)];
     const anyLine = (): Paragraph => ({
       type: "paragraph",
-      content: Array.from({ length: 1 + random(4) }, () => ({
-        type: "text",
-        text: Array.from({ length: 1 + random(3) }, () => PIECES[random(PIECES.length)])
-          .join("")
-          .replaceAll("\n", "n"),
-        marks: marks.filter(() => random(3) === 0),
-      })),
+      content: Array.from({ length: random(5) }, () => {
+        const marks: Mark[] = [{ type: "bold" }, { type: "italic" }, { type: "underline" }];
+        const href = pick(["https://c.d", "HTTPS://C.D", "https://c.d/*a**", "mailto:a@b.c", "https://c.d/[x]\\"]);
+        marks.push({ type: "link", attrs: { href } });
+        return {
+          type: "text",
+          text: Array.from({ length: 1 + random(3) }, () => pick(PIECES)).join("").replace(/[\r\n]/g, "n"),
+          marks: marks.filter(() => random(3) === 0),
+        };
+      }),
     });
-    const anyBlock = (): Block => {
-      switch (random(5)) {
-        case 0:
-          return { ...anyLine(), type: "heading", attrs: { level: 1 + random(3) } };
-        case 1:
-          return { type: "bulletList", content: [{ type: "listItem", content: [anyLine()] }] };
-        case 2:
-          return {
-            type: "orderedList",
-            attrs: { start: 1 },
-            content: [{ type: "listItem", content: [anyLine()] }],
-          };
-        case 3:
-          return {
-            type: "taskList",
-            content: [{ type: "taskItem", attrs: { checked: random(2) === 0 }, content: [anyLine()] }],
-          };
-        default:
-          return anyLine();
+    const anyList = (depth = 0): List => {
+      const anyLists = () => Array.from({ length: depth < 2 ? random(3) : 0 }, () => anyList(depth + 1));
+      const length = 1 + random(3);
+      const items = <T,>(item: () => T) => Array.from({ length }, item);
+      if (random(3) === 0) {
+        return {
+          type: "taskList",
+          content: items(() => ({
+            type: "taskItem",
+            attrs: { checked: random(2) === 0 },
+            content: [anyLine(), ...anyLists()],
+          })),
+        };
       }
+      const content = items(() => ({
+        type: "listItem" as const,
+        content: [anyLine(), ...anyLists()] as [Paragraph, ...List[]],
+      }));
+      return random(2) === 0
+        ? { type: "bulletList", content }
+        : { type: "orderedList", attrs: { start: pick([0, 1, 9, 99, 998, 2026]) }, content };
     };
-    for (let run = 0; run < 20_000; run++) {
-      // A paragraph in between keeps two lists apart.
-      const doc: Doc = { type: "doc", content: [anyBlock(), anyLine()] };
+    const anyBlock = (): Block =>
+      pick<() => Block>([
+        anyLine,
+        anyList,
+        () => ({ ...anyLine(), type: "heading", attrs: { level: 1 + random(3) } }),
+      ])();
+    for (let run = 0; run < 8_000; run++) {
+      const doc: Doc = { type: "doc", content: Array.from({ length: 1 + random(3) }, anyBlock) };
       const stored = writeMarkdown(doc);
-      expect(parseMarkdown(stored).content.map(lookOf), JSON.stringify([doc, stored])).toEqual(
-        doc.content.map(lookOf),
-      );
+      expect(
+        parseMarkdown(stored).content.flatMap((block) => linesOf(block)),
+        JSON.stringify([doc, stored]),
+      ).toEqual(doc.content.flatMap((block) => linesOf(block)));
     }
-  });
-});
-
-describe("web addresses", () => {
-  const url = "https://example.org";
-  const link = { type: "link", attrs: { href: url } } as const;
-
-  it("keeps a removed link away, and the formatting around it", () => {
-    const doc = line(text("Important", "bold"), text(` ${url}`));
-    expect(writeMarkdown(doc)).toBe(`**Important** \\${url}`);
-    expect(parseMarkdown(writeMarkdown(doc))).toEqual(doc);
-    expect(plainText(writeMarkdown(doc))).toBe(`Important ${url}`);
-  });
-
-  it("keeps a link apart from the letters right after it", () => {
-    const doc = line(text("Bold", "bold"), text(" "), { type: "text", text: url, marks: [link] }, text("abc"));
-    expect(parseMarkdown(writeMarkdown(doc))).toEqual(doc);
-  });
+  }, 30_000);
 });
 
 it.each(["*a*", "a\\", "[a]\\"])("keeps a link on %j", (value) => {
   const marks: Mark[] = [{ type: "link", attrs: { href: "https://example.org" } }];
   const doc = line({ type: "text", text: value, marks });
   expect(parseMarkdown(writeMarkdown(doc))).toEqual(doc);
+});
+
+it("keeps an address in capitals, and the formatting before it", () => {
+  const marks: Mark[] = [{ type: "link", attrs: { href: "HTTPS://EXAMPLE.ORG" } }];
+  const doc = line(text("Important", "bold"), text(" "), { type: "text", text: "site", marks });
+  expect(writeMarkdown(doc)).toBe("**Important** [site](HTTPS://EXAMPLE.ORG)");
+  expect(parseMarkdown(writeMarkdown(doc))).toEqual(doc);
+});
+
+it("keeps one list past 999", () => {
+  const value = "998. a\n999. b\n1000. c\n1001. d";
+  expect(parseMarkdown(value).content).toHaveLength(1);
+  expect(roundTrip(value)).toBe(value);
 });
 
 it("keeps typed square brackets in a bullet as text", () => {

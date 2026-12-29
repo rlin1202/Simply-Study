@@ -10,12 +10,16 @@ import type { Block, Doc, List, ListItem, Paragraph, TextNode } from "./types";
  * else, such as a table or code, stays as typed. A general Markdown library would drop what its
  * editor can't show, and join lines.
  */
-const LIST_LINE = /^([ \t]*)(?:[-*+] (?:\[([ xX])\] )?|(\d{1,3})\. )(.*)$/;
-const HEADING_LINE = /^(#{1,3}) (.*)$/;
+const LIST_LINE = /^([ \t]*)(?:[-*+] (?:\[([ xX])\] )?|(0|[1-9]\d{0,8})\. )([^]*)$/;
+const HEADING_LINE = /^(#{1,3}) ([^]*)$/;
 /** A line that only looks like a list or a heading starts with a backslash. */
-const ESCAPED_LINE = /^\\+[ \t]*(?:[-*+] |\d{1,3}\. |#{1,3} )/;
+const ESCAPED_LINE = /^\\+[ \t]*(?:[-*+] |(?:0|[1-9]\d{0,8})\. |#{1,3} )/;
 /** A bullet whose text only looks like a checkbox has a backslash before it. */
 const CHECK_TEXT = /^\\*\[[ xX]\] /;
+
+/** The number a list can start with, so that each of its items has a number that can be read. */
+export const listStart = (start: number, length = 1) =>
+  Number.isInteger(start) ? Math.max(0, Math.min(start, 1_000_000_000 - length)) : 1;
 
 const contentOf = (text: string): { content?: TextNode[] } => {
   const content = parseInline(text);
@@ -82,15 +86,12 @@ export function parseMarkdown(markdown: string): Doc {
 
 /** Pasted text can hold line breaks, which would end a heading or a list item. */
 const oneLine = (content: TextNode[] | undefined) =>
-  writeInline(content?.map((node) => ({ ...node, text: node.text.replace(/\s*\n\s*/g, " ") })));
+  writeInline(content?.map((node) => ({ ...node, text: node.text.replace(/\s*[\r\n]\s*/g, " ") })));
 
 function writeList(list: List, indent: string): string[] {
+  const start = list.type === "orderedList" ? listStart(list.attrs.start, list.content.length) : 0;
   return list.content.flatMap((item, i) => {
-    const sign =
-      list.type === "orderedList"
-        ? // Four digits would not be read as a list.
-          `${Math.min(list.attrs.start + i, 999)}. `
-        : "- ";
+    const sign = list.type === "orderedList" ? `${start + i}. ` : "- ";
     const check = item.type === "taskItem" ? `[${item.attrs.checked ? "x" : " "}] ` : "";
     const [first, ...lists] = item.content;
     const text = oneLine(first.content);
@@ -125,7 +126,7 @@ export function writeBlock(block: Block, isAfterList: boolean): string {
 function splitLines(content: TextNode[] = []): TextNode[][] {
   const lines: TextNode[][] = [[]];
   for (const node of content) {
-    node.text.split("\n").forEach((text, i) => {
+    node.text.split(/\r\n?|\n/).forEach((text, i) => {
       if (i > 0) lines.push([]);
       if (text) lines.at(-1)!.push({ ...node, text });
     });
