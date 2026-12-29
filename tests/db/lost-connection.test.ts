@@ -88,11 +88,15 @@ describe("a lost connection", () => {
 
   it("does not stop the server between two queries of a transaction", async () => {
     // An "error" event that nobody listens to would fail this test run.
-    const { db, sockets } = await databaseBehindRelay();
+    const { db, pool, sockets } = await databaseBehindRelay();
+    // "end" comes right after "error". Not `once` from node:events, which would listen to "error".
+    const isLost = new Promise<void>((resolve) =>
+      pool.once("connect", (client) => client.once("end", resolve)),
+    );
     const save = db.transaction(async (tx) => {
       await tx.execute(select1);
       sockets.forEach((socket) => socket.destroy());
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await isLost;
       await tx.execute(select1);
     });
     await expect(save).rejects.toThrow("Failed query: SELECT 1");

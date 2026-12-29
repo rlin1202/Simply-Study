@@ -345,3 +345,8 @@
 - **Catching a Server Action's error also catches its redirect.** `unstable_rethrow` has to come first, or "New note" would never open the note.
 - **A lost answer is not a failure.** The server may have finished before the connection dropped. Codex found that our new message said "Nothing was created" in that case.
 - **What disappears takes the focus with it.** React sends no blur event for an element that it removes, so a flag from the last focus event still tells whether the focus was inside.
+
+## 2026-12-29: The last fixed wait in the lost-connection test
+
+- **Wait for the event the test is about.** After 50 ms, a slow computer might not have noticed the lost connection yet, and the test would pass without the listener that it checks. It now waits for the connection's own "end" event.
+- **A helper can hide the bug.** `once` from `node:events` also listens to "error", so it could hide that ours is missing.
