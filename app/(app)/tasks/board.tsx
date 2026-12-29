@@ -12,8 +12,9 @@ import { AppPage } from "@/components/shell/app-page";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { BoardTask, Tag, TaskStatus } from "@/db/queries/tasks";
+import type { BoardTask, Due, Tag, TaskStatus } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
+import { formatDate } from "@/lib/calendar/agenda";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import {
@@ -25,9 +26,11 @@ import {
   type BoardChange,
 } from "@/lib/tasks/board";
 import type { Move } from "@/lib/tasks/input";
+import { dueChange, dueOn } from "@/lib/tasks/new-date";
 
 import {
   archiveTaskAction,
+  changeDueAction,
   deleteTaskAction,
   moveTaskAction,
   unarchiveTaskAction,
@@ -38,6 +41,8 @@ import { cardMenuId, TaskCard, type CardActions } from "./task-card";
 import { TaskDialog } from "./task-dialog";
 
 const NEW_TASK_ID = "new-task";
+/** Reading a message and reaching its button takes longer than the usual 4 seconds. */
+const UNDO_TIME = 10_000;
 const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
 export function Board({
@@ -115,6 +120,13 @@ export function Board({
       dialogOpener.current = cardMenuId(task.id);
       setDialog({ taskId: task.id });
     },
+    onNewDate: (task, day) =>
+      changeDue(task, task, dueOn(day), () =>
+        toast.success(`Due ${formatDate(day, { weekday: "long", month: "short", day: "numeric" })}`, {
+          action: { label: "Undo", onClick: () => undoNewDate(task, day) },
+          duration: UNDO_TIME,
+        }),
+      ),
     onMove: move,
     onMoveToColumn: (task, status) =>
       move(task, { status, afterId: columnTasks(status).at(-1)?.id ?? null }),
@@ -122,8 +134,7 @@ export function Board({
       run({ type: "remove", id: task.id }, () => archiveTaskAction(task.id), () =>
         toast.success("Task archived", {
           action: { label: "Undo", onClick: () => undoArchive(task) },
-          // Reading it and reaching the button takes longer than the usual 4 seconds.
-          duration: 10_000,
+          duration: UNDO_TIME,
         }),
       ),
     onDelete: (task) => {
@@ -131,6 +142,13 @@ export function Board({
       setDeleting(task);
     },
   };
+
+  function changeDue(task: BoardTask, from: Due, to: Due, onDone: () => void) {
+    run({ type: "due", id: task.id, to }, () => changeDueAction(task.id, dueChange(from, to)), onDone);
+  }
+
+  const undoNewDate = (task: BoardTask, day: string) =>
+    changeDue(task, dueOn(day), task, () => setAnnouncement(`${task.title} has its old date again`));
 
   function undoArchive(task: BoardTask) {
     startTransition(async () => {

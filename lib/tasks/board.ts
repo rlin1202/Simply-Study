@@ -8,7 +8,10 @@ export const COLUMNS: { status: TaskStatus; label: string }[] = [
   { status: "done", label: "Complete" },
 ];
 
-export type BoardChange = { type: "move"; id: string; to: Move } | { type: "remove"; id: string };
+export type BoardChange =
+  | { type: "move"; id: string; to: Move }
+  | { type: "due"; id: string; to: Pick<BoardTask, "dueDate" | "dueAt"> }
+  | { type: "remove"; id: string };
 
 /**
  * The board after a change, computed the same way as the server will, so a card moves at once
@@ -20,6 +23,9 @@ export function applyChange(tasks: BoardTask[], change: BoardChange): BoardTask[
   const task = tasks.find(({ id }) => id === change.id);
   if (!task) return tasks;
 
+  if (change.type === "due") {
+    return tasks.map((other) => (other === task ? { ...task, ...change.to } : other));
+  }
   const others = tasks.filter(({ id }) => id !== change.id);
   if (change.type === "remove") return others;
 

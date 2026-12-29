@@ -15,7 +15,7 @@ export type PastDueTask = {
   title: string;
   /** When it was due, in words, such as "Dec 23" or "9:59 AM". */
   when: string;
-};
+} & Pick<CalendarTask, "status" | "dueDate" | "dueAt">;
 
 export type HomeAgenda = {
   /** Today's date, which `today` belongs to. */
@@ -74,7 +74,7 @@ export function buildHomeAgenda({
     .filter((task) => isPastDue(task, now, today))
     .map((task) => ({ task, day: dayOf(task) ?? today }))
     .sort(byNewestLate)
-    .map(({ task, day }) => ({ id: task.id, title: task.title, when: pastDueLabel(task, day) }));
+    .map(({ task, day }) => ({ ...task, when: pastDueLabel(task, day) }));
 
   function pastDueLabel({ dueAt }: CalendarTask, day: string): string {
     if (dueAt && day === today) return formatTime(dueAt, timeZone);

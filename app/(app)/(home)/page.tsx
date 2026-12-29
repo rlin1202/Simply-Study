@@ -25,9 +25,9 @@ import { greeting, partOfDay } from "@/lib/home/greeting";
 import { dayIn, formatDay } from "@/lib/journal/day";
 
 import { createJournalEntryAction } from "../journal/actions";
-import { cardRow, PastDueList } from "./agenda-list";
 import { FocusCard } from "./focus-card";
-import { CardEmpty, HomePanel, LoadsAlone, SectionHeader } from "./home-card";
+import { CardEmpty, cardRow, HomePanel, LoadsAlone, SectionHeader } from "./home-card";
+import { PastDuePanel } from "./past-due-panel";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -57,7 +57,7 @@ export default function HomePage() {
         <Suspense fallback={<Skeleton className="h-56 rounded-lg" />}>
           <div className="empty:hidden lg:hidden">
             <ListErrorBoundary what="your past due tasks">
-              <PastDuePanel />
+              <PastDue />
             </ListErrorBoundary>
           </div>
           <Week />
@@ -72,7 +72,7 @@ export default function HomePage() {
             <div className="empty:hidden max-lg:hidden">
               <ListErrorBoundary what="your past due tasks">
                 <Suspense fallback={null}>
-                  <PastDuePanel />
+                  <PastDue />
                 </Suspense>
               </ListErrorBoundary>
             </div>
@@ -145,15 +145,9 @@ const loadAgenda = cache(async (): Promise<HomeAgenda> => {
   });
 });
 
-/** Nothing at all when nothing is past due, so the panel never scolds anyone for no reason. */
-async function PastDuePanel() {
-  const { pastDue } = await loadAgenda();
-  if (pastDue.length === 0) return null;
-  return (
-    <HomePanel title="Past due" link={{ href: "/tasks", label: "All tasks" }}>
-      <PastDueList tasks={pastDue} max={MAX_PAST_DUE} />
-    </HomePanel>
-  );
+async function PastDue() {
+  const [{ pastDue }, { timezone }] = await Promise.all([loadAgenda(), requireProfile()]);
+  return <PastDuePanel tasks={pastDue} max={MAX_PAST_DUE} timeZone={timezone} />;
 }
 
 function Week() {

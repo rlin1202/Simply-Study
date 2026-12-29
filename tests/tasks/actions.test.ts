@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   archiveTaskAction,
+  changeDueAction,
   createTagAction,
   createTaskAction,
   deleteTaskAction,
@@ -61,6 +62,8 @@ async function createForA(extra: object = {}) {
   return (await listBoardTasks(userA))[0].id;
 }
 
+const noDue = { dueDate: null, dueAt: null };
+
 describe("tenant isolation", () => {
   it("gives User B no way to read or change User A's task", async () => {
     const id = await createForA({ descriptionMd: "Private" });
@@ -73,6 +76,7 @@ describe("tenant isolation", () => {
       await loadTaskAction(id),
       await updateTaskAction(id, form({ title: "Changed" }), version),
       await moveTaskAction(id, { status: "done", afterId: null }),
+      await changeDueAction(id, { from: noDue, to: { dueDate: "2027-01-15", dueAt: null } }),
       await archiveTaskAction(id),
       await unarchiveTaskAction(id),
       await deleteTaskAction(id),
@@ -144,6 +148,49 @@ describe("saving from a form that is out of date", () => {
     const version = await versionOf(id);
     await moveTaskAction(id, { status: "done", afterId: null });
     expect(await updateTaskAction(id, form({ title: "New" }), version)).toMatchObject({ ok: true });
+  });
+});
+
+describe("a new date", () => {
+  const dueAt = "2027-01-15T14:00:00.000Z";
+  const next = { dueDate: "2027-01-20", dueAt: null };
+  const due = async () => {
+    const [{ dueDate, dueAt }] = await listBoardTasks(userA);
+    return { dueDate, dueAt: dueAt?.toISOString() ?? null };
+  };
+
+  it("replaces the deadline, and the other way round it is undone", async () => {
+    const id = await createForA({ dueAt });
+    const old = { dueDate: null, dueAt };
+    expect(await changeDueAction(id, { from: old, to: next })).toMatchObject({ ok: true });
+    expect(await due()).toEqual(next);
+    expect(await changeDueAction(id, { from: next, to: old })).toMatchObject({ ok: true });
+    expect(await due()).toEqual(old);
+  });
+
+  it("is refused when the deadline is no longer the one that was shown", async () => {
+    const id = await createForA({ dueDate: "2027-01-18" });
+    for (const from of [noDue, next, { dueDate: null, dueAt }]) {
+      expect(await changeDueAction(id, { from, to: next })).toMatchObject({ ok: false });
+    }
+    expect(await due()).toEqual({ dueDate: "2027-01-18", dueAt: null });
+  });
+
+  it("leaves an archived task alone", async () => {
+    const id = await createForA({ dueDate: "2027-01-18" });
+    await archiveTaskAction(id);
+    const from = { dueDate: "2027-01-18", dueAt: null };
+    expect(await changeDueAction(id, { from, to: next })).toMatchObject({ ok: false });
+    await unarchiveTaskAction(id);
+    expect(await due()).toEqual(from);
+  });
+
+  it("refuses arguments of the wrong shape without failing", async () => {
+    const id = await createForA();
+    for (const change of [null, { from: noDue }, { from: noDue, to: { dueDate: "2027-02-30", dueAt: null } }, { from: noDue, to: { ...next, dueAt } }]) {
+      expect(await changeDueAction(id, change)).toMatchObject({ ok: false });
+    }
+    expect(await due()).toEqual(noDue);
   });
 });
 

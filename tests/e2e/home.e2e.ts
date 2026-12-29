@@ -75,6 +75,49 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+test("a late task is finished or gets a new date", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, status, due_date)
+     VALUES ($1, 'Return books', 'a1', 'in_progress', '2020-01-15'), ($1, 'Lab report', 'a2', 'todo', '2020-01-16')`,
+    [user.id],
+  );
+  const saved = async (title: string) =>
+    (
+      await pool.query(
+        `SELECT status, due_date > (now() AT TIME ZONE 'America/New_York')::date AS ahead
+         FROM tasks WHERE user_id = $1 AND title = $2`,
+        [user.id, title],
+      )
+    ).rows[0];
+  await page.goto("/");
+  const pastDue = card(page, "Past due").filter({ visible: true });
+
+  // With the keyboard, and the focus goes on to the task that is left.
+  await pastDue.getByRole("button", { name: "Done: Return books" }).press("Enter");
+  await expect(pastDue.getByRole("button", { name: "Done: Lab report" })).toBeFocused();
+  await expect(page.getByText("Task done")).toBeVisible();
+  await expect.poll(() => saved("Return books")).toMatchObject({ status: "done" });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(pastDue.getByRole("button", { name: "Done: Return books" })).toBeVisible();
+  await expect.poll(() => saved("Return books")).toMatchObject({ status: "in_progress" });
+
+  await pastDue.getByRole("button", { name: "New date: Lab report" }).click();
+  await expectAccessible(page, '[role="menu"]');
+  await page.getByRole("menuitem", { name: /Tomorrow/ }).click();
+  await expect(pastDue.getByText("Lab report")).toHaveCount(0);
+  await expect(card(page, WEEK).getByText("Lab report")).toBeVisible();
+  await expect.poll(() => saved("Lab report")).toMatchObject({ ahead: true });
+
+  await pastDue.getByRole("button", { name: "New date: Return books" }).click();
+  await page.getByRole("menuitem", { name: "Choose a day…" }).click();
+  await expect(page.getByRole("dialog", { name: "New date" })).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(card(page, "Past due")).toHaveCount(0);
+  await expect.poll(() => saved("Return books")).toMatchObject({ ahead: true });
+});
+
 test("a task that is added shows up when coming back to home", async ({ userPage: page, user, pool }) => {
   await page.goto("/");
   await expect(card(page, WEEK).getByText("Nothing today.")).toBeVisible();

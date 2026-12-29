@@ -5,7 +5,10 @@ import { ListErrorBoundary } from "@/components/editor/load-error";
 import { Card } from "@/components/ui/card";
 import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { focusRing } from "@/components/ui/styles";
+import { focusRing, insetFocusRing } from "@/components/ui/styles";
+
+/** A row in a HomePanel. The card around it cuts off its corners. */
+export const cardRow = `${insetFocusRing} flex min-h-13 items-center gap-3 px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground`;
 
 /** A heading and the link to everything it shows a part of. */
 export function SectionHeader({
