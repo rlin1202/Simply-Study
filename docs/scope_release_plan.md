@@ -69,6 +69,13 @@
   - *Trade-off:* every email then has two versions to keep in step, and the pictures must be hosted, because many mail apps don't show SVG.
 - **"Your password was changed" email:** sent right after a new password is saved. It says when that happened and links to "Set a new password" in case it was someone else. It uses the same design.
   - *Trade-off:* it uses up part of the daily email limit. If it can't be sent, the new password must still count.
+- **Show password button:** on sign-up, login and "Set a new password". Hidden by default, works with the keyboard, and says "Show password" or "Hide password" to screen readers.
+  - *Trade-off:* fewer typos and no need for a second "repeat password" field, but anyone looking at the screen can read it. The field must be hidden again before the form is sent, or the browser may save the password as ordinary text for autofill.
+- **"Remember me" at login:** a checkbox for signing in with a password. Ticked keeps today's fixed 30 days. Unticked uses Better Auth's `rememberMe: false`: the cookie goes when the browser closes, and the session ends after 24 hours at most.
+  - *Trade-off:* safer on shared computers, but whoever leaves it unticked signs in at least once a day, even in the middle of work. The 24 hours are fixed in Better Auth, and browsers that reopen the last tabs may keep the cookie.
+  - *Works with* `disableSessionRefresh`: neither kind of login gets longer while it is used.
+  - *Google and GitHub* logins have no such option in Better Auth, so they stay at 30 days.
+  - *Still open:* whether the box starts ticked. Ticked is recommended, because it changes nothing for people who ignore it.
 
 **Suggested, not decided:**
 - Tell server errors apart from a lost connection. Both now say "Check your connection and try again", which hides the real cause.
