@@ -264,7 +264,21 @@ describe("a new date for a late task", () => {
     const { onClick } = success.mock.calls[0][1]!.action as unknown as { onClick: () => void };
     act(onClick);
     await screen.findByText("Essay has its old date again");
+    // The message with the button is gone, and the focus would be with it.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Actions for Essay" }));
     expect(mocked.changeDueAction).toHaveBeenLastCalledWith("Essay", { from: change.to, to: change.from });
+  });
+
+  it("says that an Undo failed where the button was, because the board may be gone", async () => {
+    mocked.changeDueAction.mockResolvedValueOnce(ok).mockRejectedValueOnce(new Error("offline"));
+    const [success, error] = [vi.spyOn(toast, "success"), vi.spyOn(toast, "error")];
+    render(<Board tasks={[late]} tags={[]} timeZone="Asia/Tokyo" />);
+    await choose("Essay", /^Due tomorrow/);
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    const { onClick } = success.mock.calls[0][1]!.action as unknown as { onClick: () => void };
+    act(onClick);
+    await waitFor(() => expect(error).toHaveBeenCalled());
+    expect(error.mock.calls[0][0]).toContain("Check your connection");
   });
 
   it("goes back and says why when it can't be saved", async () => {

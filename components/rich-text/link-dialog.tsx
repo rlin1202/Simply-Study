@@ -74,7 +74,7 @@ export function LinkDialog({ editor, onClose }: { editor: Editor; onClose: () =>
               aria-describedby={hasError ? `${id}-error` : undefined}
             />
             {hasError && (
-              <p id={`${id}-error`} className="text-sm text-status-danger">
+              <p id={`${id}-error`} role="alert" className="text-sm text-status-danger">
                 This isn&apos;t a web or email address. Example: wikipedia.org
               </p>
             )}

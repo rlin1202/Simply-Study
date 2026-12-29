@@ -1,12 +1,17 @@
 import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
+import type { EditorView } from "@tiptap/pm/view";
 import { useEditor } from "@tiptap/react";
-import { useImperativeHandle, useLayoutEffect, useRef } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 
 import { isList, parseMarkdown, writeBlock } from "@/lib/rich-text/markdown";
 import type { Block } from "@/lib/rich-text/types";
 
 import { extensions } from "./extensions";
+import { readPastedHtml } from "./pasted-html";
+
+/** The parent of the text and its buttons, see text-toolbar.tsx. */
+const WRITING = ".group\\/writing";
 
 /** What the rest of the page may do with the text, whatever field it is in. */
 export type TextHandle = { focus: () => void };
@@ -30,6 +35,62 @@ export function toMarkdown(parent: Pick<Node, "forEach" | "maybeChild">): string
     lines.push(writeNode(node, isList(parent.maybeChild(i - 1)?.type.name ?? "")));
   });
   return lines.join("\n");
+}
+
+/**
+ * How much of the top is covered, by the bars of an open note or beside a running timer by more: the
+ * timer, the save row and the formatting buttons. ProseMirror reads it each time it scrolls.
+ */
+const ROOM = {
+  get top() {
+    const bar = document.activeElement?.closest(WRITING)?.querySelector("[data-status-bar]");
+    // On a large screen the panel scrolls by itself, and only the bar is at its top.
+    const panel = bar?.closest("[role=region]");
+    if (!bar || !panel || getComputedStyle(panel).overflowY !== "visible") return 112;
+    return Math.max(112, bar.getBoundingClientRect().bottom + 8);
+  },
+  bottom: 80,
+  left: 0,
+  right: 0,
+};
+
+/**
+ * In a list, Tab indents an item and Shift+Tab takes it out. Someone who only passes through with
+ * the keyboard must not change the text that way, so Tab first does that after another key, a click
+ * or a change. Escape makes the next Tab leave again.
+ */
+function tabKeys() {
+  let leaves = true;
+  return {
+    focus: (_view: EditorView, { relatedTarget }: FocusEvent) => {
+      // From the formatting buttons someone comes back to go on writing.
+      leaves = !(relatedTarget as Element | null)?.closest("[data-text-toolbar]");
+    },
+    click: () => {
+      leaves = false;
+    },
+    /** True keeps the key from the editor, and the browser moves the focus. */
+    keydown: (view: EditorView, event: KeyboardEvent) => {
+      if (event.key === "Shift") return false;
+      if (event.key !== "Tab") {
+        leaves = event.key === "Escape";
+        return false;
+      }
+      const isInList = view.state.selection.$from.depth > 1;
+      if (isInList && !leaves) return false;
+      // On phones and in a zoomed window the buttons only show while someone writes, so they would
+      // be gone before Shift+Tab gets to them.
+      const toolbar = view.dom.closest(WRITING)?.querySelector<HTMLElement>("[data-text-toolbar]");
+      if (event.shiftKey && toolbar && getComputedStyle(toolbar).position === "fixed") {
+        event.preventDefault();
+        // While the focus moves neither has it, and what is hidden can't get it.
+        toolbar.style.display = "flex";
+        toolbar.focus();
+        toolbar.style.display = "";
+      }
+      return true;
+    },
+  };
 }
 
 /** Shows `value` without calling onChange, and without a step that Undo could take back. */
@@ -61,6 +122,8 @@ export function useTextEditor({
   const wantsFocus = useRef(false);
   const latest = useRef(onChange);
 
+  const [keys] = useState(tabKeys);
+
   const editor = useEditor({
     extensions: extensions(placeholder),
     // The server has no DOM. StaticText shows the text until then.
@@ -74,10 +137,17 @@ export function useTextEditor({
       latest.current(next);
     },
     editorProps: {
-      attributes: { role: "textbox", "aria-multiline": "true", ...attributes },
+      attributes: {
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-description": "In a list, Tab indents. Press Escape first to leave the text with Tab.",
+        ...attributes,
+      },
       // Leaves room for the bars above and below the text.
-      scrollThreshold: { top: 112, bottom: 80, left: 0, right: 0 },
-      scrollMargin: { top: 112, bottom: 80, left: 0, right: 0 },
+      scrollThreshold: ROOM,
+      scrollMargin: ROOM,
+      handleDOMEvents: keys,
+      transformPastedHTML: readPastedHtml,
       // Plain text keeps its empty lines, and Markdown gets its formatting.
       clipboardTextParser: (text, _context, _isPlain, view) =>
         view.state.schema.nodeFromJSON(parseMarkdown(text)).slice(0, undefined, true),

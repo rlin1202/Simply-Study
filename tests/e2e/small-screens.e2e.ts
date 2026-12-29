@@ -133,6 +133,19 @@ test.describe("with a finger on a tablet", () => {
     const day = await box(page.getByRole("gridcell").first().getByRole("button"));
     expect(Math.min(day.width, day.height)).toBeGreaterThanOrEqual(44);
   });
+
+  test("the days of the journal's month have the touch size", async ({ userPage: page, user, pool }) => {
+    await pool.query(
+      `INSERT INTO journal_entries (user_id, entry_number, entry_date, mood_level)
+       VALUES ($1, 1, '2027-01-12', 4), ($1, 2, '2027-01-13', NULL)`,
+      [user.id],
+    );
+    await page.goto("/journal");
+    for (const name of ["January 12", "January 13"]) {
+      const day = await box(page.getByRole("table").getByRole("link", { name: new RegExp(name) }));
+      expect(day.height).toBeGreaterThanOrEqual(44);
+    }
+  });
 });
 
 test("a mouse keeps the smaller sizes", async ({ userPage: page }) => {

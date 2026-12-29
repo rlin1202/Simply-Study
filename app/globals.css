@@ -249,8 +249,8 @@ html:not(.dark) [data-scene="afternoon"] {
       & > li {
         @apply flex gap-2;
         & > label { @apply flex h-[1lh] min-w-6 shrink-0 items-center justify-center; }
-        /* The label of the checkbox, which Tiptap also puts into a hidden element. */
-        & > label > span { @apply sr-only; }
+        /* The checkbox has a name of its own, so this copy would be read a second time. */
+        & > label > span { display: none !important; }
         & > label > input { @apply size-6 accent-primary; }
         & > div { @apply min-w-0 flex-1; }
       }

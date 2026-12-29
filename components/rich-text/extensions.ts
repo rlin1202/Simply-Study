@@ -1,4 +1,4 @@
-import { type AnyExtension, Extension, InputRule } from "@tiptap/core";
+import { type AnyExtension, Extension, InputRule, markInputRule } from "@tiptap/core";
 import { Bold } from "@tiptap/extension-bold";
 import { Document } from "@tiptap/extension-document";
 import { Heading } from "@tiptap/extension-heading";
@@ -34,6 +34,13 @@ const onlyOnSpace = (rules: InputRule[] = []) =>
       : rule,
   );
 
+/**
+ * Typing **bold** or *italic*. The stars have to touch the text, as in lib/rich-text/inline.ts, or
+ * "2 * 3 * 4" would lose its signs. Tiptap also reads "__init__", which has to stay as typed too.
+ */
+const TYPED_BOLD = /(?:^|\s)(\*\*([^*\s]|[^*\s][^*]*[^*\s])\*\*)$/;
+const TYPED_ITALIC = /(?:^|\s)(\*([^*\s]|[^*\s][^*]*[^*\s])\*)$/;
+
 type Level = 1 | 2 | 3;
 
 /** Exactly what lib/rich-text/markdown.ts can store. Pasted text loses everything else. */
@@ -53,8 +60,19 @@ export const extensions = (placeholder: string): AnyExtension[] => [
     },
     renderHTML: ({ node }) => [`h${node.attrs.level + 1}`, 0],
   }),
-  Bold,
-  Italic,
+  // No rules for pasted text, because use-text-editor.ts already reads the Markdown in it.
+  Bold.extend({
+    addInputRules() {
+      return [markInputRule({ find: TYPED_BOLD, type: this.type })];
+    },
+    addPasteRules: () => [],
+  }),
+  Italic.extend({
+    addInputRules() {
+      return [markInputRule({ find: TYPED_ITALIC, type: this.type })];
+    },
+    addPasteRules: () => [],
+  }),
   Underline,
   Link.configure({
     openOnClick: false,
@@ -89,6 +107,20 @@ export const extensions = (placeholder: string): AnyExtension[] => [
     content: ITEM_CONTENT,
     addInputRules() {
       return onlyOnSpace(this.parent?.());
+    },
+    addNodeView() {
+      const create = this.parent?.();
+      if (!create) return null;
+      return (props) => {
+        const view = create(props);
+        const checkbox = (view.dom as HTMLElement).querySelector("input");
+        // Tiptap moves the focus into the text in the next frame. Someone who ticks a box with the
+        // keyboard goes on from the box.
+        checkbox?.addEventListener("change", () => {
+          if (checkbox.matches(":focus-visible")) requestAnimationFrame(() => checkbox.focus());
+        });
+        return view;
+      };
     },
   }).configure({
     // Lets Tab indent an item.

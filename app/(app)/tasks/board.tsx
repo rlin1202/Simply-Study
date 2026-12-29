@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BoardTask, Due, Tag, TaskStatus } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { formatDate } from "@/lib/calendar/agenda";
+import { focusAfterUndo } from "@/lib/focus-after-undo";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import {
@@ -65,6 +66,8 @@ export function Board({
   const [openColumn, setOpenColumn] = useState<TaskStatus>("todo");
   const [dragged, setDragged] = useState<BoardTask | null>(null);
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
+  /** The task that Undo is bringing back. */
+  const restored = useRef<string | null>(null);
   const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
   // What to focus when a dialog closes. The menu item that opened it is gone by then.
   const dialogOpener = useRef(NEW_TASK_ID);
@@ -86,18 +89,30 @@ export function Board({
     focusFirst(cardMenuId(move.taskId), tabId(openColumn));
   }, [tasks, openColumn]);
 
+  useEffect(() => {
+    const id = restored.current;
+    if (id === null || !tasks.some((task) => task.id === id)) return;
+    restored.current = null;
+    focusAfterUndo(cardMenuId(id));
+  });
+
   useFocusFallback(tasks.length, NEW_TASK_ID);
 
-  function run(change: BoardChange, action: () => Promise<ActionResult>, onDone?: () => void) {
+  function run(
+    change: BoardChange,
+    action: () => Promise<ActionResult>,
+    onDone?: () => void,
+    onError: (message: string) => void = setError,
+  ) {
     setError(null);
     startTransition(async () => {
       showChange(change);
       try {
         const result = await action();
         if (result.ok) onDone?.();
-        else setError(result.error);
+        else onError(result.error);
       } catch (reason) {
-        setError(actionError(reason, UNREACHABLE));
+        onError(actionError(reason, UNREACHABLE));
       }
     });
   }
@@ -120,44 +135,77 @@ export function Board({
       dialogOpener.current = cardMenuId(task.id);
       setDialog({ taskId: task.id });
     },
-    onNewDate: (task, day) =>
+    onNewDate: (task, day) => {
+      const page = location.pathname;
       changeDue(task, task, dueOn(day), () =>
         toast.success(`Due ${formatDate(day, { weekday: "long", month: "short", day: "numeric" })}`, {
-          action: { label: "Undo", onClick: () => undoNewDate(task, day) },
+          action: { label: "Undo", onClick: () => undoNewDate(task, day, page) },
           duration: UNDO_TIME,
         }),
-      ),
+      );
+    },
     onMove: move,
     onMoveToColumn: (task, status) =>
       move(task, { status, afterId: columnTasks(status).at(-1)?.id ?? null }),
-    onArchive: (task) =>
+    onArchive: (task) => {
+      const page = location.pathname;
       run({ type: "remove", id: task.id }, () => archiveTaskAction(task.id), () =>
         toast.success("Task archived", {
-          action: { label: "Undo", onClick: () => undoArchive(task) },
+          action: { label: "Undo", onClick: () => undoArchive(task, page) },
           duration: UNDO_TIME,
         }),
-      ),
+      );
+    },
     onDelete: (task) => {
       dialogOpener.current = cardMenuId(task.id);
       setDeleting(task);
     },
   };
 
-  function changeDue(task: BoardTask, from: Due, to: Due, onDone: () => void) {
-    run({ type: "due", id: task.id, to }, () => changeDueAction(task.id, dueChange(from, to)), onDone);
+  function changeDue(
+    task: BoardTask,
+    from: Due,
+    to: Due,
+    onDone: () => void,
+    onError?: (message: string) => void,
+  ) {
+    run({ type: "due", id: task.id, to }, () => changeDueAction(task.id, dueChange(from, to)), onDone, onError);
   }
 
-  const undoNewDate = (task: BoardTask, day: string) =>
-    changeDue(task, dueOn(day), task, () => setAnnouncement(`${task.title} has its old date again`));
+  /** The board may be on another page by now, so the answer goes where the button was. */
+  const undoFailed = (problem: string) => {
+    restored.current = null;
+    toast.error(problem, { duration: UNDO_TIME });
+  };
 
-  function undoArchive(task: BoardTask) {
+  /** The message stays when the student goes to another page. The focus is not taken from there. */
+  const willRestore = (task: BoardTask, page: string) => {
+    if (location.pathname === page) restored.current = task.id;
+  };
+
+  function undoNewDate(task: BoardTask, day: string, page: string) {
+    changeDue(
+      task,
+      dueOn(day),
+      task,
+      () => {
+        willRestore(task, page);
+        setAnnouncement(`${task.title} has its old date again`);
+      },
+      undoFailed,
+    );
+  }
+
+  function undoArchive(task: BoardTask, page: string) {
     startTransition(async () => {
       try {
         const result = await unarchiveTaskAction(task.id);
-        if (result.ok) setAnnouncement(`${task.title} is back on the board`);
-        else setError(result.error);
+        if (result.ok) {
+          willRestore(task, page);
+          setAnnouncement(`${task.title} is back on the board`);
+        } else undoFailed(result.error);
       } catch (reason) {
-        setError(actionError(reason, UNREACHABLE));
+        undoFailed(actionError(reason, UNREACHABLE));
       }
     });
   }

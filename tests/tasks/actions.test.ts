@@ -176,6 +176,14 @@ describe("a new date", () => {
     expect(await due()).toEqual({ dueDate: "2027-01-18", dueAt: null });
   });
 
+  it("is refused for a task that was finished in another tab", async () => {
+    const id = await createForA({ dueDate: "2027-01-18" });
+    await moveTaskAction(id, { status: "done", afterId: null });
+    const from = { dueDate: "2027-01-18", dueAt: null };
+    expect(await changeDueAction(id, { from, to: next })).toMatchObject({ ok: false });
+    expect(await due()).toEqual(from);
+  });
+
   it("leaves an archived task alone", async () => {
     const id = await createForA({ dueDate: "2027-01-18" });
     await archiveTaskAction(id);
