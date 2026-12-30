@@ -441,3 +441,9 @@
 - **Tab has two jobs in a list.** It indents while someone writes and moves on while someone passes through. The difference is whether a key or click came before.
 - **While the focus moves, nothing has it.** A toolbar that shows only with `:focus-within` is hidden for that moment and then can't get the focus.
 - **Sonner hands the focus back once.** When the focus leaves a message, it goes to what had it before, also if the code had just chosen something else. A second call wins (`lib/focus-after-undo.ts`).
+
+## 2026-12-30: The time picker crashed the page when it closed
+
+- **What an effect returns is its cleanup function.** `useEffect(() => element.scrollIntoView(), [])` returned nothing for years. Chrome now returns a promise from it, and React called that promise when the columns closed. With braces around the body, nothing is returned.
+- **TypeScript couldn't warn.** Its types still say that `scrollIntoView` returns nothing.
+- **Test the way out too.** The tests opened the columns, scrolled and measured them, but none closed them in a real browser. The simulated one had a stand-in that returned nothing. It returns a promise now.
