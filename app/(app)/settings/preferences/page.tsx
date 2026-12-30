@@ -14,14 +14,15 @@ export default async function PreferencesPage() {
   const { timezone, morningEmail } = await requireProfile();
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <TimezoneField saved={timezone} groups={listTimezones(timezone)} />
-      </Card>
       {canSendEmail() && (
         <Card>
           <MorningEmailField saved={morningEmail} />
         </Card>
       )}
+      {/* Last, because it grows once the browser has said which timezone the device is in. */}
+      <Card>
+        <TimezoneField saved={timezone} groups={listTimezones(timezone)} />
+      </Card>
     </div>
   );
 }

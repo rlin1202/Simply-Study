@@ -105,11 +105,11 @@ export async function claimMornings(
 
 /** For those that a run didn't get to, so that the next one can. */
 export async function releaseMornings(claimed: ClaimedMorning[]): Promise<void> {
-  for (const { userId, morning } of claimed) {
-    await db
-      .delete(reminderEmails)
-      .where(and(eq(reminderEmails.userId, userId), eq(reminderEmails.localDate, morning.day)));
-  }
+  if (claimed.length === 0) return;
+  const each = claimed.map(({ userId, morning }) =>
+    and(eq(reminderEmails.userId, userId), eq(reminderEmails.localDate, morning.day)),
+  );
+  await db.delete(reminderEmails).where(or(...each));
 }
 
 /** The user's tasks for this morning's email, the soonest first. */

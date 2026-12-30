@@ -6,7 +6,7 @@ import { POST } from "@/app/api/jobs/morning-email/route";
 import { turnOffMorningEmailAction } from "@/app/turn-off-email/actions";
 import { db } from "@/db";
 import { isEmailDown, markEmailWorking } from "@/db/queries/email-status";
-import { claimMornings } from "@/db/queries/reminders";
+import { claimMornings, listMorningTasks, releaseMornings } from "@/db/queries/reminders";
 import { reminderEmails, tasks, user, userProfiles } from "@/db/schema";
 import { EmailServiceDown, sendEmail, type Email } from "@/lib/email/send";
 import { runMorningEmails } from "@/lib/reminders/send";
@@ -19,6 +19,16 @@ vi.mock("@/lib/email/send", async (original) => ({
   sendEmail: vi.fn(),
   canSendEmail: () => true,
 }));
+vi.mock("@/db/queries/reminders", async (original) => {
+  const queries = await original<typeof import("@/db/queries/reminders")>();
+  return {
+    ...queries,
+    listMorningTasks: vi.fn(queries.listMorningTasks),
+    releaseMornings: vi.fn(queries.releaseMornings),
+  };
+});
+// No test waits for the pause between two tries.
+vi.mock("node:timers/promises", () => ({ setTimeout: async () => {} }));
 const sent = vi.mocked(sendEmail);
 
 const createUser = testUserFactory();
@@ -149,6 +159,16 @@ describe("limits and failures", () => {
     expect(await runMorningEmails(NOW)).toEqual({ sent: 2, failed: 0, left: 0 });
     const rows = await db.select().from(reminderEmails).where(inArray(reminderEmails.userId, all.map(({ userId }) => userId)));
     expect(rows).toHaveLength(3);
+  });
+
+  it("loses nobody when the database fails before an email was sent", async () => {
+    await students(3);
+    const gone = new Error("Connection terminated unexpectedly");
+    vi.mocked(listMorningTasks).mockRejectedValueOnce(gone);
+    vi.mocked(releaseMornings).mockRejectedValueOnce(gone).mockRejectedValueOnce(gone);
+    await expect(runMorningEmails(NOW)).rejects.toThrow(gone);
+    expect(sent).not.toHaveBeenCalled();
+    expect(await runMorningEmails(NOW)).toEqual({ sent: 3, failed: 0, left: 0 });
   });
 
   it("deletes old records", async () => {
