@@ -82,6 +82,8 @@ export function EditCalendarDialog({
               id={`${id}-name`}
               value={name}
               onChange={(event) => setName(event.target.value)}
+              // What is typed now would be lost when the dialog closes. Disabled would lose the focus.
+              readOnly={isSaving}
               maxLength={MAX_CALENDAR_NAME_LENGTH}
               autoComplete="off"
               aria-invalid={error !== null}
@@ -95,7 +97,7 @@ export function EditCalendarDialog({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-color`}>Color</Label>
-            <Select value={color} onValueChange={setColor}>
+            <Select value={color} onValueChange={setColor} disabled={isSaving}>
               <SelectTrigger id={`${id}-color`}>
                 <SelectValue />
               </SelectTrigger>
