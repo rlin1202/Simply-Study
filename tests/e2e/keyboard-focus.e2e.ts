@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "./test";
+import { expect, holdSaves, test } from "./test";
 
 const isInMain = (page: Page) =>
   page.evaluate(() => Boolean(document.activeElement?.closest("main")?.checkVisibility()));
@@ -155,8 +155,9 @@ test("a retry that works leads the keyboard back to the text", async ({ userPage
   await text.pressSequentially("Hello");
   const retry = page.getByRole("button", { name: "Retry sync" });
   await expect(retry).toBeVisible();
-  await page.unrouteAll();
+  const release = await holdSaves(page, "**/api/notes/**");
   await retry.press("Enter");
+  release();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(text).toBeFocused();
 });
