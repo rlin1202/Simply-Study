@@ -5,4 +5,6 @@ export const LIMITS = {
   checklistItems: 100,
   tagName: 30,
   tagsPerTask: 20,
+  /** How many deadlines can be moved at once. */
+  dueChanges: 100,
 } as const;

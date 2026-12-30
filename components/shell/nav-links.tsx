@@ -79,6 +79,8 @@ export function NavLink({
       className={cn(
         sidebarRow,
         "aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-extrabold aria-[current=page]:text-sidebar-accent-foreground",
+        // A bar at the edge, so that the color isn't the only mark: the text is bold too.
+        "relative aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2.5 aria-[current=page]:before:left-0 aria-[current=page]:before:w-1 aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-primary forced-colors:aria-[current=page]:before:bg-[Highlight]",
         focusRing,
       )}
     >
@@ -107,6 +109,7 @@ function BottomNavList({ pathname }: { pathname: string }) {
               aria-current={isActivePath(pathname, href) ? "page" : undefined}
               className={cn(
                 "flex h-full min-h-11 flex-col items-center justify-center gap-1 text-sm text-muted-foreground aria-[current=page]:font-extrabold aria-[current=page]:text-foreground",
+                "relative aria-[current=page]:before:absolute aria-[current=page]:before:top-0 aria-[current=page]:before:h-0.75 aria-[current=page]:before:w-8 aria-[current=page]:before:rounded-b-full aria-[current=page]:before:bg-primary forced-colors:aria-[current=page]:before:bg-[Highlight]",
                 focusRing,
               )}
             >

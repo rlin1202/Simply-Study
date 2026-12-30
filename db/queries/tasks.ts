@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, TransactionRollbackError } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
@@ -287,9 +287,45 @@ export type Due = Pick<Task, "dueDate" | "dueAt">;
 export async function changeTaskDue(
   userId: string,
   taskId: string,
-  { from, to }: { from: Due; to: Due },
+  { from, to }: DueChange,
 ): Promise<boolean> {
-  const result = await db
+  return changeDue(db, userId, taskId, { from, to });
+}
+
+export type DueChange = { from: Due; to: Due };
+
+/**
+ * The same for several tasks at once. All of them change or none does, so that one Undo can take
+ * everything back. O(tasks) statements in one transaction, for the few that are late at a time.
+ *
+ * Always in order of their ids: two requests that lock the same rows in another order would wait
+ * for each other forever.
+ */
+export async function changeTaskDues(
+  userId: string,
+  changes: (DueChange & { taskId: string })[],
+): Promise<boolean> {
+  const ordered = changes.toSorted((a, b) => (a.taskId < b.taskId ? -1 : 1));
+  try {
+    await db.transaction(async (tx) => {
+      for (const { taskId, ...change } of ordered) {
+        if (!(await changeDue(tx, userId, taskId, change))) tx.rollback();
+      }
+    });
+    return true;
+  } catch (reason) {
+    if (reason instanceof TransactionRollbackError) return false;
+    throw reason;
+  }
+}
+
+async function changeDue(
+  on: typeof db | Transaction,
+  userId: string,
+  taskId: string,
+  { from, to }: DueChange,
+): Promise<boolean> {
+  const result = await on
     .update(tasks)
     .set({ dueDate: to.dueDate, dueAt: to.dueAt })
     .where(

@@ -9,6 +9,7 @@ import { createTag } from "@/db/queries/tags";
 import {
   archiveTask,
   changeTaskDue,
+  changeTaskDues,
   createTask,
   deleteTask,
   getTaskDetails,
@@ -24,6 +25,7 @@ import type { PlannedWork } from "@/lib/calendar/planned";
 import { fullMessage } from "@/lib/storage-limits";
 import {
   changeDueSchema,
+  changeDuesSchema,
   moveSchema,
   tagInputSchema,
   taskIdSchema,
@@ -114,6 +116,21 @@ export async function changeDueAction(taskId: unknown, change: unknown): Promise
   return changed
     ? done
     : fail("This task was changed in another tab or on another device. Look at it again, then try once more.");
+}
+
+/** The same for several tasks: `changes` is a list of `{ taskId, from, to }`. All change, or none. */
+export async function changeDuesAction(changes: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const dues = changeDuesSchema.safeParse(changes);
+  if (!dues.success) return fail(NOT_FOUND);
+
+  const changed = await changeTaskDues(userId, dues.data);
+  refresh();
+  return changed
+    ? done
+    : fail(
+        "One of these tasks was changed in another tab or on another device, so none was moved. Look at them again, then try once more.",
+      );
 }
 
 export async function archiveTaskAction(taskId: unknown): Promise<ActionResult> {

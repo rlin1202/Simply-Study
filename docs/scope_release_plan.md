@@ -450,7 +450,10 @@ The tables of all three releases, why they look like that and what each choice c
   - *Only the calendar and the task show it.* Upcoming, Home and the morning email still list deadlines and events. *Trade-off:* a student who never opens the calendar doesn't see the plan.
   - *An archived task takes its planned time off the calendar,* and restoring it brings it back. A finished one stays, as a record of the work.
   - *With two tabs, the last change wins.* *Trade-off:* the other one is lost without a message, which is only a day, a time and a length.
-- **Small ones** *(placed by Claude)*: moving all late tasks at once (one at a time is built), renaming or recoloring a calendar, and a color accent on the current section. *Trade-off:* none of them is needed for planning, so they are the first to wait.
+- **Small ones (built)** *(placed by Claude)*.
+  - *Moving all late tasks at once,* from the Past due panel on Home. All of them move or none does, and one Undo takes everything back. *Trade-off:* if one was changed in another tab, none moves and the student has to look again. It moves at most 100 at a time.
+  - *Renaming and recoloring an imported calendar.* A newer file keeps both. *Trade-off:* only four colors, not any color as for tags. Red is left out, because the whole calendar would look overdue. "My events" can't be changed yet.
+  - *A colored bar at the current section* in the navigation, next to the bold text and grey fill. *Trade-off:* none.
 
 ### v3.1 — Focus, Notes and Journal
 

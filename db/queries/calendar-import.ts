@@ -123,6 +123,19 @@ export async function setCalendarVisible(
   return result.rowCount === 1;
 }
 
+/** Changes the name and the color. Returns false if the user has no such uploaded calendar. */
+export async function editCalendar(
+  userId: string,
+  calendarId: string,
+  { name, colorToken }: Pick<UploadedCalendar, "name" | "colorToken">,
+): Promise<boolean> {
+  const result = await db
+    .update(calendarSources)
+    .set({ name, colorToken })
+    .where(ownUpload(userId, calendarId));
+  return result.rowCount === 1;
+}
+
 /** Deletes a calendar with its events. Tasks made from them stay. */
 export async function deleteCalendar(userId: string, calendarId: string): Promise<boolean> {
   const result = await db.delete(calendarSources).where(ownUpload(userId, calendarId));

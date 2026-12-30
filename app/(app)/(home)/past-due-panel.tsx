@@ -32,9 +32,10 @@ import { focusFirst } from "@/lib/focus-first";
 import type { PastDueTask } from "@/lib/home/agenda";
 import { useNow } from "@/lib/hooks/use-now";
 import { dayIn } from "@/lib/journal/day";
+import { LIMITS } from "@/lib/tasks/limits";
 import { dueChange, dueOn } from "@/lib/tasks/new-date";
 
-import { changeDueAction, moveTaskAction, type ActionResult } from "../tasks/actions";
+import { changeDueAction, changeDuesAction, moveTaskAction, type ActionResult } from "../tasks/actions";
 import { NewDateItems } from "../tasks/new-date-items";
 import { taskHref } from "../tasks/use-task-in-address";
 import { focusDay, fromPickerDate, toPickerDate } from "../tasks/picker-date";
@@ -43,6 +44,9 @@ import { cardRow, HomePanel } from "./home-card";
 const UNREACHABLE = "That didn't save. Check your connection and try again.";
 /** Reading a message and reaching its button takes longer than the usual 4 seconds. */
 const UNDO_TIME = 10_000;
+
+const dayName = (day: string) =>
+  formatDate(day, { weekday: "long", month: "short", day: "numeric" });
 
 function focusNext(button: string | null) {
   if (button) focusFirst(button);
@@ -67,8 +71,8 @@ export function PastDuePanel({
   const id = useId();
   // A row goes away at once. When the action ends, React uses `savedTasks` again, so a row that
   // the server refused to change comes back by itself.
-  const [tasks, hideTask] = useOptimistic(savedTasks, (current, taskId: string) =>
-    current.filter((task) => task.id !== taskId),
+  const [tasks, hideTasks] = useOptimistic(savedTasks, (current, taskIds: string[]) =>
+    current.filter((task) => !taskIds.includes(task.id)),
   );
   const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -76,10 +80,11 @@ export function PastDuePanel({
   const [choosingFor, setChoosingFor] = useState<PastDueTask | null>(null);
   const [isChoosing, setIsChoosing] = useState(false);
   const hasActed = useRef(false);
-  /** The task that Undo is bringing back. */
-  const restored = useRef<{ id: string; focus: (id: string) => void } | null>(null);
+  /** The task that Undo or a failed change is bringing back, and which button gets the focus. */
+  const restored = useRef<{ id: string; button: string; focus: (id: string) => void } | null>(null);
   const shown = tasks.slice(0, max);
   const dateButton = (taskId: string) => `${id}-date-${taskId}`;
+  const allButton = `${id}-date-all`;
   const doneButton = (taskId: string) => `${id}-done-${taskId}`;
 
   // The button that was pressed goes away with its row, and the keyboard focus with it. Home has
@@ -93,18 +98,18 @@ export function PastDuePanel({
     const back = restored.current;
     if (back === null || !tasks.some((task) => task.id === back.id)) return;
     restored.current = null;
-    back.focus(doneButton(back.id));
+    back.focus(back.button);
   });
 
   function run(
     action: () => Promise<ActionResult>,
     onDone: () => void,
     onError: (message: string) => void,
-    hides?: string,
+    hides?: string[],
   ) {
     setError(null);
     startTransition(async () => {
-      if (hides) hideTask(hides);
+      if (hides) hideTasks(hides);
       try {
         const result = await action();
         if (result.ok) onDone();
@@ -116,7 +121,8 @@ export function PastDuePanel({
   }
 
   function change(
-    task: PastDueTask,
+    changed: PastDueTask[],
+    pressed: string,
     message: string,
     act: () => Promise<ActionResult>,
     undo: () => Promise<ActionResult>,
@@ -125,10 +131,13 @@ export function PastDuePanel({
     const page = location.pathname;
     const onUndo = () => {
       // The message stays when the student goes to another page. The focus is not taken from there.
-      if (location.pathname === page) restored.current = { id: task.id, focus: followUndo() };
+      if (location.pathname === page) {
+        const { id } = changed[0];
+        restored.current = { id, button: doneButton(id), focus: followUndo() };
+      }
       run(
         undo,
-        () => toast.success(`Undone: ${task.title}`),
+        () => toast.success(`Undone: ${changed.length === 1 ? changed[0].title : `${changed.length} tasks`}`),
         (problem) => {
           restored.current = null;
           // This list may be on another page by now, so the answer goes where the button was.
@@ -136,6 +145,7 @@ export function PastDuePanel({
         },
       );
     };
+    const focus = followUndo();
     run(
       act,
       () => {
@@ -145,14 +155,19 @@ export function PastDuePanel({
           document.activeElement.scrollIntoView({ block: "center" });
         }
       },
-      setError,
-      task.id,
+      (problem) => {
+        // The focus is on the next row by now, where the same key would change another task.
+        restored.current = { id: changed[0].id, button: pressed, focus };
+        setError(problem);
+      },
+      changed.map((task) => task.id),
     );
   }
 
   const finish = (task: PastDueTask) =>
     change(
-      task,
+      [task],
+      doneButton(task.id),
       "Task done",
       () => moveTaskAction(task.id, { status: "done", afterId: null }),
       () => moveTaskAction(task.id, { status: task.status, afterId: null }),
@@ -161,10 +176,24 @@ export function PastDuePanel({
   function postpone(task: PastDueTask, day: string) {
     const next: Due = dueOn(day);
     change(
-      task,
-      `Due ${formatDate(day, { weekday: "long", month: "short", day: "numeric" })}`,
+      [task],
+      dateButton(task.id),
+      `Due ${dayName(day)}`,
       () => changeDueAction(task.id, dueChange(task, next)),
       () => changeDueAction(task.id, dueChange(next, task)),
+    );
+  }
+
+  const movable = tasks.slice(0, LIMITS.dueChanges);
+  function postponeAll(day: string) {
+    const next = dueOn(day);
+    const changes = movable.map((task) => ({ taskId: task.id, ...dueChange(task, next) }));
+    change(
+      movable,
+      allButton,
+      `${movable.length} tasks due ${dayName(day)}`,
+      () => changeDuesAction(changes),
+      () => changeDuesAction(changes.map(({ taskId, from, to }) => ({ taskId, from: to, to: from }))),
     );
   }
 
@@ -237,6 +266,22 @@ export function PastDuePanel({
             <Link href="/tasks" className={`${cardRow} text-muted-foreground tabular-nums`}>
               {tasks.length - max} more past due
             </Link>
+          </li>
+        )}
+        {tasks.length > 1 && (
+          <li className="flex justify-end px-3 py-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button id={allButton} variant="ghost" className="-mr-3 tabular-nums">
+                  <CalendarIcon aria-hidden />
+                  {/* Counts the ones that the list has no room for too. */}
+                  New date for {tasks.length === movable.length ? "all" : "the first"} {movable.length}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <NewDateItems timeZone={timeZone} onChoose={postponeAll} />
+              </DropdownMenuContent>
+            </DropdownMenu>
           </li>
         )}
       </ul>

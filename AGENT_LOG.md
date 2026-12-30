@@ -541,3 +541,9 @@
 - **Draw it as what it already looks like.** Planned time has a start and an end, like a one-time event. Turned into one for the grid, it needed no layout of its own in the month, week or day.
 - **Ask for the length, not the end.** An end can be before the start, and a form then needs a rule for midnight. A length can't be wrong, and an hour stays an hour when clocks change.
 - **Half a time is worse than none.** "10:00 AM to 11:0" in a narrow block reads as another time. The block asks its own width (a container query) and shows both times, the start or nothing.
+
+## 2026-12-30: Moving all late tasks, and names for calendars
+
+- **All or nothing makes Undo simple.** With "7 of 9 moved", Undo has to know which 7. One transaction that rolls back needs no such list.
+- **Lock rows in one order.** Two tabs that move the same tasks in different orders can wait for each other forever. Sorting by id first rules that out, and a test runs both orders at once.
+- **Keep limits out of the schema files.** A number imported from a file with zod in it brings zod to the browser.
