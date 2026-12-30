@@ -15,7 +15,7 @@ export type WeekGroup = { label: string; tasks: WeekTask[] };
  * `tasks` must come from `listOpenTasksDueBy`. O(n log n) for n tasks, because of the sorting.
  */
 export function buildWeek(tasks: CalendarTask[], now: Date, timeZone: string): WeekGroup[] {
-  const { pastDue, today, upcoming } = buildHomeAgenda({
+  const { day: today, pastDue, upcoming } = buildHomeAgenda({
     tasks,
     entries: [],
     titles: new Map(),
@@ -32,9 +32,11 @@ export function buildWeek(tasks: CalendarTask[], now: Date, timeZone: string): W
     }));
   return [
     { label: "Past due", tasks: pastDue.map(({ id, title, when }) => ({ id, title, when, isPastDue: true })) },
-    { label: "Today", tasks: toTasks(today) },
     ...upcoming.map(({ day, items }) => ({
-      label: formatDate(day, { weekday: "short", month: "short", day: "numeric" }),
+      label:
+        day === today
+          ? "Today"
+          : formatDate(day, { weekday: "short", month: "short", day: "numeric" }),
       tasks: toTasks(items),
     })),
   ].filter(({ tasks }) => tasks.length > 0);

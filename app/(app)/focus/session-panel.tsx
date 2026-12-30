@@ -7,7 +7,7 @@ import { useEffect, useId, useState } from "react";
 import { StudyView } from "@/components/illustrations/study-view";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { focusRing } from "@/components/ui/styles";
+import { barButtons, focusRing } from "@/components/ui/styles";
 import type { ActiveFocusSession, FocusTaskOption } from "@/db/queries/focus";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
 import { rememberOpenNote, useOpenNoteId } from "@/lib/focus/open-note";
@@ -95,7 +95,7 @@ export function SessionPanel({
 
   return (
     <div data-focus-session className="flex flex-1 flex-col bg-muted">
-      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-2 lg:px-4">
+      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background pr-4 pl-2 lg:pl-4">
         <h1 className="sr-only">Focus</h1>
         <Button variant="ghost" asChild className="px-2">
           <Link id={`${id}-leave`} href="/">
@@ -104,15 +104,17 @@ export function SessionPanel({
           </Link>
         </Button>
         {!isBreak && (
-          <Button
-            id={`${id}-week-button`}
-            variant="outline"
-            aria-expanded={isWeekOpen}
-            onClick={toggleWeek}
-          >
-            <CalendarDaysIcon aria-hidden />
-            This week
-          </Button>
+          <div className={barButtons}>
+            <Button
+              id={`${id}-week-button`}
+              variant="outline"
+              aria-expanded={isWeekOpen}
+              onClick={toggleWeek}
+            >
+              <CalendarDaysIcon aria-hidden />
+              This week
+            </Button>
+          </div>
         )}
       </header>
       <div

@@ -32,7 +32,7 @@
     - *Trade-off:* 30 days covers about a month of deadlines and keeps the list short, but an exam further away only shows in the month. A longer view would mostly repeat weekly lectures.
     - *Trade-off:* an event over several days is listed once, on its first day still ahead, with its last day. A long break would otherwise push the deadlines out of the first five days.
     - *Trade-off:* each visit to the page, and each change of month, runs three more small queries.
-    - Home follows the same rules with 7 days. *Trade-off:* clicking a task there opens its day in the calendar and no longer the Taskboard, which is one click further.
+    - Home shows the same list with 7 days, also without an empty Today, so both pages always look and work the same. *Trade-off:* clicking a task there opens its day in the calendar and no longer the Taskboard, which is one click further.
   - **Past due and over (added 2026-12-29):** an open task whose deadline has passed says "Past due" here too, as on every other screen, and one line above Upcoming counts all of them. An event that has passed turns grey and says "Over".
     - *Trade-off:* only tasks can be past due. An event has no "done", so the app can't know whether anything was left to do. A deadline from Canvas that was never added to the tasks still passes quietly.
     - *Trade-off:* over events lose the color of their calendar in the month. The day's list still shows it.
