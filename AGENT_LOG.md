@@ -480,3 +480,9 @@
 - **Pure black or white is readable on every color.** The worst case is 4.58:1. With the app's dark gray instead of black it would be 4:1, below the 4.5:1 that WCAG asks for.
 - **The same `scrollIntoView()` trap as in the time picker,** found on the same day. Here the browser test closed the dialog after saving, so it never left the branch.
 - **A button inside its own `aria-labelledby` must not also have a `<label for>`.** The label then replaces the button's text, and screen readers hear "Color" without which one.
+
+## 2026-12-30: Version 3 is split into three releases
+
+- **A feature can belong to a release because of another one.** The morning email lists tasks, so Canvas deadlines have to become tasks in the same release, or it would leave them out.
+- **Ask what the free plan can schedule before planning a reminder.** Vercel's Cron Jobs run once a day there, which can't be morning in every timezone. Its newer Schedules can run every hour, but are in beta.
+- **Write down what was cut, and why.** Otherwise the next reader finds an idea missing and adds it again.

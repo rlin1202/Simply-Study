@@ -71,6 +71,9 @@
 
 ## Future Schema Roadmap (Do Not Build in v1)
 - **v2:** no new tables planned.
-- **v3 (+11 tables + `notes` upgrades):** `task_dependencies` (cycle check with separate `pg_advisory_xact_lock`), `task_do_blocks`, `calendar_reminders`, `note_folders` (flat), `blocked_sites`, `flashcard_decks`, `flashcards`, `quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_responses`. Patch `SET NULL` on `notes.folder_id`, `task_do_blocks.rolled_from_block_id`, `quiz_attempt_responses.question_id`.
+- **v3.0 (+2 tables):** `task_do_blocks`, and `reminder_emails` (one row per student and day, `UNIQUE(user_id, local_date)`, so that a repeated run can't send twice). Also a setting on `user_profiles` that is off by default. Patch `SET NULL` on `task_do_blocks.rolled_from_block_id`.
+- **v3.1 (+1 table + `notes` upgrades):** `note_folders` (flat). Also a last-activity column on `focus_sessions` for flowtime. Patch `SET NULL` on `notes.folder_id`.
+- **v3.2 (+6 tables):** `flashcard_decks`, `flashcards`, `quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_responses`. Patch `SET NULL` on `quiz_attempt_responses.question_id`.
 - **v4 (+4 tables + sync columns):** `card_srs_states`, `card_review_logs`, `calendar_sync_runs`, `weekly_reviews`.
-- **No version yet:** `storage_objects` and `task_attachments`, for files on tasks. See "Later" in `scope_release_plan.md`.
+- **No version yet:** `storage_objects` and `task_attachments`, for files on tasks, and `blocked_sites`, for the browser extension. See "Later" in `scope_release_plan.md`.
+- **Cut on 2026-12-30:** `task_dependencies`, for "blocked by" links between tasks. `calendar_reminders` became `reminder_emails`, because the first reminder is one email a day and not one per event.
