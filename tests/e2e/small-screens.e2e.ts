@@ -2,7 +2,7 @@ import { devices, type Locator, type Page } from "@playwright/test";
 
 import { renderEmail } from "@/lib/email/render";
 
-import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+import { expect, expectAccessible, expectNoSidewaysScroll, holdSaves, test } from "./test";
 
 const LONG_TITLE = "Read chapter 7 and write down three questions for Thursday's seminar";
 
@@ -68,6 +68,31 @@ test("the time columns follow the field and can be scrolled", { tag: "@phone" },
   await expect.poll(() => middle("AM or PM")).toBe("AM");
   await expectNoSidewaysScroll(page);
 });
+
+for (const end of ["the clock", "the X", "saving", "discarding"]) {
+  test(`the time columns close with ${end}`, async ({ userPage: page }) => {
+    await openTaskWithDueDate(page);
+    await page.getByLabel("Title", { exact: true }).fill("Essay");
+    const clock = page.getByRole("button", { name: "Choose a time" });
+    await clock.click();
+    const columns = page.getByRole("group", { name: "Choose a time" });
+    await expect(columns).toBeVisible();
+
+    if (end === "the clock") await clock.click();
+    if (end === "the X") await page.getByRole("button", { name: "Remove due date" }).click();
+    if (end === "saving") await page.getByRole("button", { name: "Add task" }).click();
+    if (end === "discarding") {
+      await page.getByRole("button", { name: "Close" }).click();
+      await page.getByRole("button", { name: "Discard" }).click();
+    }
+
+    await expect(columns).toBeHidden();
+    // A crash also takes the columns away, together with the rest of the page.
+    const isFormOpen = end === "the clock" || end === "the X";
+    if (isFormOpen) await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Essay");
+    else await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+  });
+}
 
 test("every day can be chosen on a phone on its side", async ({ userPage: page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
@@ -210,8 +235,9 @@ for (const kind of ["note", "journal entry"] as const) {
       await page.getByRole("button", { name: "Details" }).click();
       await expect(problem).toBeInViewport({ ratio: 1 });
       await expectAccessible(page);
-      await page.unroute(`**/api/${path}/**`);
+      const release = await holdSaves(page, `**/api/${path}/**`);
       await page.getByRole("button", { name: "Retry sync" }).click();
+      release();
       await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     }
   });
