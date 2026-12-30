@@ -114,6 +114,19 @@ describe("the month grid", () => {
     replace.mockRestore();
   });
 
+  it("focuses the day in the new month, also when the address changes before the month is here", async () => {
+    const screenOf = (month: string) => (
+      <CalendarScreen days={monthGrid(month).days} today="2025-03-10" timeZone="America/New_York" events={[]} entries={[]} tasks={[]} calendars={[]} pastDueCount={0} upcoming={[]} />
+    );
+    const { rerender } = render(screenOf("2025-03-14"));
+    day(/March 14/).focus();
+    await userEvent.keyboard("{PageDown}");
+    router.search = "date=2025-04-14";
+    rerender(screenOf("2025-03-14"));
+    rerender(screenOf("2025-04-14"));
+    expect(document.activeElement).toBe(day(/April 14/));
+  });
+
   it.each(["", "date=2025-13-99", "date=2024-01-01"])("falls back to today for ?%s", (search) => {
     router.search = search;
     show();
