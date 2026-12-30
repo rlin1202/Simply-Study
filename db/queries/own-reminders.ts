@@ -166,6 +166,8 @@ const hasTime = (row: Row, moment: Date) =>
 function toReminder(row: Row, clock: ReminderClock, now: Date): Reminder {
   const { id, title, startsAt, timezone, rrule, doneUntil } = row;
   const latest = clock.latest(timesOf(row), now);
+  // A device whose clock is ahead can have finished the next one already.
+  const since = doneUntil > now ? doneUntil : now;
   return {
     id,
     title,
@@ -173,7 +175,7 @@ function toReminder(row: Row, clock: ReminderClock, now: Date): Reminder {
     timezone,
     repeat: toRepeat(rrule),
     due: latest && latest > doneUntil ? latest : null,
-    upcoming: clock.upcoming(timesOf(row), now, UPCOMING_TIMES),
+    upcoming: clock.upcoming(timesOf(row), since, UPCOMING_TIMES),
     version: versionOfRow(row),
   };
 }

@@ -119,6 +119,10 @@ it("can't be done before its time, or for a time it doesn't have", async () => {
   // The clock of the student's device is a little fast.
   setClock(at("08:56"));
   expect(await finishReminderAction(id, at("09:00"))).toMatchObject({ ok: true });
+  // Otherwise that device would show it as due again.
+  const [{ due, upcoming }] = await list();
+  expect(due).toBeNull();
+  expect(upcoming[0].getTime()).toBeGreaterThan(at("09:00").getTime());
   expect(await unfinishReminderAction(id, at("09:00"))).toMatchObject({ ok: true });
   setClock(at("12:00"));
   expect(await finishReminderAction(id, at("10:00"))).toMatchObject({ ok: false });
