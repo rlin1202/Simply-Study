@@ -88,9 +88,15 @@ export const calendarEvents = pgTable(
       .on(t.userId, t.calendarSourceId, t.icsUid, t.recurrenceId)
       .where(sql`${t.icsUid} IS NOT NULL`),
     index("calendar_events_calendar_source_idx").on(t.userId, t.calendarSourceId),
-    index("calendar_events_master_event_idx")
-      .on(t.userId, t.masterEventId)
+    // One changed version per date of a series. It also finds the changed dates of a series.
+    uniqueIndex("calendar_events_changed_date_unique")
+      .on(t.userId, t.masterEventId, t.recurrenceId)
       .where(sql`${t.masterEventId} IS NOT NULL`),
+    // A changed date that doesn't say which one it replaces would show beside the original.
+    check(
+      "calendar_events_changed_date_check",
+      sql`${t.masterEventId} IS NULL OR ${t.recurrenceId} <> ''`,
+    ),
     check("calendar_events_url_check", sql`${t.url} IS NULL OR ${t.url} ~* '^https?://'`),
     check(
       "calendar_events_all_day_or_timed_check",
