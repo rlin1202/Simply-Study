@@ -220,6 +220,24 @@ describe("limits and failures", () => {
     expect(await runReminderEmails(at("09:15"))).toEqual({ ...NOTHING, sent: 1 });
   });
 
+  it("sends nothing when the email was turned off after the claim", async () => {
+    const ada = await student();
+    const id = await add(ada, "Call");
+    const [{ items }] = await claimReminderEmails(at("09:00"), LIMITS);
+    expect(await listEmailedReminders(ada, items)).toHaveLength(1);
+    await db.update(reminders).set({ byEmail: false }).where(eq(reminders.id, id));
+    expect(await listEmailedReminders(ada, items)).toEqual([]);
+  });
+
+  it("claims a student once a minute, so every email counts toward the limits", async () => {
+    const ada = await student();
+    await add(ada, "First");
+    expect(await claimReminderEmails(at("09:00"), LIMITS)).toHaveLength(1);
+    const second = await add(ada, "Second");
+    expect(await claimReminderEmails(at("09:00"), LIMITS)).toHaveLength(0);
+    expect((await claimReminderEmails(at("09:15"), LIMITS))[0].items[0].reminderId).toBe(second);
+  });
+
   it("puts nothing back over an edit", async () => {
     const ada = await student();
     const id = await add(ada, "Call");

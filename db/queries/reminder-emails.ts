@@ -78,12 +78,26 @@ export async function claimReminderEmails(
       .for("update", { of: reminders, skipLocked: true });
     if (due.length === 0) return [];
 
-    const sent = await countEmails(tx, [...new Set(due.map(({ userId }) => userId))], since);
+    const userIds = [...new Set(due.map(({ userId }) => userId))];
+    const sent = await countEmails(tx, userIds, since);
     const sentTo = (userId: string) => sent.get(userId) ?? 0;
     // Stable, so among those with the same number the longest wait still goes first.
     due.sort((a, b) => sentTo(a.userId) - sentTo(b.userId));
     const [localDate, time] = now.toISOString().split("T");
     const slot = time.slice(0, 5);
+    // Another run in this minute, which left some of a student's to this one because of MAX_DUE. A
+    // second email would have no row of its own and not count.
+    const justGotOne = await tx
+      .select({ userId: reminderEmails.userId })
+      .from(reminderEmails)
+      .where(
+        and(
+          inArray(reminderEmails.userId, userIds),
+          eq(reminderEmails.localDate, localDate),
+          eq(reminderEmails.slot, slot),
+        ),
+      );
+    const mustWait = new Set(justGotOne.map(({ userId }) => userId));
     const clock = new ReminderClock();
     const claimed = new Map<string, ClaimedReminders>();
     for (const { id, userId, email, doneUntil, ...times } of due) {
@@ -94,7 +108,7 @@ export async function claimReminderEmails(
         now.getTime() - latest.getTime() <= MAX_LATE_MS &&
         sentTo(userId) < limits.perStudent;
       // No room in this run. It stays as it is and gets the next one.
-      if (isWanted && !claimed.has(userId) && claimed.size >= room) continue;
+      if (isWanted && (mustWait.has(userId) || (!claimed.has(userId) && claimed.size >= room))) continue;
 
       const [next = null] = clock.upcoming(times, now, 1);
       await tx
@@ -109,9 +123,7 @@ export async function claimReminderEmails(
     if (claimed.size > 0) {
       await tx
         .insert(reminderEmails)
-        .values([...claimed.keys()].map((userId) => ({ userId, localDate, slot, createdAt: now })))
-        // Two runs in the same minute.
-        .onConflictDoNothing();
+        .values([...claimed.keys()].map((userId) => ({ userId, localDate, slot, createdAt: now })));
     }
     return [...claimed.values()];
   });
@@ -163,7 +175,7 @@ export async function releaseReminderEmails(claimed: ClaimedReminders[]): Promis
 
 export type EmailedReminder = { title: string; time: Date };
 
-/** What the email says. Without those that were deleted or marked as done a moment ago. */
+/** What the email says. Without those that were deleted, done or set to no email a moment ago. */
 export async function listEmailedReminders(
   userId: string,
   items: { reminderId: string; time: Date }[],
@@ -178,6 +190,7 @@ export async function listEmailedReminders(
     .where(
       and(
         eq(reminders.userId, userId),
+        eq(reminders.byEmail, true),
         inArray(
           reminders.id,
           items.map(({ reminderId }) => reminderId),
