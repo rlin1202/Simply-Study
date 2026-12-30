@@ -3,7 +3,7 @@
 import { BellIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { useDueCount } from "@/lib/reminders/due-count";
+import { useDueCount } from "@/lib/reminders/latest";
 
 import { NavLink, sidebarLineIcon, WithPathname } from "./nav-links";
 

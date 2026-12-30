@@ -5,12 +5,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
-import type { Reminder } from "@/db/queries/own-reminders";
 import { useNow } from "@/lib/hooks/use-now";
 import { truncate } from "@/lib/ics/text";
 import { dayIn } from "@/lib/journal/day";
 import { dueAt, timeText } from "@/lib/reminders/display";
-import { setDueCount } from "@/lib/reminders/due-count";
+import {
+  forgetReminders,
+  setDueCount,
+  useLatestReminders,
+  type LoadedReminders,
+} from "@/lib/reminders/latest";
 
 import { finish } from "./use-finish";
 
@@ -34,7 +38,8 @@ const isBusy = () => document.querySelector('[role="dialog"], [role="alertdialog
  * Shows a message on every page when a reminder's time comes. Each time of a reminder gets one
  * message per tab.
  */
-export function ReminderNotices({ reminders, timeZone }: { reminders: Reminder[]; timeZone: string }) {
+export function ReminderNotices({ loaded, timeZone }: { loaded: LoadedReminders; timeZone: string }) {
+  const reminders = useLatestReminders(loaded);
   // Changes once a minute, so whatever holds a message back now is tried again soon.
   const now = useNow();
   const pathname = usePathname();
@@ -42,6 +47,8 @@ export function ReminderNotices({ reminders, timeZone }: { reminders: Reminder[]
   /** The last time of each reminder that the student was told about. */
   const told = useRef(new Map<string, number>());
   const open = useRef(new Set<string>());
+  /** The number in the message for many, while it can be open. */
+  const summarized = useRef(0);
 
   useEffect(() => {
     if (now === null) return;
@@ -56,6 +63,10 @@ export function ReminderNotices({ reminders, timeZone }: { reminders: Reminder[]
       open.current.delete(id);
     }
 
+    if (due.length < summarized.current) {
+      toast.dismiss(SUMMARY);
+      summarized.current = 0;
+    }
     setDueCount(due.length);
 
     if (LISTED_ON.includes(pathname)) {
@@ -68,16 +79,29 @@ export function ReminderNotices({ reminders, timeZone }: { reminders: Reminder[]
     for (const { reminder, time } of fresh) told.current.set(reminder.id, time.getTime());
 
     const options = {
-      // Two buttons leave no room for the text beside them on a phone.
-      classNames: { toast: "flex-wrap!", content: "min-w-0 basis-3/4 wrap-anywhere" },
+      // The two buttons go under the text, which has little room beside them on a phone.
+      classNames: {
+        toast: "flex-wrap!",
+        content: "min-w-0 basis-3/4! wrap-anywhere",
+        cancelButton: "ml-auto!",
+        actionButton: "ml-0!",
+      },
       duration: MESSAGE_TIME,
       icon: <BellIcon aria-hidden className="size-4" />,
-      cancel: { label: "Close", onClick: () => {} },
     };
+    /** Several messages can be open, so a screen reader needs to know which one a button is for. */
+    const label = (text: string, title: string) => (
+      <>
+        {text}
+        <span className="sr-only">: {title}</span>
+      </>
+    );
     if (fresh.length > MAX_MESSAGES) {
+      summarized.current = due.length;
       toast(`${fresh.length} reminders are due`, {
         ...options,
         id: SUMMARY,
+        cancel: { label: "Close", onClick: () => {} },
         action: { label: "Show", onClick: () => push("/reminders") },
       });
       return;
@@ -88,9 +112,10 @@ export function ReminderNotices({ reminders, timeZone }: { reminders: Reminder[]
       toast(truncate(reminder.title, MAX_TITLE), {
         ...options,
         id: messageId(reminder.id),
+        cancel: { label: label("Close", reminder.title), onClick: () => {} },
         description: `Reminder · ${timeText(time, today, timeZone)}`,
         action: {
-          label: "Done",
+          label: label("Done", reminder.title),
           onClick: async () => {
             const problem = await finish(reminder, time);
             if (problem) toast.error(problem);
@@ -101,14 +126,14 @@ export function ReminderNotices({ reminders, timeZone }: { reminders: Reminder[]
   }, [now, reminders, pathname, timeZone, push]);
 
   // After signing out, the next person at this computer must not see them.
-  useEffect(() => {
-    const ids = open.current;
-    return () => {
-      for (const id of ids) toast.dismiss(messageId(id));
-      toast.dismiss(SUMMARY);
-      setDueCount(0);
-    };
-  }, []);
+  // The messages of other parts, such as "Done: Call home", can hold a title too.
+  useEffect(
+    () => () => {
+      toast.dismiss();
+      forgetReminders();
+    },
+    [],
+  );
 
   return null;
 }

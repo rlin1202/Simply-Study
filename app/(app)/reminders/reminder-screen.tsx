@@ -17,6 +17,7 @@ import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { useNow } from "@/lib/hooks/use-now";
 import { dueAt, nextAt } from "@/lib/reminders/display";
+import { useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
 
 import { deleteReminderAction } from "./actions";
 import { ReminderForm } from "./reminder-form";
@@ -27,16 +28,18 @@ import { problemOf, useFinish } from "./use-finish";
 type Opened = { reminder: Reminder | null };
 
 export function ReminderScreen({
-  reminders,
+  loaded,
   today,
   timeZone,
 }: {
-  reminders: Reminder[];
+  loaded: LoadedReminders;
   today: string;
   timeZone: string;
 }) {
   const id = useId();
   const now = useNow();
+  const { reminders } = loaded;
+  useShareReminders(loaded);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const openedFrom = useRef<HTMLElement | null>(null);
@@ -98,7 +101,7 @@ export function ReminderScreen({
                       aria-busy={savingId === reminder.id}
                       onClick={(event) => {
                         // The second click of a double click could land on the next reminder.
-                        if (event.detail <= 1) finish(reminder, due);
+                        if (event.detail <= 1) finish(reminder, due, `${id}-done-${reminder.id}`);
                       }}
                     >
                       {savingId === reminder.id && (

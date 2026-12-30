@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addMonths, monthGrid, placeEvents, type MonthEvent } from "@/lib/calendar/month";
+import { addMonths, monthGrid, MAX_ENTRIES, placeEvents, type MonthEvent } from "@/lib/calendar/month";
 
 import { parseEvent } from "../ics/helpers";
 
@@ -70,4 +70,10 @@ describe("placing events on days", () => {
     expect(new Set(entries.map(({ key }) => key)).size).toBe(6);
     expect(new Set(entries.map(({ eventId }) => eventId)).size).toBe(1);
   });
+});
+
+it("stops at a number of dates that a page can still show", () => {
+  const daily = event("DTSTART:20250301T090000Z", "RRULE:FREQ=DAILY");
+  const entries = placeEvents(Array(200).fill(daily), MARCH, "UTC");
+  expect(entries).toHaveLength(MAX_ENTRIES);
 });

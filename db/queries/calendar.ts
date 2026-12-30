@@ -37,6 +37,8 @@ export type CalendarTask = Pick<Task, "id" | "title" | "status" | "dueDate" | "d
 // The agenda shows the start of a long description. The task made from an event gets all of it.
 const DESCRIPTION_PREVIEW_LENGTH = 1_000;
 
+const MAX_ROWS = 10_000;
+
 /**
  * The events that can touch these days, without the hidden ones. `range` is in the user's time
  * zone. The result may include events just outside it, which `placeEvents` drops.
@@ -112,7 +114,9 @@ export async function listMonthEvents(
         tasks,
         and(eq(tasks.userId, calendarEvents.userId), eq(tasks.sourceEventId, calendarEvents.id)),
       )
-      .where(and(isShown, isInRange)),
+      .where(and(isShown, isInRange))
+      // More than a page shows, so only very full calendars notice.
+      .limit(MAX_ROWS),
     // Deleted ones count too: deleting a changed occurrence must not bring back the original.
     db
       .select({ seriesId: calendarEvents.masterEventId, key: calendarEvents.recurrenceId })

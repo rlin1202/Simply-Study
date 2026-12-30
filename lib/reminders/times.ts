@@ -45,14 +45,19 @@ export class ReminderClock {
     const found = startsAt > now ? [startsAt] : [];
     while (rrule !== null && found.length < count) {
       const last = found.at(-1) ?? now;
-      const from = last.getTime() + 1;
-      const next = SEARCH_DAYS.map((days) => this.between(times, from, from + days * DAY_MS)).find(
-        (dates) => dates.length > 0,
-      );
-      if (!next) break;
+      const next = this.nextFew(times, last.getTime() + 1);
+      if (next.length === 0) break;
       found.push(...next);
     }
     return found.slice(0, count);
+  }
+
+  private nextFew(times: ReminderTimes, from: number): Date[] {
+    for (const days of SEARCH_DAYS) {
+      const found = this.between(times, from, from + days * DAY_MS);
+      if (found.length > 0) return found;
+    }
+    return [];
   }
 
   /** Both ends included. The list has a few days too many at each end, because of the timezones. */

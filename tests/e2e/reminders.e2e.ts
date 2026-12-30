@@ -45,9 +45,9 @@ test("a reminder shows up while the student is on another page", { tag: "@phone"
   await expect(page.getByText("Call home")).toHaveCount(0);
   // The server's clock can't be moved, so it still says that this time hasn't come.
   await page.clock.fastForward("21:00");
-  await expect(page.getByText("Call home")).toBeVisible();
+  await expect(page.getByText("Call home", { exact: true })).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: /^Done ?: Call home$/ }).click();
   await expect(page.getByText("This reminder is no longer there")).toBeVisible();
 });
 
@@ -61,8 +61,9 @@ test("Home lists what is due, and Done can be undone", { tag: "@phone" }, async 
   const panel = page.getByRole("region", { name: "Reminders" });
   await panel.getByRole("button", { name: "Done: Take a break" }).click();
   await expect(panel).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect(panel.getByText(/^Due · /)).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(panel.getByRole("button", { name: "Done: Take a break" })).toBeFocused();
   await expectAccessible(page);
   await panel.getByRole("link", { name: "All reminders" }).click();
   await expect(page.getByRole("region", { name: "Due now" }).getByText("Every day")).toBeVisible();
@@ -75,7 +76,7 @@ test("a message is gone after signing out", async ({ userPage: page, user, pool 
     [user.id],
   );
   await page.goto("/notes");
-  await expect(page.getByText("Private thing")).toBeVisible();
+  await expect(page.getByText("Private thing", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).not.toHaveURL(/notes/);
   await expect(page.getByText("Private thing")).toHaveCount(0);

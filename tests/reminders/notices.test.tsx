@@ -42,15 +42,17 @@ const reminder = (title: string, extra: Partial<Reminder> = {}): Reminder => ({
 });
 const late = (title: string) => reminder(title, { due: time("07:00"), upcoming: [] });
 
-function tree(reminders: Reminder[]) {
+const loadedAt = time("06:00");
+function tree(reminders: Reminder[], page?: React.ReactNode) {
   return (
     <>
-      <ReminderNotices reminders={reminders} timeZone="UTC" />
-      <Toaster />
+      <ReminderNotices loaded={{ reminders, loadedAt }} timeZone="UTC" />
+      {page}
+      <Toaster key="toaster" />
     </>
   );
 }
-const button = (name: string) => screen.findByRole("button", { name });
+const button = (name: string | RegExp) => screen.findByRole("button", { name });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -73,7 +75,7 @@ describe("the message", () => {
     expect(await screen.findByText("Call home")).toBeTruthy();
     expect(screen.getByText("Reminder · Today, 9:00 AM")).toBeTruthy();
 
-    await userEvent.click(await button("Done"));
+    await userEvent.click(await button(/^Done ?: Call home$/));
     expect(finish).toHaveBeenCalledExactlyOnceWith("Call home", time("09:00"));
     expect(await screen.findByText("Done: Call home")).toBeTruthy();
   });
@@ -81,13 +83,13 @@ describe("the message", () => {
   it("says when Done couldn't be saved", async () => {
     finish.mockRejectedValue(new Error("Failed to fetch"));
     render(tree([late("Call home")]));
-    await userEvent.click(await button("Done"));
+    await userEvent.click(await button(/^Done ?: Call home$/));
     expect(await screen.findByText(/^That didn't save. Check your connection/)).toBeTruthy();
   });
 
   it("isn't repeated after Close", async () => {
     const { rerender } = render(tree([late("Call home")]));
-    await userEvent.click(await button("Close"));
+    await userEvent.click(await button(/^Close ?: Call home$/));
     await waitFor(() => expect(screen.queryByText("Call home")).toBeNull());
     const show = vi.spyOn(toast, "message");
     clock.now = time("09:05").getTime();
@@ -116,6 +118,49 @@ describe("the message", () => {
     expect(screen.queryByText("Listed")).toBeNull();
   });
 
+  it("doesn't come for one that a page has found deleted or done", async () => {
+    const panel = (reminders: Reminder[], at: Date) => (
+      <RemindersPanel loaded={{ reminders, loadedAt: at }} max={5} today="2027-01-04" timeZone="UTC" />
+    );
+    const all = [reminder("Deleted"), reminder("Kept")];
+    const { rerender } = render(tree(all));
+    rerender(tree(all, panel([reminder("Kept")], time("07:00"))));
+    clock.now = time("09:00").getTime();
+    rerender(tree(all));
+    expect(await screen.findByText("Kept")).toBeTruthy();
+    expect(screen.queryByText("Deleted")).toBeNull();
+  });
+
+  it("still comes after a page with an older list", async () => {
+    const old = { reminders: [], loadedAt: time("05:00") };
+    const page = <RemindersPanel loaded={old} max={5} today="2027-01-04" timeZone="UTC" />;
+    const { rerender } = render(tree([reminder("Added since")], page));
+    clock.now = time("09:00").getTime();
+    rerender(tree([reminder("Added since")], page));
+    expect(await screen.findByText("Added since")).toBeTruthy();
+  });
+
+  it("for many goes away when some of them are done", async () => {
+    const many = ["a", "b", "c", "d"].map(late);
+    const { rerender } = render(tree(many));
+    await screen.findByText("4 reminders are due");
+    rerender(tree(many.slice(1)));
+    await waitFor(() => expect(screen.queryByText("4 reminders are due")).toBeNull());
+  });
+
+  it("leaves nothing behind after signing out, not even what was done", async () => {
+    finish.mockResolvedValue(ok);
+    const { rerender } = render(tree([late("Call home")]));
+    await userEvent.click(await button(/^Done ?: Call home$/));
+    await screen.findByText("Done: Call home");
+    rerender(
+      <>
+        <Toaster key="toaster" />
+      </>,
+    );
+    await waitFor(() => expect(screen.queryByText("Done: Call home")).toBeNull());
+  });
+
   it("comes with a number in the menu that stays, until signing out", async () => {
     const { rerender } = render(<>{tree([late("One"), late("Two")])}<RemindersLink /></>);
     expect((await screen.findByRole("link")).textContent).toBe("Reminders2 due");
@@ -137,14 +182,18 @@ describe("the message", () => {
     await waitFor(() => expect(screen.queryByText("One")).toBeNull());
     expect(screen.getByText("Two")).toBeTruthy();
     // The layout is gone, but the messages belong to the whole site.
-    rerender(<><></><Toaster /></>);
+    rerender(
+      <>
+        <Toaster key="toaster" />
+      </>,
+    );
     await waitFor(() => expect(screen.queryByText("Two")).toBeNull());
   });
 });
 
 describe("on Home", () => {
   const show = (reminders: Reminder[], max = 5) =>
-    render(<RemindersPanel reminders={reminders} max={max} today="2027-01-04" timeZone="UTC" />);
+    render(<RemindersPanel loaded={{ reminders, loadedAt }} max={max} today="2027-01-04" timeZone="UTC" />);
 
   it("lists what is due and what comes later today", () => {
     show([late("Late"), reminder("Today"), reminder("Tomorrow", { upcoming: [new Date("2027-01-05T09:00Z")] })]);

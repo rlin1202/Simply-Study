@@ -2,6 +2,7 @@ import type { Reminder } from "@/db/queries/own-reminders";
 import { formatDate, formatTime } from "@/lib/calendar/agenda";
 import { WEEKDAY_CODES, isWeekly, weekdayCodeOf, type Repeat } from "@/lib/calendar/repeat";
 import { dayIn } from "@/lib/journal/day";
+import { timezoneLabel } from "@/lib/settings/timezones";
 
 type Times = Pick<Reminder, "due" | "upcoming">;
 
@@ -30,8 +31,15 @@ export function timeText(moment: Date, today: string, timeZone: string): string 
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/** "Every week on Mon and Wed until Mar 3, 2027". Null for a reminder that comes once. */
-export function repeatText({ repeat, startsAt, timezone }: Pick<Reminder, "repeat" | "startsAt" | "timezone">): string | null {
+/**
+ * "Every week on Mon and Wed until Mar 3, 2027". Null for a reminder that comes once. The days are
+ * those where it was added. It says so if the student has moved, because the next time beside it is
+ * on the clock of `viewerZone` and can be on another day.
+ */
+export function repeatText(
+  { repeat, startsAt, timezone }: Pick<Reminder, "repeat" | "startsAt" | "timezone">,
+  viewerZone: string,
+): string | null {
   if (repeat.kind === "none") return null;
   const startDay = dayIn(timezone, startsAt);
   const name = {
@@ -44,7 +52,8 @@ export function repeatText({ repeat, startsAt, timezone }: Pick<Reminder, "repea
   const until = repeat.until
     ? ` until ${formatDate(repeat.until, { month: "short", day: "numeric", year: "numeric" })}`
     : "";
-  return `${name}${days}${until}`;
+  const place = timezone === viewerZone ? "" : ` (${timezoneLabel(timezone)} time)`;
+  return `${name}${days}${until}${place}`;
 }
 
 function weekdayNames(repeat: Repeat, startDay: string): string {

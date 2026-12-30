@@ -1,6 +1,7 @@
 import { dayIn } from "@/lib/journal/day";
 
 import { toDate, toDayNumber, weekdayOf } from "./days";
+import { formatterFor } from "./formatters";
 import { addMonths, type DayRange, type EventEntry } from "./month";
 
 /** What a task needs to be placed on a day. It is due on a whole day or at a moment. */
@@ -53,7 +54,7 @@ export function groupByDay<Task extends DatedTask>(
 
 /** "9:00 AM". The same text on the server and in every browser, which differ in the space used. */
 export const formatTime = (moment: Date, timeZone: string): string =>
-  new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone })
+  formatterFor({ hour: "numeric", minute: "2-digit", timeZone })
     .format(moment)
     .replace(/\s/g, " ");
 
@@ -74,7 +75,7 @@ export function timeLabel(entry: EventEntry, day: string, timeZone: string): str
 /** Shows a day in words, for example with `{ month: "long", year: "numeric" }`. */
 export const formatDate = (day: string, options: Intl.DateTimeFormatOptions): string =>
   // The day has no time zone, so read and write it in the same one. Any other could shift it.
-  new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+  formatterFor({ ...options, timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 
 /** The day that a key moves to in the month grid. Null for keys that the grid ignores. */
 export function dayAfterKey(day: string, key: string): string | null {

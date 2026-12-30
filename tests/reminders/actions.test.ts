@@ -8,8 +8,11 @@ import {
   unfinishReminderAction,
   updateReminderAction,
 } from "@/app/(app)/reminders/actions";
+import { db } from "@/db";
 import { listReminders } from "@/db/queries/own-reminders";
+import { reminders } from "@/db/schema";
 import { NO_REPEAT } from "@/lib/calendar/repeat";
+import { MAX_PER_USER } from "@/lib/storage-limits";
 
 import { testUserFactory } from "../users";
 
@@ -113,6 +116,10 @@ it("is due from its time on, until Done, and comes back the next day", async () 
 it("can't be done before its time, or for a time it doesn't have", async () => {
   const { id } = await add();
   expect(await finishReminderAction(id, at("09:00"))).toMatchObject({ ok: false });
+  // The clock of the student's device is a little fast.
+  setClock(at("08:56"));
+  expect(await finishReminderAction(id, at("09:00"))).toMatchObject({ ok: true });
+  expect(await unfinishReminderAction(id, at("09:00"))).toMatchObject({ ok: true });
   setClock(at("12:00"));
   expect(await finishReminderAction(id, at("10:00"))).toMatchObject({ ok: false });
   expect((await list())[0].due).toEqual(at("09:00"));
@@ -141,6 +148,14 @@ describe("editing", () => {
 
     expect(await updateReminderAction(id, values({ time: "09:30" }), renamed.version)).toMatchObject({ ok: true });
     expect((await list())[0]).toMatchObject({ due: null, upcoming: expect.arrayContaining([new Date("2027-01-05T09:30Z")]) });
+  });
+
+  it("stays due when only the last day changes", async () => {
+    const { id, version } = await add();
+    setClock(at("10:00"));
+    const repeat = { ...daily, until: "2027-02-01" };
+    expect(await updateReminderAction(id, values({ repeat }), version)).toMatchObject({ ok: true });
+    expect((await list())[0]).toMatchObject({ due: at("09:00"), repeat });
   });
 
   it("saves nothing over a change from another tab", async () => {
@@ -184,10 +199,19 @@ describe("refuses", () => {
     expect(await deleteReminderAction(id)).toMatchObject({ ok: false });
   });
 
-  it.each([undefined, "2027-01-04T09:00:00Z", new Date(NaN), 0])("%j as a time", async (due) => {
+  it.each([undefined, "2027-01-04T09:00:00Z", new Date(NaN), 0, new Date(8.64e15), new Date("0000-01-01")])("%j as a time", async (due) => {
     const { id } = await add();
     setClock(at("10:00"));
     expect(await finishReminderAction(id, due)).toMatchObject({ ok: false });
     expect(await unfinishReminderAction(id, due)).toMatchObject({ ok: false });
   });
+});
+
+it("keeps to the limit when many are added at once", async () => {
+  await db.insert(reminders).values(
+    Array.from({ length: MAX_PER_USER.reminders - 1 }, () => ({ userId: userA, title: "Old", startsAt: at("09:00"), timezone: "UTC" })),
+  );
+  const results = await Promise.all([1, 2, 3, 4].map(() => createReminderAction(values())));
+  expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+  expect(await list()).toHaveLength(MAX_PER_USER.reminders);
 });

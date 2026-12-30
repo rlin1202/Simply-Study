@@ -6,11 +6,11 @@ import { useId } from "react";
 
 import { FormError } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
-import type { Reminder } from "@/db/queries/own-reminders";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { useNow } from "@/lib/hooks/use-now";
 import { dayIn } from "@/lib/journal/day";
 import { dueAt, nextAt } from "@/lib/reminders/display";
+import { useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
 
 import { ReminderText } from "../reminders/reminder-text";
 import { useFinish } from "../reminders/use-finish";
@@ -18,21 +18,22 @@ import { cardRow, HomePanel } from "./home-card";
 
 /** Reminders that are due, then the ones that come later today. Nothing at all without any. */
 export function RemindersPanel({
-  reminders,
+  loaded,
   max,
   today,
   timeZone,
 }: {
-  reminders: Reminder[];
+  loaded: LoadedReminders;
   max: number;
   today: string;
   timeZone: string;
 }) {
   const id = useId();
   const now = useNow();
+  useShareReminders(loaded);
   const { error, savingId, finish } = useFinish();
 
-  const rows = reminders.map((reminder) => ({ reminder, due: dueAt(reminder, now) }));
+  const rows = loaded.reminders.map((reminder) => ({ reminder, due: dueAt(reminder, now) }));
   const due = rows.filter((row) => row.due);
   const later = rows.filter(({ reminder, due }) => {
     const next = nextAt(reminder, now);
@@ -65,7 +66,7 @@ export function RemindersPanel({
                 aria-busy={savingId === reminder.id}
                 onClick={(event) => {
                   // The rows move up, so a second click could land on the next reminder.
-                  if (event.detail <= 1) finish(reminder, due);
+                  if (event.detail <= 1) finish(reminder, due, doneButton(reminder.id));
                 }}
               >
                 {savingId === reminder.id && (

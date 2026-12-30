@@ -48,6 +48,8 @@ Before the pull request from `dev` to `main`:
 
 On 2026-12-30 three testers tried all of 3.0 in Chromium and reported 29 findings, one of them serious. Clear ones were fixed, most with a test that failed before. The rest is in `missing_and_nice_to_have.md`. Not tried: a real phone, a screen reader, Safari and Firefox.
 
+The same day, two testers tried reminders and looked for exposed keys: in the whole git history, pull requests, CI logs, the JavaScript sent to the browser, answers, errors and the server's log. They found none. To repeat it, scan the history with [gitleaks](https://github.com/gitleaks/gitleaks), and build and run the app with made-up values such as `CANARY_1` for every secret setting, then search for that word everywhere the app writes.
+
 Many of them had a few causes in common, so check these for every new form or list:
 
 - **Where is the focus after each way out?** Saved, refused, closed, Undo, and Back. A button that is disabled while saving loses it.

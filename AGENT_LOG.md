@@ -567,3 +567,10 @@
 - **Work times out, don't store them.** A repeating reminder is one row with a rule and "done until". A row per time needs a job to create them and another to delete them.
 - **A message that never closes is a barrier.** The check of every screen found it covering focused buttons on 16 pages. A message for a minute plus a number in the menu says the same.
 - **An id with a space points at nothing.** `aria-labelledby` splits at spaces, so a heading's text is no good as an id.
+
+## 2026-12-30: The round on reminders
+
+- **Making a formatter costs more than using it.** `new Intl.DateTimeFormat` per date was most of the time of a full calendar. One shared, bounded cache fixed every caller.
+- **Limit the work, not only the rows.** A limit on events says little when each can have 42 dates on a page.
+- **A layout is not rendered again when its pages change.** What it knows gets old, so a page that loads something newer has to hand it on.
+- **`map(...).find(...)` does all the work first.** A loop that returns early looked the same and was four times faster.
