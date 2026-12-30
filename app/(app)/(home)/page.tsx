@@ -150,9 +150,9 @@ const loadAgenda = cache(async (): Promise<HomeAgenda> => {
 });
 
 async function Reminders() {
-  const { reminders, now, timeZone } = await loadReminders();
-  const today = dayIn(timeZone, now);
-  return <RemindersPanel reminders={reminders} max={MAX_REMINDERS} today={today} timeZone={timeZone} />;
+  const { loaded, timeZone } = await loadReminders();
+  const today = dayIn(timeZone, loaded.loadedAt);
+  return <RemindersPanel loaded={loaded} max={MAX_REMINDERS} today={today} timeZone={timeZone} />;
 }
 
 async function PastDue() {

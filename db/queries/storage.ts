@@ -19,8 +19,9 @@ const TABLES = {
 /**
  * True if the user has no room for another one. O(rows of this user), read from an index.
  *
- * Call it before creating something. Two requests at once can both see the last free place and go
- * one over. That does no harm, so it is not worth a lock.
+ * Call it before creating something. Requests at the same moment can all see the last free place and
+ * go over the limit by as many as they are. Where that does no harm it is not worth a lock. Where a
+ * page works through all rows, take `lockForUser` first, in the same transaction.
  *
  * Inside a transaction, pass it on. Otherwise this waits for a second connection.
  */

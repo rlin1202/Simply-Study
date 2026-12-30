@@ -6,7 +6,7 @@ import { listUploadedCalendars } from "@/db/queries/calendar-import";
 import { listPlannedWork, type CalendarPlannedWork } from "@/db/queries/planned-work";
 import { requireProfile, requireUserId } from "@/lib/auth/session";
 import { daySchema } from "@/lib/calendar/input";
-import { monthGrid, placeEvents, type MonthEvent } from "@/lib/calendar/month";
+import { MAX_ENTRIES, monthGrid, placeEvents, type MonthEvent } from "@/lib/calendar/month";
 import { buildUpcoming, isPastDue, upcomingRange } from "@/lib/calendar/upcoming";
 import { dayIn } from "@/lib/journal/day";
 
@@ -34,6 +34,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
     // Goes back to the oldest open task, so the past due ones can be counted too.
     listOpenTasksDueBy(userId, ahead.to, timezone),
   ]);
+  // Planned time first, because what is at the end can be left out.
+  const entries = placeEvents([...planned.map(toMonthEvent), ...events], month, timezone);
+  const placed = new Set(entries.map(({ eventId }) => eventId));
   return (
     <>
       <RefreshOnNewDay day={today} timeZone={timezone} />
@@ -41,9 +44,10 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
         days={month.days}
         today={today}
         timeZone={timezone}
-        events={[...events.map(toCalendarEvent), ...planned.map(toPlannedEvent)]}
         // An event that repeats is sent once, and its dates only refer to it.
-        entries={placeEvents([...events, ...planned.map(toMonthEvent)], month, timezone)}
+        events={[...events.map(toCalendarEvent), ...planned.map(toPlannedEvent)].filter(({ id }) => placed.has(id))}
+        entries={entries}
+        isCut={entries.length === MAX_ENTRIES}
         tasks={tasks}
         calendars={calendars}
         pastDueCount={openTasks.filter((task) => isPastDue(task, now, today)).length}

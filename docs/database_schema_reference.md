@@ -4,7 +4,7 @@
 1. **Tenant Isolation:** Every user-owned root table has `user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE` and `UNIQUE (user_id, id)`. Better Auth's own tables and `user_profiles` (keyed by `user_id` itself) don't need the second. Every child/link table uses composite FKs `(user_id, parent_id) -> parent(user_id, id)`.
 2. **RLS Lockdown:** Enable `ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;` with **0 public policies** on all `public` tables.
 3. **Nullable Composite FKs:** Declare `onDelete: "restrict"` in Drizzle TS, then patch to PG15+ `ON DELETE SET NULL (<col>)` in a custom SQL migration.
-4. **Advisory Locks (MVCC Rule):** Always run `SELECT pg_advisory_xact_lock(...)` as its **own separate statement** inside a transaction *before* `SELECT MAX(...)` or recursive CTEs. In code, call `lockForUser()` from `db/locks.ts`, with the scope `tasks`, `journal` or `calendar`.
+4. **Advisory Locks (MVCC Rule):** Always run `SELECT pg_advisory_xact_lock(...)` as its **own separate statement** inside a transaction *before* `SELECT MAX(...)` or recursive CTEs. In code, call `lockForUser()` from `db/locks.ts`, with the scope `tasks`, `journal`, `calendar` or `reminders`.
 5. **Enums & Ordering:** Use `text` + `CHECK (col IN (...))` (no `pgEnum`). Ordering uses Base-62 `position text NOT NULL` with `CHECK (length(position) > 0 AND right(position, 1) <> '0')`, sorted `ORDER BY position COLLATE "C", id ASC`.
 6. **Temporal:** `timestamptz` for instants, `date` for all-day spans/due dates, IANA strings for timezones. Never mix `timestamptz` with `is_all_day` for dates.
 7. **Pooling:** Vercel runtime uses Supabase transaction pooler (`pg.Pool max: 2`, local Docker `max: 10`). No session-level locks, `SET`, or `LISTEN/NOTIFY`.

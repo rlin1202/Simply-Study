@@ -10,7 +10,6 @@ import {
   unfinishReminder,
   updateReminder,
 } from "@/db/queries/own-reminders";
-import { isFull } from "@/db/queries/storage";
 import { getUserId, requireUserId } from "@/lib/auth/session";
 import { toTiming } from "@/lib/calendar/event-time";
 import { toRule } from "@/lib/calendar/repeat";
@@ -43,7 +42,7 @@ const DONE = { ok: true, data: undefined } as const;
 
 const idSchema = z.uuid();
 /** Dates arrive as dates, but anyone can call this with anything. */
-const momentSchema = z.date();
+const momentSchema = z.date().min(new Date("1900-01-01")).max(new Date("2200-01-01"));
 
 export async function createReminderAction(values: unknown): Promise<ActionResult> {
   const userId = await getUserId();
@@ -53,8 +52,8 @@ export async function createReminderAction(values: unknown): Promise<ActionResul
 
   const now = new Date();
   if (isOver(input.times, now)) return overError(input.times);
-  if (await isFull(userId, "reminders")) return { ok: false, error: fullMessage("reminders") };
-  await createReminder(userId, input.data.title, input.times, now);
+  const id = await createReminder(userId, input.data.title, input.times, now);
+  if (id === null) return { ok: false, error: fullMessage("reminders") };
   refresh();
   return DONE;
 }

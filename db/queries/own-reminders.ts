@@ -1,11 +1,13 @@
 import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
-import type { Transaction } from "@/db/locks";
+import { lockForUser, type Transaction } from "@/db/locks";
 import { reminders } from "@/db/schema";
 import { versionOf } from "@/db/version";
 import { toRepeat, type Repeat } from "@/lib/calendar/repeat";
 import { isOver, ReminderClock, type ReminderTimes } from "@/lib/reminders/times";
+
+import { isFull } from "./storage";
 
 /** Reminders that students make themselves. */
 
@@ -27,6 +29,8 @@ export type Reminder = {
 export type SavedReminder = "saved" | "missing" | "changed" | "over";
 
 const UPCOMING_TIMES = 7;
+/** The clock of the device can be ahead of the server's, and its message comes up earlier then. */
+const CLOCK_DIFFERENCE_MS = 5 * 60_000;
 
 /** All of the user's reminders: due ones first, then by their next time, and finished ones last. */
 export async function listReminders(userId: string, now: Date): Promise<Reminder[]> {
@@ -42,23 +46,32 @@ export async function listReminders(userId: string, now: Date): Promise<Reminder
 /** Two finished reminders are both at infinity, whose difference is not a number. */
 const compare = (a: number, b: number) => (a === b ? 0 : a - b);
 
-/** Times that are already over when it is made never become due. */
+/**
+ * Adds a reminder and returns its id, or null if there is no room for another one. Times that are
+ * already over never become due.
+ */
 export async function createReminder(
   userId: string,
   title: string,
   times: ReminderTimes,
   now: Date,
-): Promise<string> {
-  const [{ id }] = await db
-    .insert(reminders)
-    .values({ ...times, title, userId, doneUntil: now })
-    .returning({ id: reminders.id });
-  return id;
+): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    // Every page looks through all of them, so many requests at once may not get past the limit.
+    await lockForUser(tx, "reminders", userId);
+    if (await isFull(userId, "reminders", tx)) return null;
+    const [{ id }] = await tx
+      .insert(reminders)
+      .values({ ...times, title, userId, doneUntil: now })
+      .returning({ id: reminders.id });
+    return id;
+  });
 }
 
 /**
  * Saves the edit form if the reminder is still as it was when the form loaded it. With other times,
- * those that are already over are dealt with, so an old one doesn't come up again.
+ * those that are already over are dealt with, so an old one doesn't come up again. One that is due
+ * stays due if it is still one of the times, for example after only the last day was changed.
  */
 export async function updateReminder(
   userId: string,
@@ -75,9 +88,13 @@ export async function updateReminder(
     const isMoved = JSON.stringify(timesOf(row)) !== JSON.stringify(timesOf(times));
     // The title of one that has already come can still be corrected.
     if (isMoved && isOver(times, now)) return "over";
+    const clock = new ReminderClock();
+    const due = clock.latest(timesOf(row), now);
+    const staysDue =
+      due !== null && due > row.doneUntil && clock.latest(times, now)?.getTime() === due.getTime();
     await tx
       .update(reminders)
-      .set({ ...times, title, ...(isMoved && { doneUntil: now }) })
+      .set({ ...times, title, ...(isMoved && !staysDue && { doneUntil: now }) })
       .where(reminderWith(userId, reminderId));
     return "saved";
   });
@@ -95,7 +112,7 @@ export async function finishReminder(
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const row = await readReminder(tx, userId, reminderId);
-    if (!row || due > now || !hasTime(row, due)) return false;
+    if (!row || due.getTime() > now.getTime() + CLOCK_DIFFERENCE_MS || !hasTime(row, due)) return false;
     if (due > row.doneUntil) {
       await tx.update(reminders).set({ doneUntil: due }).where(reminderWith(userId, reminderId));
     }
@@ -149,6 +166,8 @@ const hasTime = (row: Row, moment: Date) =>
 function toReminder(row: Row, clock: ReminderClock, now: Date): Reminder {
   const { id, title, startsAt, timezone, rrule, doneUntil } = row;
   const latest = clock.latest(timesOf(row), now);
+  // A device whose clock is ahead can have finished the next one already.
+  const since = doneUntil > now ? doneUntil : now;
   return {
     id,
     title,
@@ -156,7 +175,7 @@ function toReminder(row: Row, clock: ReminderClock, now: Date): Reminder {
     timezone,
     repeat: toRepeat(rrule),
     due: latest && latest > doneUntil ? latest : null,
-    upcoming: clock.upcoming(timesOf(row), now, UPCOMING_TIMES),
+    upcoming: clock.upcoming(timesOf(row), since, UPCOMING_TIMES),
     version: versionOfRow(row),
   };
 }

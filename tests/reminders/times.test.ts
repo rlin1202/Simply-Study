@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { NO_REPEAT, toRule, type Repeat } from "@/lib/calendar/repeat";
+import * as rules from "@/lib/calendar/repeat-rule";
 import { dueAt, nextAt, repeatText, timeText } from "@/lib/reminders/display";
 import { ReminderClock, type ReminderTimes } from "@/lib/reminders/times";
+
+// Only to count the calls.
+vi.mock("@/lib/calendar/repeat-rule", { spy: true });
 
 const NEW_YORK = "America/New_York";
 
@@ -69,6 +73,13 @@ describe("repeating", () => {
   });
 });
 
+it("looks through a season only when a reminder comes that rarely", () => {
+  const compile = vi.mocked(rules.compileRule).mockClear();
+  const daily = times("2027-01-04T14:00Z", { kind: "daily" });
+  expect(upcoming(daily, "2027-02-01T00:00Z", 7)).toHaveLength(7);
+  expect(compile).toHaveBeenCalledTimes(1);
+});
+
 describe("on the page", () => {
   const [nine, ten, eleven] = ["09:00", "10:00", "11:00"].map((time) => new Date(`2027-01-04T${time}Z`));
   it("becomes due while the page stays open", () => {
@@ -82,10 +93,11 @@ describe("on the page", () => {
   it("says when and how often", () => {
     expect(timeText(nine, "2027-01-04", NEW_YORK)).toBe("Today, 4:00 AM");
     expect(timeText(nine, "2026-12-30", NEW_YORK)).toBe("Mon, Jan 4, 2027, 4:00 AM");
-    const text = (repeat: Partial<Repeat>) =>
-      repeatText({ repeat: { ...NO_REPEAT, ...repeat }, startsAt: nine, timezone: NEW_YORK });
+    const text = (repeat: Partial<Repeat>, viewer = NEW_YORK) =>
+      repeatText({ repeat: { ...NO_REPEAT, ...repeat }, startsAt: nine, timezone: NEW_YORK }, viewer);
     expect(text({})).toBeNull();
     expect(text({ kind: "weekly", days: ["WE", "FR"] })).toBe("Every week on Mon, Wed, and Fri");
     expect(text({ kind: "monthly", until: "2027-03-03" })).toBe("Every month on day 4 until Mar 3, 2027");
+    expect(text({ kind: "daily" }, "Asia/Tokyo")).toBe("Every day (New York time)");
   });
 });

@@ -423,13 +423,15 @@ The tables of all three releases, why they look like that and what each choice c
 - **Your own reminders (built)** (asked for by Ryan on 2026-12-30): a title, a day and a time, once or repeating like an own event. They have a page of their own, and Home lists what is due and what comes later today.
   - *A reminder is not an event.* It has no end, and it stays "due" until the student presses Done. *Trade-off:* one more kind of thing next to tasks and events, and it doesn't show in the calendar.
   - *At its time a message comes up on every page, for a minute.* After that, a number in the menu and the list on Home stay. *Trade-off:* the app has to be open. A message that stays for good would cover what is under it, also for someone who uses the keyboard.
-  - *The tab knows the next seven times and watches the clock itself.* *Trade-off:* a reminder that is added on another device only comes up here after a reload. Asking the server every minute would keep it awake for everyone.
+  - *The tab knows the next seven times and watches the clock itself.* *Trade-off:* what is added, done or deleted on another device only counts here once the student opens Home or Reminders, or loads the page again. Asking the server every minute would keep it awake for everyone.
   - *Only the latest time counts.* After three days away, a daily reminder is due once and not three times. *Trade-off:* nobody sees how many were missed.
   - *Done is saved as "everything up to this time",* in one column, and the times are worked out from the rule when they are needed. *Trade-off:* no history of what was done when. A row for each time would grow without end.
   - *It repeats with the same rules and the same form as an event,* so there is one place that knows about months without a 31st and clocks that change. *Trade-off:* "every hour" and "every year" can't be asked for.
-  - *It keeps the timezone it was added in,* like an event. *Trade-off:* after a move, 9 AM is still 9 AM at the old place until the student edits it.
+  - *It keeps the timezone it was added in,* like an event, and the list names it after a move. *Trade-off:* 9 AM is still 9 AM at the old place until the student deletes the reminder and adds it again.
+  - *Editing keeps what is due,* unless the new times leave that one out. *Trade-off:* a due reminder that moves to tomorrow counts as dealt with.
   - *At most 200 per student,* because every page looks through all of them. *Trade-off:* finished ones count too, until they are deleted.
   - *No notifications on the device yet.* They would need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
+- **A limit on what one page of the calendar shows (chosen by Claude):** 3,000 dates in the six weeks, and then it says so. More than that nobody can read, and it keeps the page small. *Trade-off:* which ones are missing is up to chance. A full schedule has a few hundred.
 - **Filters on the Taskboard (built):** by tag, priority or due date.
   - *Trade-off:* cards that are filtered out are easy to forget, so the board must say that a filter is on. Moving a card must also keep its place among the hidden ones.
   - *Any of the chosen tags and any of the chosen priorities, but both kinds together (chosen by Claude).* *Trade-off:* "Math and exam" at once can't be asked for.

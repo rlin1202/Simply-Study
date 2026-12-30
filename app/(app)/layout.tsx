@@ -66,13 +66,13 @@ async function SignInCheck() {
 
 /** Tells the student on every page when a reminder's time comes. */
 async function Reminders() {
-  let loaded: Awaited<ReturnType<typeof loadReminders>>;
+  let data: Awaited<ReturnType<typeof loadReminders>>;
   try {
-    loaded = await loadReminders();
+    data = await loadReminders();
   } catch (error) {
     unstable_rethrow(error);
     // The page works without them, and says itself when the database is out of reach.
     return null;
   }
-  return <ReminderNotices reminders={loaded.reminders} timeZone={loaded.timeZone} />;
+  return <ReminderNotices {...data} />;
 }

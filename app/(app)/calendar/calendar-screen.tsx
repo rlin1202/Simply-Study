@@ -87,6 +87,7 @@ export function CalendarScreen({
   entries,
   tasks,
   calendars,
+  isCut,
   pastDueCount,
   upcoming,
 }: {
@@ -99,6 +100,8 @@ export function CalendarScreen({
   tasks: CalendarTask[];
   calendars: UploadedCalendar[];
   /** All open tasks that are past due, however old. */
+  /** Whether there were too many events to show them all. */
+  isCut: boolean;
   pastDueCount: number;
   upcoming: UpcomingDay[];
 }) {
@@ -217,6 +220,12 @@ export function CalendarScreen({
         <Alert variant="destructive" className="mb-3">
           <CircleAlertIcon aria-hidden />
           {error}
+        </Alert>
+      )}
+      {isCut && (
+        <Alert className="mb-3">
+          <CircleAlertIcon aria-hidden />
+          There are too many events here to show them all. Hide or delete a calendar to see the rest.
         </Alert>
       )}
       <div ref={root} className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px] min-[1440px]:grid-rows-[auto_1fr]">

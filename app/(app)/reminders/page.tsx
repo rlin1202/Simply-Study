@@ -9,12 +9,12 @@ import { ReminderScreen } from "./reminder-screen";
 export const metadata: Metadata = { title: "Reminders" };
 
 export default async function RemindersPage() {
-  const { reminders, now, timeZone } = await loadReminders();
-  const today = dayIn(timeZone, now);
+  const { loaded, timeZone } = await loadReminders();
+  const today = dayIn(timeZone, loaded.loadedAt);
   return (
     <>
       <RefreshOnNewDay day={today} timeZone={timeZone} />
-      <ReminderScreen reminders={reminders} today={today} timeZone={timeZone} />
+      <ReminderScreen loaded={loaded} today={today} timeZone={timeZone} />
     </>
   );
 }

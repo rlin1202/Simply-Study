@@ -64,7 +64,7 @@ function show(events: CalendarEvent[] = [], extra: Partial<React.ComponentProps<
       entries={events.map(({ id }) => entry(id))}
       tasks={[]}
       calendars={[]}
-      pastDueCount={0}
+      isCut={false} pastDueCount={0}
       upcoming={[]}
       {...extra}
     />,
@@ -116,7 +116,7 @@ describe("the month grid", () => {
 
   it("focuses the day in the new month, also when the address changes before the month is here", async () => {
     const screenOf = (month: string) => (
-      <CalendarScreen days={monthGrid(month).days} today="2025-03-10" timeZone="America/New_York" events={[]} entries={[]} tasks={[]} calendars={[]} pastDueCount={0} upcoming={[]} />
+      <CalendarScreen days={monthGrid(month).days} today="2025-03-10" timeZone="America/New_York" events={[]} entries={[]} tasks={[]} calendars={[]} isCut={false} pastDueCount={0} upcoming={[]} />
     );
     const { rerender } = render(screenOf("2025-03-14"));
     day(/March 14/).focus();
