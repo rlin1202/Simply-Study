@@ -111,9 +111,10 @@ Also before that pull request, go through the tests that changed since the last 
 2. For each one, ask which change to the code would turn it red. If there is none, rewrite or delete it.
 3. Look for tests that became weaker: a removed or looser assertion, a longer time limit, a skip, a retry, a new exception on a list, or a mock in place of the real thing. Put back what had no good reason.
 4. Plant a bug or two in the riskiest new code, and take out filters and locks in new queries, as described above.
-5. Write in the release pull request what was changed or deleted. A pull request that deletes or loosens a test waits for Ryan, and one that makes tests stricter doesn't.
+5. Fix what you find in pull requests into `dev`, before the release. One that deletes or loosens a test waits for Ryan there too.
+6. Write in the release pull request what was changed or deleted. As always, Ryan reviews and merges that one.
 
-This started on 2026-12-30. A rule can't fully stop an agent from weakening a test to get a green check, so the sweep makes it likely that someone notices. It covers only what changed, because going through all tests takes hours. The trade-off is that a weak test can stay in `dev` until the next release.
+This started on 2026-12-30. A rule can't fully stop an agent from weakening a test to get a green check, so the sweep makes it likely that someone notices. It covers only what changed, because going through all tests takes much longer. The trade-off is that a weak test can stay in `dev` until the next release.
 
 ### The round for 3.0
 
