@@ -341,6 +341,18 @@ No page scrolls sideways at any size with normal text. At the S23's size the bot
 
 ---
 
+### Found by testers before the release
+
+Three testers tried what is new on 2026-12-30, on a local copy: layout and touch, keyboard, and outages. No crash and nothing high. All seven findings are fixed.
+
+- **A long tag name made the color picker wider than its window on phones (medium).** The colors on the right were cut off. *Trade-off:* the example beside the hex code now shortens the name.
+- **Steps ticked just before closing the tab were lost without a word (low).** The browser now asks first while something on the Taskboard is still being saved. *Trade-off:* one more question on a slow connection, and Safari on an iPhone never asks.
+- **A task deleted in another tab was called "Archived" (low).** The view now asks the server what happened to it.
+- **Back closed the view of a task, but not its question about deleting (low).**
+- **A failed save in the view was announced twice to screen readers (low).**
+- **Links took a closing bracket or curly quote of the sentence along (low),** in tasks and in notes.
+- **In Focus, time and "Pause" could both be out of view (low),** when the time only just touched the top bar.
+
 ## View of a Task (Built 2026-12-30, goes out with v2.1)
 
 Ryan: "Task doesn't seem like it can be opened to see a view of the title, description, and checklist, and deadline". A click on a card did nothing. The description and the steps were only in the form behind `…` and `Edit`.

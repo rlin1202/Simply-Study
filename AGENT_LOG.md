@@ -486,3 +486,11 @@
 - **A feature can belong to a release because of another one.** The morning email lists tasks, so Canvas deadlines have to become tasks in the same release, or it would leave them out.
 - **Ask what the free plan can schedule before planning a reminder.** Vercel's Cron Jobs run once a day there, which can't be morning in every timezone. Its newer Schedules can run every hour, but are in beta.
 - **Write down what was cut, and why.** Otherwise the next reader finds an idea missing and adds it again.
+
+## 2026-12-30: What testers found in version 2.1
+
+- **The check of every screen looked at the edge of a window, not at its inside.** A dialog that scrolls sideways has the right width, so nothing was reported. The check measures the content now, and its pickers use a long tag name.
+- **Server Actions wait in line in the browser.** Four quick ticks are four requests, one after the other, and closing the tab drops the ones that haven't started. So the page asks before it goes.
+- **"Not on the board" is not the same as "archived".** The screen guessed the reason. Now it asks the server.
+- **An `IntersectionObserver` counts touching as in view.** With a margin of exactly the bar's height, the time could be hidden and still count.
+- **In tests, an action that never answers holds up every later one.** React ends open transitions together, also those of another test in the same file. So each test answers its own at the end.

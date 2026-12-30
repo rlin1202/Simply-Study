@@ -83,12 +83,13 @@ function outline(text: string) {
   };
 }
 
-/** The end of an address without the punctuation of the sentence around it. */
+/** The end of an address without the punctuation of the sentence around it. O(n). */
 function addressEnd(address: string): number {
-  const bracket = address.indexOf("(");
+  // A bracket at the end belongs to the address only if it was opened in it: ".../A_(b)".
+  let surplus = address.split(")").length - address.split("(").length;
   let end = address.length;
-  while (/[.,;:!?')\\]/.test(address[end - 1])) {
-    if (address[end - 1] === ")" && bracket !== -1 && bracket < end) break;
+  while (/[.,;:!?'‘’“”«»)\\]/.test(address[end - 1])) {
+    if (address[end - 1] === ")" && surplus-- <= 0) break;
     end--;
   }
   return end;

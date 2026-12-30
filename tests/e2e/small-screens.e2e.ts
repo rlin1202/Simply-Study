@@ -525,9 +525,12 @@ test.describe("on tablets, foldables and a phone on its side", () => {
     const bars = [page.locator("main > header"), page.getByRole("navigation", { name: "Main" })];
     await expect(bars[0]).toBeInViewport();
     await expect(bars[1]).not.toBeInViewport();
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    // The page can still grow after the first scroll, because its placeholder is a little shorter.
+    await expect(async () => {
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await expect(bars[1]).toBeInViewport({ ratio: 1, timeout: 500 });
+    }).toPass({ timeout: 10_000 });
     await expect(bars[0]).not.toBeInViewport();
-    await expect(bars[1]).toBeInViewport({ ratio: 1 });
 
     await page.goto(`/notes/${rows[0].id}`);
     await expect(page.getByLabel("Text", { exact: true })).toBeEditable();
@@ -647,6 +650,16 @@ test.describe("the timer of a focus session", () => {
     await expect(resume).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Resume" })).toBeFocused();
     await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  });
+
+  test("the bar takes over as soon as the time only touches it", async ({ userPage: page, user, pool }) => {
+    await page.setViewportSize({ width: 320, height: 400 });
+    await startSession(page, pool, user.id);
+    const time = page.getByRole("timer");
+    const { y, height } = await box(time);
+    await page.evaluate((y) => scrollTo(0, y), y + height - 48);
+    expect(await time.evaluate((el) => el.getBoundingClientRect().bottom)).toBe(48);
+    await expect(page.locator("header").filter({ visible: true }).getByText(/^\d\d:\d\d$/)).toBeVisible();
   });
 
   test("a Pause in the top bar that fails says so in view", async ({ userPage: page, user, pool }) => {

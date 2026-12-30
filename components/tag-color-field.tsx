@@ -153,7 +153,7 @@ function Picker({
         event.preventDefault();
         finishCode();
       }}
-      className="flex max-w-xs basis-full scroll-m-4 flex-col gap-3"
+      className="flex max-w-xs min-w-0 basis-full scroll-m-4 flex-col gap-3"
     >
       <fieldset className="flex justify-between">
         <legend className="sr-only">Quick picks</legend>

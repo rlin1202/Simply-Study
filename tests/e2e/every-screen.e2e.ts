@@ -95,6 +95,8 @@ const SCREENS: Screen[] = [
     async open(page) {
       await page.getByRole("button", { name: "New task" }).first().click();
       await page.getByRole("button", { name: /^Color/ }).click();
+      // It is shown beside the hex code, on one line.
+      await page.getByLabel("New tag").fill("Introduction to Psychology");
       await page.getByRole("slider", { name: "Hue" }).waitFor();
     },
   },
@@ -130,7 +132,7 @@ const SCREENS: Screen[] = [
     route: "/settings/tags",
     name: "color picker",
     async open(page) {
-      await page.getByRole("button", { name: "Edit Math" }).click();
+      await page.getByRole("button", { name: "Edit Introduction to Psychology" }).click();
       await page.getByRole("button", { name: /^Color/ }).click();
       await page.getByRole("slider", { name: "Hue" }).waitFor();
     },
