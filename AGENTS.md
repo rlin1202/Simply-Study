@@ -73,7 +73,12 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 ## Code Review Rules
 
-Report only problems the pull request introduces. CI already runs lint, the migration drift check, build, typecheck and tests, so do not repeat what those catch.
+Report only problems the pull request introduces, and the same problem elsewhere (see below). CI already runs lint, the migration drift check, build, typecheck and tests, so do not repeat what those catch.
+
+A green `verify` is no reason to approve. Read the whole function and what calls it, not only the changed lines.
+
+### The same problem elsewhere
+- When the pull request fixes a bug, or you find one, search the repository for other places with the same mistake, such as every form, query, list or date in the same situation. Name them all in one finding, also in files that the pull request does not change.
 
 ### P0 — Tenant isolation
 - Every query on a user-owned table must be scoped by `userId`: filter reads, updates and deletes by it, set it on inserts, and match `user_id` on both sides of joins. Exempt: Better Auth's own tables.
@@ -94,6 +99,15 @@ Report only problems the pull request introduces. CI already runs lint, the migr
 - Behavior changes to tasks, `.ics` import or re-upload, journal numbering, or focus timer math need Vitest coverage that would fail without the change. Pure refactors and copy changes do not.
 - New code that calls the database, email or another outside service needs a test in which that call fails or times out. It must show that nothing typed is lost and that the student gets a message. One test per kind of failure is enough: code that only goes through a shared helper with such a test is covered.
 - A test must not wait for a fixed time to pass, or reload a page before the save it checks has reached the database. Exempt: a short wait inside an open transaction that proves another call is blocked.
+
+- A changed test must be able to fail. Flag one that still passes when the change it is for is undone: one that only repeats a constant, a type or its own mock, that has a single row where the bug would touch other rows, or that expects two calls in `Promise.all` to collide.
+
+### P1 — Bugs that passed review before
+- **Work that grows with the account.** For each new loop, query or date calculation on the server, assume a student at every limit in `lib/storage-limits.ts`, with events and reminders that repeat daily for years. Flag work without a bound per request.
+- **Changes while something is being saved.** What is typed or changed between sending and the answer must not be lost when the form closes or shows the saved values.
+- **Old pages.** A tab can be open for a week, and another tab can have changed the same thing. A save from it must not undo the other change, and what it shows must not stay on an old day.
+- **Clocks.** Check midnight, the two nights when clocks change, and a student whose timezone differs from the server's or the event's.
+- **Focus and messages.** After saving, a refusal, closing, Undo and Back, the focus must be on something useful, and the message must be visible from the button that was pressed.
 
 ### P1 — Design and accessibility
 - No raw hex or default Tailwind palette colors in `app/` or `components/`. Exempt: token definitions in `app/globals.css`.

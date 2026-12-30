@@ -38,9 +38,8 @@ const NOT_SEEDED = ["session", "reminder_emails"];
 async function rowsOf(tx: Transaction, userId: string) {
   const rows: Record<string, Record<string, unknown>[]> = {};
   for (const { table, name, userId: owner } of OWNED) {
-    const found: Record<string, unknown>[] = await tx.select().from(table).where(eq(owner, userId));
-    // Without ORDER BY, Postgres may return the same rows in another order the next time.
-    rows[name] = found.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+    // Without an order, Postgres may return the same rows in another one the next time.
+    rows[name] = await tx.select().from(table).where(eq(owner, userId)).orderBy(sql`${table}::text`);
   }
   return rows;
 }

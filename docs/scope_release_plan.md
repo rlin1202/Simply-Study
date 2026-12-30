@@ -490,6 +490,10 @@ Asked for by Ryan on 2026-12-30, after the release. In `dev`, and live with the 
   - *Home leaves out those of today,* since its panel for reminders already has them.
   - *Done, Edit and Delete are in the list of the day.* Editing or deleting is always about the whole reminder. *Trade-off:* one date of a repeating reminder can't be changed on its own, as it can with an event.
   - *A time that has passed says "Over",* whether it was marked as done or missed. The app saves no history of that.
+- **Calendar: "New" instead of "New event" (built),** a menu with Event, Task and Reminder. Ryan chose the three on 2026-12-30, after a mockup. *Trade-off:* one more click for an event.
+  - *Each opens the form that its own page has,* with the chosen day filled in. After saving, the calendar shows that day.
+  - *A task or a reminder starts today if the chosen day is over,* because a deadline that is late from the start is hardly ever meant. An event keeps the day, since writing down what already happened is fine. *Trade-off:* the day in the form can differ from the one that is chosen.
+  - *A task can still be saved without a due date.* It isn't in the calendar then, and a message says so.
 
 ### v3.1 — Focus, Notes and Journal
 

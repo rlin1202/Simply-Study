@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, test } from "./test";
+import { chooseNew, expect, test } from "./test";
 
 /**
  * A form sends what was in it when the student pressed Save, and then closes. On a slow connection
@@ -61,7 +61,7 @@ const FORMS: Form[] = [
     file: "app/(app)/calendar/event-form.tsx",
     path: "/calendar",
     async open(page) {
-      await press("New event")(page);
+      await chooseNew(page, "Event");
       await page.getByLabel("Title", { exact: true }).fill("Lecture");
     },
     button: "Add event",

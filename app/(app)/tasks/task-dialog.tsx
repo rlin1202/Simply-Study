@@ -14,6 +14,7 @@ import { useTaskDetails } from "./use-task-details";
 /** Creates a task when `taskId` is null, and otherwise loads that task and edits it. */
 export function TaskDialog({
   taskId,
+  day,
   tags,
   timeZone,
   onClose,
@@ -21,13 +22,15 @@ export function TaskDialog({
   returnFocus,
 }: {
   taskId: string | null;
+  /** The due date that a new task starts with. */
+  day?: string;
   tags: Tag[];
   timeZone: string;
   onClose: () => void;
   /** Called before closing. */
   onSaved: (values: TaskFormValues) => void;
   /** Called after closing. */
-  returnFocus: () => void;
+  returnFocus: (event: Event) => void;
 }) {
   const [isDirty, setIsDirty] = useState(false);
   const formProps = {
@@ -49,7 +52,7 @@ export function TaskDialog({
       returnFocus={returnFocus}
     >
       {taskId === null ? (
-        <TaskForm task={null} {...formProps} />
+        <TaskForm task={null} day={day} {...formProps} />
       ) : (
         <EditForm taskId={taskId} {...formProps} />
       )}

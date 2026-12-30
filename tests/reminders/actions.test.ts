@@ -58,8 +58,10 @@ const values = (extra: object = {}) => ({
 });
 const list = (userId = userA) => listReminders(userId, new Date());
 async function add(extra?: object) {
-  expect(await createReminderAction(values(extra))).toMatchObject({ ok: true });
-  return (await list())[0];
+  const added = await createReminderAction(values(extra));
+  const reminders = await list();
+  expect(reminders.map(({ id }) => ({ ok: true, data: id }))).toContainEqual(added);
+  return reminders[0];
 }
 
 describe("tenant isolation", () => {
