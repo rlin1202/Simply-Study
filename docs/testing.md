@@ -66,11 +66,38 @@ Repeat this for new queries that are risky: replace one `eq(...)` in a `where` w
 
 It isn't part of `verify`, because 259 test runs take about half an hour.
 
+## Test accounts on your computer
+
+`pnpm db:seed` fills the local Docker database with three students, so that nobody has to sign up and type data in before trying something. Run it again at any time to get the same accounts back. Log in with the username. The password is `simply-study-test` for all of them.
+
+| Username | What the account has | Use it to |
+| :--- | :--- | :--- |
+| `maya_test` | Something in every part of the app: late, planned and finished tasks, imported and own events, notes, journal, focus sessions, reminders | Try a feature with data around it |
+| `ben_test` | A few rows of the same kinds, named "Ben's ...", in another timezone | Check that Maya never sees them, and that Ben never sees Maya's |
+| `nia_test` | Nothing | See the empty pages of a new student |
+
+**It is only for this computer.** The live site has no test accounts, so that they don't use up the free limits of Supabase and Vercel.
+
+How it works: `db/seed/students.ts` turns the current time into rows, `db/seed/index.ts` saves them, and `scripts/seed.ts` reads the settings and prints the logins. In one transaction it deletes the three accounts by their ids and creates them again. That is O(n) time and space for n rows.
+
+| Decision | Why | Trade-off |
+| :--- | :--- | :--- |
+| Delete and create again, instead of changing what is there | The result is the same whatever was clicked before | Changes in these accounts are lost, and you are logged out of them |
+| Dates count from today | "Due today" is still true next month | Two runs on different days differ in their dates |
+| Ids are made from names | The address of a note stays the same after another run | None found |
+| Rows are inserted directly, not through `db/queries` | Those functions can't create the past, such as a task finished last week | The seed has to follow the rules of the app itself. The database checks part of them |
+| A password that everyone can read | Nothing to set up | It is only safe because the script refuses a database on another computer. The emails end in `.test`, where no email arrives, so nobody can confirm them on the live site |
+| Emails are off in all of them | With Gmail settings, your computer would really send them | Turn them on under Settings or in a reminder to try them |
+
+A forwarded port, such as an SSH tunnel from `localhost` to a live database, looks like a local one. Don't run it with one open.
+
+A new table with a `user_id` needs rows for Maya and Ben. `tests/db/seed.test.ts` fails until it has some.
+
 ## The tester round before a release
 
 Before the pull request from `dev` to `main`:
 
-1. Start a local copy of `dev` with made-up data, never the live database.
+1. Start a local copy of `dev` and fill it with `pnpm db:seed`. Never use the live database.
 2. Three testers look at it, each with one area: layout and touch, keyboard and accessibility, and outages and odd steps. New features come first.
 3. They check each other's findings, so that only what can be repeated stays on the list.
 4. Fix what is clear, in `dev`, each with a test that fails without the fix. Put larger or unclear findings in `scope_release_plan.md` with a short trade-off. Security problems stay out of this public repository until they are fixed.
