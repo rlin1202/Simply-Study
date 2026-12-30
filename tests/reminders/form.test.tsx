@@ -7,6 +7,7 @@ import * as actions from "@/app/(app)/reminders/actions";
 import { ReminderForm } from "@/app/(app)/reminders/reminder-form";
 import type { Reminder } from "@/db/queries/own-reminders";
 import { NO_REPEAT } from "@/lib/calendar/repeat";
+import { takeSaved } from "@/lib/reminders/latest";
 
 // The actions have their own tests against the database. Here only the form is under test.
 vi.mock("@/app/(app)/reminders/actions", () => ({
@@ -48,7 +49,7 @@ const added = (time: string, day = "2027-01-20") => ({
 });
 
 it("needs no time, and says when it comes without one", async () => {
-  vi.mocked(actions.createReminderAction).mockResolvedValue({ ok: true, data: undefined });
+  vi.mocked(actions.createReminderAction).mockResolvedValue({ ok: true, data: "an-id" });
   setNow("2027-01-20T13:59Z");
   const user = show();
   expect(screen.getByText(/comes up at 9 AM/)).toBeTruthy();
@@ -56,6 +57,7 @@ it("needs no time, and says when it comes without one", async () => {
   await press("Add reminder");
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(actions.createReminderAction).toHaveBeenCalledWith(added(""));
+  expect(takeSaved("an-id")).toBe(true);
 });
 
 it("says that no email comes when 9 AM is already over", () => {
@@ -65,7 +67,7 @@ it("says that no email comes when 9 AM is already over", () => {
 });
 
 it("saves the time that was typed", async () => {
-  vi.mocked(actions.createReminderAction).mockResolvedValue({ ok: true, data: undefined });
+  vi.mocked(actions.createReminderAction).mockResolvedValue({ ok: true, data: "an-id" });
   const user = show();
   await user.type(field("Remind me to"), "Call home");
   await user.type(field("Time (optional)"), "21:30");
@@ -100,7 +102,7 @@ it("points at the field that is wrong", async () => {
 });
 
 it("edits a reminder on the clock where it was added", async () => {
-  vi.mocked(actions.updateReminderAction).mockResolvedValue({ ok: true, data: undefined });
+  vi.mocked(actions.updateReminderAction).mockResolvedValue({ ok: true, data: "an-id" });
   show({
     id: "an-id",
     title: "Call home",

@@ -54,7 +54,8 @@ export async function loadRemindersAction(): Promise<LoadedReminders | null> {
   return { reminders: await listReminders(userId, loadedAt), loadedAt };
 }
 
-export async function createReminderAction(values: unknown): Promise<ActionResult> {
+/** Returns the id. */
+export async function createReminderAction(values: unknown): Promise<ActionResult<string>> {
   const userId = await getUserId();
   if (!userId) return SIGNED_OUT;
   const input = readInput(values);
@@ -65,15 +66,15 @@ export async function createReminderAction(values: unknown): Promise<ActionResul
   const id = await createReminder(userId, input.data.title, input.times, input.data.byEmail, now);
   if (id === null) return { ok: false, error: fullMessage("reminders") };
   refresh();
-  return DONE;
+  return { ok: true, data: id };
 }
 
-/** `version` comes from `listReminders`. */
+/** Returns the id. `version` comes from `listReminders`. */
 export async function updateReminderAction(
   reminderId: unknown,
   values: unknown,
   version: unknown,
-): Promise<ActionResult> {
+): Promise<ActionResult<string>> {
   const userId = await getUserId();
   if (!userId) return SIGNED_OUT;
   const id = idSchema.safeParse(reminderId);
@@ -95,7 +96,7 @@ export async function updateReminderAction(
   if (outcome === "changed") return CHANGED;
   if (outcome === "over") return overError(input.times);
   refresh();
-  return DONE;
+  return { ok: true, data: id.data };
 }
 
 /** Marks the time `due` as done. A repeating reminder comes back at its next time. */

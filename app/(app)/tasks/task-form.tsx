@@ -40,6 +40,7 @@ const TIME = "time";
 
 export function TaskForm({
   task,
+  day = null,
   tags,
   timeZone,
   onDirty,
@@ -47,6 +48,8 @@ export function TaskForm({
   titleRef,
 }: {
   task: TaskDetails | null;
+  /** The due date that a new task starts with. */
+  day?: string | null;
   tags: Tag[];
   timeZone: string;
   onDirty: (isDirty: boolean) => void;
@@ -57,7 +60,7 @@ export function TaskForm({
   const [title, setTitle] = useState(task?.title ?? "");
   const [descriptionMd, setDescriptionMd] = useState(task?.descriptionMd ?? "");
   const [priority, setPriority] = useState(task?.priority ?? "none");
-  const [due, setDue] = useState(() => dueToForm(task, timeZone));
+  const [due, setDue] = useState(() => dueToForm(task ?? { dueDate: day, dueAt: null }, timeZone));
   const [tagIds, setTagIds] = useState(task?.tagIds ?? []);
   const [newTagName, setNewTagName] = useState("");
   const [checklist, setChecklist] = useState<ChecklistDraft[]>(() =>

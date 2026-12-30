@@ -4,6 +4,7 @@ import { RefreshOnNewDay } from "@/components/shell/refresh-on-new-day";
 import { listMonthEvents, listMonthTasks, listOpenTasksDueBy } from "@/db/queries/calendar";
 import { listUploadedCalendars } from "@/db/queries/calendar-import";
 import { listPlannedWork, type CalendarPlannedWork } from "@/db/queries/planned-work";
+import { listTags } from "@/db/queries/tags";
 import { requireProfile, requireUserId } from "@/lib/auth/session";
 import { daySchema } from "@/lib/calendar/input";
 import { MAX_ENTRIES, monthGrid, placeEvents, type MonthEvent } from "@/lib/calendar/month";
@@ -27,7 +28,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   // Always counted from today, whatever month is open.
   const ahead = upcomingRange(today);
 
-  const [events, planned, tasks, calendars, comingEvents, openTasks, { loaded }] = await Promise.all([
+  const [events, planned, tasks, calendars, comingEvents, openTasks, { loaded }, tags] = await Promise.all([
     listMonthEvents(userId, month, timezone),
     listPlannedWork(userId, month, timezone),
     listMonthTasks(userId, month, timezone),
@@ -36,6 +37,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
     // Goes back to the oldest open task, so the past due ones can be counted too.
     listOpenTasksDueBy(userId, ahead.to, timezone),
     loadReminders(),
+    listTags(userId),
   ]);
   const { reminders } = loaded;
   const reminderEntries = placeReminders(reminders, month, timezone);
@@ -56,6 +58,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
         reminderEntries={reminderEntries}
         isCut={entries.length === MAX_ENTRIES || reminderEntries.length === MAX_ENTRIES}
         tasks={tasks}
+        tags={tags}
         calendars={calendars}
         pastDueCount={openTasks.filter((task) => isPastDue(task, now, today)).length}
         upcoming={buildUpcoming({

@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import type { Pool } from "pg";
 
 import { coveredFocus, cutOffText, missingIds, outsideWindow } from "./screen-checks";
-import { expect, expectNoSidewaysScroll, test } from "./test";
+import { chooseNew, expect, expectNoSidewaysScroll, test } from "./test";
 
 /**
  * Opens every screen with a full account at six sizes and looks for the layout and keyboard
@@ -121,9 +121,18 @@ const SCREENS: Screen[] = [
     name: "event form",
     path: () => "/calendar?date=2030-01-15",
     async open(page) {
-      await page.getByRole("button", { name: "New event" }).click();
+      await chooseNew(page, "Event");
       await page.getByRole("button", { name: "Choose the start time" }).click();
       await page.getByRole("listbox", { name: "Hour" }).waitFor();
+    },
+  },
+  {
+    route: "/calendar",
+    name: "new menu",
+    path: () => "/calendar?date=2030-01-15",
+    async open(page) {
+      await page.getByRole("button", { name: "New", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Task" }).waitFor();
     },
   },
   {
@@ -131,7 +140,7 @@ const SCREENS: Screen[] = [
     name: "repeating event form",
     path: () => "/calendar?date=2030-01-31",
     async open(page) {
-      await page.getByRole("button", { name: "New event" }).click();
+      await chooseNew(page, "Event");
       await page.getByRole("combobox", { name: "Repeats" }).click();
       await page.getByRole("option", { name: "Every week" }).click();
       await page.getByRole("button", { name: /^Last day/ }).waitFor();

@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 
 import { renderEmail } from "@/lib/email/render";
 
-import { expect, expectAccessible, expectNoSidewaysScroll, holdSaves, test } from "./test";
+import { chooseNew, expect, expectAccessible, expectNoSidewaysScroll, holdSaves, test } from "./test";
 
 const LONG_TITLE = "Read chapter 7 and write down three questions for Thursday's seminar";
 
@@ -34,7 +34,7 @@ for (const width of [320, 390]) {
 test("the buttons of an own event and a long planned task fit at 320px", async ({ userPage: page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/calendar?date=2030-01-15");
-  await page.getByRole("button", { name: "New event" }).click();
+  await chooseNew(page, "Event");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Title").fill("Study group");
   await dialog.getByRole("button", { name: "Add event" }).click();

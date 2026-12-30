@@ -28,6 +28,12 @@ export function sessionCookie(token: string) {
   };
 }
 
+/** Opens the form for something new in the calendar. */
+export async function chooseNew(page: Page, what: "Event" | "Task" | "Reminder") {
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: what }).click();
+}
+
 type TestUser = { id: string; sessionToken: string };
 
 export const newUsername = () => `e2e_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
