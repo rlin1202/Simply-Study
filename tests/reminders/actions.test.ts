@@ -50,6 +50,7 @@ const values = (extra: object = {}) => ({
   time: "09:00",
   repeat: daily,
   timeZone: "UTC",
+  byEmail: false,
   ...extra,
 });
 const list = (userId = userA) => listReminders(userId, new Date());

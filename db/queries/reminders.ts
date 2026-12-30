@@ -8,8 +8,8 @@ import { morningIn, type Morning } from "@/lib/reminders/morning";
 import { calendarTaskColumns, calendarTaskOrder, type CalendarTask } from "./calendar";
 
 /*
- * The morning email. `claimMornings` is the one query of the app that reads for all students, since
- * a job has no session. It returns ids and addresses, never tasks. Those are read per student.
+ * The morning email. `claimMornings` and `claimReminderEmails` are the only queries of the app that
+ * read for all students, since a job has no session. It returns ids and addresses, never tasks. Those are read per student.
  */
 
 export type ClaimedMorning = {
@@ -19,6 +19,9 @@ export type ClaimedMorning = {
   unsubscribeToken: string;
   morning: Morning;
 };
+
+/** The table also has the emails about reminders that students made. */
+const isMorningEmail = eq(reminderEmails.slot, "morning");
 
 const DAY_MS = 86_400_000;
 const KEPT_DAYS = 7;
@@ -45,6 +48,7 @@ export async function claimMornings(
       reminderEmails,
       gte(reminderEmails.createdAt, new Date(now.getTime() - DAY_MS)),
     );
+    if (sentToday >= perDay) console.warn("The daily limit for the morning email is reached.");
     let room = Math.min(perRun, perDay - sentToday);
 
     // The clock is read here and not in SQL. One zone that Postgres doesn't know would otherwise
@@ -80,6 +84,7 @@ export async function claimMornings(
                   and(
                     eq(reminderEmails.userId, userProfiles.userId),
                     eq(reminderEmails.localDate, morning.day),
+                    isMorningEmail,
                   ),
                 ),
             ),
@@ -107,7 +112,7 @@ export async function claimMornings(
 export async function releaseMornings(claimed: ClaimedMorning[]): Promise<void> {
   if (claimed.length === 0) return;
   const each = claimed.map(({ userId, morning }) =>
-    and(eq(reminderEmails.userId, userId), eq(reminderEmails.localDate, morning.day)),
+    and(eq(reminderEmails.userId, userId), eq(reminderEmails.localDate, morning.day), isMorningEmail),
   );
   await db.delete(reminderEmails).where(or(...each));
 }

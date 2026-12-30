@@ -123,6 +123,20 @@ export function sendPasswordChanged(to: string, changedAt: Date, timezone: strin
   });
 }
 
+/** Reminders that the student made, and chose to get by email. So it may hold what they typed too. */
+export function sendReminderEmail(
+  to: string,
+  content: Pick<Message, "subject" | "heading" | "lists">,
+) {
+  return send(to, {
+    ...content,
+    scene: "afternoon",
+    paragraphs: [],
+    buttons: [{ label: "Open your reminders", url: pageUrl("/reminders") }],
+    ending: "You get this because you chose an email for this reminder. Edit the reminder to stop them.",
+  });
+}
+
 /**
  * The tasks of one morning, to the student's own confirmed address. So unlike the emails above, it
  * may hold what they typed. The job that sends it has limits of its own.

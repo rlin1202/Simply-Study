@@ -99,7 +99,7 @@ To undo a bad release, use Instant Rollback on Vercel. It brings back the old co
 
 - **Supabase pauses a free project** after about a week with little use. The app then shows errors until you press Resume in the dashboard. Supabase emails a warning first.
 - **There are no automatic backups** on the free plan yet. This repository is public, and so are the files its workflows save, so a backup job must encrypt the dump or store it somewhere else.
-- **The morning email** runs about 3,000 times a month, and Vercel Hobby allows 5,000 runs of schedules. The dashboard lists every run under Schedules. A run that fails is not repeated, but the next one is 15 minutes later.
+- **The job for the morning email and the emails about reminders** runs about 3,000 times a month, and Vercel Hobby allows 5,000 runs of schedules. The dashboard lists every run under Schedules. A run that fails is not repeated, but the next one is 15 minutes later.
 - **Vercel Hobby** is for non-commercial use and keeps logs for one hour.
 
 ## When something fails

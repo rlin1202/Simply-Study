@@ -35,6 +35,7 @@ const reminder = (title: string, extra: Partial<Reminder> = {}): Reminder => ({
   startsAt: time("09:00"),
   timezone: "UTC",
   repeat: NO_REPEAT,
+  byEmail: false,
   due: null,
   upcoming: [time("09:00")],
   version: "",
@@ -197,9 +198,9 @@ describe("on Home", () => {
 
   it("lists what is due and what comes later today", () => {
     show([late("Late"), reminder("Today"), reminder("Tomorrow", { upcoming: [new Date("2027-01-05T09:00Z")] })]);
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim())).toEqual([
       "Late Due · Today, 7:00 AM Done",
-      "Today Today, 9:00 AM ",
+      "Today Today, 9:00 AM",
     ]);
   });
 

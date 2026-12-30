@@ -1,4 +1,4 @@
-import { BellIcon, RepeatIcon } from "lucide-react";
+import { BellIcon, MailIcon, RepeatIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import type { Reminder } from "@/db/queries/own-reminders";
@@ -37,6 +37,12 @@ export function ReminderText({
         <span className="flex items-start gap-1.5 text-xs font-medium text-muted-foreground tabular-nums">
           <RepeatIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           {repeat}
+        </span>
+      )}{" "}
+      {reminder.byEmail && (
+        <span className="flex items-start gap-1.5 text-xs font-medium text-muted-foreground">
+          <MailIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          Email too
         </span>
       )}
     </span>

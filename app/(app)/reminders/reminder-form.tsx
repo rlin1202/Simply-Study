@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,6 +67,7 @@ export function ReminderForm({
     return { day, time: partsToText(toParts(time)) };
   });
   const [repeat, setRepeat] = useState(reminder?.repeat ?? NO_REPEAT);
+  const [byEmail, setByEmail] = useState(reminder?.byEmail ?? true);
   const [error, setError] = useState<ActionError | null>(null);
   const [isSaving, startSaving] = useTransition();
   const submittedFrom = useRef<HTMLElement>(null);
@@ -88,7 +90,7 @@ export function ReminderForm({
     if (!("time" in typed)) {
       return setError({ ok: false, field: "time", error: typed.error ?? "Enter a time." });
     }
-    const values = { title, day: when.day, time: typed.time, repeat, timeZone };
+    const values = { title, day: when.day, time: typed.time, repeat, timeZone, byEmail };
     const refuse = (problem: ActionError) => {
       if (fields.current) setError(problem);
       // The student left the page, so the message goes where it can be seen.
@@ -182,6 +184,23 @@ export function ReminderForm({
             setRepeat(next);
           }}
         />
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id={`${id}-email`}
+            aria-describedby={`${id}-email-hint`}
+            checked={byEmail}
+            onCheckedChange={(checked) => {
+              onDirty();
+              setByEmail(checked === true);
+            }}
+          />
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-email`}>Also send me an email</Label>
+            <p id={`${id}-email-hint`} className="text-sm text-muted-foreground">
+              It can arrive up to 30 minutes later, and you get at most 10 a day.
+            </p>
+          </div>
+        </div>
         {error && !isPlaced && (
           <Alert variant="destructive">
             <CircleAlertIcon aria-hidden />
