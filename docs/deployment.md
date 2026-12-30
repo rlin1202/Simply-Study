@@ -83,7 +83,7 @@ Use the address from `BETTER_AUTH_URL`. Vercel's Visit button may open the addre
 
 ## Updating the live app
 
-Run the tester round in `testing.md` first. Merging `dev` into `main` deploys within minutes. If it contains new files in `drizzle/`:
+Run the tester round and the test sweep in `testing.md` first. Merging `dev` into `main` deploys within minutes. If it contains new files in `drizzle/`:
 
 1. Run `pnpm db:migrate:live` from the `dev` branch **before** merging. The old code keeps running against the new tables for a moment, so a migration may add things but not remove or rename what the old code uses.
 2. Merge.
