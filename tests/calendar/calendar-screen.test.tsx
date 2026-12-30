@@ -410,8 +410,14 @@ describe("the imported calendars", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/connection/);
     expect(name.value).toBe("Swimming");
 
-    vi.mocked(actions.editCalendarAction).mockResolvedValue(ok);
+    const answer = Promise.withResolvers<typeof ok>();
+    vi.mocked(actions.editCalendarAction).mockReturnValue(answer.promise);
     await user.click(screen.getByRole("button", { name: "Save" }));
+    // Anything typed now would be lost when the dialog closes.
+    await user.type(name, " club");
+    expect(name.value).toBe("Swimming");
+    expect(screen.getByRole("combobox", { name: "Color" }).hasAttribute("disabled")).toBe(true);
+    answer.resolve(ok);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(actions.editCalendarAction).toHaveBeenLastCalledWith("2", { name: "Swimming", colorToken: "success" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Sports" }));
