@@ -35,6 +35,8 @@ describe("renderEmail", () => {
       subject: typed,
       heading: typed,
       paragraphs: [typed],
+      lists: [{ title: typed, items: [typed] }],
+      unsubscribe: { label: typed, url: `https://study.example/"><script>` },
       buttons: [{ label: typed, url: `https://study.example/"><script>` }],
       ending: typed,
     });

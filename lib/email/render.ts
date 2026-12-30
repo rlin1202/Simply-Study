@@ -7,12 +7,16 @@ export interface Message {
   scene: "morning" | "afternoon" | "evening" | "dusk";
   heading: string;
   paragraphs: string[];
+  /** Under the paragraphs, each with a title of its own. */
+  lists?: { title: string; items: string[] }[];
   /** The first one is the main action. */
   buttons: { label: string; url: string }[];
   /** Also writes out the address of the main button, for mail apps where it can't be pressed. */
   showsLink?: boolean;
   /** Smaller, under a line. */
   ending: string;
+  /** Stops emails of this kind. Comes after the ending. */
+  unsubscribe?: { label: string; url: string };
 }
 
 /*
@@ -42,16 +46,26 @@ const escape = (value: string) => value.replace(/[&<>"']/g, (character) => ESCAP
 
 /** `siteUrl` is where the pictures are, because mail apps only load them from the web. */
 export function renderEmail(message: Message, siteUrl: string): Omit<Email, "to"> {
-  return { subject: message.subject, text: toText(message), html: toHtml(message, siteUrl) };
+  return {
+    subject: message.subject,
+    text: toText(message),
+    html: toHtml(message, siteUrl),
+    ...(message.unsubscribe && { unsubscribeUrl: message.unsubscribe.url }),
+  };
 }
 
-function toText({ paragraphs, buttons, ending }: Message): string {
+function toText({ paragraphs, lists = [], buttons, ending, unsubscribe }: Message): string {
+  const written = lists.map(({ title, items }) =>
+    [`${title}:`, ...items.map((item) => `- ${item}`)].join("\n"),
+  );
   const links = buttons.map(({ label, url }) => `${label}:\n${url}`);
-  return [...paragraphs, ...links, ending].join("\n\n");
+  const off = unsubscribe ? [`${unsubscribe.label}:\n${unsubscribe.url}`] : [];
+  return [...paragraphs, ...written, ...links, ending, ...off].join("\n\n");
 }
 
 function toHtml(message: Message, siteUrl: string): string {
-  const { subject, scene, heading, paragraphs, buttons, showsLink, ending } = message;
+  const { subject, scene, heading, paragraphs, lists = [], buttons, showsLink, ending, unsubscribe } =
+    message;
   const picture = (path: string) => escape(new URL(path, siteUrl).href);
   const small = `margin: 0; font-size: 14px; line-height: 21px; color: ${MUTED_FOREGROUND};`;
 
@@ -76,13 +90,19 @@ ${paragraphs
       `<tr><td style="padding: 18px 22px 0;"><p style="margin: 0; font-size: 17px; line-height: 26px; ${BREAK_LONG_WORDS}">${escape(paragraph)}</p></td></tr>`,
   )
   .join("\n")}
+${lists
+  .map(
+    ({ title, items }) =>
+      `<tr><td style="padding: 18px 22px 0;"><h2 style="margin: 0; font-size: 17px; line-height: 26px; font-weight: 800;">${escape(title)}</h2><ul style="margin: 4px 0 0; padding: 0 0 0 22px; font-size: 17px; line-height: 26px; ${BREAK_LONG_WORDS}">${items.map((item) => `<li>${escape(item)}</li>`).join("")}</ul></td></tr>`,
+  )
+  .join("\n")}
 <tr><td style="padding: 10px 22px 0;">${buttons.map(button).join(" ")}</td></tr>
 ${
   showsLink
     ? `<tr><td style="padding: 18px 22px 0;"><p style="${small}">Button not working? Open this link:<br><a href="${escape(buttons[0].url)}" style="color: ${PRIMARY}; word-break: break-all;">${escape(buttons[0].url)}</a></p></td></tr>`
     : ""
 }
-<tr><td style="padding: 24px 22px 26px;"><p style="${small} ${BREAK_LONG_WORDS} border-top: 1px solid ${BORDER}; padding-top: 16px;">${escape(ending)}</p></td></tr>
+<tr><td style="padding: 24px 22px 26px;"><p style="${small} ${BREAK_LONG_WORDS} border-top: 1px solid ${BORDER}; padding-top: 16px;">${escape(ending)}${unsubscribe ? ` <a href="${escape(unsubscribe.url)}" style="color: ${PRIMARY};">${escape(unsubscribe.label)}</a>` : ""}</p></td></tr>
 </table>
 </td></tr>
 </table>

@@ -6,5 +6,11 @@
       "**": false,
       "main": true
     }
+  },
+  "schedules": {
+    "morning-email": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/jobs/morning-email"
+    }
   }
 }
