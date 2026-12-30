@@ -37,7 +37,11 @@ const NOT_SEEDED = ["session", "reminder_emails"];
 
 async function rowsOf(tx: Transaction, userId: string) {
   const rows: Record<string, Record<string, unknown>[]> = {};
-  for (const { table, name, userId: owner } of OWNED) rows[name] = await tx.select().from(table).where(eq(owner, userId));
+  for (const { table, name, userId: owner } of OWNED) {
+    const found: Record<string, unknown>[] = await tx.select().from(table).where(eq(owner, userId));
+    // Without ORDER BY, Postgres may return the same rows in another order the next time.
+    rows[name] = found.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  }
   return rows;
 }
 
@@ -130,7 +134,7 @@ it.each([
 
 it("says what to do when the database is off or not set", async () => {
   await expect(seedLocalDatabase("postgresql://postgres:postgres@127.0.0.1:1/none")).rejects.toThrow(
-    "The database doesn't answer. Start it with: docker compose up -d. Nothing was changed.",
+    "The database doesn't answer. Start it with: docker compose up -d --wait\nNothing was changed.",
   );
   await expect(seedLocalDatabase(undefined)).rejects.toThrow("DATABASE_URL is not set");
 });

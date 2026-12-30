@@ -89,6 +89,8 @@ How it works: `db/seed/students.ts` turns the current time into rows, `db/seed/i
 | A password that everyone can read | Nothing to set up | It is only safe because the script refuses a database on another computer. The emails end in `.test`, where no email arrives, so nobody can confirm them on the live site |
 | Emails are off in all of them | With Gmail settings, your computer would really send them | Turn them on under Settings or in a reminder to try them |
 
+If the database is off or misses a migration, the script says so and what to run. `pnpm db:migrate` does the same: it prints the message of Postgres and the statement that failed. It uses the same function as `drizzle-kit migrate`, which hides the error. All new migrations run in one transaction, so a failure changes no table. *Trade-off:* one more small file, `db/migrate.ts`, to keep.
+
 A forwarded port, such as an SSH tunnel from `localhost` to a live database, looks like a local one. Don't run it with one open.
 
 A new table with a `user_id` needs rows for Maya and Ben. `tests/db/seed.test.ts` fails until it has some.
