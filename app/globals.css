@@ -50,6 +50,12 @@
      face, and the others are decoration. */
   --journal: #5E4185; --journal-edge: #7B5AA6; --journal-soft: #F5EFFB; --journal-line: #E3D8EE;
   --journal-cover: #7B5AA6; --journal-fold: #E4DCEC;
+  /* The text on a tag with its own color, and the edges of the color picker's handles. Black and white
+     in both themes, because only they are readable on every color. */
+  --tag-ink-dark: #000000; --tag-ink-light: #FFFFFF;
+  /* The color picker. White to the left and black to the bottom, over the hue. */
+  --picker-shades: linear-gradient(to top, #000000, transparent), linear-gradient(to right, #FFFFFF, transparent);
+  --picker-hues: linear-gradient(to right, #FF0000, #FFFF00, #00FF00, #00FFFF, #0000FF, #FF00FF, #FF0000);
 }
 
 .dark {
@@ -136,6 +142,7 @@ html:not(.dark) [data-scene="afternoon"] {
   --color-journal-soft: var(--journal-soft); --color-journal-line: var(--journal-line);
   --color-journal-cover: var(--journal-cover); --color-journal-fold: var(--journal-fold);
   --color-highlight: var(--highlight);
+  --color-tag-ink-dark: var(--tag-ink-dark); --color-tag-ink-light: var(--tag-ink-light);
   --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
   --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
   --color-scene-hill-back: var(--scene-hill-back); --color-scene-hill-middle: var(--scene-hill-middle);
@@ -260,6 +267,25 @@ html:not(.dark) [data-scene="afternoon"] {
     p.is-editor-empty:first-child::before {
       content: attr(data-placeholder);
       @apply pointer-events-none float-left h-0 text-muted-foreground;
+    }
+  }
+  /* The hue in the tag color picker. Chrome and Safari need their own names for the parts, and one
+     name that a browser doesn't know would drop the whole rule, so nothing can be shared. */
+  .hue-slider {
+    @apply w-full cursor-pointer appearance-none bg-transparent;
+
+    &::-webkit-slider-runnable-track {
+      @apply h-3 rounded-full bg-(image:--picker-hues);
+    }
+    &::-moz-range-track {
+      @apply h-3 rounded-full bg-(image:--picker-hues);
+    }
+    /* currentColor is the chosen hue. */
+    &::-webkit-slider-thumb {
+      @apply -mt-1 size-5 appearance-none rounded-full border-2 border-tag-ink-light bg-current outline outline-tag-ink-dark;
+    }
+    &::-moz-range-thumb {
+      @apply box-border size-5 rounded-full border-2 border-tag-ink-light bg-current outline outline-tag-ink-dark;
     }
   }
   /* Lines under the text of a journal entry. Every line of it is 1.75rem high (leading-7). */

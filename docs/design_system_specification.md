@@ -53,6 +53,12 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
      face, and the others are decoration. */
   --journal: #5E4185; --journal-edge: #7B5AA6; --journal-soft: #F5EFFB; --journal-line: #E3D8EE;
   --journal-cover: #7B5AA6; --journal-fold: #E4DCEC;
+  /* The text on a tag with its own color, and the edges of the color picker's handles. Black and white
+     in both themes, because only they are readable on every color. */
+  --tag-ink-dark: #000000; --tag-ink-light: #FFFFFF;
+  /* The color picker. White to the left and black to the bottom, over the hue. */
+  --picker-shades: linear-gradient(to top, #000000, transparent), linear-gradient(to right, #FFFFFF, transparent);
+  --picker-hues: linear-gradient(to right, #FF0000, #FFFF00, #00FF00, #00FFFF, #0000FF, #FF00FF, #FF0000);
 }
 
 .dark {
@@ -138,6 +144,7 @@ html:not(.dark) [data-scene="afternoon"] {
   --color-journal-soft: var(--journal-soft); --color-journal-line: var(--journal-line);
   --color-journal-cover: var(--journal-cover); --color-journal-fold: var(--journal-fold);
   --color-highlight: var(--highlight);
+  --color-tag-ink-dark: var(--tag-ink-dark); --color-tag-ink-light: var(--tag-ink-light);
   --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
   --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
   --color-scene-hill-back: var(--scene-hill-back); --color-scene-hill-middle: var(--scene-hill-middle);
@@ -193,6 +200,8 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 - **`Button`:** `h-9` with a mouse, `touch:min-h-11 touch:min-w-11`; outline uses `border-input`; icon-only requires `aria-label`.
 - **`Card`:** Flat `shadow-none border border-border`; never nest `Card` inside `Card`. A `Panel` is not a `Card`, so it can hold them.
 - **`Badge`:** `rounded-full`; overdue/status pills must pair color + icon + text.
+- **Tags:** Always `components/tag-badge.tsx`. A named color is a normal `Badge`. A color of its own fills the badge exactly as chosen, in both themes, with `tag-ink-dark` or `tag-ink-light` text, whichever has more contrast (at least 4.58:1). This is the only place where a color comes from the student and not from a token.
+- **Color picker** (`components/tag-color-field.tsx`)**:** A button that opens the picker below itself, not in a popover, because it always fits there: the five named colors as radio buttons, a square (saturation across, brightness up), a hue slider and a hex field, with the tag as an example. The square is two sliders for screen readers, and the arrow keys move in both directions.
 - **`Checkbox`:** A dash, not a tick, when only some of its items are chosen. Paired with `<Label htmlFor>`; hit target ≥ 24×24px with a mouse / ≥ 44×44px on touch.
 - **Password fields:** Always `components/auth/password-field.tsx`. A ghost icon button inside the field, named `Show password` or `Hide password`, shows the text. It starts hidden, and hides again when the form is sent or the page is left.
 - **`Dialog`:** `max-w-lg`; must include `DialogTitle` and `DialogDescription` (Task create/edit, `.ics` preview checklist, Ready-to-Resume exit prompt).

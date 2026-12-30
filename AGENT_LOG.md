@@ -447,3 +447,10 @@
 - **One random failure was a real bug.** After "Undo" the focus went to the wrong task whenever the server took longer than the message needs to close. On a computer beside its own server that was 1 run in 20, on a real connection probably most of them. The test now makes the answer late on purpose.
 - **Where the focus is doesn't say who put it there.** Sonner moves it when a message closes. A key or a click since then does say that the person went on.
 - **A button that goes away by itself can't be pressed in a hurry.** "Retry sync" disappears when the automatic retry comes first. The tests now hold every save until the button was pressed. Stopping the clock instead looked simpler, but failed in 11 of 16 runs.
+
+## 2026-12-30: Custom tag colors
+
+- **The hex code is not enough to remember.** Every gray has the same hue, so a picker that stores only the code jumps to red at the edge of the square. It keeps hue, saturation and brightness, and works out the code.
+- **Pure black or white is readable on every color.** The worst case is 4.58:1. With the app's dark gray instead of black it would be 4:1, below the 4.5:1 that WCAG asks for.
+- **An effect without braces returns its last call.** `scrollIntoView()` returns a promise in newer browsers, and React called it as a cleanup when the dialog closed. The page crashed after a successful save. jsdom has no `scrollIntoView`, so only the browser test noticed.
+- **A button inside its own `aria-labelledby` must not also have a `<label for>`.** The label then replaces the button's text, and screen readers hear "Color" without which one.

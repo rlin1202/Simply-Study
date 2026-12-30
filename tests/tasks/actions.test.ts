@@ -225,9 +225,20 @@ describe("checking arguments", () => {
     expect(await moveTaskAction(await createForA(), { status: "gone" })).toMatchObject({
       ok: false,
     });
-    expect(await createTagAction({ name: "Math", colorToken: "#ff0000" })).toMatchObject({
-      ok: false,
-    });
+  });
+
+  it.each(["#ff000", "#ff00000", "ff0000", "#gg0000", "red", "url(//evil.test)", "", null])(
+    "refuses the tag color %j",
+    async (colorToken) => {
+      expect(await createTagAction({ name: "Math", colorToken })).toMatchObject({ ok: false });
+      expect(await listTags(userA)).toEqual([]);
+    },
+  );
+
+  it("saves a tag's own color in one spelling", async () => {
+    const tag = await createTagAction({ name: "Math", colorToken: "#7C3AED" });
+    expect(tag).toMatchObject({ ok: true, data: { colorToken: "#7c3aed" } });
+    expect(await listTags(userA)).toMatchObject([{ colorToken: "#7c3aed" }]);
   });
 
   it("accepts a complete form", async () => {
