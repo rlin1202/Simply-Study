@@ -469,7 +469,7 @@ The tables of all three releases, why they look like that and what each choice c
   - *Chosen by Claude:* a task can have several blocks, blocks may overlap, and one lasts at most 24 hours. Deleting the task deletes them. *Trade-off:* longer work has to be split.
   - *The form asks for a length, from 15 minutes to 4 hours,* instead of an end. *Trade-off:* other lengths can't be chosen, but no end can be before its start.
   - *It is planned from the task or from the deadline on the calendar,* and starts on today. *Trade-off:* nothing can be dragged on the week, which would need its own way for the keyboard.
-  - *Only the calendar and the task show it.* Upcoming, Home and the morning email still list deadlines and events. *Trade-off:* a student who never opens the calendar doesn't see the plan.
+  - *Only the calendar and the task show it,* and since 2026-12-30 the card on the board. Upcoming, Home and the morning email still list deadlines and events. *Trade-off:* a student who never opens the calendar doesn't see the plan.
   - *An archived task takes its planned time off the calendar,* and restoring it brings it back. A finished one stays, as a record of the work.
   - *With two tabs, the last change wins.* *Trade-off:* the other one is lost without a message, which is only a day, a time and a length.
 - **Small ones (built)** *(placed by Claude)*.
@@ -494,6 +494,8 @@ Asked for by Ryan on 2026-12-30, after the release. In `dev`, and live with the 
   - *Each opens the form that its own page has,* with the chosen day filled in. After saving, the calendar shows that day.
   - *A task or a reminder starts today if the chosen day is over,* because a deadline that is late from the start is hardly ever meant. An event keeps the day, since writing down what already happened is fine. *Trade-off:* the day in the form can differ from the one that is chosen.
   - *A task can still be saved without a due date.* It isn't in the calendar then, and a message says so.
+- **Task cards: planned time and due date (built).** Ryan wants both on the card for now, to find out by using it whether that is too much. Each has its own word and icon, "Planned" and "Due", and a card only shows what the task has.
+  - *Only the next planned time,* or the one that is going on. The others are in the view of the task. *Trade-off:* a card doesn't say that there are more. Planned time that is over goes away, also if nothing was done. In a tab that stays open, the card then shows the one after it. For that, the board loads the next five of each task. *Trade-off:* a sixth one shows once the board loads again.
 
 ### v3.1 — Focus, Notes and Journal
 
