@@ -135,6 +135,15 @@ const SCREENS: Screen[] = [
       await page.getByRole("button", { name: /^Last day/ }).waitFor();
     },
   },
+  {
+    route: "/calendar",
+    name: "planned time form",
+    path: () => "/calendar?date=2030-01-15",
+    async open(page) {
+      await page.getByRole("button", { name: /^Change planned time/ }).first().click();
+      await page.getByRole("combobox", { name: "How long" }).waitFor();
+    },
+  },
   { route: "/notes" },
   { route: "/notes/[noteId]", path: ({ note }) => `/notes/${note}` },
   { route: "/journal" },
@@ -222,6 +231,11 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
      SELECT $1, source.id, title, true, '2030-01-15', '2030-01-16'
      FROM source, unnest($2::text[]) title`,
     [userId, TITLES],
+  );
+  await pool.query(
+    `INSERT INTO task_do_blocks (user_id, task_id, starts_at, ends_at)
+     SELECT user_id, id, '2030-01-15T10:00Z', '2030-01-15T11:00Z' FROM tasks WHERE user_id = $1`,
+    [userId],
   );
   const notes = await pool.query(
     `INSERT INTO notes (user_id, title, body_md, excerpt, content_version)

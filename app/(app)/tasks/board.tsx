@@ -18,6 +18,7 @@ import { formatDate } from "@/lib/calendar/agenda";
 import { followUndo } from "@/lib/focus-after-undo";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
+import { dayIn } from "@/lib/journal/day";
 import { useNow } from "@/lib/hooks/use-now";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import {
@@ -45,6 +46,7 @@ import { DeleteDialog } from "./delete-dialog";
 import { FILTER_ID, FilterBar } from "./filter-bar";
 import { cardMenuId, cardTitleId, TaskCard, type CardActions } from "./task-card";
 import { TaskDialog } from "./task-dialog";
+import { PlanDialog, type PlanTarget } from "./plan-dialog";
 import { TaskView, VIEW_DELETE_ID, type ViewActions } from "./task-view";
 import { useFilterInAddress } from "./use-filter-in-address";
 import { useTaskInAddress } from "./use-task-in-address";
@@ -71,6 +73,7 @@ export function Board({
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [dialog, setDialog] = useState<{ taskId: string | null } | null>(null);
+  const [planning, setPlanning] = useState<PlanTarget | null>(null);
   const view = useTaskInAddress();
   const { filter, change: changeFilter } = useFilterInAddress(tags);
   const now = useNow();
@@ -202,6 +205,10 @@ export function Board({
     onArchive: (task) => {
       view.closeNow();
       actions.onArchive(task);
+    },
+    onPlan: (task, planned) => {
+      dialogOpener.current = [cardTitleId(task.id)];
+      setPlanning({ taskId: task.id, title: task.title, planned });
     },
     onDelete: (task) => {
       dialogOpener.current = [VIEW_DELETE_ID, cardTitleId(task.id)];
@@ -399,7 +406,7 @@ export function Board({
         <ArchiveIcon aria-hidden />
         Archived tasks
       </Link>
-      {view.taskId && !dialog && (
+      {view.taskId && !dialog && !planning && (
         <TaskView
           key={view.taskId}
           taskId={view.taskId}
@@ -411,6 +418,17 @@ export function Board({
           onClose={view.close}
           // On phones its card can be under a tab that is not open.
           returnFocus={() => focusFirst(cardTitleId(view.taskId!), tabId(openColumn), NEW_TASK_ID)}
+        />
+      )}
+      {planning && (
+        // The view comes back when this closes, with the time that was planned.
+        <PlanDialog
+          target={planning}
+          day={dayIn(timeZone, new Date())}
+          timeZone={timeZone}
+          onClose={() => setPlanning(null)}
+          onSaved={() => setPlanning(null)}
+          returnFocus={returnFocus}
         />
       )}
       {dialog && (

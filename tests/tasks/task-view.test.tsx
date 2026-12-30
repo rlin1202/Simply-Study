@@ -5,8 +5,9 @@ import { useSyncExternalStore } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/tasks/actions";
+import type { LoadedTask } from "@/app/(app)/tasks/actions";
 import { Board } from "@/app/(app)/tasks/board";
-import type { BoardTask, TaskDetails } from "@/db/queries/tasks";
+import type { BoardTask } from "@/db/queries/tasks";
 
 // The actions have their own tests against the database. Here only the screen is under test.
 vi.mock("@/app/(app)/tasks/actions", () => ({
@@ -60,7 +61,7 @@ const card: BoardTask = {
   checklistDone: 1,
   checklistTotal: 2,
 };
-const details: TaskDetails = {
+const details: LoadedTask = {
   id: "essay",
   title: "Essay",
   descriptionMd: "Keep it **short**",
@@ -74,6 +75,7 @@ const details: TaskDetails = {
     { id: "step-2", title: "Draft", isCompleted: false },
   ],
   version: "v1",
+  planned: [],
 };
 
 beforeAll(() => {

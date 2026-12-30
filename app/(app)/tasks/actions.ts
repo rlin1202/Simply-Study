@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
+import { listPlannedFor } from "@/db/queries/planned-work";
 import { isFull } from "@/db/queries/storage";
 import { createTag } from "@/db/queries/tags";
 import {
@@ -19,6 +20,7 @@ import {
   type TaskDetails,
 } from "@/db/queries/tasks";
 import { getUserId, requireUserId } from "@/lib/auth/session";
+import type { PlannedWork } from "@/lib/calendar/planned";
 import { fullMessage } from "@/lib/storage-limits";
 import {
   changeDueSchema,
@@ -40,6 +42,8 @@ export type ActionError = {
   /** The name of the form field at fault, so the form can point at it. */
   field?: string;
 };
+/** Planned time isn't part of the form, so it is not in the version either. */
+export type LoadedTask = TaskDetails & { planned: PlannedWork[] };
 export type ActionResult<T = undefined> = { ok: true; data: T } | ActionError;
 
 const fail = (error: string): ActionError => ({ ok: false, error });
@@ -140,11 +144,15 @@ export async function tickStepAction(taskId: unknown, tick: unknown): Promise<Ac
 }
 
 /** Loads what the board leaves out, when a task or its edit form opens. */
-export async function loadTaskAction(taskId: unknown): Promise<ActionResult<TaskDetails>> {
+export async function loadTaskAction(taskId: unknown): Promise<ActionResult<LoadedTask>> {
   const userId = await requireUserId();
   const id = taskIdSchema.safeParse(taskId);
-  const task = id.success ? await getTaskDetails(userId, id.data) : null;
-  return task ? { ok: true, data: task } : fail(NOT_FOUND);
+  if (!id.success) return fail(NOT_FOUND);
+  const [task, planned] = await Promise.all([
+    getTaskDetails(userId, id.data),
+    listPlannedFor(userId, id.data),
+  ]);
+  return task ? { ok: true, data: { ...task, planned } } : fail(NOT_FOUND);
 }
 
 export async function createTagAction(values: unknown): Promise<ActionResult<Tag>> {

@@ -6,6 +6,7 @@ import {
   ArrowRightIcon,
   CircleAlertIcon,
   EllipsisIcon,
+  HourglassIcon,
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -27,6 +28,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { focusRing } from "@/components/ui/styles";
 import type { BoardTask, SavedStep, Tag, TaskStatus } from "@/db/queries/tasks";
+import { formatDate, formatTime } from "@/lib/calendar/agenda";
+import type { PlannedWork } from "@/lib/calendar/planned";
+import { dayIn } from "@/lib/journal/day";
 import { splitAtAddresses } from "@/lib/rich-text/inline";
 import { COLUMNS } from "@/lib/tasks/board";
 
@@ -41,6 +45,8 @@ export interface ViewActions {
   onEdit: (task: BoardTask) => void;
   onMoveToColumn: (task: BoardTask, status: TaskStatus) => void;
   onArchive: (task: BoardTask) => void;
+  /** Opens the form for time to work on it, with null for a new one. */
+  onPlan: (task: BoardTask, planned: PlannedWork | null) => void;
   onDelete: (task: BoardTask) => void;
   /** `onAnswer` is called once it is known whether the server saved it. */
   onTick: (
@@ -153,6 +159,12 @@ export function TaskView({
                 <p className="text-sm text-muted-foreground">No description.</p>
               )}
             </section>
+            <PlannedTimes
+              planned={details.planned}
+              timeZone={timeZone}
+              canAdd={task !== undefined && task.status !== "done"}
+              onPlan={task && ((planned) => actions.onPlan(task, planned))}
+            />
             <Steps
               saved={details.checklist}
               isReadOnly={!task}
@@ -221,6 +233,61 @@ const Problem = ({ children }: { children: React.ReactNode }) => (
     {children}
   </Alert>
 );
+
+/** When the student wants to work on it, which is apart from the deadline. */
+function PlannedTimes({
+  planned,
+  timeZone,
+  canAdd,
+  onPlan,
+}: {
+  planned: PlannedWork[];
+  timeZone: string;
+  canAdd: boolean;
+  /** Undefined for a task that can only be read. */
+  onPlan: ((planned: PlannedWork | null) => void) | undefined;
+}) {
+  if (planned.length === 0 && !canAdd) return null;
+  return (
+    <section className="flex flex-col gap-1.5">
+      <SectionTitle>Planned time</SectionTitle>
+      {planned.length > 0 && (
+        <ul className="flex flex-col">
+          {planned.map((work) => {
+            const text = plannedLabel(work, timeZone);
+            return (
+              <li key={work.id} className="flex min-h-9 items-center gap-3 text-sm tabular-nums">
+                <HourglassIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">{text}</span>
+                {onPlan && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Change planned time: ${text}`}
+                    onClick={() => onPlan(work)}
+                  >
+                    <PencilIcon aria-hidden />
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {canAdd && (
+        <Button variant="outline" className="self-start" onClick={() => onPlan?.(null)}>
+          <HourglassIcon aria-hidden />
+          Plan time
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function plannedLabel({ startsAt, endsAt }: PlannedWork, timeZone: string): string {
+  const day = formatDate(dayIn(timeZone, startsAt), { weekday: "short", month: "short", day: "numeric" });
+  return `${day}, ${formatTime(startsAt, timeZone)} to ${formatTime(endsAt, timeZone)}`;
+}
 
 function Steps({
   saved,
