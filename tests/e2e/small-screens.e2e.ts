@@ -525,9 +525,12 @@ test.describe("on tablets, foldables and a phone on its side", () => {
     const bars = [page.locator("main > header"), page.getByRole("navigation", { name: "Main" })];
     await expect(bars[0]).toBeInViewport();
     await expect(bars[1]).not.toBeInViewport();
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    // The page can still grow after the first scroll, because its placeholder is a little shorter.
+    await expect(async () => {
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await expect(bars[1]).toBeInViewport({ ratio: 1, timeout: 500 });
+    }).toPass({ timeout: 10_000 });
     await expect(bars[0]).not.toBeInViewport();
-    await expect(bars[1]).toBeInViewport({ ratio: 1 });
 
     await page.goto(`/notes/${rows[0].id}`);
     await expect(page.getByLabel("Text", { exact: true })).toBeEditable();
