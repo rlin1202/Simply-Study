@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RemindersPanel } from "@/app/(app)/(home)/reminders-panel";
 import * as actions from "@/app/(app)/reminders/actions";
 import { ReminderNotices } from "@/app/(app)/reminders/reminder-notices";
+import { RemindersLink } from "@/components/shell/reminders-link";
 import { Toaster } from "@/components/ui/sonner";
 import type { Reminder } from "@/db/queries/own-reminders";
 import { NO_REPEAT } from "@/lib/calendar/repeat";
@@ -113,6 +114,13 @@ describe("the message", () => {
     rerender(tree([late("Listed"), reminder("New")]));
     expect(await screen.findByText("New")).toBeTruthy();
     expect(screen.queryByText("Listed")).toBeNull();
+  });
+
+  it("comes with a number in the menu that stays, until signing out", async () => {
+    const { rerender } = render(<>{tree([late("One"), late("Two")])}<RemindersLink /></>);
+    expect((await screen.findByRole("link")).textContent).toBe("Reminders2 due");
+    rerender(<RemindersLink />);
+    expect(screen.getByRole("link").textContent).toBe("Reminders");
   });
 
   it("is one for many", async () => {

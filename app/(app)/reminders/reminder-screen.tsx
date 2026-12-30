@@ -75,10 +75,10 @@ export function ReminderScreen({
     });
   }
 
-  const list = (title: string, list: typeof rows) =>
+  const list = (key: string, title: string, list: typeof rows) =>
     list.length > 0 && (
-      <Panel role="region" aria-labelledby={`${id}-${title}`}>
-        <h2 id={`${id}-${title}`} className="px-2 text-lg font-extrabold">
+      <Panel role="region" aria-labelledby={`${id}-${key}`}>
+        <h2 id={`${id}-${key}`} className="px-2 text-lg font-extrabold">
           {title}
         </h2>
         <Card className="gap-0 p-0">
@@ -137,7 +137,10 @@ export function ReminderScreen({
       action={
         <Button id={newButton} onClick={() => open(null)}>
           <PlusIcon aria-hidden />
-          New reminder
+          {/* On the narrowest phones the title needs the room. */}
+          <span>
+            New<span className="max-[359px]:sr-only"> reminder</span>
+          </span>
         </Button>
       }
     >
@@ -150,9 +153,9 @@ export function ReminderScreen({
             guidance="Add one for anything you don't want to forget, once or again and again."
           />
         )}
-        {list("Due now", due)}
-        {list("Coming up", coming)}
-        {list("Finished", finished)}
+        {list("due", "Due now", due)}
+        {list("coming", "Coming up", coming)}
+        {list("finished", "Finished", finished)}
       </div>
       {opened && (
         <FormDialog
