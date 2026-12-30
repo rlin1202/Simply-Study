@@ -41,7 +41,7 @@ const task = (id: string, status: TaskStatus = "todo"): BoardTask => ({
   tags: [],
   checklistDone: 0,
   checklistTotal: 0,
-  planned: null,
+  planned: [],
 });
 const tasks = [task("A"), task("B"), task("C", "in_progress")];
 
@@ -326,14 +326,20 @@ it("shows a deadline in the saved timezone", () => {
 
 it("tells the planned time from the due date, until it is over", () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-14T10:30Z") });
-  const planned = { startsAt: new Date("2027-01-14T10:00Z"), endsAt: new Date("2027-01-14T11:00Z") };
+  const planned = [
+    { startsAt: new Date("2027-01-14T10:00Z"), endsAt: new Date("2027-01-14T11:00Z") },
+    { startsAt: new Date("2027-01-14T14:00Z"), endsAt: new Date("2027-01-14T15:00Z") },
+  ];
   const board = () => <Board tasks={[{ ...task("Essay"), dueDate: "2027-01-15", planned }]} tags={[]} timeZone="Asia/Tokyo" />;
-  const { unmount } = render(board());
+  const { rerender } = render(board());
   expect(screen.getByText("Planned Jan 14, 7:00 PM")).toBeTruthy();
   expect(screen.getByText("Due Jan 15")).toBeTruthy();
-  unmount();
+  // The tab stays open, with what it has loaded before.
   vi.setSystemTime(new Date("2027-01-14T11:00Z"));
-  render(board());
+  rerender(board());
+  expect(screen.getByText("Planned Jan 14, 11:00 PM")).toBeTruthy();
+  vi.setSystemTime(new Date("2027-01-14T15:00Z"));
+  rerender(board());
   expect(screen.queryByText(/^Planned/)).toBeNull();
   vi.useRealTimers();
 });
@@ -343,7 +349,7 @@ it("keeps room for a deadline in the server's HTML, so that cards don't move lat
     renderToString(<Board tasks={[one]} tags={[]} timeZone="Asia/Tokyo" />).split("h-5.5").length - 1;
 
   expect(placeholders({ ...task("Essay"), dueDate: "2027-01-15" })).toBe(1);
-  const planned = { startsAt: new Date("2027-01-15T12:00Z"), endsAt: new Date("2027-01-15T13:00Z") };
+  const planned = [{ startsAt: new Date("2027-01-15T12:00Z"), endsAt: new Date("2027-01-15T13:00Z") }];
   expect(placeholders({ ...task("Essay"), planned })).toBe(1);
   expect(placeholders(task("Essay"))).toBe(0);
 });

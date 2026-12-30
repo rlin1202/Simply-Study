@@ -60,7 +60,7 @@ const card: BoardTask = {
   tags: [{ id: "tag-math", name: "Math", colorToken: "info" }],
   checklistDone: 1,
   checklistTotal: 2,
-  planned: null,
+  planned: [],
 };
 const details: LoadedTask = {
   id: "essay",

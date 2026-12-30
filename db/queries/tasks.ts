@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, ne, sql, TransactionRollbackError } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, sql, TransactionRollbackError } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
@@ -23,8 +23,8 @@ export type BoardTask = Pick<
   tags: Tag[];
   checklistDone: number;
   checklistTotal: number;
-  /** The next time planned for it, or the one that is going on. */
-  planned: Pick<PlannedWork, "startsAt" | "endsAt"> | null;
+  /** The next few times planned for it, also one that is going on. The first is the earliest. */
+  planned: Pick<PlannedWork, "startsAt" | "endsAt">[];
 };
 
 export type TaskDetails = Pick<
@@ -48,6 +48,9 @@ const position = sql<string>`${tasks.position} COLLATE "C"`;
 const checklistPosition = sql`${taskSubtasks.position} COLLATE "C"`;
 const tagColumns = { id: tags.id, name: tags.name, colorToken: tags.colorToken };
 
+/** A card shows one. The others are for a page that stays open until that one is over. */
+const PLANNED_PER_CARD = 5;
+
 /**
  * The user's unarchived tasks in board order.
  *
@@ -65,6 +68,24 @@ export async function listBoardTasks(userId: string, now = new Date()): Promise<
     .where(eq(taskSubtasks.userId, userId))
     .groupBy(taskSubtasks.taskId)
     .as("checklist");
+
+  const upcoming = db
+    .select({
+      taskId: taskDoBlocks.taskId,
+      startsAt: taskDoBlocks.startsAt,
+      endsAt: taskDoBlocks.endsAt,
+      place: sql<number>`row_number() over (partition by ${taskDoBlocks.taskId} order by ${taskDoBlocks.startsAt}, ${taskDoBlocks.id})`.as("place"),
+    })
+    .from(taskDoBlocks)
+    .where(
+      and(
+        eq(taskDoBlocks.userId, userId),
+        // Says nothing new, but lets the index on the start skip the past.
+        gte(taskDoBlocks.startsAt, new Date(now.getTime() - LONGEST_PLAN_MS)),
+        gt(taskDoBlocks.endsAt, now),
+      ),
+    )
+    .as("upcoming");
 
   const [rows, links, planned] = await Promise.all([
     db
@@ -89,36 +110,19 @@ export async function listBoardTasks(userId: string, now = new Date()): Promise<
       .innerJoin(tags, and(eq(tags.userId, taskTags.userId), eq(tags.id, taskTags.tagId)))
       .where(eq(taskTags.userId, userId))
       .orderBy(asc(tags.name)),
-    // The first one of each task that isn't over.
     db
-      .selectDistinctOn([taskDoBlocks.taskId], {
-        taskId: taskDoBlocks.taskId,
-        startsAt: taskDoBlocks.startsAt,
-        endsAt: taskDoBlocks.endsAt,
-      })
-      .from(taskDoBlocks)
-      .where(
-        and(
-          eq(taskDoBlocks.userId, userId),
-          // Says nothing new, but lets the index on the start skip the past.
-          gte(taskDoBlocks.startsAt, new Date(now.getTime() - LONGEST_PLAN_MS)),
-          gt(taskDoBlocks.endsAt, now),
-        ),
-      )
-      .orderBy(taskDoBlocks.taskId, asc(taskDoBlocks.startsAt)),
+      .select({ taskId: upcoming.taskId, startsAt: upcoming.startsAt, endsAt: upcoming.endsAt })
+      .from(upcoming)
+      .where(lte(upcoming.place, PLANNED_PER_CARD))
+      .orderBy(asc(upcoming.place)),
   ]);
 
-  const plannedByTask = new Map(planned.map(({ taskId, ...time }) => [taskId, time]));
-  const tagsByTask = new Map<string, Tag[]>();
-  for (const { taskId, ...tag } of links) {
-    const list = tagsByTask.get(taskId);
-    if (list) list.push(tag);
-    else tagsByTask.set(taskId, [tag]);
-  }
+  const tagsByTask = Map.groupBy(links, ({ taskId }) => taskId);
+  const plannedByTask = Map.groupBy(planned, ({ taskId }) => taskId);
   return rows.map((row) => ({
     ...row,
-    tags: tagsByTask.get(row.id) ?? [],
-    planned: plannedByTask.get(row.id) ?? null,
+    tags: (tagsByTask.get(row.id) ?? []).map(({ id, name, colorToken }) => ({ id, name, colorToken })),
+    planned: (plannedByTask.get(row.id) ?? []).map(({ startsAt, endsAt }) => ({ startsAt, endsAt })),
   }));
 }
 

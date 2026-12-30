@@ -495,7 +495,7 @@ Asked for by Ryan on 2026-12-30, after the release. In `dev`, and live with the 
   - *A task or a reminder starts today if the chosen day is over,* because a deadline that is late from the start is hardly ever meant. An event keeps the day, since writing down what already happened is fine. *Trade-off:* the day in the form can differ from the one that is chosen.
   - *A task can still be saved without a due date.* It isn't in the calendar then, and a message says so.
 - **Task cards: planned time and due date (built).** Ryan wants both on the card for now, to find out by using it whether that is too much. Each has its own word and icon, "Planned" and "Due", and a card only shows what the task has.
-  - *Only the next planned time,* or the one that is going on. The others are in the view of the task. *Trade-off:* a card doesn't say that there are more. Planned time that is over goes away, also if nothing was done. In a tab that stays open, the time after it only shows once the board loads again, which any change to a task does.
+  - *Only the next planned time,* or the one that is going on. The others are in the view of the task. *Trade-off:* a card doesn't say that there are more. Planned time that is over goes away, also if nothing was done. In a tab that stays open, the card then shows the one after it. For that, the board loads the next five of each task. *Trade-off:* a sixth one shows once the board loads again.
 
 ### v3.1 — Focus, Notes and Journal
 

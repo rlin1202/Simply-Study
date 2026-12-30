@@ -49,11 +49,12 @@ export function NextPlanned({
   timeZone: string;
 }) {
   const now = useNow();
-  if (planned === null) return null;
+  if (planned.length === 0) return null;
   if (now === null) return <span aria-hidden className="h-5.5 w-40" />;
-  // It ended while the page was open.
-  if (planned.endsAt.getTime() <= now) return null;
-  const label = formatDeadline({ dueDate: null, dueAt: planned.startsAt }, now, timeZone);
+  // The first ones can end while the page is open.
+  const next = planned.find(({ endsAt }) => endsAt.getTime() > now);
+  if (!next) return null;
+  const label = formatDeadline({ dueDate: null, dueAt: next.startsAt }, now, timeZone);
   return (
     <span className="flex min-h-5.5 items-center gap-1.5">
       <HourglassIcon aria-hidden className="size-3.5" />

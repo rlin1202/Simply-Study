@@ -14,7 +14,7 @@ const task = (id: string, status: TaskStatus = "todo"): BoardTask => ({
   tags: [],
   checklistDone: 0,
   checklistTotal: 0,
-  planned: null,
+  planned: [],
 });
 
 const board = [task("a"), task("x", "done"), task("b"), task("c"), task("y", "done")];
