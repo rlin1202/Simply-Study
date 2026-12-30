@@ -580,3 +580,9 @@
 - **"No time" still needs a time.** A job and a message have to know when. A fixed hour plus a flag kept one clock for everything, and only the text on the screens differs. Midnight would have been wrong: some countries skip it when their clocks change.
 - **"Over" depends on what was chosen.** At 3 PM, "today" is not over, but "today at 9 AM" is. The check has to know which of the two the student meant.
 - **What repeats must not push out what doesn't.** A daily reminder would fill every day of a month and every row of a list of what is coming up.
+## 2026-12-30: Tests that notice real bugs
+
+- **One row hides a missing filter.** 103 of 259 filters and locks could be taken out of the queries without a red test. Two of everything, and a comparison of all rows, noticed most of them at once.
+- **A bug in one place is a question about all others.** Codex found one form that lost what was typed while saving. A check that goes through every form found four more.
+- **Ask Postgres who waits.** `pg_blocking_pids` says when two requests have really collided, so the test needs no pause and fails if they didn't.
+- **Limits need a test at the limit.** Every slow page was quick with ten rows. A full account takes one SQL statement per table.

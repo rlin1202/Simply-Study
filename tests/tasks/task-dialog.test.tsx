@@ -413,6 +413,22 @@ describe("tags", () => {
     expect(screen.getByText("Bio added and selected").getAttribute("role")).toBe("status");
   });
 
+  it("takes no change to the name of a new tag while it is being added", async () => {
+    const response = deferred<Awaited<ReturnType<typeof actions.createTagAction>>>();
+    mocked.createTagAction.mockReturnValue(response.promise);
+    const { user } = open();
+    const name = screen.getByLabelText<HTMLInputElement>("New tag");
+    await user.type(name, "Bio{Enter}");
+    await user.type(name, "logy");
+    expect(name.value).toBe("Bio");
+
+    response.resolve({ ok: true, data: { id: "tag-bio", name: "Bio", colorToken: "neutral" } });
+    await waitFor(() => expect(name.value).toBe(""));
+    await waitFor(() => expect(name.readOnly).toBe(false));
+    await user.type(name, "Art");
+    expect(name.value).toBe("Art");
+  });
+
   it("keeps a selection made while a new tag is being added", async () => {
     const response = deferred<Awaited<ReturnType<typeof actions.createTagAction>>>();
     mocked.createTagAction.mockReturnValue(response.promise);

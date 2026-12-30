@@ -17,6 +17,7 @@ import {
   listArchivedTasks,
   listBoardTasks,
   moveTask,
+  setStepCompleted,
   unarchiveTask,
   updateTask,
   type TaskInput,
@@ -114,6 +115,15 @@ describe("creating and editing", () => {
     expect(await getTaskDetails(userA, other)).toMatchObject({ ...old, title: "Other" });
   });
 
+  it("ticks a step only in its own task", async () => {
+    const checklist = [{ title: "Step", isCompleted: false }];
+    const id = await createTask(userA, input("Essay", { checklist }));
+    const other = await createTask(userA, input("Quiz", { checklist }));
+    const [step] = (await getTaskDetails(userA, id))!.checklist;
+    expect(await setStepCompleted(userA, other, step.id, true)).toBe(false);
+    expect((await getTaskDetails(userA, id))!.checklist).toEqual([step]);
+  });
+
   it("refuses a second tag with the same name in another letter case", async () => {
     expect(await createTag(userA, { name: "Math", colorToken: "info" })).not.toBeNull();
     expect(await createTag(userA, { name: "MATH", colorToken: "info" })).toBeNull();
@@ -205,6 +215,18 @@ describe("archiving", () => {
     await unarchiveTask(userA, a);
     expect(await column(userA, "todo")).toEqual(["a", "b"]);
     expect(await listArchivedTasks(userA)).toEqual([]);
+  });
+
+  it("refuses what an old tab still offers for a task that has left or come back", async () => {
+    const { a, b } = await createInOrder(userA, "a", "b");
+    expect(await unarchiveTask(userA, a)).toBe(false);
+    await archiveTask(userA, a);
+    const archived = await row(a);
+
+    expect(await archiveTask(userA, a)).toBe(false);
+    expect(await moveTask(userA, a, { status: "done", afterId: null })).toBe(false);
+    expect(await moveTask(userA, b, { status: "todo", afterId: a })).toBe(false);
+    expect(await row(a)).toEqual(archived);
   });
 
   it("does not show User B what User A archived", async () => {

@@ -1,6 +1,6 @@
 # How the app is tested
 
-What each layer catches, how testing changed on 2026-12-29, and why. Follow this for new work.
+What each layer catches, how testing changed on 2026-12-29 and 2026-12-30, and why. Follow this for new work.
 
 ## The layers
 
@@ -8,11 +8,14 @@ What each layer catches, how testing changed on 2026-12-29, and why. Follow this
 | :--- | :--- | :--- |
 | `verify` (lint, types, Vitest, build, browser tests) | Every pull request | Known mistakes: rules in the code, data access, dates, and the main flows in a real browser |
 | `every-screen.e2e.ts`, part of `verify` | Every pull request | Cut-off text, words broken in the middle, labels that point nowhere, a window that scrolls sideways, and a keyboard focus that something covers, on every page at six sizes, one of them a Galaxy S23 |
+| Checks for a whole kind of bug (see below), part of `verify` | Every pull request | The same mistake in a place that nobody looked at |
 | Codex review | Every pull request | Problems in the code that was changed: a missing user check, a missing lock, a missing test |
 | Testers | Before each release | What nobody thought of: odd steps, long texts, outages, how it feels to use |
 | Live check | After each deploy | Wrong settings, or a database the live app can't reach |
 
 ## What changed, and why
+
+### 2026-12-29
 
 On 2026-12-29 every check was green, and testers still found 57 problems. Codex and the tests had reported none of them. The tests were not wrong. They only answered the questions someone had thought of, one bug at a time.
 
@@ -24,15 +27,44 @@ On 2026-12-29 every check was green, and testers still found 57 problems. Codex 
 | **Plant bugs in risky code.** | It is the only way to see what a green run misses. 30 planted bugs showed three gaps. | It takes time, so it is done once for risky code, not on every pull request. |
 | **Testers before each release.** | They find what no test asks. | It is slow and costs usage, so it happens once per release. A bug can stay in `dev` for a few days. |
 
+### 2026-12-30
+
+Codex approved several pull requests of version 3.0 that had serious bugs, and every test passed. Testers found them later. There were two reasons:
+
+- **Codex reads the changed lines.** It found that one form can be edited while it saves, and the pull request fixed that form. Four other forms had the same bug, and nobody looked at them.
+- **Many tests had a single row.** "Delete the calendar" can't show that all calendars are deleted when there is only one.
+
+To see what the tests miss, all 259 filters and locks in `db/queries` were taken out one at a time, and the tests ran each time. 103 of these bugs went unnoticed. 62 of them are caught now. The other 41 do no harm, because another condition covers them. One of the 62 deleted all of a student's calendars instead of one.
+
+| Change | Why | Trade-off |
+| :--- | :--- | :--- |
+| **`tests/db/only-what-was-asked.test.ts`** gives two students two of everything and compares every row before and after each query that writes. | A forgotten filter does what was asked, and more. | A new column or query that writes needs a line there. |
+| **`tests/db/at-the-same-time.test.ts`** makes two requests collide on purpose, with `collide` from `tests/db/race.ts`. | `Promise.all` rarely collides. The test for the limit on reminders passed with its lock removed. | The test has to know what the other request does. |
+| **`tests/e2e/forms-while-saving.e2e.ts`** holds the server's answer back and looks for fields that still take a change. | What is typed while saving was lost in four forms. | About a second per form. |
+| **`tests/e2e/full-account.e2e.ts`** opens every page with as much of everything as the limits allow. | A full calendar held up the server for up to 99 seconds. That was found three times, in three places. | The limit is 5 seconds, so a page that is only a little slow passes. |
+| **Weak tests went away or became strict.** Tests that repeat what the types or another test say are deleted. Those that waited a tenth of a second now wait until the other request is blocked. | A test that can't fail costs time and looks like safety. | None found. |
+
+The first three fail when a new query or form isn't listed, and the fourth when a new limit has no rows.
+
 ## Rules for new tests
 
 1. **See it fail first.** Undo the fix, or plant the bug, and watch the test turn red. A test that was never red proves nothing.
 2. **Wait for what matters, never for time.** After a change, wait until the database has it before a reload. The screen shows many changes before they are saved.
-3. **Force the bad timing.** Two calls in `Promise.all` rarely collide. For locks, hold the row or the lock in a transaction (`tests/focus/queries.test.ts`, `tests/calendar/import-queries.test.ts`).
+3. **Force the bad timing.** Two calls in `Promise.all` rarely collide. Use `collide` from `tests/db/race.ts`, which fails if nothing had to wait.
 4. **Make a refusal possible to break.** "User B can't restore the task" only counts when the task is archived and could be restored.
 5. **A test that fails at random is a bug.** Find the cause. Don't run it again, skip it or add retries.
 6. **Test the outage.** Examples: `tests/db/lost-connection.test.ts`, `tests/e2e/database-down.e2e.ts`. Check that nothing typed is lost and that the message says what happened.
 7. **Add a new page to `tests/e2e/every-screen.e2e.ts`,** with its open dialogs or states if they have a layout of their own. The check fails until the page is listed.
+
+8. **Give a query neighbours.** Next to the row it should find or change, add one that it should not: another of the same student, one just outside the range, and one of another student.
+9. **Fix the kind of bug, not the place.** Search for the same mistake elsewhere before the fix is done. If it was in two places or more, write a check that goes through all of them and fails for a new one that isn't listed.
+10. **Don't test what can't fail.** A test that repeats the types, a constant or its own mock proves nothing. Ask which change to the code would turn it red.
+
+### Taking out filters and locks
+
+Repeat this for new queries that are risky: replace one `eq(...)` in a `where` with `undefined`, or delete one lock, and run the tests that use the file. If they pass, a test is missing, or the condition isn't needed. Conditions on `user_id` stay even if nothing notices them, because they are the second lock on the door.
+
+It isn't part of `verify`, because 259 test runs take about half an hour.
 
 ## The tester round before a release
 

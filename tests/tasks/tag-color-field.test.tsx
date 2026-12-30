@@ -13,7 +13,7 @@ const code = () => screen.getByLabelText<HTMLInputElement>("Hex code");
 const trigger = () => screen.getByRole("button", { name: /^Color/ });
 
 /** The field in a form, as on both screens. Returns the values that the form was given. */
-async function open(initial: string) {
+async function open(initial: string, disabled = false) {
   const values: string[] = [];
   const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
   function Form() {
@@ -24,6 +24,7 @@ async function open(initial: string) {
           id="color"
           value={value}
           tagName="Math"
+          disabled={disabled}
           onChange={(next) => {
             values.push(next);
             setValue(next);
@@ -56,6 +57,19 @@ it("starts a named color at its own place and can go back to a name", async () =
   await user.click(screen.getByRole("radio", { name: "Red" }));
   expect(values).toEqual(["danger"]);
   expect(code().value).toBe("#a62a12");
+});
+
+it("keeps the focus and ignores every change while it is being saved", async () => {
+  const { user, values } = await open("#408080", true);
+  await user.click(screen.getByRole("radio", { name: "Red" }));
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Red" }));
+  fireEvent.change(slider("Hue"), { target: { value: "10" } });
+  slider("Saturation").focus();
+  await user.keyboard("{ArrowRight}");
+  await user.type(code(), "1");
+
+  expect(values).toEqual([]);
+  expect([code().value, slider("Hue").value, slider("Saturation").value]).toEqual(["#408080", "180", "50"]);
 });
 
 it("reads a pasted code with or without the #, in any letter case", async () => {

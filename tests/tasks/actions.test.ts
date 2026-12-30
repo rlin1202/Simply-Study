@@ -20,6 +20,7 @@ import { listBoardTasks } from "@/db/queries/tasks";
 import { tasks } from "@/db/schema";
 import type { TaskFormValues } from "@/lib/tasks/input";
 
+import { collide } from "../db/race";
 import { testUserFactory } from "../users";
 
 // The session has its own tests. Here it only decides who is calling.
@@ -142,8 +143,10 @@ describe("saving from a form that is out of date", () => {
   it("lets only one of two saves at once win", async () => {
     const id = await createForA();
     const version = await versionOf(id);
-    const results = await Promise.all(
-      ["A", "B"].map((title) => updateTaskAction(id, form({ title }), version)),
+    const results = await collide(
+      (tx) => tx.select().from(tasks).where(eq(tasks.id, id)).for("update"),
+      () => Promise.all(["A", "B"].map((title) => updateTaskAction(id, form({ title }), version))),
+      2,
     );
     expect(results.map(({ ok }) => ok).sort()).toEqual([false, true]);
   });
