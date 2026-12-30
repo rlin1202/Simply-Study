@@ -6,13 +6,15 @@ import { coveredFocus, cutOffText, missingIds, outsideWindow } from "./screen-ch
 import { expect, expectNoSidewaysScroll, test } from "./test";
 
 /**
- * Opens every screen with a full account at five sizes and looks for the layout and keyboard
+ * Opens every screen with a full account at six sizes and looks for the layout and keyboard
  * problems that axe can't see. A new page fails the first test until it is listed here.
  */
 
 /** The phone project has a touch screen, which makes buttons and fields larger. */
 const PHONE_SIZES = [
   { width: 320, height: 640 },
+  // A Galaxy S23 with the bars of its browser, and the size of most Android phones.
+  { width: 360, height: 660 },
   { width: 390, height: 844 },
   { width: 667, height: 375 },
 ];

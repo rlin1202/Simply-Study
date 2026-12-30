@@ -82,11 +82,14 @@ export function TagList({ tags }: { tags: TagWithTaskCount[] }) {
                 key={tag.id}
                 className="flex items-center gap-2 border-border py-1 not-first:border-t"
               >
-                <Badge variant={toTagColor(tag.colorToken)} className="min-w-0 shrink">
-                  <span className="truncate">{tag.name}</span>
-                </Badge>
-                <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
-                  {countLabel(tag.taskCount)}
+                {/* On a phone the number goes under the name, which would be cut off beside it. */}
+                <span className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
+                  <Badge variant={toTagColor(tag.colorToken)} className="max-w-full min-w-0 shrink">
+                    <span className="truncate">{tag.name}</span>
+                  </Badge>{" "}
+                  <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                    {countLabel(tag.taskCount)}
+                  </span>
                 </span>
                 <Button
                   variant="ghost"

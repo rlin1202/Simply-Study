@@ -46,14 +46,17 @@ export function cutOffText(page: Page, written: string[]): Promise<string[]> {
   }, written);
 }
 
-/** Lists, menus and dialogs lie over the page, so one that is too wide makes nothing scroll. */
+/**
+ * Lists, menus and dialogs lie over the page, so one that is too wide makes nothing scroll. Closer
+ * than 8px to the edge also counts, because it looks cut off.
+ */
 export function outsideWindow(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll("[role=listbox], [role=menu], [role=dialog]")]
       .filter((element) => element.checkVisibility())
       .map((element) => ({ role: element.role, box: element.getBoundingClientRect() }))
-      .filter(({ box }) => box.left < -1 || box.right > document.documentElement.clientWidth + 1)
-      .map(({ role, box }) => `a ${role} is ${Math.round(box.width)}px wide and leaves the window`),
+      .filter(({ box }) => box.left < 7 || box.right > document.documentElement.clientWidth - 7)
+      .map(({ role, box }) => `a ${role} is ${Math.round(box.width)}px wide and too close to the edge of the window`),
   );
 }
 

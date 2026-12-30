@@ -11,7 +11,7 @@ import { focusRing, insetFocusRing } from "@/components/ui/styles";
 export const cardRow = `${insetFocusRing} flex min-h-13 items-center gap-3 px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground`;
 
 /** A heading and the link to everything it shows a part of. */
-export function SectionHeader({
+function SectionHeader({
   id,
   title,
   link,

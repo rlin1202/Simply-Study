@@ -14,6 +14,19 @@
   }
 }
 
+/* A phone on its side, or a page zoomed to 200% and more. The month of a dialog gets lower there. */
+@custom-variant low {
+  @media (max-height: 33.75rem) {
+    @slot;
+  }
+}
+/* So low that bars which stay in place would take most of the window. */
+@custom-variant very-low {
+  @media (max-height: 25rem) {
+    @slot;
+  }
+}
+
 :root {
   --background: #FFFFFF;           --foreground: #262124;
   --card: #FFFFFF;                 --card-foreground: #262124;
@@ -176,6 +189,17 @@ html:not(.dark) [data-scene="afternoon"] {
   @media (width < 48rem) {
     :root {
       --toast-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* In a very low window the top and the bottom bar scroll away. The bar of an open document stays,
+     because it says whether the text is saved. */
+  @media (max-height: 25rem) {
+    :root {
+      --toast-bottom: 1rem;
+    }
+    :root:not(:has([data-document-bar])) {
+      --sticky-top: 1rem;
     }
   }
 

@@ -147,7 +147,8 @@ function CardMenu({
           variant="ghost"
           size="icon"
           aria-label={`Actions for ${task.title}`}
-          className="-mt-1.5 -mr-2"
+          // No higher than the first line of the title, which would leave a gap under a short one.
+          className="-my-1.5 -mr-2 touch:-my-2.5"
         >
           <EllipsisIcon aria-hidden />
         </Button>

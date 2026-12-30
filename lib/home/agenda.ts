@@ -6,7 +6,6 @@ import {
   isPastDue,
   upcomingRange,
   type UpcomingDay,
-  type UpcomingItem,
 } from "@/lib/calendar/upcoming";
 import { dayIn } from "@/lib/journal/day";
 
@@ -18,17 +17,16 @@ export type PastDueTask = {
 } & Pick<CalendarTask, "status" | "dueDate" | "dueAt">;
 
 export type HomeAgenda = {
-  /** Today's date, which `today` belongs to. */
+  /** Today's date. */
   day: string;
   /** The most recently late first, so that old ones never hide what became late today. */
   pastDue: PastDueTask[];
-  /** What is still to come today. */
-  today: UpcomingItem[];
-  /** Those of the seven days after today that have something on them. */
+  /** Those from today to seven days ahead that have something still to come. */
   upcoming: UpcomingDay[];
 };
 
-const DAYS_AHEAD = 7;
+/** How far ahead Home and Focus look, after today. */
+export const HOME_DAYS = 7;
 
 type Late = { task: CalendarTask; day: string };
 
@@ -44,10 +42,10 @@ function byNewestLate(a: Late, b: Late): number {
 }
 
 /** Today and the seven days after it. */
-export const homeRange = (today: string): DayRange => upcomingRange(today, DAYS_AHEAD);
+export const homeRange = (today: string): DayRange => upcomingRange(today, HOME_DAYS);
 
 /**
- * Splits open tasks and events into past due, today and the coming days, which follow the same
+ * Splits open tasks and events into past due and the coming days, which follow the same
  * rules as on the calendar. `tasks` must be in the order of `listOpenTasksDueBy` and `entries` in
  * that of `placeEvents`.
  *
@@ -85,11 +83,6 @@ export function buildHomeAgenda({
     });
   }
 
-  const days = buildUpcoming({ tasks, entries, titles, now, timeZone, daysAhead: DAYS_AHEAD });
-  return {
-    day: today,
-    pastDue,
-    today: days.find(({ day }) => day === today)?.items ?? [],
-    upcoming: days.filter(({ day }) => day !== today),
-  };
+  const upcoming = buildUpcoming({ tasks, entries, titles, now, timeZone, daysAhead: HOME_DAYS });
+  return { day: today, pastDue, upcoming };
 }

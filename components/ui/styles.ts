@@ -15,6 +15,20 @@ export const fadeMotion =
 export const fieldClasses =
   "w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive touch:text-base";
 
+/**
+ * For the parent of the buttons in the 48px top bar. They look 36px high, or they would fill the
+ * bar from edge to edge, and an invisible edge of 4px keeps the 44px that a finger needs.
+ */
+export const barButtons =
+  "max-lg:[&_[data-slot=button]]:relative max-lg:[&_[data-slot=button]]:min-h-9 max-lg:[&_[data-slot=button]]:after:absolute max-lg:[&_[data-slot=button]]:after:-inset-1";
+
+/**
+ * A dialog that is as wide as the month in it. On a phone the month needs more of the window. In a
+ * low one the title and its text share a line, so that a whole month fits.
+ */
+export const monthDialog =
+  "w-min max-md:max-w-[calc(100%-1rem)] max-md:px-4 low:max-h-[calc(100dvh-1rem)] low:gap-2 low:py-3 low:[&_[data-slot=dialog-header]]:flex-row low:[&_[data-slot=dialog-header]]:items-baseline low:[&_[data-slot=dialog-header]]:gap-3 low:[&_[data-slot=dialog-header]>h2]:shrink-0 low:[&_[data-slot=dialog-header]>p]:truncate";
+
 export const modalOverlay = "fixed inset-0 z-50 bg-background/80";
 
 export const modalPanel =

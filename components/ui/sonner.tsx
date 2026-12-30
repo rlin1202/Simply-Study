@@ -7,6 +7,10 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 const ring =
   "focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-ring! focus-visible:shadow-none!";
 
+/** The outline button, because Sonner draws a small black one. */
+const action =
+  "h-9! rounded-md! border! border-solid! border-input! bg-background! px-4! text-sm! font-bold! text-foreground! hover:bg-accent! touch:min-h-11! touch:min-w-11!";
+
 /**
  * For short confirmations, and for an Undo that failed. Show every other error next to what failed,
  * where it stays readable.
@@ -23,7 +27,7 @@ function Toaster() {
       mobileOffset={{ bottom: "var(--toast-bottom)" }}
       toastOptions={{
         // Sonner's own styles are outside Tailwind's layers, so these have to be important.
-        classNames: { toast: ring, actionButton: `${ring} touch:min-h-11! touch:min-w-11!` },
+        classNames: { toast: `${ring} font-sans!`, actionButton: `${ring} ${action}` },
       }}
       style={
         {

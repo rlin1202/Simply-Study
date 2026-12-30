@@ -1,13 +1,27 @@
 import { focusFirst } from "./focus-first";
 
 /**
- * Undo sits in a message that closes, and the keyboard focus is lost with it. This hands it to what
- * came back, unless the person has gone on to something else.
+ * Undo sits in a message that closes, and the keyboard focus is lost with it. Call this when Undo is
+ * pressed, and the function it returns once the element is back, to hand the focus to it. It stays
+ * where it is if the person has gone on to something else meanwhile.
  */
-export function focusAfterUndo(id: string) {
-  const { activeElement } = document;
-  if (activeElement !== document.body && !activeElement?.closest("[data-sonner-toaster]")) return;
-  focusFirst(id);
-  // When the focus leaves a message, Sonner gives it to what had it before, but only once.
-  if (document.activeElement?.id !== id) focusFirst(id);
+export function followUndo() {
+  let hasGoneOn = false;
+  const goOn = () => {
+    hasGoneOn = true;
+  };
+  // The place of the focus alone doesn't tell. A message that closes before the server has answered
+  // hands the focus to what had it before, without the person doing anything.
+  for (const type of ["keydown", "pointerdown"]) {
+    document.addEventListener(type, goOn, { capture: true, once: true });
+  }
+
+  return (id: string) => {
+    const { activeElement } = document;
+    const isLost = activeElement === document.body || activeElement?.closest("[data-sonner-toaster]");
+    if (hasGoneOn && !isLost) return;
+    focusFirst(id);
+    // When the focus leaves a message, Sonner gives it to what had it before, but only once.
+    if (document.activeElement?.id !== id) focusFirst(id);
+  };
 }

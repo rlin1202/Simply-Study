@@ -4,6 +4,7 @@ import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon } from "lucide-react
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
+import { UpcomingList } from "@/components/calendar/upcoming-list";
 import { AppPage } from "@/components/shell/app-page";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,13 +12,12 @@ import type { CalendarTask } from "@/db/queries/calendar";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import { formatDate, groupByDay } from "@/lib/calendar/agenda";
 import { addMonths, type EventEntry } from "@/lib/calendar/month";
-import type { UpcomingDay } from "@/lib/calendar/upcoming";
+import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
 import { useNow } from "@/lib/hooks/use-now";
 
 import { CalendarList } from "./calendar-list";
 import { DayAgenda, type CalendarEvent } from "./day-agenda";
 import { MonthGrid } from "./month-grid";
-import { UpcomingList } from "./upcoming-list";
 import { UploadDialog } from "./upload-dialog";
 
 const monthOf = (day: string) => day.slice(0, 7);
@@ -114,11 +114,16 @@ export function CalendarScreen({
           {error}
         </Alert>
       )}
-      <div ref={root} className="grid items-start gap-6 xl:grid-cols-[1fr_320px] xl:grid-rows-[auto_1fr]">
+      <div ref={root} className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px] min-[1440px]:grid-rows-[auto_1fr]">
         <section aria-labelledby={headingId} aria-busy={isLoading} className="flex min-w-0 flex-col gap-3">
           <div className="flex items-center gap-2">
             <h2 id={headingId} aria-live="polite" className="min-w-0 flex-1 text-lg font-extrabold">
-              {formatDate(days[7], { month: "long", year: "numeric" })}
+              <span className="max-[359px]:hidden">
+                {formatDate(days[7], { month: "long", year: "numeric" })}
+              </span>
+              <span className="min-[360px]:hidden">
+                {formatDate(days[7], { month: "short", year: "numeric" })}
+              </span>
             </h2>
             <Button variant="outline" data-today onClick={() => select(today, "[data-today]")}>
               Today
@@ -140,7 +145,7 @@ export function CalendarScreen({
           />
         </section>
         {/* As high as both rows, so the imported calendars stay right under the month. */}
-        <div className="flex min-w-0 flex-col gap-6 xl:row-span-2">
+        <div className="flex min-w-0 flex-col gap-6 min-[1440px]:row-span-2">
           <DayAgenda
             // A new day starts without the last one's open question or busy button.
             key={selected}
@@ -154,6 +159,7 @@ export function CalendarScreen({
           <UpcomingList
             days={upcoming}
             today={today}
+            daysAhead={UPCOMING_DAYS}
             pastDueCount={pastDueCount}
             onSelect={selectAndFocus}
           />

@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BoardTask, Due, Tag, TaskStatus } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { formatDate } from "@/lib/calendar/agenda";
-import { focusAfterUndo } from "@/lib/focus-after-undo";
+import { followUndo } from "@/lib/focus-after-undo";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import {
@@ -71,7 +71,7 @@ export function Board({
   const [dragged, setDragged] = useState<BoardTask | null>(null);
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
   /** The task that Undo is bringing back. */
-  const restored = useRef<string | null>(null);
+  const restored = useRef<{ id: string; focus: (id: string) => void } | null>(null);
   const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
   // What to focus when a dialog closes. The menu item that opened it is gone by then.
   const dialogOpener = useRef(NEW_TASK_ID);
@@ -94,10 +94,10 @@ export function Board({
   }, [tasks, openColumn]);
 
   useEffect(() => {
-    const id = restored.current;
-    if (id === null || !tasks.some((task) => task.id === id)) return;
+    const back = restored.current;
+    if (back === null || !tasks.some((task) => task.id === back.id)) return;
     restored.current = null;
-    focusAfterUndo(cardMenuId(id));
+    back.focus(cardMenuId(back.id));
   });
 
   useFocusFallback(tasks.length, NEW_TASK_ID);
@@ -219,17 +219,18 @@ export function Board({
   };
 
   /** The message stays when the student goes to another page. The focus is not taken from there. */
-  const willRestore = (task: BoardTask, page: string) => {
-    if (location.pathname === page) restored.current = task.id;
+  const willRestore = (task: BoardTask, page: string, focus: (id: string) => void) => {
+    if (location.pathname === page) restored.current = { id: task.id, focus };
   };
 
   function undoNewDate(task: BoardTask, day: string, page: string) {
+    const focus = followUndo();
     changeDue(
       task,
       dueOn(day),
       task,
       () => {
-        willRestore(task, page);
+        willRestore(task, page, focus);
         setAnnouncement(`${task.title} has its old date again`);
       },
       undoFailed,
@@ -237,11 +238,12 @@ export function Board({
   }
 
   function undoArchive(task: BoardTask, page: string) {
+    const focus = followUndo();
     startTransition(async () => {
       try {
         const result = await unarchiveTaskAction(task.id);
         if (result.ok) {
-          willRestore(task, page);
+          willRestore(task, page, focus);
           setAnnouncement(`${task.title} is back on the board`);
         } else undoFailed(result.error);
       } catch (reason) {

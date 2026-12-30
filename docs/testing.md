@@ -7,7 +7,7 @@ What each layer catches, how testing changed on 2026-12-29, and why. Follow this
 | Layer | When | What it catches |
 | :--- | :--- | :--- |
 | `verify` (lint, types, Vitest, build, browser tests) | Every pull request | Known mistakes: rules in the code, data access, dates, and the main flows in a real browser |
-| `every-screen.e2e.ts`, part of `verify` | Every pull request | Cut-off text, words broken in the middle, labels that point nowhere, and a keyboard focus that something covers, on every page at five sizes |
+| `every-screen.e2e.ts`, part of `verify` | Every pull request | Cut-off text, words broken in the middle, labels that point nowhere, and a keyboard focus that something covers, on every page at six sizes, one of them a Galaxy S23 |
 | Codex review | Every pull request | Problems in the code that was changed: a missing user check, a missing lock, a missing test |
 | Testers | Before each release | What nobody thought of: odd steps, long texts, outages, how it feels to use |
 | Live check | After each deploy | Wrong settings, or a database the live app can't reach |
