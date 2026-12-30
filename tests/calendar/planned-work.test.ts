@@ -32,9 +32,9 @@ let userA: string;
 let userB: string;
 let taskId: string;
 
-const newTask = (userId: string) =>
+const newTask = (userId: string, title = "Essay") =>
   createTask(userId, {
-    title: "Essay",
+    title,
     descriptionMd: "",
     priority: "none",
     dueDate: null,
@@ -106,6 +106,17 @@ it("plans time, changes it and removes it", async () => {
   // A second tab that asks for the same gets no error.
   expect(await deletePlanAction(plannedId)).toMatchObject({ ok: true });
   expect(await listPlannedFor(userA, taskId)).toEqual([]);
+});
+
+it("keeps the planned time of two tasks apart", async () => {
+  await planned();
+  const other = await newTask(userA, "Quiz");
+  await savePlanAction({ taskId: other }, { ...plan, minutes: 30 });
+  expect((await on("2027-03-10")).map(({ title, taskId }) => [title, taskId]).sort()).toEqual([
+    ["Essay", taskId],
+    ["Quiz", other],
+  ]);
+  expect(await listPlannedFor(userA, other)).toMatchObject([{ endsAt: new Date("2027-03-10T19:30:00Z") }]);
 });
 
 it("shows work over midnight on both days, and on no other", async () => {

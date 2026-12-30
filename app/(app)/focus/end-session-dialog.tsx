@@ -72,6 +72,8 @@ export function EndSessionDialog({
               value={stoppingPoint}
               maxLength={MAX_NOTE_LENGTH}
               onChange={(event) => setStoppingPoint(event.target.value)}
+              // What is typed now would be lost when the dialog closes. Disabled would lose the focus.
+              readOnly={isPending}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -81,6 +83,7 @@ export function EndSessionDialog({
               value={nextAction}
               maxLength={MAX_NOTE_LENGTH}
               onChange={(event) => setNextAction(event.target.value)}
+              readOnly={isPending}
             />
           </div>
           <DialogFooter>

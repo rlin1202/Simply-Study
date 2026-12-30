@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -17,6 +17,7 @@ import { calendarEvents, calendarSources, tasks } from "@/db/schema";
 import { monthGrid } from "@/lib/calendar/month";
 import { MAX_PER_USER } from "@/lib/storage-limits";
 
+import { collide } from "../db/race";
 import { vevent } from "../ics/helpers";
 import { testUserFactory } from "../users";
 import { insertCalendar } from "./helpers";
@@ -104,14 +105,12 @@ it("doesn't overwrite a change from another tab", async () => {
 
 it("lets only one of two edits from the same version through when they collide", async () => {
   const { id, version } = await add();
-  let edits: Promise<{ ok: boolean }[]> | undefined;
-  await db.transaction(async (tx) => {
-    // Both edits have to wait here, so they are sure to overlap.
-    await tx.select().from(calendarEvents).where(and(eq(calendarEvents.userId, userA), eq(calendarEvents.id, id))).for("update");
-    edits = Promise.all(["One", "Two"].map((title) => updateEventAction(id, { ...values, title }, version)));
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  });
-  expect((await edits!).map(({ ok }) => ok).sort()).toEqual([false, true]);
+  const edits = await collide(
+    (tx) => tx.select().from(calendarEvents).where(eq(calendarEvents.id, id)).for("update"),
+    () => Promise.all(["One", "Two"].map((title) => updateEventAction(id, { ...values, title }, version))),
+    2,
+  );
+  expect(edits.map(({ ok }) => ok).sort()).toEqual([false, true]);
 });
 
 it("makes one calendar when several first events arrive at once", async () => {

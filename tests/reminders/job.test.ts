@@ -12,6 +12,7 @@ import { reminderEmails, tasks, user, userProfiles } from "@/db/schema";
 import { EmailServiceDown, sendEmail, type Email } from "@/lib/email/send";
 import { runMorningEmails } from "@/lib/reminders/send";
 
+import { collide } from "../db/race";
 import { testUserFactory } from "../users";
 import { oneJobAtATime } from "./one-job-at-a-time";
 
@@ -103,6 +104,9 @@ describe("who gets an email", () => {
     await addTask(userId, "Next week", { dueDate: "2027-03-17" });
     await addTask(userId, "Long ago", { dueDate: "2027-03-08" });
     await addTask(userId, "No date", { dueDate: null });
+    // From 7 AM yesterday until the end of Friday in New York.
+    await addTask(userId, "Just before", { dueDate: null, dueAt: new Date("2027-03-09T11:59:00Z") });
+    await addTask(userId, "Saturday", { dueDate: null, dueAt: new Date("2027-03-13T05:00:00Z") });
     expect(await runMorningEmails(NOW)).toMatchObject({ sent: 0 });
 
     await addTask(userId, "Yesterday", { dueDate: "2027-03-09" });
@@ -132,18 +136,16 @@ describe("limits and failures", () => {
 
   it("never claims a student twice, even in runs at the same time", async () => {
     const [first] = await students(5);
-    let isDone = false;
-    let runs!: Promise<Awaited<ReturnType<typeof claimMornings>>[]>;
-    await db.transaction(async (tx) => {
-      // Stands in for a run that has claimed one student and isn't finished yet.
-      await lockForJob(tx, "morning-email");
-      await tx.insert(reminderEmails).values({ userId: first.userId, localDate: "2027-03-10", createdAt: NOW });
-      runs = Promise.all([1, 2].map(() => claimMornings(NOW, { perRun: 3, perDay: 100 }))).finally(() => (isDone = true));
-      // Long enough for the others to pick students, if they didn't wait.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(isDone).toBe(false);
-    });
-    const ids = (await runs).flat().map(({ userId }) => userId);
+    const runs = await collide(
+      async (tx) => {
+        // Stands in for a run that has claimed one student and isn't finished yet.
+        await lockForJob(tx, "morning-email");
+        await tx.insert(reminderEmails).values({ userId: first.userId, localDate: "2027-03-10", createdAt: NOW });
+      },
+      () => Promise.all([1, 2].map(() => claimMornings(NOW, { perRun: 3, perDay: 100 }))),
+      2,
+    );
+    const ids = runs.flat().map(({ userId }) => userId);
     expect(ids).toHaveLength(4);
     expect(new Set([...ids, first.userId]).size).toBe(5);
   });
@@ -182,6 +184,18 @@ describe("limits and failures", () => {
     await expect(runMorningEmails(NOW)).rejects.toThrow(gone);
     expect(sent).not.toHaveBeenCalled();
     expect(await runMorningEmails(NOW)).toEqual({ sent: 3, failed: 0, left: 0 });
+  });
+
+  it("gives back only the mornings it is asked to", async () => {
+    const [ada, ben] = await students(2);
+    const today = await claimMornings(NOW, { perRun: 50, perDay: 100 });
+    const tomorrow = await claimMornings(NEXT_DAY, { perRun: 50, perDay: 100 });
+    expect([today.length, tomorrow.length]).toEqual([2, 2]);
+    await releaseMornings(tomorrow.filter(({ userId }) => userId === ada.userId));
+    const kept = await db.select().from(reminderEmails).where(inArray(reminderEmails.userId, [ada.userId, ben.userId]));
+    expect(kept.map(({ userId, localDate }) => [userId, localDate]).sort()).toEqual(
+      [[ada.userId, "2027-03-10"], [ben.userId, "2027-03-10"], [ben.userId, "2027-03-11"]].sort(),
+    );
   });
 
   it("deletes old records", async () => {
