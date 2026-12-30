@@ -39,7 +39,7 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    ...the whole content of prod-ca-2021.crt...
    -----END CERTIFICATE-----"
    ```
-3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 15 tables. Always check there, because the command can mislead:
+3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 17 tables (15 before version 3.0). Always check there, because the command can mislead:
    - **It says it worked, but there are no tables.** `DATABASE_URL` is missing from `.env.deploy`, so the command used the local database from `.env`.
    - **It stops at "applying migrations..." without an error.** The connection failed, and drizzle-kit doesn't print why. Check the host, the port, the password and the certificate.
 

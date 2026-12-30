@@ -388,6 +388,8 @@ Split on 2026-12-30 into three releases, because the list had grown too long for
 
 *Trade-off:* something useful arrives sooner and each release is easier to test, but every release costs its own tester round and migration, and flashcards come later.
 
+The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 exist already, those of 3.1 and 3.2 come with their release.
+
 ### v3.0 — Planning Your Day
 
 - **Your own events:** add, edit and delete them by hand. One-time events first, then repeating ones with the same form.
@@ -426,6 +428,7 @@ Split on 2026-12-30 into three releases, because the list had grown too long for
 - **Planned work apart from deadlines** ("Do Blocks" and due dates) *(placed by Claude, built last)*.
   - *Why here:* it belongs to planning a day and needs the week view first.
   - *Trade-off:* it is the largest item after the views and needs a table. If 3.0 gets too big, this one moves to 3.1.
+  - *Chosen by Claude:* a task can have several blocks, blocks may overlap, and one lasts at most 24 hours. Deleting the task deletes them. *Trade-off:* longer work has to be split.
 - **Small ones** *(placed by Claude)*: moving all late tasks at once (one at a time is built), renaming or recoloring a calendar, and a color accent on the current section. *Trade-off:* none of them is needed for planning, so they are the first to wait.
 
 ### v3.1 — Focus, Notes and Journal
@@ -450,6 +453,7 @@ Split on 2026-12-30 into three releases, because the list had grown too long for
 ### v3.2 — Flashcards & Quizzes
 
 - Create, edit and delete cards, generate quizzes from them, questions with several right answers, and past attempts.
+- *Chosen by Claude:* an attempt copies its questions when it starts, so editing a quiz never changes an old result, and a student keeps at most 200 attempts. *Trade-off:* the copies take space, so the oldest results are deleted.
 - *Why last:* they are almost an app of their own, with six of version 3's nine new tables, and nothing else in version 3 needs them.
 - *Trade-off:* the app stays a planner without a way to practice for longer. Ryan left the place to Claude on 2026-12-30, and they stay last. They can still move earlier, because they depend on nothing in 3.0 or 3.1. The scheduling of cards in v4 needs them first.
 
