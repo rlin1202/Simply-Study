@@ -16,6 +16,7 @@ export function findSettingProblems(env: Env): string[] {
     certificateProblem(env),
     ...signInProblems(env),
     emailProblem(env),
+    jobProblem(env),
     pairProblem(env, "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"),
     pairProblem(env, "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"),
   ].filter((problem) => problem !== null);
@@ -69,6 +70,12 @@ function emailProblem(env: Env): string | null {
   const hasResend = env.RESEND_API_KEY && env.EMAIL_FROM;
   if (hasGmail || hasResend) return null;
   return "Email is not set up. Set GMAIL_USER and GMAIL_APP_PASSWORD, or RESEND_API_KEY and EMAIL_FROM.";
+}
+
+/** Without it, the settings page would offer a morning email that never comes. */
+function jobProblem({ CRON_SECRET }: Env): string | null {
+  if (/^[\x21-\x7e]{16,}$/.test(CRON_SECRET ?? "")) return null;
+  return "CRON_SECRET must have at least 16 letters or digits, without spaces.";
 }
 
 /** Having neither is fine: that provider is then switched off. */

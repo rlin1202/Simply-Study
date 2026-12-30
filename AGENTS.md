@@ -61,7 +61,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 - `pnpm db:migrate` — Apply migrations to local Docker Postgres
 
 ### Hard Architectural Guardrails
-1. **Tenant Isolation:** Every user-owned table has `user_id` + unique `(user_id, id)`. All DB queries live in `db/queries/` and require `userId`. Never import raw `db` outside `db/` or `tests/`.
+1. **Tenant Isolation:** Every user-owned table has `user_id` + unique `(user_id, id)`. All DB queries live in `db/queries/` and require `userId`. Never import raw `db` outside `db/` or `tests/`. The morning email has the only two exceptions: `claimMornings` picks students without a session, and `turnOffMorningEmail` finds one by the token in the email.
 2. **No `@supabase/supabase-js` for DB:** Query exclusively through Drizzle (`pg` driver). Keep RLS enabled with zero public policies on all `public` tables.
 3. **Migrations:** Always use versioned SQL migrations (`db:generate` + `db:migrate`), never `drizzle-kit push`. Never touch production DB URLs.
 4. **Advisory Locks:** Always run `SELECT pg_advisory_xact_lock(...)` as its own separate statement inside a transaction before reading `MAX(...)` or running a recursive CTE.
@@ -78,6 +78,7 @@ Report only problems the pull request introduces. CI already runs lint, the migr
 ### P0 — Tenant isolation
 - Every query on a user-owned table must be scoped by `userId`: filter reads, updates and deletes by it, set it on inserts, and match `user_id` on both sides of joins. Exempt: Better Auth's own tables.
 - `userId` must come from the server-side session, never from a request body, URL, form field or Server Action argument.
+- Exempt from both, for the morning email only: `claimMornings` in `db/queries/reminders.ts` reads for all students, may return ids, addresses, timezones and tokens but no other content, and is only called by the job behind `CRON_SECRET`. `turnOffMorningEmail` works by the student's `unsubscribe_token` without a session, and may do nothing but set `morning_email` to false. The token never reaches the browser outside that link.
 - No database access outside `db/` or `tests/`, including ways around the ESLint rule: an import path built at runtime, a database driver ESLint does not list, or an `eslint-disable` of the guard.
 - Every new or changed API route or Server Action that touches user data needs a test proving User B cannot read or change User A's rows.
 

@@ -194,6 +194,7 @@ const SCREENS: Screen[] = [
   { route: "/login", signedOut: true },
   { route: "/sign-up", signedOut: true },
   { route: "/forgot-password", signedOut: true },
+  { route: "/turn-off-email", path: () => "/turn-off-email?token=a", signedOut: true },
   { route: "/reset-password", path: () => "/reset-password?token=a", signedOut: true },
 ];
 

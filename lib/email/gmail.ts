@@ -1,6 +1,6 @@
 import { createTransport } from "nodemailer";
 
-import { EmailServiceDown, SEND_TIMEOUT_MS, type Email, type EmailService } from "./types";
+import { EmailServiceDown, SEND_TIMEOUT_MS, type Email, type EmailService, unsubscribeHeader } from "./types";
 
 /**
  * Sends from a normal Gmail account. Gmail has no simple HTTP call for this, so it speaks SMTP,
@@ -10,7 +10,8 @@ import { EmailServiceDown, SEND_TIMEOUT_MS, type Email, type EmailService } from
 export function gmail(user: string, appPassword: string): EmailService {
   return {
     name: "Gmail",
-    async send({ to, subject, text, html }: Email) {
+    async send(email: Email) {
+      const { to, subject, text, html } = email;
       // One connection per email. A server that is put to sleep between requests, as on Vercel,
       // would find a shared one closed.
       const transport = createTransport({
@@ -32,6 +33,7 @@ export function gmail(user: string, appPassword: string): EmailService {
           subject,
           text,
           html,
+          headers: unsubscribeHeader(email),
         });
       } catch (error) {
         throw explain(error);

@@ -1,14 +1,15 @@
-import { EmailServiceDown, SEND_TIMEOUT_MS, type Email, type EmailService } from "./types";
+import { EmailServiceDown, SEND_TIMEOUT_MS, type Email, type EmailService, unsubscribeHeader } from "./types";
 
 /** Resend's HTTP API. It is one request, so it needs no package. */
 export function resend(apiKey: string, from: string): EmailService {
   return {
     name: "Resend",
-    async send({ to, subject, text, html }: Email) {
+    async send(email: Email) {
+      const { to, subject, text, html } = email;
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify({ from, to: [to], subject, text, html }),
+        body: JSON.stringify({ from, to: [to], subject, text, html, headers: unsubscribeHeader(email) }),
         signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       }).catch((error: Error) => {
         throw new EmailServiceDown(`Resend didn't answer (${error.name}).`);

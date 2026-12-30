@@ -56,6 +56,7 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    | `BETTER_AUTH_URL` | `https://<project name>.vercel.app`, corrected in step 4 if needed |
    | `ADMIN_EMAIL` | Your email |
    | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | The app's Gmail account, with a new app password for the live app |
+   | `CRON_SECRET` | For the morning email, since version 3.0. Made like `BETTER_AUTH_SECRET`: at least 16 characters, without a line break at the end. Vercel sends it along when it starts the job, and nobody else can start it |
    | `ENABLE_EXPERIMENTAL_COREPACK` | `1`, so that Vercel uses the pnpm version from `package.json` |
    | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Optional. A new secret, made like `BETTER_AUTH_SECRET`. It keeps the ids of the app's actions the same between builds, so a tab that is open during a release can usually go on saving |
 
@@ -98,6 +99,7 @@ To undo a bad release, use Instant Rollback on Vercel. It brings back the old co
 
 - **Supabase pauses a free project** after about a week with little use. The app then shows errors until you press Resume in the dashboard. Supabase emails a warning first.
 - **There are no automatic backups** on the free plan yet. This repository is public, and so are the files its workflows save, so a backup job must encrypt the dump or store it somewhere else.
+- **The morning email** runs about 3,000 times a month, and Vercel Hobby allows 5,000 runs of schedules. The dashboard lists every run under Schedules. A run that fails is not repeated, but the next one is 15 minutes later.
 - **Vercel Hobby** is for non-commercial use and keeps logs for one hour.
 
 ## When something fails

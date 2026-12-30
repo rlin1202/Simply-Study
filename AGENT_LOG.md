@@ -536,6 +536,13 @@
 - **Really deleting can bring something back.** A changed date hides the original. Deleting its row showed the original again, so that row is only marked as deleted.
 - **A rule has a clock.** "Wednesday at 14:00" is only right in the zone where it was typed. The form has to show the series in that zone, or saving it unchanged from another one would move it.
 
+## 2026-12-30: The morning email
+
+- **Write it down, then send.** The record is saved and committed before the first email goes out. A run that is delivered twice, or two at once, then finds nothing left to do. Sending first and saving after can send twice.
+- **Give back what you didn't get to.** One run claims up to 50 students. If Gmail stops at the third, the others are released, and the next run takes them.
+- **One bad value must not stop a job for everyone.** A timezone that nobody knows threw an error, and no student after it would have got an email. A test with a made-up zone found that.
+- **A link in an email is opened by machines too.** Mail scanners follow links, so the page has a button and opening it changes nothing.
+- **"Late since the last morning" needs exact borders.** From 7 AM yesterday to 7 AM today, each late task falls into exactly one morning, also when the clocks change.
 ## 2026-12-30: Planned time
 
 - **Draw it as what it already looks like.** Planned time has a start and an end, like a one-time event. Turned into one for the grid, it needed no layout of its own in the month, week or day.
