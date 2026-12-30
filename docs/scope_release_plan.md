@@ -404,11 +404,15 @@ The tables of all three releases, why they look like that and what each choice c
     - *On phones "Import" is only an icon,* because adding an event is now the page's main button.
   - **Repeating events (next):** need a choice between "this date" and "the whole series". "This and all later dates" is left out: end the series and add a new one instead. *Trade-off:* a new time or rule for the whole series resets the dates that were changed one by one, and the form says how many.
   - *With them (placed by Claude):* deleting one date of a series, also of an imported one.
-- **Week and day views** next to the month.
+- **Week and day views (built)** next to the month. The view is in the address, so a reload and a bookmark keep it.
   - *Why here:* a month shows which day something is on, but not which hours are free.
   - *Trade-off:* a grid of hours is a new layout that also has to work on a phone, with the keyboard, and with events that overlap.
   - *Overlapping events (chosen by Claude):* each goes into the first column that is free, which uses the fewest columns possible. *Trade-off:* a day with many overlaps has narrow events.
-  - *On phones (chosen by Claude):* one day with a strip of the week above it. *Trade-off:* no view of all seven days at once there.
+  - *On phones (chosen by Claude):* one day with a strip of the week above it. *Trade-off:* no view of all seven days at once there. "Day" is left out of the switch on phones, because the week already is that.
+  - *7 AM to 9 PM, and more when something is earlier or later (chosen by Claude).* *Trade-off:* one event at midnight makes the whole week taller, also on a phone where that day is hidden. A fixed 24 hours would always be that tall.
+  - *Choosing an event leads to the list below,* which has its buttons. *Trade-off:* the page moves, but editing and deleting stay in one place for all three views.
+  - *Deadlines and events under half an hour are drawn as half an hour,* so that they can be read and pressed. *Trade-off:* two short ones right after each other stand side by side as if they overlapped.
+  - *Nothing can be dragged yet.* *Trade-off:* a new time means opening the form. Dragging would need a second way for the keyboard.
 - **Filters on the Taskboard (built):** by tag, priority or due date.
   - *Trade-off:* cards that are filtered out are easy to forget, so the board must say that a filter is on. Moving a card must also keep its place among the hidden ones.
   - *Any of the chosen tags and any of the chosen priorities, but both kinds together (chosen by Claude).* *Trade-off:* "Math and exam" at once can't be asked for.

@@ -7,12 +7,10 @@ import { badgeVariants } from "@/components/ui/badge";
 import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarTask } from "@/db/queries/calendar";
 import { dayAfterKey, formatDate, type DayItem } from "@/lib/calendar/agenda";
-import { isOver } from "@/lib/calendar/upcoming";
-import { dayIn } from "@/lib/journal/day";
-import { isOverdue } from "@/lib/tasks/deadline";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import type { CalendarEvent } from "./day-agenda";
+import { hasPassed, isLate } from "./item-state";
 
 const MAX_PILLS = 2;
 const DAYS_IN_WEEK = 7;
@@ -107,13 +105,7 @@ function DayCell({
   onSelect: (day: string) => void;
 }) {
   const hiddenCount = items.length - MAX_PILLS;
-  const isLate = (item: DayItem<CalendarTask>) =>
-    now !== null && item.kind === "task" && isOverdue(item.task, now, timeZone);
-  const hasPassed = (item: DayItem<CalendarTask>) =>
-    now !== null &&
-    item.kind === "event" &&
-    isOver(item.entry, new Date(now), dayIn(timeZone, new Date(now)));
-  const lateCount = items.filter(isLate).length;
+  const lateCount = items.filter((item) => isLate(item, now, timeZone)).length;
   return (
     <div
       role="gridcell"
@@ -159,8 +151,8 @@ function DayCell({
           key={item.key}
           item={item}
           eventsById={eventsById}
-          isLate={isLate(item)}
-          hasPassed={hasPassed(item)}
+          isLate={isLate(item, now, timeZone)}
+          hasPassed={hasPassed(item, now, timeZone)}
         />
       ))}
       {hiddenCount > 0 && (

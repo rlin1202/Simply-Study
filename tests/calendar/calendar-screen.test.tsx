@@ -260,6 +260,92 @@ describe("the upcoming days", () => {
   });
 });
 
+describe("the week and day views", () => {
+  const lecture = {
+    ...entry("Lecture"),
+    startsAt: new Date("2025-03-14T13:00:00Z"),
+    endsAt: new Date("2025-03-14T14:00:00Z"),
+  };
+  const view = (name: string) => screen.getByRole("button", { name });
+  /** The day has two sections here: its column of hours, and below it the list with buttons. */
+  const agendaPanel = () =>
+    within(screen.getAllByRole("region", { name: /^Friday, March 14/ }).at(-1)!);
+  let replace: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    replace = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+  });
+  afterEach(() => replace.mockRestore());
+
+  it("switches without asking the server, and keeps the day", async () => {
+    const user = show();
+    expect(view("Month").getAttribute("aria-pressed")).toBe("true");
+    await user.click(view("Week"));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/calendar?date=2025-03-14&view=week");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the month for a view that doesn't exist", () => {
+    router.search = "date=2025-03-14&view=year";
+    show();
+    expect(view("Month").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("grid")).toBeDefined();
+  });
+
+  it("moves by a week or a day, and only loads another month when it leaves this one", async () => {
+    router.search = "date=2025-03-14&view=week";
+    const user = show();
+    await user.click(view("Next week"));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/calendar?date=2025-03-21&view=week");
+    cleanup();
+
+    router.search = "date=2025-03-31&view=day";
+    const other = show();
+    await other.click(view("Previous day"));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/calendar?date=2025-03-30&view=day");
+    expect(router.push).not.toHaveBeenCalled();
+    await other.click(view("Next day"));
+    expect(router.push).toHaveBeenLastCalledWith("/calendar?date=2025-04-01&view=day", { scroll: false });
+  });
+
+  it("names the week, also when it is in two months", () => {
+    router.search = "date=2025-03-14&view=week";
+    show();
+    expect(screen.getAllByText("Mar 9 to 15, 2025")).not.toHaveLength(0);
+    cleanup();
+    router.search = "date=2025-03-31&view=week";
+    show();
+    expect(screen.getAllByText("Mar 30 to Apr 5, 2025")).not.toHaveLength(0);
+  });
+
+  it("lists a day in order of time, and says what is a task, past due or over", () => {
+    router.search = "date=2025-03-14&view=day";
+    show([event("Lecture"), event("Holiday")], {
+      entries: [lecture, entry("Holiday")],
+      tasks: [
+        { id: "a", title: "Essay", status: "todo", dueDate: null, dueAt: new Date("2025-03-14T12:00:00Z") },
+      ],
+    });
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? "")
+      .filter((name) => /^(Lecture|Holiday|Essay),/.test(name));
+    expect(names).toEqual([
+      "Holiday, All day, over",
+      "Essay, task, Due 8:00 AM, past due",
+      "Lecture, 9:00 AM to 10:00 AM, over",
+    ]);
+  });
+
+  it("leads to what can be done about an item", async () => {
+    router.search = "date=2025-03-14&view=week";
+    const user = show([event("Lecture")], { entries: [lecture] });
+    await user.click(screen.getByRole("button", { name: /^Lecture, 9:00 AM/ }));
+    const heading = agendaPanel().getByRole("heading", { name: "Lecture" });
+    expect(document.activeElement).toBe(heading);
+    expect(agendaPanel().getByRole("button", { name: "Delete Lecture" })).toBeDefined();
+  });
+});
+
 describe("the imported calendars", () => {
   const calendars = [
     { id: "1", name: "Biology", colorToken: "info", isVisible: true },
