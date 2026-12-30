@@ -13,10 +13,11 @@ pnpm install
 cp .env.example .env     # then fill in BETTER_AUTH_SECRET
 docker compose up -d     # Postgres on port 55432
 pnpm db:migrate
+pnpm db:seed             # optional: three test accounts with made-up data
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Without email settings, sign-up links are printed in the terminal. `.env.example` explains the settings for email, Google and GitHub.
+Open [http://localhost:3000](http://localhost:3000). Without email settings, sign-up links are printed in the terminal. `.env.example` explains the settings for email, Google and GitHub. `pnpm db:seed` prints the logins of the test accounts, which are described in [Testing](docs/testing.md#test-accounts-on-your-computer).
 
 ## Check your changes
 

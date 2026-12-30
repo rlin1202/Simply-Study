@@ -581,3 +581,9 @@
 - **A bug in one place is a question about all others.** Codex found one form that lost what was typed while saving. A check that goes through every form found four more.
 - **Ask Postgres who waits.** `pg_blocking_pids` says when two requests have really collided, so the test needs no pause and fails if they didn't.
 - **Limits need a test at the limit.** Every slow page was quick with ten rows. A full account takes one SQL statement per table.
+
+## 2026-12-30: Test accounts for the local database
+
+- **A test with a neighbour can still be blind.** The check that other accounts stay as they are read the neighbour after the first run, so it passed when the seed deleted everyone. Read the "before" before anything runs.
+- **Roll back tests that touch shared accounts.** The tests use the same ids as `pnpm db:seed`, so committing them would reset what someone is trying in the browser.
+- **Check the address before importing `@/db`.** That file reads `DATABASE_URL` as soon as it is imported, and its error came before the one that explains what is wrong.
