@@ -150,8 +150,9 @@ export function CalendarScreen({
       // Everything about this month is already here, so don't ask the server again. The month's
       // six weeks also have every day of the weeks that its days are in.
       window.history.replaceState(null, "", address);
-      // What belongs to another day is only there once that day shows.
-      if (focus && !focusOn(root.current, focus)) requestFocus(focus);
+      // The list of another day is drawn anew, so what has the focus in this one goes away. An event
+      // over midnight is in both.
+      if (focus && (!focusOn(root.current, focus) || day !== selected)) requestFocus(focus);
       return;
     }
     requestFocus(focus);
