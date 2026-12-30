@@ -4,7 +4,7 @@ import { LoaderCircleIcon } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { TagColorSelect } from "@/components/tag-color-select";
+import { focusHexField, TagColorField } from "@/components/tag-color-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import type { Tag } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { LIMITS } from "@/lib/tasks/limits";
-import { toTagColor } from "@/lib/tasks/tag-colors";
+import { isTagColor } from "@/lib/tasks/tag-colors";
 
 import { updateTagAction } from "./actions";
 
@@ -35,13 +35,17 @@ export function EditTagDialog({
 }) {
   const id = useId();
   const [name, setName] = useState(tag.name);
-  const [color, setColor] = useState(toTagColor(tag.colorToken));
+  const [color, setColor] = useState<string>(
+    isTagColor(tag.colorToken) ? tag.colorToken : "neutral",
+  );
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
 
   function save(event: React.FormEvent) {
     event.preventDefault();
     if (isSaving) return;
+    // The field already says what is wrong.
+    if (!isTagColor(color)) return focusHexField(`${id}-color`);
     setError(null);
     startSaving(async () => {
       try {
@@ -83,9 +87,13 @@ export function EditTagDialog({
               </p>
             )}
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`${id}-color`}>Color</Label>
-            <TagColorSelect id={`${id}-color`} value={color} onChange={setColor} />
+          <div className="flex flex-wrap gap-3">
+            <TagColorField
+              id={`${id}-color`}
+              value={color}
+              onChange={setColor}
+              tagName={name}
+            />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
