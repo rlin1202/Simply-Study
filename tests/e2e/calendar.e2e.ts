@@ -317,6 +317,23 @@ test("plan a week and a day by their hours", async ({ userPage: page, user, pool
   await expect(item(/^Night shift, /)).toHaveCount(1);
 });
 
+test("add an event in the week view and stay oriented", { tag: "@phone" }, async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15&view=week");
+  await page.getByRole("button", { name: "New event" }).click();
+  await page.getByRole("textbox", { name: "Title" }).fill("Office hours");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  // The strip of the week and the columns both have a button for the day. Only one is visible.
+  const day = page.getByRole("button", { name: /^Tue 15 January/ });
+  await expect(day).toBeFocused();
+  await expectAccessible(page);
+
+  if (page.viewportSize()!.width < 768) return;
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.evaluate(() => scrollTo(0, 500));
+  await expect(day).toBeInViewport({ ratio: 1 });
+});
+
 test("see a week on a phone, one day at a time", async ({ userPage: page, user, pool }) => {
   await addTimedEvents(pool, user.id);
   await page.setViewportSize({ width: 360, height: 740 });

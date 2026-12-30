@@ -179,9 +179,8 @@ export function CalendarScreen({
     event.preventDefault();
     const day = savedDay.current;
     savedDay.current = null;
-    const cell = day && root.current?.querySelector<HTMLElement>(`[data-day="${day}"]`);
-    if (cell) cell.focus();
-    else if (planning) focusFirst(planId(planning.itemKey), NEW_EVENT_ID);
+    if (day && focusOn(root.current, `[data-day="${day}"]`)) return;
+    if (planning) focusFirst(planId(planning.itemKey), NEW_EVENT_ID);
     else focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
   }
 
