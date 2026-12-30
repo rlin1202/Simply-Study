@@ -71,7 +71,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       .filter({ hasText: "Lab report", has: page.getByRole("link") })
       .click();
     await expect(page).toHaveURL(/\/calendar\?date=/);
-    await expect(page.getByRole("link", { name: "Open tasks: Lab report" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open task: Lab report" })).toBeVisible();
   });
 }
 

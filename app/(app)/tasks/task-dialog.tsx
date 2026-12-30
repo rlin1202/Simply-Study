@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlertIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import {
@@ -22,11 +22,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Tag, TaskDetails } from "@/db/queries/tasks";
-import { actionError } from "@/lib/action-error";
+import type { Tag } from "@/db/queries/tasks";
 
-import { loadTaskAction, type ActionResult } from "./actions";
 import { TaskForm } from "./task-form";
+import { useTaskDetails } from "./use-task-details";
 
 /** Creates a task when `taskId` is null, and otherwise loads that task and edits it. */
 export function TaskDialog({
@@ -107,27 +106,7 @@ function EditForm({
   taskId,
   ...formProps
 }: { taskId: string } & Omit<React.ComponentProps<typeof TaskForm>, "task">) {
-  const [result, setResult] = useState<ActionResult<TaskDetails> | null>(null);
-
-  useEffect(() => {
-    // Ignores the answer if the dialog was closed before it arrived.
-    let isCurrent = true;
-    loadTaskAction(taskId)
-      .catch((reason) => ({
-        ok: false as const,
-        error: actionError(
-          reason,
-          "This task couldn't load. Check your connection, then open it again.",
-        ),
-      }))
-      .then((loaded) => {
-        if (isCurrent) setResult(loaded);
-      });
-    return () => {
-      isCurrent = false;
-    };
-  }, [taskId]);
-
+  const result = useTaskDetails(taskId);
   if (result === null) {
     return (
       <div className="flex flex-col gap-4">

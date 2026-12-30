@@ -11,6 +11,9 @@ export type TaskStatus = Task["status"];
 export type Tag = Omit<typeof tags.$inferSelect, "userId">;
 export type ChecklistItem = Pick<typeof taskSubtasks.$inferSelect, "title" | "isCompleted">;
 
+/** `id` is new after every save of the form, which writes the whole checklist again. */
+export type SavedStep = ChecklistItem & { id: string };
+
 /** What a board card shows. The description is left out, because it can be long. */
 export type BoardTask = Pick<
   Task,
@@ -26,7 +29,7 @@ export type TaskDetails = Pick<
   "id" | "title" | "descriptionMd" | "status" | "priority" | "dueDate" | "dueAt"
 > & {
   tagIds: string[];
-  checklist: ChecklistItem[];
+  checklist: SavedStep[];
   /** Changes with everything the form can edit. `updateTask` compares it. */
   version: string;
 };
@@ -94,7 +97,7 @@ export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
   return rows.map((row) => ({ ...row, tags: tagsByTask.get(row.id) ?? [] }));
 }
 
-/** Everything the edit form needs, or null if the user has no such task. */
+/** Everything the view and the edit form need, or null if the user has no such task. */
 export async function getTaskDetails(
   userId: string,
   taskId: string,
@@ -121,13 +124,15 @@ export async function getTaskDetails(
     .where(and(eq(taskTags.userId, userId), eq(taskTags.taskId, taskId)))
     .orderBy(taskTags.tagId);
   const checklist = await connection
-    .select({ title: taskSubtasks.title, isCompleted: taskSubtasks.isCompleted })
+    .select({ id: taskSubtasks.id, title: taskSubtasks.title, isCompleted: taskSubtasks.isCompleted })
     .from(taskSubtasks)
     .where(and(eq(taskSubtasks.userId, userId), eq(taskSubtasks.taskId, taskId)))
     .orderBy(checklistPosition, asc(taskSubtasks.id));
   const { status, ...fields } = task;
-  const form = { ...fields, tagIds: links.map((link) => link.tagId), checklist };
-  return { ...form, status, version: hash(form) };
+  const form = { ...fields, tagIds: links.map((link) => link.tagId) };
+  // Without the ids, because a save that changes nothing still replaces them.
+  const steps = checklist.map(({ title, isCompleted }) => ({ title, isCompleted }));
+  return { ...form, checklist, status, version: hash({ ...form, checklist: steps }) };
 }
 
 /** Moving a card doesn't count as a change, because the form can't undo a move. */
@@ -189,6 +194,36 @@ export async function updateTask(
     await replaceTags(tx, userId, taskId, tagIds);
     await replaceChecklist(tx, userId, taskId, checklist);
     return "saved";
+  });
+}
+
+/** Ticks one step, or unticks it. Returns false if the user has no such step in that task. */
+export async function setStepCompleted(
+  userId: string,
+  taskId: string,
+  stepId: string,
+  isCompleted: boolean,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    // `updateTask` holds the same lock from comparing the version until it has replaced the
+    // checklist. Without it, a tick in between would be lost without a word.
+    const [row] = await tx
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(ownTask(userId, taskId))
+      .for("update");
+    if (!row) return false;
+    const result = await tx
+      .update(taskSubtasks)
+      .set({ isCompleted })
+      .where(
+        and(
+          eq(taskSubtasks.userId, userId),
+          eq(taskSubtasks.taskId, taskId),
+          eq(taskSubtasks.id, stepId),
+        ),
+      );
+    return result.rowCount === 1;
   });
 }
 

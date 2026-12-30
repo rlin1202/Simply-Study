@@ -180,6 +180,10 @@ test("a tag gets any color from the picker", { tag: "@phone" }, async ({
   const badge = page.getByRole("main").getByText("Maths").locator("..");
   await expect(badge).toHaveCSS("background-color", "rgb(124, 58, 237)");
   await expect(badge).toHaveCSS("color", "rgb(255, 255, 255)");
+  await page.getByRole("link", { name: "Essay" }).filter({ visible: true }).click();
+  const viewBadge = page.getByRole("dialog").getByText("Maths").locator("..");
+  await expect(viewBadge).toHaveCSS("background-color", "rgb(124, 58, 237)");
+  await expectAccessible(page);
 });
 
 test("one timezone drives the board and the calendar", { tag: "@phone" }, async ({

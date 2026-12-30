@@ -77,6 +77,20 @@ const SCREENS: Screen[] = [
   },
   {
     route: "/tasks",
+    name: "task view",
+    sql: `WITH task AS (
+            UPDATE tasks SET priority = 'high', description_md = repeat(E'A line of text.\n\n', 12)
+            WHERE user_id = $1 RETURNING id
+          )
+          INSERT INTO task_subtasks (user_id, task_id, title, position)
+          SELECT $1, id, 'Read chapter 7 and write down three questions', 'V' FROM task`,
+    async open(page) {
+      await page.getByRole("link", { name: /^Read chapter 7/ }).filter({ visible: true }).click();
+      await page.getByRole("dialog").getByRole("checkbox").waitFor();
+    },
+  },
+  {
+    route: "/tasks",
     name: "tag color picker",
     async open(page) {
       await page.getByRole("button", { name: "New task" }).first().click();
