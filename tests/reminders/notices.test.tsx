@@ -88,15 +88,28 @@ describe("a tab that stays open past the times it knows", () => {
     expect(load).toHaveBeenCalledOnce();
   });
 
-  it("keeps what it has when that fails, and tries again later", async () => {
-    load.mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValue(fresh);
-    const { rerender } = render(tree(old));
-    show("10:00", rerender);
-    expect(await screen.findByText("Old break")).toBeTruthy();
-    show("10:01", rerender);
+  it.each([
+    ["fails", () => load.mockRejectedValueOnce(new Error("Failed to fetch")), /^Your next reminders couldn't be loaded/],
+    ["finds nobody signed in", () => load.mockResolvedValueOnce(null), /^You're signed out/],
+  ])("says so when that %s, keeps what is typed, and tries again later", async (_, fail, message) => {
+    fail();
+    load.mockResolvedValue(fresh);
+    const form = <textarea aria-label="Note" />;
+    const { rerender } = render(tree(old, form));
+    await userEvent.type(screen.getByLabelText("Note"), "Unsaved");
+    const showAt = (text: string) => {
+      clock.now = time(text).getTime();
+      rerender(tree(old, form));
+    };
+    showAt("10:00");
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.getByText("Old break")).toBeTruthy();
+    showAt("10:01");
     expect(load).toHaveBeenCalledOnce();
-    show("10:05", rerender);
+    showAt("10:05");
     expect(await screen.findByText("New break")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull());
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Note").value).toBe("Unsaved");
   });
 
   it("shows nothing that arrives after signing out", async () => {
