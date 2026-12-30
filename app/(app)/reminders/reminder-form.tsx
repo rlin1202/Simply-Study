@@ -17,6 +17,7 @@ import { movedDays, NO_REPEAT } from "@/lib/calendar/repeat";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import { useNow } from "@/lib/hooks/use-now";
 import { dayIn } from "@/lib/journal/day";
+import { noteSaved } from "@/lib/reminders/latest";
 import { ALL_DAY_TIME } from "@/lib/reminders/times";
 import { partsToText, readTime, toParts } from "@/lib/tasks/time-text";
 
@@ -115,6 +116,7 @@ export function ReminderForm({
           ? await updateReminderAction(reminder.id, values, reminder.version)
           : await createReminderAction(values);
         if (!result.ok) return refuse(result);
+        noteSaved(result.data);
         toast.success(reminder ? "Reminder saved" : "Reminder added");
         onSaved(when.day);
       } catch (reason) {

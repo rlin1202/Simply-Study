@@ -11,6 +11,7 @@ import { RemindersLink } from "@/components/shell/reminders-link";
 import { Toaster } from "@/components/ui/sonner";
 import type { Reminder } from "@/db/queries/own-reminders";
 import { NO_REPEAT } from "@/lib/calendar/repeat";
+import { noteSaved } from "@/lib/reminders/latest";
 
 // The actions have their own tests against the database.
 vi.mock("@/app/(app)/reminders/actions", () => ({
@@ -287,13 +288,33 @@ describe("on Home", () => {
   });
 });
 
-it("has no message for a reminder that was just added for today without a time", async () => {
-  clock.now = time("15:00").getTime();
+describe("a reminder without a time that is new and due right away", () => {
   const today = { isAllDay: true, due: time("09:00"), upcoming: [] };
   const old = reminder("Buy bread", today);
-  const { rerender } = render(tree([old]));
-  expect(await screen.findByText("Buy bread")).toBeTruthy();
-  rerender(tree([old, reminder("Buy milk", today), reminder("Call home", { ...today, isAllDay: false })]));
-  expect(await screen.findByText("Call home")).toBeTruthy();
-  expect(screen.queryByText("Buy milk")).toBeNull();
+  beforeEach(() => void (clock.now = time("15:00").getTime()));
+
+  it("has no message if it was saved here, also when the list came first, and one at its next time", async () => {
+    const page = <div role="dialog">The open form</div>;
+    const { rerender } = render(tree([], page));
+    const milk = reminder("Buy milk", today);
+    rerender(tree([old, milk], page));
+    act(() => noteSaved(milk.id));
+    rerender(tree([old, milk]));
+    clock.now += 60_000;
+    rerender(tree([old, milk]));
+    expect(await screen.findByText("Buy bread")).toBeTruthy();
+    expect(screen.queryByText("Buy milk")).toBeNull();
+
+    const tomorrow = new Date("2027-01-05T09:00Z");
+    clock.now = tomorrow.getTime();
+    rerender(tree([old, { ...milk, due: tomorrow }]));
+    expect(await screen.findByText("Buy milk")).toBeTruthy();
+  });
+
+  it("has a message if it was made on another device", async () => {
+    const { rerender } = render(tree([old]));
+    expect(await screen.findByText("Buy bread")).toBeTruthy();
+    rerender(tree([old, reminder("Buy milk", today)]));
+    expect(await screen.findByText("Buy milk")).toBeTruthy();
+  });
 });

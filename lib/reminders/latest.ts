@@ -32,8 +32,17 @@ export function setDueCount(dueCount: number) {
 export const useDueCount = (): number =>
   useSyncExternalStore(subscribe, () => shared.dueCount, () => 0);
 
+/** The reminders that were saved in this tab and that no message was considered for yet. */
+const savedHere = new Set<string>();
+export const noteSaved = (id: string) => void savedHere.add(id);
+/** Whether it was saved in this tab. True only once, so its next times get their messages. */
+export const takeSaved = (id: string): boolean => savedHere.delete(id);
+
 /** After signing out, nothing may be left for the next student. */
-export const forgetReminders = () => change(NOTHING);
+export function forgetReminders() {
+  savedHere.clear();
+  change(NOTHING);
+}
 
 /** Hands reminders that were loaded again to the layout, unless it already has newer ones. */
 export function shareReminders(loaded: LoadedReminders) {

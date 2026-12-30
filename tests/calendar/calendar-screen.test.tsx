@@ -559,7 +559,7 @@ describe("the New menu", () => {
   });
 
   it("starts a reminder today when the chosen day is over", async () => {
-    vi.mocked(reminderActions.createReminderAction).mockResolvedValue(ok);
+    vi.mocked(reminderActions.createReminderAction).mockResolvedValue({ ok: true, data: "an-id" });
     router.search = "date=2025-03-03";
     const user = show();
     await choose(user, "Reminder");
