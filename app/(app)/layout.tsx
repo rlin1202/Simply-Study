@@ -12,7 +12,7 @@ import { requireAccount } from "@/lib/auth/session";
 /** The shell around every signed-in page. The (app) folder groups routes without changing URLs. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex flex-1">
+    <div className="relative flex flex-1">
       <FocusPageMarker />
       <PageAnnouncer />
       <Suspense fallback={null}>

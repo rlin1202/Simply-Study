@@ -1,9 +1,9 @@
-import { cn } from "cn";
-
 import { CalendarArt, TasksArt } from "@/components/illustrations/section-icons";
 import { formatDate } from "@/lib/calendar/agenda";
 import { toDate, toDayNumber } from "@/lib/calendar/days";
 import type { UpcomingDay, UpcomingItem } from "@/lib/calendar/upcoming";
+
+const MAX_ITEMS = 4;
 
 /**
  * For the button or link with the day's name. It covers the whole card, so a click anywhere on the
@@ -15,38 +15,22 @@ export const upcomingDayTarget =
 /** One day with what is on it, for a list. `children` is its button or link. */
 export function UpcomingDayCard({
   items,
-  max = 4,
-  emptyText,
-  className,
   children,
 }: {
   items: UpcomingItem[];
-  max?: number;
-  /** Only needed where a day can be empty. */
-  emptyText?: string;
-  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <li
-      className={cn(
-        "relative flex min-w-0 flex-col gap-2 rounded-md border border-border bg-card p-3 text-card-foreground hover:bg-accent hover:text-accent-foreground",
-        className,
-      )}
-    >
+    <li className="relative flex min-w-0 flex-col gap-2 rounded-md border border-border bg-card p-3 text-card-foreground hover:bg-accent hover:text-accent-foreground">
       <h3 className="text-sm font-bold">{children}</h3>
-      {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{emptyText}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {items.slice(0, max).map((item) => (
-            <Item key={item.key} item={item} />
-          ))}
-          {items.length > max && (
-            <li className="text-sm text-muted-foreground tabular-nums">{items.length - max} more</li>
-          )}
-        </ul>
-      )}
+      <ul className="flex flex-col gap-2">
+        {items.slice(0, MAX_ITEMS).map((item) => (
+          <Item key={item.key} item={item} />
+        ))}
+        {items.length > MAX_ITEMS && (
+          <li className="text-sm text-muted-foreground tabular-nums">{items.length - MAX_ITEMS} more</li>
+        )}
+      </ul>
     </li>
   );
 }

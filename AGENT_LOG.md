@@ -447,3 +447,8 @@
 - **One random failure was a real bug.** After "Undo" the focus went to the wrong task whenever the server took longer than the message needs to close. On a computer beside its own server that was 1 run in 20, on a real connection probably most of them. The test now makes the answer late on purpose.
 - **Where the focus is doesn't say who put it there.** Sonner moves it when a message closes. A key or a click since then does say that the person went on.
 - **A button that goes away by itself can't be pressed in a hurry.** "Retry sync" disappears when the automatic retry comes first. The tests now hold every save until the button was pressed. Stopping the clock instead looked simpler, but failed in 11 of 16 runs.
+
+## 2026-12-29: One Upcoming list for Home and the calendar
+
+- **Sharing the rules wasn't enough.** Home used the same function and the same day card, but built its own list around them. So the heading, an empty Today, its color and the "Show more days" button all differed, and it felt like another feature. Now both pages render one component and only pass how far it looks ahead.
+- **A page from the server can't pass a function to a client component.** So the list takes an optional `onSelect`: the calendar passes one, and without it each day is a link.

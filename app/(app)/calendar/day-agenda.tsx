@@ -165,7 +165,7 @@ function TaskRow({
           <Icon aria-hidden />
           Task · {status}
         </Badge>
-        <Button asChild variant="ghost" className="ml-auto">
+        <Button asChild variant="ghost" className="-my-2 -mr-2 ml-auto">
           <Link href="/tasks" aria-label={`Open tasks: ${task.title}`}>
             Open tasks
           </Link>

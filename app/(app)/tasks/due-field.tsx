@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { monthDialog } from "@/components/ui/styles";
 import { formatDate } from "@/lib/calendar/agenda";
 import { useNow } from "@/lib/hooks/use-now";
 import { dayIn } from "@/lib/journal/day";
@@ -99,6 +100,8 @@ export function DueField({
           </PopoverTrigger>
           <PopoverContent
             align="start"
+            collisionPadding={16}
+            className="max-md:p-2"
             aria-labelledby={`${id}-day`}
             onOpenAutoFocus={focusDay}
           >
@@ -107,7 +110,7 @@ export function DueField({
         </Popover>
         <Dialog open={opened === "dialog"} onOpenChange={(isOpen) => !isOpen && setOpened(null)}>
           <DialogContent
-            className="w-fit"
+            className={monthDialog}
             onOpenAutoFocus={focusDay}
             // The button belongs to the popover, so the dialog doesn't know where to return to.
             onCloseAutoFocus={(event) => {

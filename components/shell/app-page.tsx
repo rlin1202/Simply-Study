@@ -1,5 +1,7 @@
 import { cn } from "cn";
 
+import { barButtons } from "@/components/ui/styles";
+
 import { NavDrawer } from "./nav-drawer";
 import { PageFocus } from "./page-focus";
 
@@ -30,13 +32,13 @@ export function AppPage({
       <PageFocus />
       <header
         className={cn(
-          "sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border bg-background px-2 focus-mode:hidden",
+          "sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border bg-background pr-4 pl-2 very-low:static focus-mode:hidden",
           hideTitleOnDesktop ? "lg:sr-only" : "lg:static lg:border-b-0 lg:px-0",
         )}
       >
         <NavDrawer />
         <h1 className="min-w-0 flex-1 truncate text-xl font-extrabold tracking-tight lg:text-3xl">{title}</h1>
-        {action}
+        {action && <div className={barButtons}>{action}</div>}
       </header>
       <div
         className={cn(

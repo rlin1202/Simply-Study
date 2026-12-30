@@ -23,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { monthDialog } from "@/components/ui/styles";
 import type { Due } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { formatDate } from "@/lib/calendar/agenda";
@@ -240,7 +241,7 @@ export function PastDuePanel({
       </ul>
       <Dialog open={isChoosing} onOpenChange={setIsChoosing}>
         <DialogContent
-          className="w-fit"
+          className={monthDialog}
           onOpenAutoFocus={focusDay}
           // The menu item that opened it is gone.
           onCloseAutoFocus={(event) => {

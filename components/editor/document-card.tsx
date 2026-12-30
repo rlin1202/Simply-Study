@@ -47,7 +47,7 @@ export function DocumentCard({
           </div>
         </div>
         <div className="flex flex-col gap-1 p-3 md:px-4">
-          <h3 className="truncate text-base font-bold">{title}</h3>
+          <h3 className="line-clamp-2 text-base wrap-anywhere font-bold">{title}</h3>
           {excerpt && (
             <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground md:sr-only">
               {excerpt}
