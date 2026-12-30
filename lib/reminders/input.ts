@@ -9,6 +9,7 @@ export const reminderInputSchema = z.object({
   time: eventTexts.time,
   repeat: eventTexts.repeat,
   timeZone: eventTexts.timeZone,
+  byEmail: z.boolean(),
 });
 
 export type ReminderInput = z.output<typeof reminderInputSchema>;

@@ -13,6 +13,7 @@ import { EmailServiceDown, sendEmail, type Email } from "@/lib/email/send";
 import { runMorningEmails } from "@/lib/reminders/send";
 
 import { testUserFactory } from "../users";
+import { oneJobAtATime } from "./one-job-at-a-time";
 
 // Only the sending itself is replaced. The services have their own tests.
 vi.mock("@/lib/email/send", async (original) => ({
@@ -32,6 +33,7 @@ vi.mock("@/db/queries/reminders", async (original) => {
 vi.mock("node:timers/promises", () => ({ setTimeout: async () => {} }));
 const sent = vi.mocked(sendEmail);
 
+oneJobAtATime();
 const createUser = testUserFactory();
 /** 8 AM in New York. No other test file turns the morning email on. */
 const NOW = new Date("2027-03-10T13:00:00Z");

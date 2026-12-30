@@ -53,6 +53,7 @@ it("starts at the next full hour and saves what was typed", async () => {
     time: "21:30",
     repeat: NO_REPEAT,
     timeZone: NEW_YORK,
+    byEmail: true,
   });
 });
 
@@ -95,6 +96,7 @@ it("edits a reminder on the clock where it was added", async () => {
     startsAt: new Date("2027-01-04T08:00Z"),
     timezone: "Europe/Berlin",
     repeat: { kind: "weekly", days: ["MO"], until: "" },
+    byEmail: false,
     due: null,
     upcoming: [],
     version: "v1",

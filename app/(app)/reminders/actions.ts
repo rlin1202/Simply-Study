@@ -52,7 +52,7 @@ export async function createReminderAction(values: unknown): Promise<ActionResul
 
   const now = new Date();
   if (isOver(input.times, now)) return overError(input.times);
-  const id = await createReminder(userId, input.data.title, input.times, now);
+  const id = await createReminder(userId, input.data.title, input.times, input.data.byEmail, now);
   if (id === null) return { ok: false, error: fullMessage("reminders") };
   refresh();
   return DONE;
@@ -78,6 +78,7 @@ export async function updateReminderAction(
     String(version),
     input.data.title,
     input.times,
+    input.data.byEmail,
     new Date(),
   );
   if (outcome === "missing") return NOT_FOUND;

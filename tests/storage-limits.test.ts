@@ -60,6 +60,7 @@ const newReminder = () =>
     time: "09:00",
     repeat: { kind: "none", days: [], until: "" },
     timeZone: "UTC",
+    byEmail: false,
   });
 let tagNumber = 0;
 const newTag = () => createTagAction({ name: `Tag ${++tagNumber}`, colorToken: "info" });
