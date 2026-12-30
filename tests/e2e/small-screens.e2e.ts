@@ -2,7 +2,7 @@ import { devices, type Locator, type Page } from "@playwright/test";
 
 import { renderEmail } from "@/lib/email/render";
 
-import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+import { expect, expectAccessible, expectNoSidewaysScroll, holdSaves, test } from "./test";
 
 const LONG_TITLE = "Read chapter 7 and write down three questions for Thursday's seminar";
 
@@ -210,8 +210,9 @@ for (const kind of ["note", "journal entry"] as const) {
       await page.getByRole("button", { name: "Details" }).click();
       await expect(problem).toBeInViewport({ ratio: 1 });
       await expectAccessible(page);
-      await page.unroute(`**/api/${path}/**`);
+      const release = await holdSaves(page, `**/api/${path}/**`);
       await page.getByRole("button", { name: "Retry sync" }).click();
+      release();
       await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     }
   });

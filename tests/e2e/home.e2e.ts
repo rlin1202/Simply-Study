@@ -116,7 +116,15 @@ test("a late task is finished or gets a new date", { tag: "@phone" }, async ({ u
   // The message slides in from below.
   await page.evaluate(() => Promise.allSettled(document.getAnimations().map(({ finished }) => finished)));
   await expect.poll(isInSight).toBe(true);
+  // The answer comes after the message has closed, as on a slow connection.
+  const answer = Promise.withResolvers<void>();
+  await page.route("/", async (route) => {
+    if (route.request().method() === "POST") await answer.promise;
+    await route.continue();
+  });
   await page.getByRole("button", { name: "Undo" }).press("Enter");
+  await expect(page.getByText("Task done")).toHaveCount(0);
+  answer.resolve();
   await expect(pastDue.getByRole("button", { name: "Done: Return books" })).toBeFocused();
   await expect.poll(() => saved("Return books")).toMatchObject({ status: "in_progress" });
 

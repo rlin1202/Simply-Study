@@ -110,4 +110,19 @@ export async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBe(0);
 }
 
+/**
+ * Lets the server be reached again, but holds every answer until the returned function is called.
+ * "Retry sync" goes away with the first save that works, and the automatic retry can be that save. So
+ * a test that presses the button has to hold the saves until it has done so.
+ */
+export async function holdSaves(page: Page, url: string) {
+  const pressed = Promise.withResolvers<void>();
+  // The newest route wins, so this one replaces a route that refuses the saves.
+  await page.route(url, async (route) => {
+    await pressed.promise;
+    await route.continue();
+  });
+  return pressed.resolve;
+}
+
 export { expect };
