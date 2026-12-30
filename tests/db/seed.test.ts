@@ -133,7 +133,7 @@ it.each([
 
 it("says what to do when the database is off or not set", async () => {
   await expect(seedLocalDatabase("postgresql://postgres:postgres@127.0.0.1:1/none")).rejects.toThrow(
-    "The database doesn't answer. Start it with: docker compose up -d. Nothing was changed.",
+    "The database doesn't answer. Start it with: docker compose up -d --wait\nNothing was changed.",
   );
   await expect(seedLocalDatabase(undefined)).rejects.toThrow("DATABASE_URL is not set");
 });

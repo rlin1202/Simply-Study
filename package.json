@@ -13,8 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:migrate:live": "node --env-file=.env.deploy node_modules/drizzle-kit/bin.cjs migrate",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:migrate:live": "tsx scripts/migrate-live.ts",
     "db:seed": "tsx scripts/seed.ts",
     "test:e2e": "playwright test",
     "email:test": "tsx scripts/send-test-email.ts"

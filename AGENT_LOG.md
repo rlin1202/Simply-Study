@@ -597,3 +597,9 @@
 - **A test with a neighbour can still be blind.** The check that other accounts stay as they are read the neighbour after the first run, so it passed when the seed deleted everyone. Read the "before" before anything runs.
 - **Roll back tests that touch shared accounts.** The tests use the same ids as `pnpm db:seed`, so committing them would reset what someone is trying in the browser.
 - **Check the address before importing `@/db`.** That file reads `DATABASE_URL` as soon as it is imported, and its error came before the one that explains what is wrong.
+
+## 2026-12-30: Say why a migration failed
+
+- **A tool that hides its error costs more than the script that replaces it.** `drizzle-kit migrate` ends with "exit code 1" for a stopped database and for a failed statement alike. Its work is one exported function of Drizzle, so `db/migrate.ts` calls that and prints the error.
+- **Rows without `ORDER BY` have no order.** A test of the seed script compared two reads row by row and failed now and then on a busy computer, because the same tasks came back in another order. It sorts them now.
+- **A fallback can report success for the wrong database.** `db:migrate:live` used to take the local address from `.env` when `.env.deploy` had none. It reads only that one file now, and refuses a local address.

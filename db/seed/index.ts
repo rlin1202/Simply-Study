@@ -4,6 +4,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 
 import type { db } from "@/db";
 import { connectionSettings } from "@/db/connection";
+import { connectionProblem } from "@/db/connection-problem";
 import { account, user, userProfiles } from "@/db/schema";
 import { fullName } from "@/lib/auth/input";
 
@@ -33,7 +34,7 @@ export async function seedLocalDatabase(databaseUrl: string | undefined, now = n
   try {
     await seed(local, now);
   } catch (error) {
-    throw new Error(`${reasonOf(error)} Nothing was changed.`, { cause: error });
+    throw new Error(`${reasonOf(error)}\nNothing was changed.`, { cause: error });
   } finally {
     await pool.end();
   }
@@ -72,9 +73,9 @@ export async function seed(on: Pick<typeof db, "transaction">, now: Date): Promi
 /** What to do about the failures that a new computer runs into. */
 function reasonOf(error: unknown): string {
   const { code, cause, message } = error as { code?: string; cause?: { code?: string }; message: string };
+  const problem = connectionProblem(code ?? cause?.code);
+  if (problem) return problem;
   switch (code ?? cause?.code) {
-    case "ECONNREFUSED":
-      return "The database doesn't answer. Start it with: docker compose up -d.";
     // A table or a column that doesn't exist.
     case "42P01":
     case "42703":
