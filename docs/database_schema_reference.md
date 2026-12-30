@@ -11,9 +11,9 @@
 
 ---
 
-## Tables Today (17 Tables)
+## Tables Today (18 Tables)
 
-15 from v1 and two from v3.0, which are at the end of this section. v1.1, v2 and v2.1 added none. The migrations are in `drizzle/`.
+15 from v1 and three from v3.0, which are at the end of this section. v1.1, v2 and v2.1 added none. The migrations are in `drizzle/`.
 
 ### Auth & Identity (6)
 | Table | Key Columns & Constraints | Notes |
@@ -51,18 +51,18 @@
 | :--- | :--- | :--- |
 | `focus_sessions` | `id` uuid PK, `user_id` FK (cascade), `task_id` (**patch `SET NULL (task_id)`**), `mode` (`pomodoro`\|`flowtime`\|`custom`), `status` (`running`\|`paused`\|`completed`\|`abandoned`), `current_phase` (`work`\|`break`), `phase_started_at` timestamptz, `paused_at` timestamptz, `planned_work_minutes` (default `25`, `CHECK` 5 to 90), `planned_break_minutes` (default `5`, `CHECK` 1 to 30), `actual_work_seconds`, `actual_break_seconds`, `scratchpad_md`, `stopping_point_note`, `next_action_note`, `started_at`, `ended_at` · `UNIQUE(user_id, id)` | `CHECK ((status = 'paused') = (paused_at IS NOT NULL))`, `CHECK (status NOT IN ('running','paused') OR (current_phase IS NOT NULL AND phase_started_at IS NOT NULL))`. Partial unique `(user_id) WHERE status IN ('running','paused')`. On resume: advance `phase_started_at` by `now() - paused_at`. |
 
-### Planning Your Day, v3.0 (2)
-The tables exist, but no screen uses them yet.
+### Planning Your Day, v3.0 (3)
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
 | `task_do_blocks` | `id` uuid PK, `user_id` FK (cascade), `task_id` (composite FK cascade), `starts_at`, `ends_at` timestamptz (`CHECK` longer than nothing and at most 24 hours), timestamps · `UNIQUE(user_id, id)` · indexes `(user_id, starts_at)` and `(user_id, task_id)` | Time set aside for a task, apart from its deadline. A task can have several, and blocks may overlap |
-| `reminder_emails` | PK `(user_id, local_date)`, `created_at` · index `(created_at)` | One row per student and morning, saved before the email goes out. Nothing points at a row, so it has no `id` |
+| `reminders` | `id` uuid PK, `user_id` FK (cascade), `title`, `starts_at` timestamptz, `timezone`, `rrule`, `rrule_until_at`, `done_until` timestamptz NOT NULL DEFAULT `now()`, `by_email` boolean NOT NULL DEFAULT `false`, `next_email_at` timestamptz (`CHECK (by_email OR next_email_at IS NULL)`), timestamps · `UNIQUE(user_id, id)` · partial index `(next_email_at) WHERE next_email_at IS NOT NULL` | Reminders that students make. The rule works like the one of an own event. The latest time after `done_until` that has come is due. `next_email_at` is worked out ahead, so that a job finds what is due without reading every rule |
+| `reminder_emails` | PK `(user_id, local_date, slot)`, `slot` text NOT NULL DEFAULT `'morning'`, `created_at` · index `(created_at)` | One row per email, saved before it goes out: the one of a morning, or one about the student's own reminders, whose `slot` is its time. Nothing points at a row, so it has no `id` |
 
 ---
 
 ## Companion SQL Checklist (Custom Migrations)
 Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate_limit` and `0008_v3_0_rls.sql` for the tables of v3.0. A new table needs its own.
-1. Enable RLS on all 17 `public` tables (`ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;`) with 0 policies.
+1. Enable RLS on all 18 `public` tables (`ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;`) with 0 policies.
 2. Patch 4 nullable composite FKs to `ON DELETE SET NULL (<col>)`:
    - `tasks.source_event_id`
    - `focus_sessions.task_id`
@@ -132,11 +132,11 @@ Filters, priority on the card, week and day views, assignments as tasks, renamin
 
 - **v4 (+4 tables + sync columns):** `card_srs_states` (one row per student and card) and `card_review_logs` point at `flashcards`, so cards don't change. `weekly_reviews` reads tasks, `journal_entries` (without deleted ones) and `task_do_blocks`, which gets `rolled_from_block_id` then: clears the link. Adding it now would be a column that nothing fills. `calendar_sync_runs` and the address of a feed go with the `ics_subscription` kind that `calendar_sources` already allows.
 - **No version yet:** `storage_objects` and `task_attachments`, for files on tasks, and `blocked_sites`, for the browser extension. See "Later" in `scope_release_plan.md`.
-- **Cut on 2026-12-30:** `task_dependencies`, for "blocked by" links between tasks. `calendar_reminders` became `reminder_emails`, because the first reminder is one email a day and not one per event.
+- **Cut on 2026-12-30:** `task_dependencies`, for "blocked by" links between tasks. `calendar_reminders` became `reminder_emails` for the morning email, and `reminders` for those that students make, which belong to no event.
 
 | Version | New tables | Total |
 | :--- | :--- | :--- |
-| Today, with 3.0 | 2 | 17 |
-| 3.1 | 1 | 18 |
-| 3.2 | 6 | 24 |
-| 4 | 4 | 28 |
+| Today, with 3.0 | 3 | 18 |
+| 3.1 | 1 | 19 |
+| 3.2 | 6 | 25 |
+| 4 | 4 | 29 |

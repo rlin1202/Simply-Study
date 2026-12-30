@@ -36,9 +36,10 @@ const WEEKDAY_NAMES = {
   SA: "Saturday",
 };
 
-/** How often an event repeats, on which weekdays, and until when. */
+/** How often an event or a reminder repeats, on which weekdays, and until when. */
 export function RepeatFields({
   id,
+  what = "event",
   repeat,
   startDay,
   timeZone,
@@ -47,6 +48,7 @@ export function RepeatFields({
   onChange,
 }: {
   id: string;
+  what?: "event" | "reminder";
   repeat: Repeat;
   startDay: string;
   timeZone: string;
@@ -99,7 +101,7 @@ export function RepeatFields({
                   // It stays reachable, so that a screen reader can say why it can't be turned off.
                   aria-disabled={isStart}
                   // Starts with what is visible, so that voice control finds it by that.
-                  aria-label={`${WEEKDAY_NAMES[code].slice(0, 2)}, ${WEEKDAY_NAMES[code]}${isStart ? ", the event starts on this day" : ""}`}
+                  aria-label={`${WEEKDAY_NAMES[code].slice(0, 2)}, ${WEEKDAY_NAMES[code]}${isStart ? `, the ${what} starts on this day` : ""}`}
                   onClick={() => {
                     if (isStart) return;
                     const others = repeat.days.filter((day) => day !== code);

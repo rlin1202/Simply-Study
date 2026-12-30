@@ -4,10 +4,14 @@ import { Suspense } from "react";
 import { FocusPageMarker } from "@/components/shell/focus-page-marker";
 import { BottomNav, NavLinks } from "@/components/shell/nav-links";
 import { PageAnnouncer } from "@/components/shell/page-announcer";
+import { RemindersLink } from "@/components/shell/reminders-link";
 import { SettingsLink } from "@/components/shell/settings-link";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { ThemeSwitcher } from "@/components/shell/theme-switcher";
 import { requireAccount } from "@/lib/auth/session";
+
+import { loadReminders } from "./reminders/load";
+import { ReminderNotices } from "./reminders/reminder-notices";
 
 /** The shell around every signed-in page. The (app) folder groups routes without changing URLs. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -18,10 +22,14 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={null}>
         <SignInCheck />
       </Suspense>
+      <Suspense fallback={null}>
+        <Reminders />
+      </Suspense>
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 overflow-y-auto bg-sidebar p-4 text-sidebar-foreground lg:flex focus-mode:hidden">
         <p className="px-3 text-lg font-extrabold tracking-tight">Simply Study</p>
         <NavLinks />
         <div className="mt-auto flex flex-col gap-1">
+          <RemindersLink />
           <SettingsLink />
           <ThemeSwitcher />
           <SignOutButton />
@@ -54,4 +62,17 @@ async function SignInCheck() {
   }
   if (!isComplete) redirect("/welcome");
   return null;
+}
+
+/** Tells the student on every page when a reminder's time comes. */
+async function Reminders() {
+  let loaded: Awaited<ReturnType<typeof loadReminders>>;
+  try {
+    loaded = await loadReminders();
+  } catch (error) {
+    unstable_rethrow(error);
+    // The page works without them, and says itself when the database is out of reach.
+    return null;
+  }
+  return <ReminderNotices reminders={loaded.reminders} timeZone={loaded.timeZone} />;
 }

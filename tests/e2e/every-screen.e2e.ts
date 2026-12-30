@@ -39,11 +39,13 @@ const SESSION = (phase: string, minutesAgo: number) =>
   `INSERT INTO focus_sessions (user_id, task_id, mode, status, current_phase, phase_started_at)
    SELECT $1, id, 'pomodoro', 'running', '${phase}', now() - interval '${minutesAgo} minutes'
    FROM tasks WHERE user_id = $1 AND archived_at IS NULL ORDER BY length(title) DESC LIMIT 1`;
+/** Without it, their messages would cover something on every other page for a minute. */
+const REMINDERS_DUE = `UPDATE reminders SET done_until = now() - interval '1 day' WHERE user_id = $1`;
 const showWeek = (page: Page) =>
   page.getByRole("button", { name: "This week" }).filter({ visible: true }).first().click();
 
 const SCREENS: Screen[] = [
-  { route: "/" },
+  { route: "/", sql: REMINDERS_DUE },
   {
     route: "/",
     name: "new date",
@@ -153,6 +155,18 @@ const SCREENS: Screen[] = [
       await page.getByRole("combobox", { name: "How long" }).waitFor();
     },
   },
+  { route: "/reminders", sql: REMINDERS_DUE },
+  {
+    route: "/reminders",
+    name: "form",
+    async open(page) {
+      await page.getByRole("button", { name: "New reminder" }).click();
+      await page.getByRole("combobox", { name: "Repeats" }).click();
+      await page.getByRole("option", { name: "Every week" }).click();
+      await page.getByRole("button", { name: "Choose a time" }).click();
+      await page.getByRole("listbox", { name: "Hour" }).waitFor();
+    },
+  },
   { route: "/notes" },
   { route: "/notes/[noteId]", path: ({ note }) => `/notes/${note}` },
   { route: "/journal" },
@@ -246,6 +260,14 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
     `INSERT INTO task_do_blocks (user_id, task_id, starts_at, ends_at)
      SELECT user_id, id, '2030-01-15T10:00Z', '2030-01-15T11:00Z' FROM tasks WHERE user_id = $1`,
     [userId],
+  );
+  // Two are over, two come once, and the rest repeat.
+  await pool.query(
+    `INSERT INTO reminders (user_id, title, starts_at, timezone, rrule, done_until)
+     SELECT $1, title, date_trunc('minute', now()) + (n - 2.5) * interval '5 hours', 'America/New_York',
+            CASE WHEN n > 4 THEN 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' END, now()
+     FROM unnest($2::text[]) WITH ORDINALITY AS t (title, n)`,
+    [userId, TITLES],
   );
   const notes = await pool.query(
     `INSERT INTO notes (user_id, title, body_md, excerpt, content_version)

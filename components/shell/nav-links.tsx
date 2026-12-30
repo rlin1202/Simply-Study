@@ -62,11 +62,14 @@ export const sidebarLineIcon = "mx-1 size-4.5 shrink-0";
 /** One link in the sidebar or the drawer. */
 export function NavLink({
   item: { href, label, icon: Icon },
+  children,
   iconClassName,
   pathname,
   onNavigate,
 }: {
   item: { href: string; label: string; icon: SectionIcon | LucideIcon };
+  /** After the label. */
+  children?: React.ReactNode;
   iconClassName?: string;
   pathname: string;
   onNavigate?: () => void;
@@ -86,6 +89,7 @@ export function NavLink({
     >
       <Icon aria-hidden className={iconClassName} />
       {label}
+      {children}
     </Link>
   );
 }

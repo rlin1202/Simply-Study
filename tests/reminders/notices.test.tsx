@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { RemindersPanel } from "@/app/(app)/(home)/reminders-panel";
+import * as actions from "@/app/(app)/reminders/actions";
+import { ReminderNotices } from "@/app/(app)/reminders/reminder-notices";
+import { RemindersLink } from "@/components/shell/reminders-link";
+import { Toaster } from "@/components/ui/sonner";
+import type { Reminder } from "@/db/queries/own-reminders";
+import { NO_REPEAT } from "@/lib/calendar/repeat";
+
+// The actions have their own tests against the database.
+vi.mock("@/app/(app)/reminders/actions", () => ({
+  finishReminderAction: vi.fn(),
+  unfinishReminderAction: vi.fn(),
+}));
+const at = vi.hoisted(() => ({ path: "/notes", push: vi.fn() }));
+const clock = vi.hoisted(() => ({ now: 0 }));
+vi.mock("next/navigation", async (importActual) => ({
+  ...(await importActual<object>()),
+  usePathname: () => at.path,
+  useRouter: () => ({ push: at.push }),
+}));
+vi.mock("@/lib/hooks/use-now", () => ({ useNow: () => clock.now }));
+
+const finish = vi.mocked(actions.finishReminderAction);
+const ok = { ok: true, data: undefined } as const;
+const time = (text: string) => new Date(`2027-01-04T${text}:00Z`);
+const reminder = (title: string, extra: Partial<Reminder> = {}): Reminder => ({
+  id: title,
+  title,
+  startsAt: time("09:00"),
+  timezone: "UTC",
+  repeat: NO_REPEAT,
+  due: null,
+  upcoming: [time("09:00")],
+  version: "",
+  ...extra,
+});
+const late = (title: string) => reminder(title, { due: time("07:00"), upcoming: [] });
+
+function tree(reminders: Reminder[]) {
+  return (
+    <>
+      <ReminderNotices reminders={reminders} timeZone="UTC" />
+      <Toaster />
+    </>
+  );
+}
+const button = (name: string) => screen.findByRole("button", { name });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  at.path = "/notes";
+  clock.now = time("08:59").getTime();
+});
+afterEach(async () => {
+  cleanup();
+  act(() => void toast.dismiss());
+});
+
+describe("the message", () => {
+  it("comes at the time, on any page, and Done marks that time", async () => {
+    finish.mockResolvedValue(ok);
+    const { rerender } = render(tree([reminder("Call home")]));
+    expect(screen.queryByText("Call home")).toBeNull();
+    clock.now = time("09:00").getTime();
+    rerender(tree([reminder("Call home")]));
+    expect(await screen.findByText("Call home")).toBeTruthy();
+    expect(screen.getByText("Reminder · Today, 9:00 AM")).toBeTruthy();
+
+    await userEvent.click(await button("Done"));
+    expect(finish).toHaveBeenCalledExactlyOnceWith("Call home", time("09:00"));
+    expect(await screen.findByText("Done: Call home")).toBeTruthy();
+  });
+
+  it("says when Done couldn't be saved", async () => {
+    finish.mockRejectedValue(new Error("Failed to fetch"));
+    render(tree([late("Call home")]));
+    await userEvent.click(await button("Done"));
+    expect(await screen.findByText(/^That didn't save. Check your connection/)).toBeTruthy();
+  });
+
+  it("isn't repeated after Close", async () => {
+    const { rerender } = render(tree([late("Call home")]));
+    await userEvent.click(await button("Close"));
+    await waitFor(() => expect(screen.queryByText("Call home")).toBeNull());
+    const show = vi.spyOn(toast, "message");
+    clock.now = time("09:05").getTime();
+    rerender(tree([late("Call home")]));
+    expect(screen.queryByText("Call home")).toBeNull();
+    show.mockRestore();
+  });
+
+  it("waits while a form is open", async () => {
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.setAttribute("role", "dialog");
+    const { rerender } = render(tree([late("Call home")]));
+    expect(screen.queryByText("Call home")).toBeNull();
+    dialog.remove();
+    clock.now = time("09:00").getTime();
+    rerender(tree([late("Call home")]));
+    expect(await screen.findByText("Call home")).toBeTruthy();
+  });
+
+  it("leaves out what the page lists already", async () => {
+    at.path = "/";
+    const { rerender } = render(tree([late("Listed"), reminder("New")]));
+    clock.now = time("09:00").getTime();
+    rerender(tree([late("Listed"), reminder("New")]));
+    expect(await screen.findByText("New")).toBeTruthy();
+    expect(screen.queryByText("Listed")).toBeNull();
+  });
+
+  it("comes with a number in the menu that stays, until signing out", async () => {
+    const { rerender } = render(<>{tree([late("One"), late("Two")])}<RemindersLink /></>);
+    expect((await screen.findByRole("link")).textContent).toBe("Reminders2 due");
+    rerender(<RemindersLink />);
+    expect(screen.getByRole("link").textContent).toBe("Reminders");
+  });
+
+  it("is one for many", async () => {
+    render(tree(["a", "b", "c", "d"].map(late)));
+    expect(await screen.findByText("4 reminders are due")).toBeTruthy();
+    await userEvent.click(await button("Show"));
+    expect(at.push).toHaveBeenCalledWith("/reminders");
+  });
+
+  it("goes away when the reminder is dealt with elsewhere, and when signing out", async () => {
+    const { rerender } = render(tree([late("One"), late("Two")]));
+    await screen.findByText("Two");
+    rerender(tree([late("Two")]));
+    await waitFor(() => expect(screen.queryByText("One")).toBeNull());
+    expect(screen.getByText("Two")).toBeTruthy();
+    // The layout is gone, but the messages belong to the whole site.
+    rerender(<><></><Toaster /></>);
+    await waitFor(() => expect(screen.queryByText("Two")).toBeNull());
+  });
+});
+
+describe("on Home", () => {
+  const show = (reminders: Reminder[], max = 5) =>
+    render(<RemindersPanel reminders={reminders} max={max} today="2027-01-04" timeZone="UTC" />);
+
+  it("lists what is due and what comes later today", () => {
+    show([late("Late"), reminder("Today"), reminder("Tomorrow", { upcoming: [new Date("2027-01-05T09:00Z")] })]);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Late Due · Today, 7:00 AM Done",
+      "Today Today, 9:00 AM ",
+    ]);
+  });
+
+  it("shows nothing without any", () => {
+    const { container } = show([]);
+    expect(container.textContent).toBe("");
+  });
+
+  it("keeps the reminder and says why when Done fails", async () => {
+    finish.mockResolvedValue({ ok: false, error: "This reminder is no longer there." });
+    show([late("Late")]);
+    await userEvent.click(await button("Done: Late"));
+    expect((await screen.findByRole("alert")).textContent).toBe("This reminder is no longer there.");
+    expect(screen.getByText("Late")).toBeTruthy();
+  });
+});

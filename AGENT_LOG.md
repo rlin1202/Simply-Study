@@ -561,3 +561,9 @@
 - **A version must cover what the save can destroy.** New times for a series can remove its changed dates, so those dates belong in the version, or an old tab removes them without asking.
 - **What is remembered by its time gets lost when the time moves.** A deleted date of an imported series came back when the newer file moved the class by an hour. Its key now moves to the same day.
 - **Disabling a pressed button drops the focus.** `aria-busy` and ignoring a second press does the same job and keeps it.
+
+## 2026-12-30: Reminders that students make
+
+- **Work times out, don't store them.** A repeating reminder is one row with a rule and "done until". A row per time needs a job to create them and another to delete them.
+- **A message that never closes is a barrier.** The check of every screen found it covering focused buttons on 16 pages. A message for a minute plus a number in the menu says the same.
+- **An id with a space points at nothing.** `aria-labelledby` splits at spaces, so a heading's text is no good as an id.
