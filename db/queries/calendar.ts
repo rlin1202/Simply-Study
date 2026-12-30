@@ -23,7 +23,9 @@ export type CalendarMonthEvent = MonthEvent &
     colorToken: string;
     /** Whether "Add to tasks" may be offered. Version 1 leaves out everything that repeats. */
     canBecomeTask: boolean;
-    /** A task made from this event that doesn't hide it: archived, or with another deadline. */
+    /** Made in the app, so it can be edited. Imported events are read-only. */
+    isOwn: boolean;
+    /** A task made from this event, if the event is still shown. See `listMonthEvents`. */
     linkedTask: { id: string; isArchived: boolean } | null;
   };
 
@@ -36,8 +38,9 @@ const DESCRIPTION_PREVIEW_LENGTH = 1_000;
  * The events that can touch these days, without the hidden ones. `range` is in the user's time
  * zone. The result may include events just outside it, which `placeEvents` drops.
  *
- * An event is hidden only while a task made from it is on the board with the same deadline. Once
- * the student gives the task another date, the event shows the original one again.
+ * An imported event is hidden only while a task made from it is on the board with the same deadline.
+ * Once the student gives the task another date, the event shows the original one again. An event made
+ * in the app is never hidden: it has an end, which a task doesn't, and could no longer be edited.
  */
 export async function listMonthEvents(
   userId: string,
@@ -49,7 +52,7 @@ export async function listMonthEvents(
     eq(calendarEvents.userId, userId),
     isNull(calendarEvents.deletedAt),
     eq(calendarSources.isVisible, true),
-    not(sql`${and(isNotNull(tasks.id), isNull(tasks.archivedAt), hasSameDue)}`),
+    not(sql`${and(isNotNull(calendarEvents.icsUid), isNotNull(tasks.id), isNull(tasks.archivedAt), hasSameDue)}`),
   );
   const isInRange = or(
     and(
@@ -89,6 +92,7 @@ export async function listMonthEvents(
         calendarName: calendarSources.name,
         colorToken: calendarSources.colorToken,
         canBecomeTask: sql<boolean>`${isOneTime}`,
+        isOwn: sql<boolean>`${isOwnEvent}`,
         taskId: tasks.id,
         taskArchivedAt: tasks.archivedAt,
       })
@@ -223,14 +227,19 @@ export async function createTaskFromEvent(
 }
 
 /**
- * Hides an event for good, with the changed occurrences of a series. The rows stay, so that the
- * next upload knows not to bring them back. Returns false if the user has no such event.
+ * Removes an event, with the changed occurrences of a series. The rows of an imported one stay and
+ * are only hidden, so that the next upload knows not to bring them back. One made in the app is
+ * really deleted. A task made from it stays, and the foreign key clears its link. Returns false if
+ * the user has no such event.
  */
 export async function deleteEvent(userId: string, eventId: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     // An upload that is being saved compared the event before this. Without waiting for it, it
     // would write the event again and undo the deletion.
     await lockForUser(tx, "calendar", userId);
+    const deleted = await tx.delete(calendarEvents).where(and(ownEvent(userId, eventId), isOwnEvent));
+    if (deleted.rowCount) return true;
+
     const result = await tx
       .update(calendarEvents)
       .set({ deletedAt: new Date() })
@@ -265,13 +274,16 @@ const hasSameDue = and(
   sql`${tasks.dueAt} IS NOT DISTINCT FROM ${calendarEvents.startsAt}`,
 );
 
+/** Only events from a file have a UID. */
+export const isOwnEvent = isNull(calendarEvents.icsUid);
+
 const isOneTime = and(
   isNull(calendarEvents.rrule),
   eq(calendarEvents.recurrenceId, ""),
   isNull(calendarEvents.masterEventId),
 );
 
-const timingColumns = {
+export const timingColumns = {
   isAllDay: calendarEvents.isAllDay,
   startDate: calendarEvents.startDate,
   endDate: calendarEvents.endDate,
@@ -281,7 +293,7 @@ const timingColumns = {
 };
 
 /** The database has a CHECK that a row is either all-day or timed. TypeScript can't see it. */
-const asTimed = <T extends Pick<EventRow, keyof typeof timingColumns>>(
+export const asTimed = <T extends Pick<EventRow, keyof typeof timingColumns>>(
   row: T,
 ): Omit<T, keyof EventTiming> & EventTiming => row as Omit<T, keyof EventTiming> & EventTiming;
 

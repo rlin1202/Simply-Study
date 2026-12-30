@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { Transaction } from "@/db/locks";
-import { calendarSources, journalEntries, notes, tags, tasks } from "@/db/schema";
+import { calendarEvents, calendarSources, journalEntries, notes, tags, tasks } from "@/db/schema";
 import { MAX_PER_USER, type Limited } from "@/lib/storage-limits";
 
 const TABLES = {
@@ -11,6 +11,7 @@ const TABLES = {
   notes,
   "journal entries": journalEntries,
   calendars: calendarSources,
+  events: calendarEvents,
 };
 
 /**
@@ -27,5 +28,7 @@ export async function isFull(
   on: Transaction | typeof db = db,
 ): Promise<boolean> {
   const table = TABLES[kind];
-  return (await on.$count(table, eq(table.userId, userId))) >= MAX_PER_USER[kind];
+  const isCounted = kind === "events" ? isNull(calendarEvents.icsUid) : undefined;
+  const count = await on.$count(table, and(eq(table.userId, userId), isCounted));
+  return count >= MAX_PER_USER[kind];
 }

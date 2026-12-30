@@ -34,6 +34,10 @@ export const calendarSources = pgTable(
     // A constraint, not uniqueIndex(): drizzle-kit creates indexes after foreign keys, and
     // the composite foreign keys below need this key to exist first.
     unique("calendar_sources_user_id_id_unique").on(t.userId, t.id),
+    // One calendar for the events made in the app. Two first events at once can't create two.
+    uniqueIndex("calendar_sources_one_native_per_user_unique")
+      .on(t.userId)
+      .where(sql`${t.kind} = 'native'`),
     check("calendar_sources_kind_check", isOneOf(t.kind, CALENDAR_SOURCE_KINDS)),
   ],
 );

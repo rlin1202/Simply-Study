@@ -500,3 +500,11 @@
 - **What a test or a migration depends on had stayed right.** Tables, color tokens, sizes and limits all matched. What had gone stale were words about time: "planned", "goes out with", "after the next release". So `deployment.md` now says to update them after each release.
 - **A fix can leave its old warning behind.** The deployment guide still called the database timeouts a known problem, a day after the release that fixed them.
 - **A setting that only one person knows about is missing from the guide.** The live check needs Vercel to expose its system variables, and no doc said so.
+
+## 2026-12-30: Events of your own
+
+- **"Only one" is a job for a partial unique index.** Two first events at once both see that there is no calendar yet. One insert wins, the other does nothing and reads the winner's row in its next statement.
+- **A form can't show every moment.** When clocks go back, 1:30 happens twice. So a time that wasn't touched keeps its saved moment instead of being read again from the text.
+- **Send the timezone with the times.** The form shows them in the zone it was opened with, and the profile can change in another tab. Reading them in the new zone would move the event by hours.
+- **An old rule can be wrong for a new kind of row.** "A task hides its event" fits a deadline from a file. For an event with an end it would have hidden the only place to edit it.
+- **Test data has to look like real data.** Browser tests added "imported" events without an `ics_uid`. That didn't matter until a missing one meant "made in the app".

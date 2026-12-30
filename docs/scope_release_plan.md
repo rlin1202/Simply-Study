@@ -382,21 +382,31 @@ Ryan: "color for tags should be custom colors", with "a color graph that we comm
 
 ---
 
-## v3 — Refined Core (Future)
+## v3 — Refined Core (3.0 in Progress)
 
-Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one, so their place is a suggestion.
+Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one. On 2026-12-30 Ryan left the open choices to Claude, as long as each is written down with its trade-offs.
 
 *Trade-off:* something useful arrives sooner and each release is easier to test, but every release costs its own tester round and migration, and flashcards come later.
 
 ### v3.0 — Planning Your Day
 
-- **Your own events:** add, edit and delete them by hand. One-time events first, then repeating ones with the same form. They go into the user's `native` calendar and need a storage limit too.
+- **Your own events:** add, edit and delete them by hand. One-time events first, then repeating ones with the same form.
   - *Why first:* without them the calendar only shows what an .ics file brought in, so a day can't really be planned.
-  - *Trade-off:* repeating events need a choice between "this date" and "the whole series", so they come second.
-  - *With them (placed by Claude):* deleting one date of a series, and showing a description in full, because the same form must be able to edit it.
+  - **One-time events (built):** a title, a start and an end or whole days, a description and a link. They are in one calendar per student, "My events", which is made with the first one. A unique index makes sure that there is only one.
+    - *Times are typed on the clock of the student's timezone,* and the server turns them into moments. *Trade-off:* the event keeps its moment, so after a change of timezone it shows at another time. That is right for a call and odd for a habit. A time that the clock skips in spring is refused.
+    - *Moving the start moves the end,* so the event keeps its length. *Trade-off:* whoever wants a longer event sets the end last.
+    - *A task made from an own event doesn't hide it.* Imported events are hidden, because the task is the same deadline. *Trade-off:* the same title can show twice on a day, but a task has no end, and a hidden event couldn't be edited any more. The task moves along with the event unless the student gave it another date.
+    - *Deleting really deletes,* after a question. *Trade-off:* no undo. Imported events stay as hidden rows only so that the next upload doesn't bring them back.
+    - *At most 5,000 per student.* Imported events don't count, because a file has its own limit.
+    - *Two tabs:* an edit is refused if the event was changed since the form opened. *Trade-off:* the student has to open it again and copy what they typed.
+    - *On phones "Import" is only an icon,* because adding an event is now the page's main button.
+  - **Repeating events (next):** need a choice between "this date" and "the whole series". "This and all later dates" is left out: end the series and add a new one instead. *Trade-off:* a new time or rule for the whole series resets the dates that were changed one by one, and the form says how many.
+  - *With them (placed by Claude):* deleting one date of a series, also of an imported one.
 - **Week and day views** next to the month.
   - *Why here:* a month shows which day something is on, but not which hours are free.
   - *Trade-off:* a grid of hours is a new layout that also has to work on a phone, with the keyboard, and with events that overlap.
+  - *Overlapping events (chosen by Claude):* each goes into the first column that is free, which uses the fewest columns possible. *Trade-off:* a day with many overlaps has narrow events.
+  - *On phones (chosen by Claude):* one day with a strip of the week above it. *Trade-off:* no view of all seven days at once there.
 - **Filters on the Taskboard:** by tag, priority or due date.
   - *Trade-off:* cards that are filtered out are easy to forget, so the board must say that a filter is on. Moving a card must also keep its place among the hidden ones.
 - **Priority on the card.**
@@ -406,10 +416,13 @@ Split on 2026-12-30 into three releases, because the list had grown too long for
   - *Needs a job that runs every hour,* so that it is morning in each student's timezone. Vercel's [Schedules](https://vercel.com/docs/schedules) can do that on the free plan, at most every 15 minutes (checked on 2026-12-30). *Trade-off:* they are still in beta. The older [Cron Jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing) are stable, but run only once a day on the free plan, so everyone would get the email at the same moment, which is the middle of the night for some.
   - *Needs a record of what was sent,* with a unique key on student and day, so that a repeated run can't send twice. *Trade-off:* the record is saved before the email goes out. If sending then fails, that student misses a morning instead of getting two emails.
   - *Needs a setting* under Preferences, and a link in the email that turns it off without signing in.
+  - *Due soon (chosen by Claude)* means today and the next two days. *Trade-off:* a bigger task further away gets no early warning, but a longer list would repeat every morning.
+  - *The link finds the student by a random token,* which is stored with the setting. *Trade-off:* it is an exception to the rule that `userId` only comes from the session, so it may do nothing except turn the email off, and AGENTS.md has to name it. The link opens a page with a button, because mail scanners open links by themselves.
   - *Needs a cap below the daily email limit* (500 with Gmail, 100 with Resend), so that sign-up and password emails still go out. *Trade-off:* on a day over the cap some students get no reminder.
-- **Offer to add Canvas assignments as tasks** during an import *(placed by Claude)*.
+- **Offer to add assignments as tasks** during an import, from Canvas, Brightspace and Blackboard *(placed by Claude)*.
   - *Why here:* the morning email lists tasks, so a deadline that stays only an event would be missing from it.
-  - *Trade-off:* one more step in the import, and the assignments are recognized by how Canvas names its events, which can change.
+  - *Why three:* Ryan's schools used Brightspace and Blackboard, not Canvas (2026-12-30).
+  - *Waits for a real export* from one of them, because each names its events in its own way. Only made-up copies of it go into this repository. *Trade-off:* the names can change. When none is recognized, the student chooses the events by hand.
 - **Planned work apart from deadlines** ("Do Blocks" and due dates) *(placed by Claude, built last)*.
   - *Why here:* it belongs to planning a day and needs the week view first.
   - *Trade-off:* it is the largest item after the views and needs a table. If 3.0 gets too big, this one moves to 3.1.
@@ -418,8 +431,8 @@ Split on 2026-12-30 into three releases, because the list had grown too long for
 ### v3.1 — Focus, Notes and Journal
 
 - **Alert when a phase ends,** and the time left in the tab's title. *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
-- **Session history** with notes and total study time. *Trade-off:* the data is already saved, but a session that was ended early shows less time than was really worked until partial work counts.
-- **Flowtime mode.** *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact.
+- **Session history** with notes and total study time, and the study time of a task in its view *(chosen by Claude)*. *Trade-off:* the data is already saved, but a session that was ended early shows less time than was really worked until partial work counts.
+- **Flowtime mode.** *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact. *Chosen by Claude:* a forgotten session counts until that last activity. Work on paper after it is lost.
 - **Finishing a phase early and counting partial work.** *Trade-off:* the history becomes more honest, but it changes the rule that only completed phases count, so old and new sessions can't be compared exactly.
 - **Long breaks,** default lengths under Preferences, and a local backup of the scratchpad as in Notes. *Trade-off:* more settings for a timer that is simple today.
 - **Notes** *(placed by Claude)*: flat folders (no nesting), pinning, archiving, search by words, and undo after deleting. *Trade-off:* 3.0 is already full, so search comes later than it could.
@@ -434,11 +447,11 @@ Split on 2026-12-30 into three releases, because the list had grown too long for
 - **Formatting buttons for task descriptions** *(placed by Claude)*. The view of a task already shows the formatting, and the editor from Notes can be reused. *Trade-off:* the task form gets heavier to load.
 - **Tasks from repeating events** *(placed by Claude)*. *Trade-off:* it lifts a rule from v1 and must decide which date the task belongs to, so it waits until repeating events can be edited.
 
-### v3.2 — Flashcards & Quizzes (Place Open)
+### v3.2 — Flashcards & Quizzes
 
 - Create, edit and delete cards, generate quizzes from them, questions with several right answers, and past attempts.
 - *Why last:* they are almost an app of their own, with six of version 3's nine new tables, and nothing else in version 3 needs them.
-- *Trade-off:* the app stays a planner without a way to practice for longer. **Ryan hasn't decided on this place.** They can move earlier, because they depend on nothing in 3.0 or 3.1. The scheduling of cards in v4 needs them first.
+- *Trade-off:* the app stays a planner without a way to practice for longer. Ryan left the place to Claude on 2026-12-30, and they stay last. They can still move earlier, because they depend on nothing in 3.0 or 3.1. The scheduling of cards in v4 needs them first.
 
 ### Taken Out of v3 on 2026-12-30
 
