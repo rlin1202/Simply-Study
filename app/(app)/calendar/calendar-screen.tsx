@@ -20,7 +20,7 @@ import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
 import type { Reminder } from "@/db/queries/own-reminders";
 import { focusFirst } from "@/lib/focus-first";
 import { useNow } from "@/lib/hooks/use-now";
-import { useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
+import { useLatestReminders, useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
 import type { ReminderEntry } from "@/lib/reminders/place";
 
 import { ReminderDialog } from "../reminders/reminder-dialog";
@@ -141,6 +141,7 @@ export function CalendarScreen({
   );
   const now = useNow();
   useShareReminders(loaded);
+  const reminders = useLatestReminders(loaded);
 
   // The second week always lies in the month, whatever weekday the month starts on.
   const month = monthOf(days[7]);
@@ -150,8 +151,8 @@ export function CalendarScreen({
 
   const eventsById = useMemo(() => new Map(events.map((event) => [event.id, event])), [events]);
   const remindersById = useMemo(
-    () => new Map(loaded.reminders.map((reminder) => [reminder.id, reminder])),
-    [loaded],
+    () => new Map(reminders.map((reminder) => [reminder.id, reminder])),
+    [reminders],
   );
   const itemsByDay = useMemo(() => {
     const range = { from: days[0], to: days[days.length - 1] };

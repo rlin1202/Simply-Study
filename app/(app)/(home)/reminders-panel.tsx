@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { useNow } from "@/lib/hooks/use-now";
 import { dayOf, dueAt, nextAt } from "@/lib/reminders/display";
-import { useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
+import { useLatestReminders, useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
 
 import { ReminderText } from "../reminders/reminder-text";
 import { useFinish } from "../reminders/use-finish";
@@ -30,9 +30,10 @@ export function RemindersPanel({
   const id = useId();
   const now = useNow();
   useShareReminders(loaded);
+  const reminders = useLatestReminders(loaded);
   const { error, savingId, finish } = useFinish();
 
-  const rows = loaded.reminders.map((reminder) => ({ reminder, due: dueAt(reminder, now) }));
+  const rows = reminders.map((reminder) => ({ reminder, due: dueAt(reminder, now) }));
   const due = rows.filter((row) => row.due);
   const later = rows.filter(({ reminder, due }) => {
     const next = nextAt(reminder, now);

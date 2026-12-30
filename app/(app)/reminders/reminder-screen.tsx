@@ -16,7 +16,7 @@ import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { useNow } from "@/lib/hooks/use-now";
 import { dueAt, nextAt } from "@/lib/reminders/display";
-import { useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
+import { useLatestReminders, useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
 
 import { deleteReminderAction } from "./actions";
 import { ReminderDialog } from "./reminder-dialog";
@@ -37,8 +37,8 @@ export function ReminderScreen({
 }) {
   const id = useId();
   const now = useNow();
-  const { reminders } = loaded;
   useShareReminders(loaded);
+  const reminders = useLatestReminders(loaded);
   const [opened, setOpened] = useState<Opened | null>(null);
   const openedFrom = useRef<HTMLElement | null>(null);
   const { error, setError, savingId, finish } = useFinish();
