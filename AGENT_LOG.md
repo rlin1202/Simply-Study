@@ -528,5 +528,3 @@
 - **Overlapping events are interval partitioning.** Sorted by start, each event takes the first column that is free. A new column only opens when all others are busy, so the number of columns is never more than the most events at one moment. O(n log n + n·c).
 - **An empty heading still shifts a grid.** On phones the heading leaves the layout, and the next child took its row. Children of a subgrid that can be hidden need fixed rows.
 - **An `aria-label` must repeat what is visible.** The button said "Tue 15" and its label "Tuesday, January 15", so voice control couldn't find it by what it shows. Hidden text after the visible text is safer than a label.
-
-
