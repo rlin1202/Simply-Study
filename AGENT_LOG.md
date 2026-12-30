@@ -508,7 +508,6 @@
 - **Send the timezone with the times.** The form shows them in the zone it was opened with, and the profile can change in another tab. Reading them in the new zone would move the event by hours.
 - **An old rule can be wrong for a new kind of row.** "A task hides its event" fits a deadline from a file. For an event with an end it would have hidden the only place to edit it.
 - **Test data has to look like real data.** Browser tests added "imported" events without an `ics_uid`. That didn't matter until a missing one meant "made in the app".
-<<<<<<< HEAD
 
 ## 2026-12-30: The schema of version 3
 
@@ -517,5 +516,3 @@
 - **Multiply the limits.** 200 quizzes, 20 attempts and 50 questions each sound small. Together they are 200,000 rows for one student.
 - **A CHECK and `ON DELETE SET NULL` can block each other.** Clearing the link would break a check that says "both or neither", and the delete of the parent fails.
 - **A test that takes "the first row" needs an order.** The limit test of own events failed at random, because Postgres sometimes returned the imported event first.
-=======
->>>>>>> origin/dev
