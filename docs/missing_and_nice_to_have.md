@@ -1,6 +1,6 @@
 # Missing features and nice-to-haves
 
-What the app can't do yet, as of the first part of version 3.0, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
+What the app can't do yet, as of version 3.0, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings (Better Auth's `/change-password` is switched off until then, and must send the "Your password was changed" email), the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, "blocked by" links between tasks, checking off steps on the card (the view of a task does it), events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.

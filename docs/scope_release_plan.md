@@ -382,7 +382,7 @@ Ryan: "color for tags should be custom colors", with "a color graph that we comm
 
 ---
 
-## v3 — Refined Core (3.0 in Progress)
+## v3 — Refined Core (3.0 Released)
 
 Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one. On 2026-12-30 Ryan left the open choices to Claude, as long as each is written down with its trade-offs.
 
@@ -390,7 +390,7 @@ Split on 2026-12-30 into three releases, because the list had grown too long for
 
 The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 exist already, those of 3.1 and 3.2 come with their release.
 
-### v3.0 — Planning Your Day
+### v3.0 — Planning Your Day (Released on 2026-12-30)
 
 - **Your own events:** add, edit and delete them by hand. One-time events first, then repeating ones with the same form.
   - *Why first:* without them the calendar only shows what an .ics file brought in, so a day can't really be planned.
