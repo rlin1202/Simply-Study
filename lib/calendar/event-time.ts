@@ -100,14 +100,14 @@ export function movedEnd(
 
 /**
  * The last day when "All day" is ticked or unticked. An event until midnight doesn't reach the next
- * day, as in the calendar. With times again, the end must not be before the start.
+ * day, as in the calendar, so its last day goes back by one and, with times again, forward by one.
+ * The end must not be before the start then.
  */
 export function endDayFor(when: EventWhen): string {
   const { isAllDay, startDay, startTime, endDay, endTime } = when;
-  if (isAllDay) {
-    const endsAtMidnight = endTime === "00:00" && endDay > startDay;
-    return endsAtMidnight ? toDate(toDayNumber(endDay) - 1) : endDay;
-  }
-  const isTooEarly = readWall(endDay, endTime) < readWall(startDay, startTime);
-  return isTooEarly ? toDate(toDayNumber(startDay) + (endTime < startTime ? 1 : 0)) : endDay;
+  const shift = (day: string, days: number) => toDate(toDayNumber(day) + days);
+  if (isAllDay) return endTime === "00:00" && endDay > startDay ? shift(endDay, -1) : endDay;
+  const lastDay = endDay < startDay ? startDay : endDay;
+  const isOnNextDay = endTime === "00:00" || (lastDay === startDay && endTime < startTime);
+  return isOnNextDay ? shift(lastDay, 1) : lastDay;
 }

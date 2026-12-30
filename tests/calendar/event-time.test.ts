@@ -113,3 +113,12 @@ it("keeps an event until midnight on one day when it becomes all-day, and back",
   expect(endDayFor({ ...evening, endDay: "2027-01-15" })).toBe("2027-01-16");
   expect(endDayFor(timed("2027-01-15", "09:00", "2027-01-17", "10:00"))).toBe("2027-01-17");
 });
+
+it("gives an event over several days its last day back when it has times again", () => {
+  const untilMidnight = timed("2027-01-15", "00:00", "2027-01-18", "00:00");
+  const lastDay = endDayFor({ ...untilMidnight, isAllDay: true });
+  expect(lastDay).toBe("2027-01-17");
+  expect(endDayFor({ ...untilMidnight, endDay: lastDay })).toBe("2027-01-18");
+  // One whole day: the start and the end show the same day and time, and neither is too early.
+  expect(endDayFor(timed("2027-01-15", "00:00", "2027-01-15", "00:00"))).toBe("2027-01-16");
+});
