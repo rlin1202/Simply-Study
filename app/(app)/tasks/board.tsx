@@ -18,6 +18,8 @@ import { formatDate } from "@/lib/calendar/agenda";
 import { followUndo } from "@/lib/focus-after-undo";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
+import { dayIn } from "@/lib/journal/day";
+import { useNow } from "@/lib/hooks/use-now";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import {
   applyChange,
@@ -27,7 +29,8 @@ import {
   newestFinished,
   type BoardChange,
 } from "@/lib/tasks/board";
-import type { Move } from "@/lib/tasks/input";
+import { matches, NO_FILTER, type Filterable } from "@/lib/tasks/filter";
+import type { Move, TaskFormValues } from "@/lib/tasks/input";
 import { dueChange, dueOn } from "@/lib/tasks/new-date";
 
 import {
@@ -40,9 +43,12 @@ import {
   type ActionResult,
 } from "./actions";
 import { DeleteDialog } from "./delete-dialog";
+import { FILTER_ID, FilterBar } from "./filter-bar";
 import { cardMenuId, cardTitleId, TaskCard, type CardActions } from "./task-card";
 import { TaskDialog } from "./task-dialog";
+import { PlanDialog, type PlanTarget } from "./plan-dialog";
 import { TaskView, VIEW_DELETE_ID, type ViewActions } from "./task-view";
+import { useFilterInAddress } from "./use-filter-in-address";
 import { useTaskInAddress } from "./use-task-in-address";
 
 const NEW_TASK_ID = "new-task";
@@ -67,7 +73,15 @@ export function Board({
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [dialog, setDialog] = useState<{ taskId: string | null } | null>(null);
+  const [planning, setPlanning] = useState<PlanTarget | null>(null);
+  /** Set when the view comes back from that form, to go on where the student was. */
+  const [plannedFrom, setPlannedFrom] = useState<PlanTarget | null>(null);
   const view = useTaskInAddress();
+  // Back closes the view, and the form that was opened from it.
+  if (planning && view.taskId !== planning.taskId) setPlanning(null);
+  if (plannedFrom && view.taskId !== plannedFrom.taskId) setPlannedFrom(null);
+  const { filter, change: changeFilter } = useFilterInAddress(tags);
+  const now = useNow();
   const [deleting, setDeleting] = useState<{ task: BoardTask; isInView: boolean } | null>(null);
   // Back closes the view, and the question that was asked in it.
   if (deleting?.isInView && view.taskId !== deleting.task.id) setDeleting(null);
@@ -80,7 +94,11 @@ export function Board({
   // What to focus when a dialog closes. The menu item that opened it is gone by then.
   const dialogOpener = useRef([NEW_TASK_ID]);
 
-  const columnTasks = (status: TaskStatus) => tasks.filter((task) => task.status === status);
+  const isShown = (task: Filterable) => matches(task, filter, now, timeZone);
+  const shownTasks = tasks.filter((task) => isShown({ ...task, tagIds: task.tags.map(({ id }) => id) }));
+  const isFiltered = shownTasks.length < tasks.length;
+  /** Without the cards that the filter hides. */
+  const shownColumn = (status: TaskStatus) => shownTasks.filter((task) => task.status === status);
 
   // A card that changes column is drawn again as a new element, which loses keyboard focus. If
   // the server refuses the move, that happens a second time on the way back.
@@ -104,7 +122,7 @@ export function Board({
     back.focus(cardMenuId(back.id));
   });
 
-  useFocusFallback(tasks.length, NEW_TASK_ID);
+  useFocusFallback(shownTasks.length, NEW_TASK_ID);
 
   function run(
     change: BoardChange,
@@ -127,8 +145,10 @@ export function Board({
 
   function move(task: BoardTask, to: Move) {
     lastMove.current = { taskId: task.id, hasFocused: false };
+    // Counted as the student sees it, without hidden cards.
+    const isVisible = new Set(shownTasks.map(({ id }) => id));
     const column = applyChange(tasks, { type: "move", id: task.id, to }).filter(
-      ({ status }) => status === to.status,
+      ({ id, status }) => status === to.status && isVisible.has(id),
     );
     const place = column.findIndex(({ id }) => id === task.id) + 1;
     const label = COLUMNS.find(({ status }) => status === to.status)?.label;
@@ -159,7 +179,8 @@ export function Board({
     },
     onMove: move,
     onMoveToColumn: (task, status) =>
-      move(task, { status, afterId: columnTasks(status).at(-1)?.id ?? null }),
+      // Below the hidden cards too.
+      move(task, { status, afterId: tasks.findLast((other) => other.status === status)?.id ?? null }),
     onArchive: (task) => {
       const page = location.pathname;
       run({ type: "remove", id: task.id }, () => archiveTaskAction(task.id), () =>
@@ -189,6 +210,10 @@ export function Board({
     onArchive: (task) => {
       view.closeNow();
       actions.onArchive(task);
+    },
+    onPlan: (task, planned) => {
+      dialogOpener.current = [cardTitleId(task.id)];
+      setPlanning({ taskId: task.id, title: task.title, planned });
     },
     onDelete: (task) => {
       dialogOpener.current = [VIEW_DELETE_ID, cardTitleId(task.id)];
@@ -268,7 +293,7 @@ export function Board({
     onLeave: () => setDropTarget(null),
     onDrop: (to) => {
       if (!dragged) return;
-      const column = columnTasks(to.status);
+      const column = shownColumn(to.status);
       const at = column.findIndex(({ id }) => id === dragged.id);
       // Dropping a card where it already is should not write to the database.
       if (at === -1 || (column[at - 1]?.id ?? null) !== to.afterId) move(dragged, to);
@@ -278,6 +303,37 @@ export function Board({
       setDropTarget(null);
     },
   };
+
+  /** The form was saved. The message says so when the filter hides the task, or it would seem lost. */
+  function saved({ dueDate, dueAt, priority, tagIds }: TaskFormValues) {
+    const task = tasks.find(({ id }) => id === dialog?.taskId);
+    // A new task goes to To-Do, which on phones may not be the open tab.
+    if (!task) setOpenColumn("todo");
+    const message = task ? "Task saved" : "Task added";
+    const due = { dueDate, dueAt: dueAt === null ? null : new Date(dueAt) };
+    if (isShown({ ...due, priority, tagIds, status: task?.status ?? "todo" })) {
+      toast.success(message);
+      return;
+    }
+    toast.success(`${message}. The filter hides it.`, {
+      action: {
+        label: "Clear filter",
+        onClick: () => {
+          const focus = followUndo();
+          // The message stays when the student goes to another page.
+          if (location.pathname !== "/tasks") return;
+          changeFilter(NO_FILTER);
+          focus(FILTER_ID);
+        },
+      },
+      duration: UNDO_TIME,
+    });
+  }
+
+  function closePlanning() {
+    setPlannedFrom(planning);
+    setPlanning(null);
+  }
 
   const returnFocus = () => focusFirst(...dialogOpener.current, NEW_TASK_ID);
 
@@ -317,6 +373,13 @@ export function Board({
         />
       ) : (
         <Tabs value={openColumn} onValueChange={(value) => setOpenColumn(value as TaskStatus)}>
+          <FilterBar
+            filter={filter}
+            onChange={changeFilter}
+            tags={tags}
+            shown={shownTasks.length}
+            total={tasks.length}
+          />
           <TabsList aria-label="Columns" className="mb-3 md:hidden">
             {COLUMNS.map(({ status, label }) => (
               <TabsTrigger key={status} id={tabId(status)} value={status}>
@@ -338,7 +401,8 @@ export function Board({
                 <Column
                   status={status}
                   label={label}
-                  tasks={columnTasks(status)}
+                  tasks={shownColumn(status)}
+                  isFiltered={isFiltered}
                   actions={actions}
                   timeZone={timeZone}
                   drag={drag}
@@ -353,7 +417,7 @@ export function Board({
         <ArchiveIcon aria-hidden />
         Archived tasks
       </Link>
-      {view.taskId && !dialog && (
+      {view.taskId && !dialog && !planning && (
         <TaskView
           key={view.taskId}
           taskId={view.taskId}
@@ -362,9 +426,21 @@ export function Board({
           timeZone={timeZone}
           error={error}
           actions={viewActions}
+          plannedFrom={plannedFrom}
           onClose={view.close}
           // On phones its card can be under a tab that is not open.
           returnFocus={() => focusFirst(cardTitleId(view.taskId!), tabId(openColumn), NEW_TASK_ID)}
+        />
+      )}
+      {planning && (
+        // The view comes back when this closes, with the time that was planned.
+        <PlanDialog
+          target={planning}
+          day={dayIn(timeZone, new Date())}
+          timeZone={timeZone}
+          onClose={closePlanning}
+          onSaved={closePlanning}
+          returnFocus={returnFocus}
         />
       )}
       {dialog && (
@@ -374,8 +450,7 @@ export function Board({
           tags={tags}
           timeZone={timeZone}
           onClose={() => setDialog(null)}
-          // A new task goes to To-Do, which on phones may not be the open tab.
-          onCreated={() => setOpenColumn("todo")}
+          onSaved={saved}
           returnFocus={returnFocus}
         />
       )}
@@ -410,6 +485,7 @@ function Column({
   status,
   label,
   tasks,
+  isFiltered,
   actions,
   timeZone,
   drag,
@@ -418,6 +494,8 @@ function Column({
   status: TaskStatus;
   label: string;
   tasks: BoardTask[];
+  /** Whether the filter hides any card of the board. */
+  isFiltered: boolean;
   actions: CardActions;
   timeZone: string;
   /** Dragging is an extra for a mouse. Every move is also in the card's menu. */
@@ -496,7 +574,7 @@ function Column({
             dropAfterId !== undefined && "border-primary",
           )}
         >
-          {dropAfterId === undefined ? "Nothing here" : "Drop here"}
+          {dropAfterId !== undefined ? "Drop here" : isFiltered ? "Nothing matches the filter" : "Nothing here"}
         </p>
       ) : (
         <ul ref={list} className="flex flex-col gap-2">

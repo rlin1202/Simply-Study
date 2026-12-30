@@ -494,3 +494,83 @@
 - **"Not on the board" is not the same as "archived".** The screen guessed the reason. Now it asks the server.
 - **An `IntersectionObserver` counts touching as in view.** With a margin of exactly the bar's height, the time could be hidden and still count.
 - **In tests, an action that never answers holds up every later one.** React ends open transitions together, also those of another test in the same file. So each test answers its own at the end.
+
+## 2026-12-30: Checking the docs against the code
+
+- **What a test or a migration depends on had stayed right.** Tables, color tokens, sizes and limits all matched. What had gone stale were words about time: "planned", "goes out with", "after the next release". So `deployment.md` now says to update them after each release.
+- **A fix can leave its old warning behind.** The deployment guide still called the database timeouts a known problem, a day after the release that fixed them.
+- **A setting that only one person knows about is missing from the guide.** The live check needs Vercel to expose its system variables, and no doc said so.
+
+## 2026-12-30: Events of your own
+
+- **"Only one" is a job for a partial unique index.** Two first events at once both see that there is no calendar yet. One insert wins, the other does nothing and reads the winner's row in its next statement.
+- **A form can't show every moment.** When clocks go back, 1:30 happens twice. So a time that wasn't touched keeps its saved moment instead of being read again from the text.
+- **Send the timezone with the times.** The form shows them in the zone it was opened with, and the profile can change in another tab. Reading them in the new zone would move the event by hours.
+- **An old rule can be wrong for a new kind of row.** "A task hides its event" fits a deadline from a file. For an event with an end it would have hidden the only place to edit it.
+- **Test data has to look like real data.** Browser tests added "imported" events without an `ics_uid`. That didn't matter until a missing one meant "made in the app".
+
+## 2026-12-30: The schema of version 3
+
+- **Run a planned schema, even if it isn't built yet.** Trying the SQL of 3.1 and 3.2 in a transaction that is rolled back takes a minute and tests the deletes, not only the names.
+- **Ask what a later version can't add afterwards.** Most columns can wait. The link from a quiz question to its card can't, because nobody could say later where an old question came from.
+- **Multiply the limits.** 200 quizzes, 20 attempts and 50 questions each sound small. Together they are 200,000 rows for one student.
+- **A CHECK and `ON DELETE SET NULL` can block each other.** Clearing the link would break a check that says "both or neither", and the delete of the parent fails.
+- **A test that takes "the first row" needs an order.** The limit test of own events failed at random, because Postgres sometimes returned the imported event first.
+
+## 2026-12-30: Filters and priority on the Taskboard
+
+- **A filter changes more than the list.** Counting ("2 of 5"), the check for a drop in the same place, and the message after saving all have to use the cards that show. Only the place in the database uses all of them.
+- **Read an address as if anyone wrote it.** A deleted tag in a bookmark would match nothing and leave the board empty without a reason, so unknown values are dropped.
+- **Two things in one address must not overwrite each other.** Opening a task used to replace the whole query. Now each part changes only its own parameters.
+
+## 2026-12-30: Week and day views
+
+- **Overlapping events are interval partitioning.** Sorted by start, each event takes the first column that is free. A new column only opens when all others are busy, so the number of columns is never more than the most events at one moment. O(n log n + n·c).
+- **An empty heading still shifts a grid.** On phones the heading leaves the layout, and the next child took its row. Children of a subgrid that can be hidden need fixed rows.
+- **An `aria-label` must repeat what is visible.** The button said "Tue 15" and its label "Tuesday, January 15", so voice control couldn't find it by what it shows. Hidden text after the visible text is safer than a label.
+
+## 2026-12-30: Repeating events
+
+- **Send rules from a form through the same check as rules from a file.** `readRule` already knew about the last day, time zones and skipped times. The form only builds the text.
+- **A key from the browser must be proven, not only parsed.** "One date of a series" is looked up in the series itself. Any other moment would leave a hidden row that nothing refers to.
+- **Really deleting can bring something back.** A changed date hides the original. Deleting its row showed the original again, so that row is only marked as deleted.
+- **A rule has a clock.** "Wednesday at 14:00" is only right in the zone where it was typed. The form has to show the series in that zone, or saving it unchanged from another one would move it.
+
+## 2026-12-30: The morning email
+
+- **Write it down, then send.** The record is saved and committed before the first email goes out. A run that is delivered twice, or two at once, then finds nothing left to do. Sending first and saving after can send twice.
+- **Give back what you didn't get to.** One run claims up to 50 students. If Gmail stops at the third, the others are released, and the next run takes them.
+- **One bad value must not stop a job for everyone.** A timezone that nobody knows threw an error, and no student after it would have got an email. A test with a made-up zone found that.
+- **A link in an email is opened by machines too.** Mail scanners follow links, so the page has a button and opening it changes nothing.
+- **"Late since the last morning" needs exact borders.** From 7 AM yesterday to 7 AM today, each late task falls into exactly one morning, also when the clocks change.
+## 2026-12-30: Planned time
+
+- **Draw it as what it already looks like.** Planned time has a start and an end, like a one-time event. Turned into one for the grid, it needed no layout of its own in the month, week or day.
+- **Ask for the length, not the end.** An end can be before the start, and a form then needs a rule for midnight. A length can't be wrong, and an hour stays an hour when clocks change.
+- **Half a time is worse than none.** "10:00 AM to 11:0" in a narrow block reads as another time. The block asks its own width (a container query) and shows both times, the start or nothing.
+
+## 2026-12-30: Moving all late tasks, and names for calendars
+
+- **All or nothing makes Undo simple.** With "7 of 9 moved", Undo has to know which 7. One transaction that rolls back needs no such list.
+- **Lock rows in one order.** Two tabs that move the same tasks in different orders can wait for each other forever. Sorting by id first rules that out, and a test runs both orders at once.
+- **Keep limits out of the schema files.** A number imported from a file with zod in it brings zod to the browser.
+
+## 2026-12-30: What three testers found in 3.0
+
+- **A length and an end are different promises.** "10 PM to 6 AM" typed by a student means 6 AM every night. A file with a start and an end means a length. Both are the same row, so the series has to say which one it is.
+- **A version must cover what the save can destroy.** New times for a series can remove its changed dates, so those dates belong in the version, or an old tab removes them without asking.
+- **What is remembered by its time gets lost when the time moves.** A deleted date of an imported series came back when the newer file moved the class by an hour. Its key now moves to the same day.
+- **Disabling a pressed button drops the focus.** `aria-busy` and ignoring a second press does the same job and keeps it.
+
+## 2026-12-30: Reminders that students make
+
+- **Work times out, don't store them.** A repeating reminder is one row with a rule and "done until". A row per time needs a job to create them and another to delete them.
+- **A message that never closes is a barrier.** The check of every screen found it covering focused buttons on 16 pages. A message for a minute plus a number in the menu says the same.
+- **An id with a space points at nothing.** `aria-labelledby` splits at spaces, so a heading's text is no good as an id.
+
+## 2026-12-30: The round on reminders
+
+- **Making a formatter costs more than using it.** `new Intl.DateTimeFormat` per date was most of the time of a full calendar. One shared, bounded cache fixed every caller.
+- **Limit the work, not only the rows.** A limit on events says little when each can have 42 dates on a page.
+- **A layout is not rendered again when its pages change.** What it knows gets old, so a page that loads something newer has to hand it on.
+- **`map(...).find(...)` does all the work first.** A loop that returns early looked the same and was four times faster.

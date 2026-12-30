@@ -7,6 +7,7 @@ import {
 } from "@/app/(app)/calendar/actions";
 import { createJournalEntryAction } from "@/app/(app)/journal/actions";
 import { createNoteAction } from "@/app/(app)/notes/actions";
+import { createReminderAction } from "@/app/(app)/reminders/actions";
 import { createTagAction, createTaskAction } from "@/app/(app)/tasks/actions";
 import { isFull } from "@/db/queries/storage";
 import type { Limited } from "@/lib/storage-limits";
@@ -52,6 +53,15 @@ const newTask = () =>
     tagIds: [],
     checklist: [],
   });
+const newReminder = () =>
+  createReminderAction({
+    title: "Pay rent",
+    day: "2199-01-01",
+    time: "09:00",
+    repeat: { kind: "none", days: [], until: "" },
+    timeZone: "UTC",
+    byEmail: false,
+  });
 let tagNumber = 0;
 const newTag = () => createTagAction({ name: `Tag ${++tagNumber}`, colorToken: "info" });
 
@@ -70,6 +80,7 @@ it.each<[Limited, () => Promise<unknown>]>([
   ["tags", newTag],
   ["notes", createNoteAction],
   ["journal entries", createJournalEntryAction],
+  ["reminders", newReminder],
   ["calendars", () => importUploadAction(upload())],
 ])("refuses more %s than the limit, counting only the user's own", async (kind, create) => {
   const refusal = expect.stringContaining(`You have reached the limit of 1 ${kind}.`);

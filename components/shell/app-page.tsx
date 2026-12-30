@@ -27,7 +27,7 @@ export function AppPage({
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto flex w-full max-w-6xl flex-1 flex-col lg:p-6 focus-mode:max-w-none focus-mode:p-0"
+      className="mx-auto flex w-full max-w-6xl flex-1 flex-col outline-none lg:p-6 focus-mode:max-w-none focus-mode:p-0"
     >
       <PageFocus />
       <header

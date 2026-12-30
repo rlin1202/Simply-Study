@@ -122,3 +122,38 @@ export function sendPasswordChanged(to: string, changedAt: Date, timezone: strin
       "If it wasn't you, also change the password of this email account. The link to set a new Simply Study password is sent here.",
   });
 }
+
+/** Reminders that the student made, and chose to get by email. So it may hold what they typed too. */
+export function sendReminderEmail(
+  to: string,
+  content: Pick<Message, "subject" | "heading" | "lists">,
+) {
+  return send(to, {
+    ...content,
+    scene: "afternoon",
+    paragraphs: [],
+    buttons: [{ label: "Open your reminders", url: pageUrl("/reminders") }],
+    ending: "You get this because you chose an email for this reminder. Edit the reminder to stop them.",
+  });
+}
+
+/**
+ * The tasks of one morning, to the student's own confirmed address. So unlike the emails above, it
+ * may hold what they typed. The job that sends it has limits of its own.
+ */
+export function sendMorningEmail(
+  to: string,
+  content: Pick<Message, "subject" | "heading" | "lists">,
+  unsubscribeToken: string,
+) {
+  const url = new URL(pageUrl("/turn-off-email"));
+  url.searchParams.set("token", unsubscribeToken);
+  return send(to, {
+    ...content,
+    scene: "morning",
+    paragraphs: [],
+    buttons: [{ label: "Open your tasks", url: pageUrl("/tasks") }],
+    ending: "You get this because the morning email is on in your settings.",
+    unsubscribe: { label: "Turn it off", url: url.href },
+  });
+}

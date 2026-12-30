@@ -39,11 +39,13 @@ const SESSION = (phase: string, minutesAgo: number) =>
   `INSERT INTO focus_sessions (user_id, task_id, mode, status, current_phase, phase_started_at)
    SELECT $1, id, 'pomodoro', 'running', '${phase}', now() - interval '${minutesAgo} minutes'
    FROM tasks WHERE user_id = $1 AND archived_at IS NULL ORDER BY length(title) DESC LIMIT 1`;
+/** Without it, their messages would cover something on every other page for a minute. */
+const REMINDERS_DUE = `UPDATE reminders SET done_until = now() - interval '1 day' WHERE user_id = $1`;
 const showWeek = (page: Page) =>
   page.getByRole("button", { name: "This week" }).filter({ visible: true }).first().click();
 
 const SCREENS: Screen[] = [
-  { route: "/" },
+  { route: "/", sql: REMINDERS_DUE },
   {
     route: "/",
     name: "new date",
@@ -62,6 +64,16 @@ const SCREENS: Screen[] = [
       await page.getByRole("button", { name: /Due date/ }).click();
       await page.keyboard.press("Enter");
       await page.getByLabel("Time (optional)").waitFor();
+    },
+  },
+  {
+    route: "/tasks",
+    name: "filter",
+    sql: `UPDATE tasks SET priority = 'medium' WHERE user_id = $1`,
+    async open(page) {
+      await page.getByRole("button", { name: "Filter" }).click();
+      await page.getByRole("checkbox", { name: "Medium" }).click();
+      await page.getByText(/^Showing/).waitFor();
     },
   },
   {
@@ -102,6 +114,59 @@ const SCREENS: Screen[] = [
   },
   { route: "/tasks/archived" },
   { route: "/calendar", path: () => "/calendar?date=2030-01-15" },
+  { route: "/calendar", name: "week", path: () => "/calendar?date=2030-01-15&view=week" },
+  { route: "/calendar", name: "day", path: () => "/calendar?date=2030-01-15&view=day" },
+  {
+    route: "/calendar",
+    name: "event form",
+    path: () => "/calendar?date=2030-01-15",
+    async open(page) {
+      await page.getByRole("button", { name: "New event" }).click();
+      await page.getByRole("button", { name: "Choose the start time" }).click();
+      await page.getByRole("listbox", { name: "Hour" }).waitFor();
+    },
+  },
+  {
+    route: "/calendar",
+    name: "repeating event form",
+    path: () => "/calendar?date=2030-01-31",
+    async open(page) {
+      await page.getByRole("button", { name: "New event" }).click();
+      await page.getByRole("combobox", { name: "Repeats" }).click();
+      await page.getByRole("option", { name: "Every week" }).click();
+      await page.getByRole("button", { name: /^Last day/ }).waitFor();
+    },
+  },
+  {
+    route: "/calendar",
+    name: "imported calendar form",
+    path: () => "/calendar?date=2030-01-15",
+    async open(page) {
+      await page.getByRole("button", { name: "Edit Canvas" }).click();
+      await page.getByRole("combobox", { name: "Color" }).waitFor();
+    },
+  },
+  {
+    route: "/calendar",
+    name: "planned time form",
+    path: () => "/calendar?date=2030-01-15",
+    async open(page) {
+      await page.getByRole("button", { name: /^Change planned time/ }).first().click();
+      await page.getByRole("combobox", { name: "How long" }).waitFor();
+    },
+  },
+  { route: "/reminders", sql: REMINDERS_DUE },
+  {
+    route: "/reminders",
+    name: "form",
+    async open(page) {
+      await page.getByRole("button", { name: "New reminder" }).click();
+      await page.getByRole("combobox", { name: "Repeats" }).click();
+      await page.getByRole("option", { name: "Every week" }).click();
+      await page.getByRole("button", { name: "Choose a time" }).click();
+      await page.getByRole("listbox", { name: "Hour" }).waitFor();
+    },
+  },
   { route: "/notes" },
   { route: "/notes/[noteId]", path: ({ note }) => `/notes/${note}` },
   { route: "/journal" },
@@ -143,6 +208,7 @@ const SCREENS: Screen[] = [
   { route: "/login", signedOut: true },
   { route: "/sign-up", signedOut: true },
   { route: "/forgot-password", signedOut: true },
+  { route: "/turn-off-email", path: () => "/turn-off-email?token=a", signedOut: true },
   { route: "/reset-password", path: () => "/reset-password?token=a", signedOut: true },
 ];
 
@@ -188,6 +254,19 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
      INSERT INTO calendar_events (user_id, calendar_source_id, title, is_all_day, start_date, end_date)
      SELECT $1, source.id, title, true, '2030-01-15', '2030-01-16'
      FROM source, unnest($2::text[]) title`,
+    [userId, TITLES],
+  );
+  await pool.query(
+    `INSERT INTO task_do_blocks (user_id, task_id, starts_at, ends_at)
+     SELECT user_id, id, '2030-01-15T10:00Z', '2030-01-15T11:00Z' FROM tasks WHERE user_id = $1`,
+    [userId],
+  );
+  // Two are over, two come once, and the rest repeat.
+  await pool.query(
+    `INSERT INTO reminders (user_id, title, starts_at, timezone, rrule, done_until)
+     SELECT $1, title, date_trunc('minute', now()) + (n - 2.5) * interval '5 hours', 'America/New_York',
+            CASE WHEN n > 4 THEN 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' END, now()
+     FROM unnest($2::text[]) WITH ORDINALITY AS t (title, n)`,
     [userId, TITLES],
   );
   const notes = await pool.query(

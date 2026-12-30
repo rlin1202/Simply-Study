@@ -6,11 +6,11 @@ import {
   ArrowRightIcon,
   CircleAlertIcon,
   EllipsisIcon,
-  FlagIcon,
+  HourglassIcon,
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { StaticText } from "@/components/rich-text/static-text";
 import { TagBadge } from "@/components/tag-badge";
@@ -28,21 +28,26 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { focusRing } from "@/components/ui/styles";
 import type { BoardTask, SavedStep, Tag, TaskStatus } from "@/db/queries/tasks";
+import { formatDate, formatTime } from "@/lib/calendar/agenda";
+import type { PlannedWork } from "@/lib/calendar/planned";
+import { dayIn } from "@/lib/journal/day";
 import { splitAtAddresses } from "@/lib/rich-text/inline";
 import { COLUMNS } from "@/lib/tasks/board";
 
 import { Deadline } from "./deadline";
+import type { PlanTarget } from "./plan-dialog";
+import { PriorityBadge } from "./priority-badge";
 import { useTaskDetails } from "./use-task-details";
 
 /** The board moves focus here when deleting is cancelled. */
 export const VIEW_DELETE_ID = "task-view-delete";
 
-const PRIORITIES = { none: null, low: "Low", medium: "Medium", high: "High" } as const;
-
 export interface ViewActions {
   onEdit: (task: BoardTask) => void;
   onMoveToColumn: (task: BoardTask, status: TaskStatus) => void;
   onArchive: (task: BoardTask) => void;
+  /** Opens the form for time to work on it, with null for a new one. */
+  onPlan: (task: BoardTask, planned: PlannedWork | null) => void;
   onDelete: (task: BoardTask) => void;
   /** `onAnswer` is called once it is known whether the server saved it. */
   onTick: (
@@ -66,6 +71,7 @@ export function TaskView({
   timeZone,
   error,
   actions,
+  plannedFrom,
   onClose,
   returnFocus,
 }: {
@@ -76,6 +82,8 @@ export function TaskView({
   /** What went wrong on the board, which is hidden behind this. */
   error: string | null;
   actions: ViewActions;
+  /** The form for planned time that was just closed, or null. */
+  plannedFrom: PlanTarget | null;
   onClose: () => void;
   /** Called after closing. */
   returnFocus: () => void;
@@ -83,7 +91,6 @@ export function TaskView({
   const result = useTaskDetails(taskId, task !== undefined);
   const details = result?.ok ? result.data : null;
   const shown = task ?? details;
-  const priority = shown && PRIORITIES[shown.priority];
   const shownTags = task?.tags ?? tags.filter(({ id }) => details?.tagIds.includes(id));
   const status = COLUMNS.find((column) => column.status === shown?.status)?.label;
 
@@ -119,12 +126,9 @@ export function TaskView({
                 <li>
                   <Badge>{task ? status : "Archived"}</Badge>
                 </li>
-                {priority && (
+                {shown.priority !== "none" && (
                   <li>
-                    <Badge variant={priority === "High" ? "warning" : "neutral"}>
-                      <FlagIcon aria-hidden />
-                      {priority} priority
-                    </Badge>
+                    <PriorityBadge priority={shown.priority} />
                   </li>
                 )}
                 {shownTags.map((tag) => (
@@ -159,6 +163,13 @@ export function TaskView({
                 <p className="text-sm text-muted-foreground">No description.</p>
               )}
             </section>
+            <PlannedTimes
+              planned={details.planned}
+              timeZone={timeZone}
+              cameFrom={plannedFrom}
+              canAdd={task !== undefined && task.status !== "done"}
+              onPlan={task && ((planned) => actions.onPlan(task, planned))}
+            />
             <Steps
               saved={details.checklist}
               isReadOnly={!task}
@@ -227,6 +238,74 @@ const Problem = ({ children }: { children: React.ReactNode }) => (
     {children}
   </Alert>
 );
+
+/** When the student wants to work on it, which is apart from the deadline. */
+function PlannedTimes({
+  planned,
+  timeZone,
+  cameFrom,
+  canAdd,
+  onPlan,
+}: {
+  planned: PlannedWork[];
+  timeZone: string;
+  cameFrom: PlanTarget | null;
+  canAdd: boolean;
+  /** Undefined for a task that can only be read. */
+  onPlan: ((planned: PlannedWork | null) => void) | undefined;
+}) {
+  const section = useRef<HTMLElement>(null);
+  // Only when the view opens: the form was closed, and this is where it was opened from.
+  const cameFromId = useRef(cameFrom && (cameFrom.planned?.id ?? "new"));
+  useEffect(() => {
+    if (cameFromId.current === null) return;
+    const buttons = [...(section.current?.querySelectorAll<HTMLElement>("[data-plan]") ?? [])];
+    // One that was removed has no button anymore. The last button is the one for a new time.
+    const button = buttons.find(({ dataset }) => dataset.plan === cameFromId.current) ?? buttons.at(-1);
+    button?.focus();
+  }, []);
+  if (planned.length === 0 && !canAdd) return null;
+  return (
+    <section ref={section} className="flex flex-col gap-1.5">
+      <SectionTitle>Planned time</SectionTitle>
+      {planned.length > 0 && (
+        <ul className="flex flex-col">
+          {planned.map((work) => {
+            const text = plannedLabel(work, timeZone);
+            return (
+              <li key={work.id} className="flex min-h-9 items-center gap-3 text-sm tabular-nums">
+                <HourglassIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">{text}</span>
+                {onPlan && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    data-plan={work.id}
+                    aria-label={`Change planned time: ${text}`}
+                    onClick={() => onPlan(work)}
+                  >
+                    <PencilIcon aria-hidden />
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {canAdd && (
+        <Button variant="outline" data-plan="new" className="self-start" onClick={() => onPlan?.(null)}>
+          <HourglassIcon aria-hidden />
+          Plan time
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function plannedLabel({ startsAt, endsAt }: PlannedWork, timeZone: string): string {
+  const day = formatDate(dayIn(timeZone, startsAt), { weekday: "short", month: "short", day: "numeric" });
+  return `${day}, ${formatTime(startsAt, timeZone)} to ${formatTime(endsAt, timeZone)}`;
+}
 
 function Steps({
   saved,

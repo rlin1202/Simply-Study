@@ -2,7 +2,6 @@
 
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { toast } from "sonner";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Tag, TaskDetails } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { dueToForm, formToDue } from "@/lib/tasks/deadline";
+import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import type { TaskFormValues } from "@/lib/tasks/input";
 import { readTime } from "@/lib/tasks/time-text";
 
@@ -50,7 +50,7 @@ export function TaskForm({
   tags: Tag[];
   timeZone: string;
   onDirty: (isDirty: boolean) => void;
-  onSaved: () => void;
+  onSaved: (values: TaskFormValues) => void;
   titleRef?: React.Ref<HTMLInputElement>;
 }) {
   const id = useId();
@@ -65,6 +65,7 @@ export function TaskForm({
   );
   const [error, setError] = useState<ActionError | null>(null);
   const [isSaving, startSaving] = useTransition();
+  useLeaveWarning(isSaving);
   const timeField = useRef<HTMLInputElement>(null);
   const submittedFrom = useRef<HTMLElement>(null);
   const [isAddingTag, startAddingTag] = useTransition();
@@ -111,8 +112,7 @@ export function TaskForm({
           ? await updateTaskAction(task.id, values, task.version)
           : await createTaskAction(values);
         if (result.ok) {
-          toast.success(task ? "Task saved" : "Task added");
-          onSaved();
+          onSaved(values);
         } else {
           setError(result);
         }

@@ -1,28 +1,12 @@
 "use client";
 
 import { CircleAlertIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
+import { FormDialog, FormSkeleton } from "@/components/form-dialog";
 import { Alert } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { Tag } from "@/db/queries/tasks";
+import type { TaskFormValues } from "@/lib/tasks/input";
 
 import { TaskForm } from "./task-form";
 import { useTaskDetails } from "./use-task-details";
@@ -33,69 +17,43 @@ export function TaskDialog({
   tags,
   timeZone,
   onClose,
-  onCreated,
+  onSaved,
   returnFocus,
 }: {
   taskId: string | null;
   tags: Tag[];
   timeZone: string;
   onClose: () => void;
-  onCreated: () => void;
+  /** Called before closing. */
+  onSaved: (values: TaskFormValues) => void;
   /** Called after closing. */
   returnFocus: () => void;
 }) {
   const [isDirty, setIsDirty] = useState(false);
-  const [isConfirming, setIsConfirming] = useState(false);
-  const lastFocused = useRef<Element | null>(null);
-  const formProps = { tags, timeZone, onDirty: setIsDirty, onSaved: onClose };
+  const formProps = {
+    tags,
+    timeZone,
+    onDirty: setIsDirty,
+    onSaved: (values: TaskFormValues) => {
+      onSaved(values);
+      onClose();
+    },
+  };
 
   return (
-    <>
-      <Dialog
-        open
-        onOpenChange={() => {
-          if (!isDirty) return onClose();
-          lastFocused.current = document.activeElement;
-          setIsConfirming(true);
-        }}
-      >
-        <DialogContent onCloseAutoFocus={returnFocus}>
-          <DialogHeader>
-            <DialogTitle>{taskId === null ? "New task" : "Edit task"}</DialogTitle>
-            <DialogDescription>Only the title is required.</DialogDescription>
-          </DialogHeader>
-          {taskId === null ? (
-            <TaskForm
-              task={null}
-              {...formProps}
-              onSaved={() => {
-                onCreated();
-                onClose();
-              }}
-            />
-          ) : (
-            <EditForm taskId={taskId} {...formProps} />
-          )}
-        </DialogContent>
-      </Dialog>
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent
-          onCloseAutoFocus={() => {
-            // Gone after "Discard", and then the dialog above returns focus.
-            if (lastFocused.current instanceof HTMLElement) lastFocused.current.focus();
-          }}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
-            <AlertDialogDescription>What you typed has not been saved.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={onClose}>Discard</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+    <FormDialog
+      title={taskId === null ? "New task" : "Edit task"}
+      description="Only the title is required."
+      isDirty={isDirty}
+      onClose={onClose}
+      returnFocus={returnFocus}
+    >
+      {taskId === null ? (
+        <TaskForm task={null} {...formProps} />
+      ) : (
+        <EditForm taskId={taskId} {...formProps} />
+      )}
+    </FormDialog>
   );
 }
 
@@ -107,18 +65,7 @@ function EditForm({
   ...formProps
 }: { taskId: string } & Omit<React.ComponentProps<typeof TaskForm>, "task">) {
   const result = useTaskDetails(taskId);
-  if (result === null) {
-    return (
-      <div className="flex flex-col gap-4">
-        <p role="status" className="sr-only">
-          Loading the task
-        </p>
-        <Skeleton className="h-9 touch:h-11" />
-        <Skeleton className="h-20" />
-        <Skeleton className="h-9 touch:h-11" />
-      </div>
-    );
-  }
+  if (result === null) return <FormSkeleton label="Loading the task" />;
   if (!result.ok) {
     return (
       <Alert variant="destructive">

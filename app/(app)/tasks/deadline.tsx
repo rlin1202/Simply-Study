@@ -15,9 +15,10 @@ export function Deadline({
   withWeekday?: boolean;
 }) {
   const now = useNow();
-  // The server can't know if it is overdue. An empty line keeps the cards below from moving later.
+  // The server can't know if it is overdue. An empty space of about the same size keeps
+  // the badges beside it on their line, and the cards below from moving later.
   if (now === null) {
-    return (task.dueAt ?? task.dueDate) && <span aria-hidden className="h-5.5" />;
+    return (task.dueAt ?? task.dueDate) && <span aria-hidden className="h-5.5 w-28" />;
   }
   const label = formatDeadline(task, now, timeZone, withWeekday);
   if (label === null) return null;

@@ -6,6 +6,7 @@ import { calendarEvents, calendarSources, tasks } from "@/db/schema";
 import { toDayNumber, toWallTime } from "@/lib/calendar/days";
 import type { DayRange, MonthEvent } from "@/lib/calendar/month";
 import { MAX_LOOKBACK_DAYS } from "@/lib/calendar/occurrences";
+import { findOccurrence } from "@/lib/calendar/repeat";
 import { dueFromEvent } from "@/lib/ics/linked-task";
 import { truncate } from "@/lib/ics/text";
 import { TimeZones } from "@/lib/ics/time";
@@ -23,7 +24,11 @@ export type CalendarMonthEvent = MonthEvent &
     colorToken: string;
     /** Whether "Add to tasks" may be offered. Version 1 leaves out everything that repeats. */
     canBecomeTask: boolean;
-    /** A task made from this event that doesn't hide it: archived, or with another deadline. */
+    /** The series that this is, or that it is a changed date of. Null for a one-time event. */
+    seriesId: string | null;
+    /** Made in the app, so it can be edited. Imported events are read-only. */
+    isOwn: boolean;
+    /** A task made from this event, if the event is still shown. See `listMonthEvents`. */
     linkedTask: { id: string; isArchived: boolean } | null;
   };
 
@@ -32,12 +37,15 @@ export type CalendarTask = Pick<Task, "id" | "title" | "status" | "dueDate" | "d
 // The agenda shows the start of a long description. The task made from an event gets all of it.
 const DESCRIPTION_PREVIEW_LENGTH = 1_000;
 
+const MAX_ROWS = 10_000;
+
 /**
  * The events that can touch these days, without the hidden ones. `range` is in the user's time
  * zone. The result may include events just outside it, which `placeEvents` drops.
  *
- * An event is hidden only while a task made from it is on the board with the same deadline. Once
- * the student gives the task another date, the event shows the original one again.
+ * An imported event is hidden only while a task made from it is on the board with the same deadline.
+ * Once the student gives the task another date, the event shows the original one again. An event made
+ * in the app is never hidden: it has an end, which a task doesn't, and could no longer be edited.
  */
 export async function listMonthEvents(
   userId: string,
@@ -49,7 +57,7 @@ export async function listMonthEvents(
     eq(calendarEvents.userId, userId),
     isNull(calendarEvents.deletedAt),
     eq(calendarSources.isVisible, true),
-    not(sql`${and(isNotNull(tasks.id), isNull(tasks.archivedAt), hasSameDue)}`),
+    not(sql`${and(isNotNull(calendarEvents.icsUid), isNotNull(tasks.id), isNull(tasks.archivedAt), hasSameDue)}`),
   );
   const isInRange = or(
     and(
@@ -89,6 +97,8 @@ export async function listMonthEvents(
         calendarName: calendarSources.name,
         colorToken: calendarSources.colorToken,
         canBecomeTask: sql<boolean>`${isOneTime}`,
+        masterEventId: calendarEvents.masterEventId,
+        isOwn: sql<boolean>`${isOwnEvent}`,
         taskId: tasks.id,
         taskArchivedAt: tasks.archivedAt,
       })
@@ -104,7 +114,9 @@ export async function listMonthEvents(
         tasks,
         and(eq(tasks.userId, calendarEvents.userId), eq(tasks.sourceEventId, calendarEvents.id)),
       )
-      .where(and(isShown, isInRange)),
+      .where(and(isShown, isInRange))
+      // More than a page shows, so only very full calendars notice.
+      .limit(MAX_ROWS),
     // Deleted ones count too: deleting a changed occurrence must not bring back the original.
     db
       .select({ seriesId: calendarEvents.masterEventId, key: calendarEvents.recurrenceId })
@@ -118,11 +130,14 @@ export async function listMonthEvents(
     if (keys) keys.push(key);
     else replacedBySeries.set(seriesId, [key]);
   }
-  return rows.map(({ taskId, taskArchivedAt, description, ...row }) => ({
+  return rows.map(({ taskId, taskArchivedAt, description, masterEventId, ...row }) => ({
     ...asTimed(row),
     description: description && truncate(description, DESCRIPTION_PREVIEW_LENGTH),
+    endsOnClock: row.isOwn,
+    seriesId: row.rrule === null ? masterEventId : row.id,
     replacedKeys: replacedBySeries.get(row.id) ?? [],
-    linkedTask: taskId === null ? null : { id: taskId, isArchived: taskArchivedAt !== null },
+    // A series can have a task from when it happened once. That task is for the first date only.
+    linkedTask: taskId === null || row.rrule !== null ? null : { id: taskId, isArchived: taskArchivedAt !== null },
   }));
 }
 
@@ -223,14 +238,20 @@ export async function createTaskFromEvent(
 }
 
 /**
- * Hides an event for good, with the changed occurrences of a series. The rows stay, so that the
- * next upload knows not to bring them back. Returns false if the user has no such event.
+ * Removes an event, with the changed occurrences of a series. The rows of an imported one stay and
+ * are only hidden, so that the next upload knows not to bring them back. So does a changed date of an
+ * own series, or the original date would show again. Anything else made in the app is really deleted,
+ * and a series takes its changed dates with it. A task made from it stays, and the foreign key clears its link. Returns false if
+ * the user has no such event.
  */
 export async function deleteEvent(userId: string, eventId: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     // An upload that is being saved compared the event before this. Without waiting for it, it
     // would write the event again and undo the deletion.
     await lockForUser(tx, "calendar", userId);
+    const deleted = await tx.delete(calendarEvents).where(and(ownEvent(userId, eventId), isOwnEvent, isNull(calendarEvents.masterEventId)));
+    if (deleted.rowCount) return true;
+
     const result = await tx
       .update(calendarEvents)
       .set({ deletedAt: new Date() })
@@ -245,7 +266,46 @@ export async function deleteEvent(userId: string, eventId: string): Promise<bool
   });
 }
 
-const calendarTaskColumns = {
+/**
+ * Removes one date of a series, imported or own. The row that says so is a changed date that is
+ * hidden, so a new upload of the file leaves it alone.
+ */
+export async function deleteOccurrence(
+  userId: string,
+  seriesId: string,
+  key: string,
+): Promise<"deleted" | "missing" | "full"> {
+  return db.transaction(async (tx) => {
+    await lockForUser(tx, "calendar", userId);
+    const [row] = await tx
+      .select()
+      .from(calendarEvents)
+      .where(and(ownEvent(userId, seriesId), isNull(calendarEvents.deletedAt)))
+      .for("update");
+    if (!row?.rrule) return "missing";
+    const series = { ...asTimed(row), rrule: row.rrule };
+    const occurrence = findOccurrence(series, key);
+    if (!occurrence) return "missing";
+    if (await isFull(userId, "events", tx)) return "full";
+    const { rowCount } = await tx
+      .insert(calendarEvents)
+      .values({
+        userId,
+        calendarSourceId: row.calendarSourceId,
+        icsUid: row.icsUid,
+        masterEventId: seriesId,
+        recurrenceId: key,
+        title: row.title,
+        ...occurrence.timing,
+        deletedAt: new Date(),
+      })
+      // Another tab was faster and changed or deleted this date.
+      .onConflictDoNothing();
+    return rowCount === 1 ? "deleted" : "missing";
+  });
+}
+
+export const calendarTaskColumns = {
   id: tasks.id,
   title: tasks.title,
   status: tasks.status,
@@ -253,7 +313,7 @@ const calendarTaskColumns = {
   dueAt: tasks.dueAt,
 };
 
-const calendarTaskOrder = [sql`${tasks.dueAt} ASC NULLS FIRST`, asc(tasks.title), asc(tasks.id)];
+export const calendarTaskOrder = [sql`${tasks.dueAt} ASC NULLS FIRST`, asc(tasks.title), asc(tasks.id)];
 
 const ownEvent = (userId: string, eventId: string) =>
   and(eq(calendarEvents.userId, userId), eq(calendarEvents.id, eventId));
@@ -265,13 +325,16 @@ const hasSameDue = and(
   sql`${tasks.dueAt} IS NOT DISTINCT FROM ${calendarEvents.startsAt}`,
 );
 
+/** Only events from a file have a UID. */
+export const isOwnEvent = isNull(calendarEvents.icsUid);
+
 const isOneTime = and(
   isNull(calendarEvents.rrule),
   eq(calendarEvents.recurrenceId, ""),
   isNull(calendarEvents.masterEventId),
 );
 
-const timingColumns = {
+export const timingColumns = {
   isAllDay: calendarEvents.isAllDay,
   startDate: calendarEvents.startDate,
   endDate: calendarEvents.endDate,
@@ -281,12 +344,12 @@ const timingColumns = {
 };
 
 /** The database has a CHECK that a row is either all-day or timed. TypeScript can't see it. */
-const asTimed = <T extends Pick<EventRow, keyof typeof timingColumns>>(
+export const asTimed = <T extends Pick<EventRow, keyof typeof timingColumns>>(
   row: T,
 ): Omit<T, keyof EventTiming> & EventTiming => row as Omit<T, keyof EventTiming> & EventTiming;
 
 /** The first moment of the range, and the first moment after it. */
-function instantsOf(range: DayRange, timeZone: string): { start: Date; end: Date } {
+export function instantsOf(range: DayRange, timeZone: string): { start: Date; end: Date } {
   const zones = new TimeZones();
   return {
     start: zones.toInstant(toWallTime(toDayNumber(range.from)), timeZone),

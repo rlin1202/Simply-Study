@@ -68,14 +68,14 @@
 ---
 
 ## v2 — Reliability & First Impression (Released)
-*Released on 2026-12-29. Items marked "suggested" still need a yes.*
+*Released on 2026-12-29. Items marked "suggested" still need a yes. A second release that day added the typed and scrolling time of a deadline, notes as documents with formatting buttons, the Journal as an open book, Upcoming, and Done and New date for late tasks. They are described under v1, in the findings below and in `design_system_specification.md`.*
 
 - **Production checks:** some bugs only appear on the live app. With wrong database settings the build passed and `/login` returned 200, but nobody could sign up.
   - **Live check after every deploy (built):** `.github/workflows/live-check.yml` and `/api/health` ask the live app to run a real database query, and report a failure. A page that loads proves nothing, because some pages never touch the database. The answer says only whether it worked, never the host or the error.
     - *Trade-off:* it finds a bad release only once it is live, but it is the only check that uses the real settings. Instant Rollback on Vercel undoes the release. Anyone can open its address, so the query must stay tiny.
   - **A test for every production-only bug (first cases built, in `tests/db/live-settings.test.ts`):** reproduce it in a test that fails without the fix. The first cases are a wrong database host, a malformed or wrong database certificate, and a database connection that times out.
     - *Trade-off:* a local stand-in never behaves exactly like Vercel and Supabase, so these tests stop known bugs from coming back and the live check catches new ones.
-  - **Fix the live database timeouts:** the cause is found and a fix is recommended. See "Live database timeouts" below.
+  - **Fix the live database timeouts (built):** a prefetch no longer opens the database. See "Live database timeouts" below.
 - **Landing page:** shows signed-out visitors the app's goal and its features. Design chosen: "The desk", where each tool is an object on a desk and then gets its own color block.
   - *Trade-off:* it explains the features most clearly of the three mockups, but it is the loudest and needs new drawings. "A study day" would have reused the art from Home.
 - **New browser tab icon:** replaces the Next.js default. Chosen: the book roof, a house with an open book as its roof.
@@ -129,7 +129,7 @@
 
 **Test that guards it:** a browser test sends each section's prefetch request with an *expired* session and checks that the session's row still exists. Better Auth deletes an expired session as soon as it looks it up, so a deleted row proves that the prefetch reached the database. A normal page load must delete it, which proves that the test can fail. Tried locally: today 10 of 11 prefetches reach the database, and none do with A.
 
-**Status:** option A is built, and `tests/e2e/prefetch.e2e.ts` guards it. After the next release, look for these messages in Vercel's log.
+**Status:** option A is live since version 2 (2026-12-29, 16:24 UTC), and `tests/e2e/prefetch.e2e.ts` guards it. Vercel recorded none of these messages from then until 2026-12-30, 05:00 UTC. The app had few visitors in that time, so this isn't proof yet. If they come back, add option B.
 
 ### Findings from the test of 2026-12-29
 
@@ -221,12 +221,13 @@ Three testers tried what was new since version 2 on a local copy of `dev`: the t
 
 **Reported by Ryan on 2026-12-29:** the time of a task's deadline can only be set to PM. Ryan's idea was to type the time as text, and then also to scroll to it like on an alarm clock. Ryan chose both.
 
-**Status: ✅ built** as options A and E together. The analysis below describes the old field.
+**Status: ✅ built and live** as options A and E together. Ryan confirmed on 2026-12-30 that a task can be saved with an AM time. The analysis below describes the old field.
+
+**A crash after that release, fixed on 2026-12-30:** closing the time columns showed the error page, because newer versions of Chrome return a promise from `scrollIntoView()` and React took it for a cleanup function. Saved data was not affected. The fix was released on its own, before v2.1.
 
 **Cause: not proven.** The field in `app/(app)/tasks/due-field.tsx` is the browser's own `<input type="time">`. The app sets no limits on it and saves the time that the field reports, so nothing in our code prefers PM.
 - **Tried in Chromium at computer size, on a local production build:** typing, the arrow keys, and clicking AM in the browser's list all gave AM.
 - **At phone size:** typing and the arrow keys gave AM too. This only imitates a phone. A real Android phone shows its own time picker instead, which wasn't tested and which the app can't change. That is the most likely place for the problem.
-- **To confirm it:** the device and browser it happened on, and whether AM can't be tapped or jumps back to PM.
 
 **A second problem, reproduced:** typing `9:30` and leaving out AM or PM saves the task with the day only. The browser reports a half-filled time as empty, and the form doesn't check for that, so the time is lost without a message.
 
@@ -247,11 +248,13 @@ Three testers tried what was new since version 2 on a local copy of `dev`: the t
 - `9:30 am`, `9am`, `930p` and `21:30` are read. The field then shows the time as the rest of the app writes it, such as 9:30 PM.
 - An hour from 1 to 12 without AM or PM isn't saved, and a message asks for it. *Trade-off:* one more step, also for someone who means 09:30 on the 24-hour clock, but never a deadline that is 12 hours off.
 - The columns open with the clock button. *Trade-off:* one more tap, but the form stays short for everyone who types or sets no time. Opening them chooses nothing, so looking at them can't add a time.
-- Not tested: a real phone and a screen reader. A swipe in Chromium's touch mode works.
+- Not tested: a screen reader.
 
 ---
 
-## v2.1 — Patch (Planned)
+## v2.1 — Patch (Released)
+
+*Released on 2026-12-30, together with the view of a task and custom tag colors below.*
 
 A list for one patch release, separate from v3. Ryan asked for the list first on 2026-12-29, and for building it later that evening. What Ryan still finds goes to the next patch. **Everything on it is built,** except where an item says so. "Fix" and "Trade-off" below say what was done.
 
@@ -339,8 +342,6 @@ On 2026-12-29 three testers opened every screen of the same version at about 25 
 
 No page scrolls sideways at any size with normal text. At the S23's size the bottom bar, the menu, sign-in, sign-up, the landing page, the month in the calendar, the import dialog, the time columns, and the dialogs for editing and deleting a task showed no problem. On the other devices every dialog that was opened scrolls to its last button, every link in the sidebar and the menu can be reached in low windows, and dark mode and an empty account showed nothing new. Not covered: Safari, Firefox and real devices.
 
----
-
 ### Found by testers before the release
 
 Three testers tried what is new on 2026-12-30, on a local copy: layout and touch, keyboard, and outages. No crash and nothing high. All seven findings are fixed.
@@ -353,7 +354,9 @@ Three testers tried what is new on 2026-12-30, on a local copy: layout and touch
 - **Links took a closing bracket or curly quote of the sentence along (low),** in tasks and in notes.
 - **In Focus, time and "Pause" could both be out of view (low),** when the time only just touched the top bar.
 
-## View of a Task (Built 2026-12-30, goes out with v2.1)
+---
+
+## View of a Task (Released with v2.1)
 
 Ryan: "Task doesn't seem like it can be opened to see a view of the title, description, and checklist, and deadline". A click on a card did nothing. The description and the steps were only in the form behind `…` and `Edit`.
 
@@ -367,7 +370,7 @@ Ryan chose **a view to read, with an Edit button**, over opening the form at onc
 
 ---
 
-## Custom Tag Colors (Built 2026-12-30, goes out with v2.1)
+## Custom Tag Colors (Released with v2.1)
 Ryan: "color for tags should be custom colors", with "a color graph that we commonly see" to click on, and hex codes.
 
 - **Any color for a tag:** a color square, a hue slider and a hex field, on the Tags tab and beside "New tag" in a task. The five named colors stay as quick picks, and existing tags don't change.
@@ -379,44 +382,106 @@ Ryan: "color for tags should be custom colors", with "a color graph that we comm
 
 ---
 
-## v3 — Refined Core (Future)
+## v3 — Refined Core (3.0 in Progress)
 
-Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one, so their place is a suggestion.
+Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one. On 2026-12-30 Ryan left the open choices to Claude, as long as each is written down with its trade-offs.
 
 *Trade-off:* something useful arrives sooner and each release is easier to test, but every release costs its own tester round and migration, and flashcards come later.
 
+The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 exist already, those of 3.1 and 3.2 come with their release.
+
 ### v3.0 — Planning Your Day
 
-- **Your own events:** add, edit and delete them by hand. One-time events first, then repeating ones with the same form. They go into the user's `native` calendar and need a storage limit too.
+- **Your own events:** add, edit and delete them by hand. One-time events first, then repeating ones with the same form.
   - *Why first:* without them the calendar only shows what an .ics file brought in, so a day can't really be planned.
-  - *Trade-off:* repeating events need a choice between "this date" and "the whole series", so they come second.
-  - *With them (placed by Claude):* deleting one date of a series, and showing a description in full, because the same form must be able to edit it.
-- **Week and day views** next to the month.
+  - **One-time events (built):** a title, a start and an end or whole days, a description and a link. They are in one calendar per student, "My events", which is made with the first one. A unique index makes sure that there is only one.
+    - *Times are typed on the clock of the student's timezone,* and the server turns them into moments. *Trade-off:* the event keeps its moment, so after a change of timezone it shows at another time. That is right for a call and odd for a habit. A time that the clock skips in spring is refused.
+    - *Moving the start moves the end,* so the event keeps its length. *Trade-off:* whoever wants a longer event sets the end last.
+    - *A task made from an own event doesn't hide it.* Imported events are hidden, because the task is the same deadline. *Trade-off:* the same title can show twice on a day, but a task has no end, and a hidden event couldn't be edited any more. The task moves along with the event unless the student gave it another date.
+    - *Deleting really deletes,* after a question. *Trade-off:* no undo. Imported events stay as hidden rows only so that the next upload doesn't bring them back.
+    - *At most 5,000 per student.* Imported events don't count, because a file has its own limit.
+    - *Two tabs:* an edit is refused if the event was changed since the form opened. *Trade-off:* the student has to open it again and copy what they typed.
+    - *On phones "Import" is only an icon,* because adding an event is now the page's main button.
+  - **Repeating events (built):** every day, every week or every two weeks on chosen weekdays, or every month, with an optional last day.
+    - *Editing and deleting ask: only this date, or all dates.* "This and all later dates" is left out: end the series and add a new one instead. *Trade-off:* a new time from the middle of a semester takes two steps.
+    - *A changed date is an event of its own* that takes the place of the original. *Trade-off:* a new title or description for the series doesn't reach it.
+    - *Changed and deleted dates stay as long as the series still has them.* A later last day keeps them, new times remove them, and the form says how many there are. *Trade-off:* the student has to change those dates again after moving a class by an hour, because nobody can tell what "the exam on the 10th" means in the new times.
+    - *Dates can also be deleted from an imported series,* and a new upload doesn't bring them back. *Trade-off:* the only way to get one back is to delete the calendar and import it again. The day's own title and time are in the file, so nothing is lost for good.
+    - *A series keeps the timezone it was added in,* and its form shows times in that zone. *Trade-off:* after a move, the form says "Times are in America/New York", which is one more thing to read. Otherwise, saving a new title would move every class.
+    - *The weekday of the first date can't be turned off.* *Trade-off:* a series can't begin on a day it doesn't repeat on. Files may do that, and it surprises people.
+    - *Months without the day are left out,* such as February for the 31st, as RFC 5545 has it. *Trade-off:* "the last day of each month" can't be asked for.
+    - *A repeating event can't become a task yet.* That comes with 3.1.
+- **Week and day views (built)** next to the month. The view is in the address, so a reload and a bookmark keep it.
   - *Why here:* a month shows which day something is on, but not which hours are free.
   - *Trade-off:* a grid of hours is a new layout that also has to work on a phone, with the keyboard, and with events that overlap.
-- **Filters on the Taskboard:** by tag, priority or due date.
+  - *Overlapping events (chosen by Claude):* each goes into the first column that is free, which uses the fewest columns possible. *Trade-off:* a day with many overlaps has narrow events.
+  - *On phones (chosen by Claude):* one day with a strip of the week above it. *Trade-off:* no view of all seven days at once there. "Day" is left out of the switch on phones, because the week already is that.
+  - *7 AM to 9 PM, and more when something is earlier or later (chosen by Claude).* *Trade-off:* one event at midnight makes the whole week taller, also on a phone where that day is hidden. A fixed 24 hours would always be that tall.
+  - *Choosing an event leads to the list below,* which has its buttons. *Trade-off:* the page moves, but editing and deleting stay in one place for all three views.
+  - *Deadlines and events under half an hour are drawn as half an hour,* so that they can be read and pressed. *Trade-off:* two short ones right after each other stand side by side as if they overlapped.
+  - *Nothing can be dragged yet.* *Trade-off:* a new time means opening the form. Dragging would need a second way for the keyboard.
+- **Your own reminders (built)** (asked for by Ryan on 2026-12-30): a title, a day and a time, once or repeating like an own event. They have a page of their own, and Home lists what is due and what comes later today.
+  - *A reminder is not an event.* It has no end, and it stays "due" until the student presses Done. *Trade-off:* one more kind of thing next to tasks and events, and it doesn't show in the calendar.
+  - *An email can go out too,* unless the student unticks it. It is on for a new reminder, because a message only reaches someone who has the app open. *Trade-off:* the job runs every 15 minutes and can start 15 minutes late, so the email can come up to 30 minutes after the time. The form says so.
+    - *At most 10 emails a day for one student with Gmail, and 3 with Resend.* What is due in the same run goes into one email. All students together get at most 200, or 40 with Resend, so that some of the daily cap is left for the morning email. Whoever got the fewest goes first. *Trade-off:* over the limit, a reminder only shows in the app, and with Resend that comes soon.
+    - *The email has the times of the student's own clock,* like the app. *Trade-off:* after a move they differ from what was typed in.
+    - *The next time is moved on before the email goes out,* so a run that is delivered twice never sends twice. *Trade-off:* if sending fails halfway, that email is lost. The app still shows the reminder.
+    - *After an outage of more than 6 hours nothing is sent for the time that was missed.* *Trade-off:* same as above.
+    - *No link that turns it off without signing in.* It is one box in a form that the student filled in, and a second exception to the rule about sessions isn't worth it.
+  - *At its time a message comes up on every page, for a minute.* After that, a number in the menu and the list on Home stay. *Trade-off:* the app has to be open. A message that stays for good would cover what is under it, also for someone who uses the keyboard.
+  - *The tab knows the next seven times and watches the clock itself.* A tab that is open for longer loads them again. *Trade-off:* what is added, done or deleted on another device only counts here once the student opens Home or Reminders, or loads the page again. Asking the server every minute would keep it awake for everyone.
+  - *Only the latest time counts.* After three days away, a daily reminder is due once and not three times. *Trade-off:* nobody sees how many were missed.
+  - *Done is saved as "everything up to this time",* in one column, and the times are worked out from the rule when they are needed. *Trade-off:* no history of what was done when. A row for each time would grow without end.
+  - *It repeats with the same rules and the same form as an event,* so there is one place that knows about months without a 31st and clocks that change. *Trade-off:* "every hour" and "every year" can't be asked for.
+  - *It keeps the timezone it was added in,* like an event, and the list names it after a move. *Trade-off:* 9 AM is still 9 AM at the old place until the student deletes the reminder and adds it again.
+  - *Editing keeps what is due,* unless the new times leave that one out. *Trade-off:* a due reminder that moves to tomorrow counts as dealt with.
+  - *At most 200 per student,* because every page looks through all of them. *Trade-off:* finished ones count too, until they are deleted.
+  - *No notifications on the device yet.* They would need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
+- **A limit on what one page of the calendar shows (chosen by Claude):** 3,000 dates in the six weeks, and then it says so. More than that nobody can read, and it keeps the page small. *Trade-off:* which ones are missing is up to chance. A full schedule has a few hundred.
+- **Filters on the Taskboard (built):** by tag, priority or due date.
   - *Trade-off:* cards that are filtered out are easy to forget, so the board must say that a filter is on. Moving a card must also keep its place among the hidden ones.
-- **Priority on the card.**
+  - *Any of the chosen tags and any of the chosen priorities, but both kinds together (chosen by Claude).* *Trade-off:* "Math and exam" at once can't be asked for.
+  - *The browser filters,* because the board already has every task. *Trade-off:* filtering on the server would send less, but every tick would wait for a round trip.
+  - *The filter is in the address,* so a reload and Back from another page keep it. *Trade-off:* the Tasks link in the navigation opens the whole board again, and changing the filter can't be undone with Back.
+  - *Moves go by the cards that show.* "Move up" and dropping at the top put a card above the hidden ones too when nothing visible is above it. *Trade-off:* without the filter, it can stand higher than expected.
+  - *A saved task that the filter hides* gets a message that says so, with a button that clears the filter.
+- **Priority on the card (built).**
   - *Trade-off:* the design spec allows four things on a card, and this is a fifth. The spec has to change, and "none" should show nothing.
-- **Reminders: one optional morning email** (chosen on 2026-12-29, moved into 3.0 by Ryan on 2026-12-30). Off by default. It lists the tasks that are due soon and names each late task once, the morning after it became late.
+- **Reminders: one optional morning email (built)** (chosen on 2026-12-29, moved into 3.0 by Ryan on 2026-12-30). Off by default. It lists the tasks that are due soon and names each late task once, the morning after it became late.
   - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
-  - *Needs a job that runs every hour,* so that it is morning in each student's timezone. Vercel's [Schedules](https://vercel.com/docs/schedules) can do that on the free plan, at most every 15 minutes (checked on 2026-12-30). *Trade-off:* they are still in beta. The older [Cron Jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing) are stable, but run only once a day on the free plan, so everyone would get the email at the same moment, which is the middle of the night for some.
-  - *Needs a record of what was sent,* with a unique key on student and day, so that a repeated run can't send twice. *Trade-off:* the record is saved before the email goes out. If sending then fails, that student misses a morning instead of getting two emails.
-  - *Needs a setting* under Preferences, and a link in the email that turns it off without signing in.
-  - *Needs a cap below the daily email limit* (500 with Gmail, 100 with Resend), so that sign-up and password emails still go out. *Trade-off:* on a day over the cap some students get no reminder.
-- **Offer to add Canvas assignments as tasks** during an import *(placed by Claude)*.
+  - *A job runs every 15 minutes,* and sends to the students for whom it is between 7 and 11 AM and who had none that morning. Vercel's [Schedules](https://vercel.com/docs/schedules) can do that on the free plan (checked on 2026-12-30), and start up to 15 minutes late, so most emails arrive between 7:00 and 7:30. *Trade-off:* they are still in beta. The older [Cron Jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing) are stable, but run only once a day on the free plan, so everyone would get the email at the same moment, which is the middle of the night for some.
+  - *A record of what was sent,* with a unique key on student and day, so that a repeated run can't send twice. *Trade-off:* the record is saved before the email goes out. If sending then fails, that student misses a morning instead of getting two emails.
+  - *A setting* under Preferences, and a link in the email that turns it off without signing in.
+  - *The job is a normal address of the app that needs a secret,* `CRON_SECRET`. *Trade-off:* one more setting on Vercel. A private function needs no secret, but its name in the build has to be guessed right, or the deployment fails, and it can't be tried on your own computer.
+  - *Nothing due means no email,* and no record. *Trade-off:* a task for today that is added at 8 AM can still cause an email at 8:15.
+  - *Late tasks are named once,* on the first morning after. *Trade-off:* with the email off for a day, or with nobody to send it, that task is never named. The app itself keeps showing it.
+  - *At most 10 tasks per list,* then "And 3 more". *Trade-off:* the rest needs a click.
+  - *Due soon (chosen by Claude)* means today and the next two days. *Trade-off:* a bigger task further away gets no early warning, but a longer list would repeat every morning.
+  - *The link finds the student by a random token,* which is stored with the setting. *Trade-off:* it is an exception to the rule that `userId` only comes from the session, so it may do nothing except turn the email off, and AGENTS.md has to name it. The link opens a page with a button, because mail scanners open links by themselves.
+  - *At most 300 a day with Gmail and 60 with Resend,* below their daily limits of 500 and 100, so that sign-up and password emails still go out. *Trade-off:* on a day over the cap some students get no reminder.
+- **Offer to add assignments as tasks** during an import, from Canvas, Brightspace and Blackboard *(placed by Claude)*.
   - *Why here:* the morning email lists tasks, so a deadline that stays only an event would be missing from it.
-  - *Trade-off:* one more step in the import, and the assignments are recognized by how Canvas names its events, which can change.
-- **Planned work apart from deadlines** ("Do Blocks" and due dates) *(placed by Claude, built last)*.
+  - *Why three:* Ryan's schools used Brightspace and Blackboard, not Canvas (2026-12-30).
+  - *Waits for a real export* from one of them, because each names its events in its own way. Only made-up copies of it go into this repository. *Trade-off:* the names can change. When none is recognized, the student chooses the events by hand.
+- **Planned work apart from deadlines (built)** ("Do Blocks" and due dates, "Planned time" in the app) *(placed by Claude)*.
   - *Why here:* it belongs to planning a day and needs the week view first.
   - *Trade-off:* it is the largest item after the views and needs a table. If 3.0 gets too big, this one moves to 3.1.
-- **Small ones** *(placed by Claude)*: moving all late tasks at once (one at a time is built), renaming or recoloring a calendar, and a color accent on the current section. *Trade-off:* none of them is needed for planning, so they are the first to wait.
+  - *Chosen by Claude:* a task can have several blocks, blocks may overlap, and one lasts at most 24 hours. Deleting the task deletes them. *Trade-off:* longer work has to be split.
+  - *The form asks for a length, from 15 minutes to 4 hours,* instead of an end. *Trade-off:* other lengths can't be chosen, but no end can be before its start.
+  - *It is planned from the task or from the deadline on the calendar,* and starts on today. *Trade-off:* nothing can be dragged on the week, which would need its own way for the keyboard.
+  - *Only the calendar and the task show it.* Upcoming, Home and the morning email still list deadlines and events. *Trade-off:* a student who never opens the calendar doesn't see the plan.
+  - *An archived task takes its planned time off the calendar,* and restoring it brings it back. A finished one stays, as a record of the work.
+  - *With two tabs, the last change wins.* *Trade-off:* the other one is lost without a message, which is only a day, a time and a length.
+- **Small ones (built)** *(placed by Claude)*.
+  - *Moving all late tasks at once,* from the Past due panel on Home. All of them move or none does, and one Undo takes everything back. *Trade-off:* if one was changed in another tab, none moves and the student has to look again. It moves at most 100 at a time.
+  - *Renaming and recoloring an imported calendar.* A newer file keeps both. *Trade-off:* only four colors, not any color as for tags. Red is left out, because the whole calendar would look overdue. "My events" can't be changed yet.
+  - *A colored bar at the current section* in the navigation, next to the bold text and grey fill. *Trade-off:* none.
 
 ### v3.1 — Focus, Notes and Journal
 
 - **Alert when a phase ends,** and the time left in the tab's title. *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
-- **Session history** with notes and total study time. *Trade-off:* the data is already saved, but a session that was ended early shows less time than was really worked until partial work counts.
-- **Flowtime mode.** *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact.
+- **Session history** with notes and total study time, and the study time of a task in its view *(chosen by Claude)*. *Trade-off:* the data is already saved, but a session that was ended early shows less time than was really worked until partial work counts.
+- **Flowtime mode.** *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact. *Chosen by Claude:* a forgotten session counts until that last activity. Work on paper after it is lost.
 - **Finishing a phase early and counting partial work.** *Trade-off:* the history becomes more honest, but it changes the rule that only completed phases count, so old and new sessions can't be compared exactly.
 - **Long breaks,** default lengths under Preferences, and a local backup of the scratchpad as in Notes. *Trade-off:* more settings for a timer that is simple today.
 - **Notes** *(placed by Claude)*: flat folders (no nesting), pinning, archiving, search by words, and undo after deleting. *Trade-off:* 3.0 is already full, so search comes later than it could.
@@ -431,11 +496,12 @@ Split on 2026-12-30 into three releases, because the list had grown too long for
 - **Formatting buttons for task descriptions** *(placed by Claude)*. The view of a task already shows the formatting, and the editor from Notes can be reused. *Trade-off:* the task form gets heavier to load.
 - **Tasks from repeating events** *(placed by Claude)*. *Trade-off:* it lifts a rule from v1 and must decide which date the task belongs to, so it waits until repeating events can be edited.
 
-### v3.2 — Flashcards & Quizzes (Place Open)
+### v3.2 — Flashcards & Quizzes
 
 - Create, edit and delete cards, generate quizzes from them, questions with several right answers, and past attempts.
+- *Chosen by Claude:* an attempt copies its questions when it starts, so editing a quiz never changes an old result, and a student keeps at most 200 attempts. *Trade-off:* the copies take space, so the oldest results are deleted.
 - *Why last:* they are almost an app of their own, with six of version 3's nine new tables, and nothing else in version 3 needs them.
-- *Trade-off:* the app stays a planner without a way to practice for longer. **Ryan hasn't decided on this place.** They can move earlier, because they depend on nothing in 3.0 or 3.1. The scheduling of cards in v4 needs them first.
+- *Trade-off:* the app stays a planner without a way to practice for longer. Ryan left the place to Claude on 2026-12-30, and they stay last. They can still move earlier, because they depend on nothing in 3.0 or 3.1. The scheduling of cards in v4 needs them first.
 
 ### Taken Out of v3 on 2026-12-30
 

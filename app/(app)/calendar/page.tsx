@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import { RefreshOnNewDay } from "@/components/shell/refresh-on-new-day";
 import { listMonthEvents, listMonthTasks, listOpenTasksDueBy } from "@/db/queries/calendar";
 import { listUploadedCalendars } from "@/db/queries/calendar-import";
+import { listPlannedWork, type CalendarPlannedWork } from "@/db/queries/planned-work";
 import { requireProfile, requireUserId } from "@/lib/auth/session";
 import { daySchema } from "@/lib/calendar/input";
-import { monthGrid, placeEvents } from "@/lib/calendar/month";
+import { MAX_ENTRIES, monthGrid, placeEvents, type MonthEvent } from "@/lib/calendar/month";
 import { buildUpcoming, isPastDue, upcomingRange } from "@/lib/calendar/upcoming";
 import { dayIn } from "@/lib/journal/day";
 
@@ -24,14 +25,18 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   // Always counted from today, whatever month is open.
   const ahead = upcomingRange(today);
 
-  const [events, tasks, calendars, comingEvents, openTasks] = await Promise.all([
+  const [events, planned, tasks, calendars, comingEvents, openTasks] = await Promise.all([
     listMonthEvents(userId, month, timezone),
+    listPlannedWork(userId, month, timezone),
     listMonthTasks(userId, month, timezone),
     listUploadedCalendars(userId),
     listMonthEvents(userId, ahead, timezone),
     // Goes back to the oldest open task, so the past due ones can be counted too.
     listOpenTasksDueBy(userId, ahead.to, timezone),
   ]);
+  // Planned time first, because what is at the end can be left out.
+  const entries = placeEvents([...planned.map(toMonthEvent), ...events], month, timezone);
+  const placed = new Set(entries.map(({ eventId }) => eventId));
   return (
     <>
       <RefreshOnNewDay day={today} timeZone={timezone} />
@@ -39,9 +44,10 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
         days={month.days}
         today={today}
         timeZone={timezone}
-        events={events.map(toCalendarEvent)}
         // An event that repeats is sent once, and its dates only refer to it.
-        entries={placeEvents(events, month, timezone)}
+        events={[...events.map(toCalendarEvent), ...planned.map(toPlannedEvent)].filter(({ id }) => placed.has(id))}
+        entries={entries}
+        isCut={entries.length === MAX_ENTRIES}
         tasks={tasks}
         calendars={calendars}
         pastDueCount={openTasks.filter((task) => isPastDue(task, now, today)).length}
@@ -57,6 +63,36 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   );
 }
 
+/** Planned time goes on the grid like a one-time event, so it needs no layout of its own. */
+const toMonthEvent = ({ id, startsAt, endsAt }: CalendarPlannedWork): MonthEvent => ({
+  id,
+  isAllDay: false,
+  startDate: null,
+  endDate: null,
+  startsAt,
+  endsAt,
+  timezone: "UTC",
+  rrule: null,
+  rruleUntilAt: null,
+  exdates: [],
+  replacedKeys: [],
+});
+
+const toPlannedEvent = ({ id, title, taskId, status }: CalendarPlannedWork): CalendarEvent => ({
+  id,
+  title,
+  description: null,
+  url: null,
+  repeats: false,
+  calendarName: "Planned time",
+  colorToken: "neutral",
+  canBecomeTask: false,
+  seriesId: null,
+  isOwn: false,
+  linkedTask: null,
+  planned: { taskId, status },
+});
+
 /** Leaves out what only the server needs, such as the repeat rule. */
 const toCalendarEvent = ({
   id,
@@ -67,6 +103,8 @@ const toCalendarEvent = ({
   calendarName,
   colorToken,
   canBecomeTask,
+  seriesId,
+  isOwn,
   linkedTask,
 }: Awaited<ReturnType<typeof listMonthEvents>>[number]): CalendarEvent => ({
   id,
@@ -77,5 +115,7 @@ const toCalendarEvent = ({
   calendarName,
   colorToken,
   canBecomeTask,
+  seriesId,
+  isOwn,
   linkedTask,
 });

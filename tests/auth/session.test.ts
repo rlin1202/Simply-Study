@@ -112,6 +112,8 @@ describe("requireProfile", () => {
       role: "student",
       timezone: "America/New_York",
       displayName: null,
+      morningEmail: false,
+      unsubscribeToken: expect.any(String),
     });
   });
 

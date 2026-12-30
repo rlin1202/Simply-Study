@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, TransactionRollbackError } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
 import { tags, tasks, taskSubtasks, taskTags } from "@/db/schema";
+import { versionOf } from "@/db/version";
 import { keyBetween } from "@/lib/tasks/position";
 
 export type Task = typeof tasks.$inferSelect;
@@ -130,13 +130,11 @@ export async function getTaskDetails(
     .orderBy(checklistPosition, asc(taskSubtasks.id));
   const { status, ...fields } = task;
   const form = { ...fields, tagIds: links.map((link) => link.tagId) };
-  // Without the ids, because a save that changes nothing still replaces them.
+  // Moving a card doesn't count as a change, because the form can't undo a move. The steps have no
+  // ids in it, because a save that changes nothing still replaces them.
   const steps = checklist.map(({ title, isCompleted }) => ({ title, isCompleted }));
-  return { ...form, checklist, status, version: hash({ ...form, checklist: steps }) };
+  return { ...form, checklist, status, version: versionOf({ ...form, checklist: steps }) };
 }
-
-/** Moving a card doesn't count as a change, because the form can't undo a move. */
-const hash = (form: object) => createHash("sha256").update(JSON.stringify(form)).digest("hex");
 
 /** Adds a task at the top of To-Do and returns its id. */
 export async function createTask(userId: string, input: TaskInput): Promise<string> {
@@ -289,9 +287,45 @@ export type Due = Pick<Task, "dueDate" | "dueAt">;
 export async function changeTaskDue(
   userId: string,
   taskId: string,
-  { from, to }: { from: Due; to: Due },
+  { from, to }: DueChange,
 ): Promise<boolean> {
-  const result = await db
+  return changeDue(db, userId, taskId, { from, to });
+}
+
+export type DueChange = { from: Due; to: Due };
+
+/**
+ * The same for several tasks at once. All of them change or none does, so that one Undo can take
+ * everything back. O(tasks) statements in one transaction, for the few that are late at a time.
+ *
+ * Always in order of their ids: two requests that lock the same rows in another order would wait
+ * for each other forever.
+ */
+export async function changeTaskDues(
+  userId: string,
+  changes: (DueChange & { taskId: string })[],
+): Promise<boolean> {
+  const ordered = changes.toSorted((a, b) => (a.taskId < b.taskId ? -1 : 1));
+  try {
+    await db.transaction(async (tx) => {
+      for (const { taskId, ...change } of ordered) {
+        if (!(await changeDue(tx, userId, taskId, change))) tx.rollback();
+      }
+    });
+    return true;
+  } catch (reason) {
+    if (reason instanceof TransactionRollbackError) return false;
+    throw reason;
+  }
+}
+
+async function changeDue(
+  on: typeof db | Transaction,
+  userId: string,
+  taskId: string,
+  { from, to }: DueChange,
+): Promise<boolean> {
+  const result = await on
     .update(tasks)
     .set({ dueDate: to.dueDate, dueAt: to.dueAt })
     .where(

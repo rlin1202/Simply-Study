@@ -6,6 +6,7 @@ import {
   MAX_FILE_BYTES,
   MAX_UID_LENGTH,
 } from "@/lib/ics/limits";
+import { CALENDAR_COLORS } from "@/lib/tasks/tag-colors";
 
 /** A day such as "2026-01-15". The limits match the years that an imported file may use. */
 export const daySchema = z.iso
@@ -13,10 +14,24 @@ export const daySchema = z.iso
   .refine((day) => day >= "1900-01-01" && day <= "2199-12-31");
 
 export const eventIdSchema = z.uuid();
+/** Which date of a series is meant: a day, or a moment in UTC. It has to be one of its dates too. */
+export const occurrenceSchema = z.union([daySchema, z.iso.datetime()]);
 export const calendarIdSchema = z.uuid();
 export const visibleSchema = z.boolean();
 
 export const FILE_TOO_LARGE = "This file is larger than 2 MB. Export a shorter time span and try again.";
+
+const calendarName = z
+  .string()
+  .trim()
+  .max(MAX_CALENDAR_NAME_LENGTH, `Keep the name to ${MAX_CALENDAR_NAME_LENGTH} characters`)
+  // Postgres text cannot hold the NUL character, so it would fail the query.
+  .refine((name) => !name.includes("\0"), "Remove the invalid character from the name");
+
+export const editCalendarSchema = z.object({
+  name: calendarName.min(1, "Enter a name"),
+  colorToken: z.enum(CALENDAR_COLORS, "Choose a color"),
+});
 
 const uploadFields = {
   file: z
@@ -47,12 +62,7 @@ export const previewSchema = z.object(uploadFields);
 export const importSchema = z.object({
   ...uploadFields,
   // Ignored when a calendar is updated, which keeps its name.
-  name: z
-    .string()
-    .trim()
-    .max(MAX_CALENDAR_NAME_LENGTH, `Keep the name to ${MAX_CALENDAR_NAME_LENGTH} characters`)
-    // Postgres text cannot hold the NUL character, so it would fail the query.
-    .refine((name) => !name.includes("\0"), "Remove the invalid character from the name"),
+  name: calendarName,
   update: uidList,
   restore: uidList,
 });

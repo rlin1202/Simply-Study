@@ -40,6 +40,8 @@ export type MonthEvent = EventTiming &
 export type EventEntry = {
   eventId: string;
   key: string;
+  /** Which date of a series this is, as in `recurrence_id`. Empty for everything else. */
+  occurrence: string;
   /** In the viewer's time zone. An event over midnight covers more than one day. */
   firstDay: string;
   lastDay: string;
@@ -49,13 +51,20 @@ export type EventEntry = {
 };
 
 /**
+ * How many bars a page gets at most. Far more than anyone can read, and it keeps the page small and
+ * quick.
+ */
+export const MAX_ENTRIES = 3_000;
+
+/**
  * Places events on the viewer's days, in the order a day shows them: all-day events first, then
  * by start time. O(events × days in the range) at most, plus the sort.
+ * It stops at MAX_ENTRIES, so events at the end of the list can be missing then.
  */
 export function placeEvents(events: MonthEvent[], range: DayRange, timeZone: string): EventEntry[] {
   const zones = new TimeZones();
   const entries: EventEntry[] = [];
-  for (const event of events) {
+  place: for (const event of events) {
     const occurrences = isSeries(event)
       ? listOccurrences(event, new Set(event.replacedKeys), range, zones)
       : [{ key: "", timing: event }];
@@ -63,8 +72,9 @@ export function placeEvents(events: MonthEvent[], range: DayRange, timeZone: str
       const days = daysOf(timing, timeZone);
       // The query and the series both look a little too far, because time zones differ.
       if (days.lastDay < range.from || days.firstDay > range.to) continue;
+      if (entries.length === MAX_ENTRIES) break place;
       const { startsAt, endsAt } = timing;
-      entries.push({ eventId: event.id, key: `${event.id}/${key}`, ...days, startsAt, endsAt });
+      entries.push({ eventId: event.id, key: `${event.id}/${key}`, occurrence: key, ...days, startsAt, endsAt });
     }
   }
   return entries.sort(byStart);

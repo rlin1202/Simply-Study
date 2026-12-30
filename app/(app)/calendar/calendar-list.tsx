@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useId, useOptimistic, useRef, useTransition } from "react";
+import { PencilIcon } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
@@ -13,6 +15,7 @@ import { toTagColor } from "@/lib/tasks/tag-colors";
 import type { ActionResult } from "../tasks/actions";
 import { deleteCalendarAction, setCalendarVisibleAction } from "./actions";
 import { UNREACHABLE } from "./day-agenda";
+import { EditCalendarDialog } from "./edit-calendar-dialog";
 import { DeleteButton } from "@/components/delete-button";
 
 type Change = { type: "show"; id: string; isVisible: boolean } | { type: "delete"; id: string };
@@ -24,7 +27,7 @@ const applyChange = (calendars: UploadedCalendar[], change: Change): UploadedCal
         calendar.id === change.id ? { ...calendar, isVisible: change.isVisible } : calendar,
       );
 
-/** The uploaded calendars, to show, hide or delete. */
+/** The uploaded calendars, to show, hide, edit or delete. */
 export function CalendarList({
   calendars: savedCalendars,
   onError,
@@ -35,6 +38,9 @@ export function CalendarList({
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const hasDeleted = useRef(false);
+  const [editing, setEditing] = useState<UploadedCalendar | null>(null);
+  // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
+  useLayoutEffect(() => () => setEditing(null), []);
   // Shows a change at once. When the action ends, React drops this copy and uses the saved list,
   // so a change that the server refused goes back by itself.
   const [calendars, showChange] = useOptimistic(savedCalendars, applyChange);
@@ -90,7 +96,18 @@ export function CalendarList({
                   <span className="truncate">{calendar.name}</span>
                 </Badge>
               </Label>
+              <Button
+                id={`${id}-edit-${calendar.id}`}
+                variant="ghost"
+                size="icon"
+                aria-label={`Edit ${calendar.name}`}
+                className="-mr-3"
+                onClick={() => setEditing(calendar)}
+              >
+                <PencilIcon aria-hidden />
+              </Button>
               <DeleteButton
+                className=""
                 name={calendar.name}
                 question="Delete this calendar?"
                 explanation={`“${calendar.name}” and all its events will be deleted. Tasks you made from them stay. This can't be undone.`}
@@ -103,6 +120,14 @@ export function CalendarList({
             </li>
           ))}
         </ul>
+      )}
+      {editing && (
+        <EditCalendarDialog
+          calendar={editing}
+          onClose={() => setEditing(null)}
+          // The list is sorted by name, so the row can be in another place now.
+          returnFocus={() => document.getElementById(`${id}-edit-${editing.id}`)?.focus()}
+        />
       )}
     </section>
   );

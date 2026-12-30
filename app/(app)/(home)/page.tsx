@@ -23,14 +23,17 @@ import { greeting, partOfDay } from "@/lib/home/greeting";
 import { dayIn, formatDay } from "@/lib/journal/day";
 
 import { createJournalEntryAction } from "../journal/actions";
+import { loadReminders } from "../reminders/load";
 import { FocusCard } from "./focus-card";
 import { CardEmpty, cardRow, HomePanel, LoadsAlone } from "./home-card";
 import { PastDuePanel } from "./past-due-panel";
+import { RemindersPanel } from "./reminders-panel";
 
 export const metadata: Metadata = { title: "Home" };
 
 const RECENT_NOTES = 3;
 const MAX_PAST_DUE = 5;
+const MAX_REMINDERS = 5;
 
 /** Every part is its own async component, so they load side by side and appear when ready. */
 export default function HomePage() {
@@ -51,6 +54,9 @@ export default function HomePage() {
             the keyboard order behind, so there are two and one is always hidden. This one appears
             together with the list, which would jump down otherwise. */}
         <Suspense fallback={<Skeleton className="h-56 rounded-lg" />}>
+          <ListErrorBoundary what="your reminders">
+            <Reminders />
+          </ListErrorBoundary>
           <div className="empty:hidden lg:hidden">
             <ListErrorBoundary what="your past due tasks">
               <PastDue />
@@ -142,6 +148,12 @@ const loadAgenda = cache(async (): Promise<HomeAgenda> => {
     timeZone,
   });
 });
+
+async function Reminders() {
+  const { loaded, timeZone } = await loadReminders();
+  const today = dayIn(timeZone, loaded.loadedAt);
+  return <RemindersPanel loaded={loaded} max={MAX_REMINDERS} today={today} timeZone={timeZone} />;
+}
 
 async function PastDue() {
   const [{ pastDue }, { timezone }] = await Promise.all([loadAgenda(), requireProfile()]);

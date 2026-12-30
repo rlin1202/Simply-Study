@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, index, integer, pgTable, text, unique } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
 
 import { instant, isOneOf, timestamps } from "./helpers";
 
@@ -64,7 +64,7 @@ export const account = pgTable(
     accessTokenExpiresAt: instant("access_token_expires_at"),
     refreshTokenExpiresAt: instant("refresh_token_expires_at"),
     scope: text("scope"),
-    // Better Auth's model includes this column. It stays NULL while sign-in is OAuth only.
+    // A scrypt hash for `credential` accounts. NULL for Google and GitHub.
     password: text("password"),
     ...timestamps(),
   },
@@ -111,6 +111,10 @@ export const userProfiles = pgTable(
     // IANA name, such as "America/New_York".
     timezone: text("timezone").notNull().default("UTC"),
     displayName: text("display_name"),
+    /** One email in the morning with the tasks that are due. */
+    morningEmail: boolean("morning_email").notNull().default(false),
+    // For the link that turns the email off without signing in. Never send it to the browser.
+    unsubscribeToken: uuid("unsubscribe_token").notNull().unique().defaultRandom(),
   },
   (t) => [check("user_profiles_role_check", isOneOf(t.role, USER_ROLES))],
 );

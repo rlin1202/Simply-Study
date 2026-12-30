@@ -27,7 +27,7 @@ function Toaster() {
       mobileOffset={{ bottom: "var(--toast-bottom)" }}
       toastOptions={{
         // Sonner's own styles are outside Tailwind's layers, so these have to be important.
-        classNames: { toast: `${ring} font-sans!`, actionButton: `${ring} ${action}` },
+        classNames: { toast: `${ring} font-sans!`, actionButton: `${ring} ${action}`, cancelButton: `${ring} ${action}` },
       }}
       style={
         {

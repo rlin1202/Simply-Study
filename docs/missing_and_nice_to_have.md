@@ -1,11 +1,11 @@
-# After version 1: missing features and nice-to-haves
+# Missing features and nice-to-haves
 
-What version 1 leaves out, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
+What the app can't do yet, as of the first part of version 3.0, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings (Better Auth's `/change-password` is switched off until then, and must send the "Your password was changed" email), the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, "blocked by" links between tasks, checking off steps on the card (the view of a task does it), events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
 
-## Missing from v1
+## Missing today
 
 - **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
 - **Markdown in task descriptions:** the view of a task shows it formatted, but the form has no buttons for it and shows the signs.
@@ -19,28 +19,24 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
-- **Calendar: adding events by hand.** Events only come from .ics files. Planned for v3.0, one-time events first.
-- **Calendar: week and day views.** There is only the month with a list for one day. Planned for v3.0.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.
-- **Calendar: deleting one date** of a repeating event. Only the whole series can be deleted.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.
-- **Calendar: full descriptions:** the agenda shows the first 1,000 characters.
+- **Calendar: full descriptions:** the agenda shows the first 1,000 characters. The form for an own event has all of it, but an imported event can't be opened.
+- **Saving on a bad connection (found by a tester):** if the answer gets lost after the server has saved, trying again adds a new event or planned time twice. A key that the form sends with each attempt would prevent it, at the cost of one more column. "Discard" while something is being saved closes the form, but doesn't take the save back.
+- **A message over an open form on phones:** the short messages at the bottom can cover the last button of a dialog until they close.
 
 ## Nice to have
 
 - **Account controls:** downloading your data and deleting your own account.
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
-- **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.
-- **Focus: finish early:** skip a break or end a work phase early. The docs don't mention it, so it is refused.
-- **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only".
+- **Focus: finish early:** skip a break or end a work phase early. It is refused today. Planned for v3.1.
+- **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only". Planned for v3.1.
 - **Focus: long break:** a longer break after every fourth work phase.
 - **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.1.
 - **Focus: alert when a phase ends:** a sound or a browser notification.
-- **Priority on the card:** the design spec allows four things on a card, and priority isn't one of them. It shows in the view of the task and in the form.
-- **Taskboard filters:** by tag, priority or due date.
 - **.ics: test with real exports** from Ryan's Canvas, Google and Outlook calendars. The tests use files written to match those formats.
 - **.ics: HTML descriptions** as plain text or Markdown.
 - **.ics: zipped exports,** which is how Google Calendar provides them.
@@ -52,10 +48,11 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Focus: correct the display when the device's clock is wrong.** Saved times are right either way.
 - **Search** by words in notes, and perhaps in the journal.
 - **Journal: jump to a date far back.** The month in the book goes one month at a time. Planned for v3.1.
+- **Reminders: notifications on the device,** also when the app is closed.
+- **Reminders: in the calendar,** and a button to be reminded again in ten minutes.
 - **Undo** after deleting a note or entry.
 - **Merge two versions** of a note after a conflict, instead of choosing one.
 - **Paging** for very long lists of notes or entries.
-- **Calendar: rename or recolor** an imported calendar.
 - **Calendar: jump to the first imported event** after an import.
 - **Storage limits by size.** Each user has a limit on how many tasks, notes, entries, tags and calendars they have, but not on their total size. Many very long notes, or many different files uploaded into one calendar, still take a lot of space.
 - **Notes and Journal: unsaved text of something deleted elsewhere.** It can be copied until the page is reloaded. After that the copy in the browser can't be opened.

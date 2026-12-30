@@ -1,35 +1,83 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon } from "lucide-react";
+import { cn } from "cn";
+import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, PlusIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { UpcomingList } from "@/components/calendar/upcoming-list";
 import { AppPage } from "@/components/shell/app-page";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { focusRing } from "@/components/ui/styles";
 import type { CalendarTask } from "@/db/queries/calendar";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import { formatDate, groupByDay } from "@/lib/calendar/agenda";
+import { weekOf } from "@/lib/calendar/day-layout";
+import { toDate, toDayNumber } from "@/lib/calendar/days";
 import { addMonths, type EventEntry } from "@/lib/calendar/month";
 import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
+import { focusFirst } from "@/lib/focus-first";
 import { useNow } from "@/lib/hooks/use-now";
 
+import { PlanDialog, type PlanTarget } from "../tasks/plan-dialog";
 import { CalendarList } from "./calendar-list";
-import { DayAgenda, type CalendarEvent } from "./day-agenda";
+import { agendaItem, DayAgenda, editEventId, planId, type CalendarEvent } from "./day-agenda";
+import { EventDialog, type EditedEvent } from "./event-dialog";
+import { HoursGrid } from "./hours-grid";
 import { MonthGrid } from "./month-grid";
 import { UploadDialog } from "./upload-dialog";
 
+const NEW_EVENT_ID = "new-event";
+
 const monthOf = (day: string) => day.slice(0, 7);
 
+const VIEWS = [
+  { value: "month", label: "Month" },
+  { value: "week", label: "Week" },
+  { value: "day", label: "Day" },
+] as const;
+type View = (typeof VIEWS)[number]["value"];
+
+/** The month is the normal view, so it isn't in the address. */
+const addressOf = (day: string, view: View) =>
+  `/calendar?date=${day}${view === "month" ? "" : `&view=${view}`}`;
+
+/** The day that the arrows beside the title lead to. */
+const stepFrom = (day: string, view: View, direction: 1 | -1): string =>
+  view === "month"
+    ? addMonths(day, direction)
+    : toDate(toDayNumber(day) + direction * (view === "week" ? 7 : 1));
+
+function titleOf(view: View, day: string, length: "short" | "long"): string {
+  if (view === "month") return formatDate(day, { month: length, year: "numeric" });
+  if (view === "day") {
+    return formatDate(day, { weekday: length, month: length, day: "numeric", year: "numeric" });
+  }
+  const week = weekOf(day);
+  const [first, last] = [week[0], week[6]];
+  const start = formatDate(first, { month: "short", day: "numeric" });
+  const isOneMonth = monthOf(first) === monthOf(last);
+  const end = formatDate(last, { ...(!isOneMonth && { month: "short" }), day: "numeric" });
+  return `${start} to ${end}, ${last.slice(0, 4)}`;
+}
+
 /**
- * What to focus once another month has loaded, as a CSS selector. The page can be drawn anew
+ * What to focus once another month or day is there, as a CSS selector. The page can be drawn anew
  * with the new month, which loses keyboard focus, so this has to live outside of it.
  */
-let focusAfterLoad: string | null = null;
-const requestFocus = (selector: string | null) => {
-  focusAfterLoad = selector;
+let focusAfterLoad: { day: string; selector: string } | null = null;
+const requestFocus = (day: string, selector: string | null) => {
+  focusAfterLoad = selector === null ? null : { day, selector };
 };
+
+/** A day can be on the page twice, and only one of the two is visible at this width. */
+function focusOn(root: HTMLElement | null, selector: string): boolean {
+  const found = [...(root?.querySelectorAll<HTMLElement>(selector) ?? [])];
+  const target = found.find((element) => element.offsetParent) ?? found[0];
+  target?.focus();
+  return target !== undefined;
+}
 
 export function CalendarScreen({
   days,
@@ -39,6 +87,7 @@ export function CalendarScreen({
   entries,
   tasks,
   calendars,
+  isCut,
   pastDueCount,
   upcoming,
 }: {
@@ -51,15 +100,33 @@ export function CalendarScreen({
   tasks: CalendarTask[];
   calendars: UploadedCalendar[];
   /** All open tasks that are past due, however old. */
+  /** Whether there were too many events to show them all. */
+  isCut: boolean;
   pastDueCount: number;
   upcoming: UpcomingDay[];
 }) {
   const router = useRouter();
-  const requested = useSearchParams().get("date");
+  const params = useSearchParams();
+  const requested = params.get("date");
+  const view = VIEWS.find(({ value }) => value === params.get("view"))?.value ?? "month";
   const [isLoading, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const headingId = useId();
+  /** The open form. `edited` is null for a new event. */
+  const [form, setForm] = useState<{ edited: EditedEvent | null } | null>(null);
+  /** The open form for planned time, and the row it was opened from. */
+  const [planning, setPlanning] = useState<{ target: PlanTarget; itemKey: string } | null>(null);
+  /** The day of the event that was just saved, to focus once the form has closed. */
+  const savedDay = useRef<string | null>(null);
+  // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
+  useLayoutEffect(
+    () => () => {
+      setForm(null);
+      setPlanning(null);
+    },
+    [],
+  );
   const now = useNow();
 
   // The second week always lies in the month, whatever weekday the month starts on.
@@ -75,74 +142,157 @@ export function CalendarScreen({
   );
 
   useEffect(() => {
-    if (!focusAfterLoad) return;
-    root.current?.querySelector<HTMLElement>(focusAfterLoad)?.focus();
-    requestFocus(null);
-  }, [month]);
+    // The address can change a moment before the new month is here. Then this isn't the day yet.
+    if (focusAfterLoad?.day !== selected) return;
+    focusOn(root.current, focusAfterLoad.selector);
+    focusAfterLoad = null;
+  }, [month, selected]);
 
   function select(day: string, focus: string | null) {
-    const address = `/calendar?date=${day}`;
+    const address = addressOf(day, view);
     if (monthOf(day) === month) {
-      // Everything about this month is already here, so don't ask the server again.
+      // Everything about this month is already here, so don't ask the server again. The month's
+      // six weeks also have every day of the weeks that its days are in.
       window.history.replaceState(null, "", address);
-      if (focus) root.current?.querySelector<HTMLElement>(focus)?.focus();
+      // The list of another day is drawn anew, so what has the focus in this one goes away. An event
+      // over midnight is in both.
+      if (focus && (!focusOn(root.current, focus) || day !== selected)) requestFocus(day, focus);
       return;
     }
-    requestFocus(focus);
+    requestFocus(day, focus);
     startTransition(() => router.push(address, { scroll: false }));
   }
 
   const selectAndFocus = (day: string) => select(day, `[data-day="${day}"]`);
 
-  const monthButton = (label: string, count: number, icon: React.ReactNode) => (
+  function onEventSaved(day: string) {
+    const edited = form?.edited;
+    setForm(null);
+    // An event that stayed on its day keeps its button, and that is where the focus returns to. A
+    // series can have moved away from this day, and a changed date gets another button.
+    if (edited && !edited.seriesId && days.includes(day) && day === selected) return;
+    showSaved(day);
+  }
+
+  function showSaved(day: string) {
+    savedDay.current = day;
+    select(day, monthOf(day) === month ? null : `[data-day="${day}"]`);
+  }
+
+  function returnFocus(event: Event) {
+    event.preventDefault();
+    const day = savedDay.current;
+    savedDay.current = null;
+    if (day && focusOn(root.current, `[data-day="${day}"]`)) return;
+    if (planning) focusFirst(planId(planning.itemKey), NEW_EVENT_ID);
+    else focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
+  }
+
+  const stepButton = (label: string, direction: 1 | -1, icon: React.ReactNode) => (
     <Button
       variant="outline"
       size="icon"
-      aria-label={label}
-      data-step={count}
-      onClick={() => select(addMonths(selected, count), `[data-step="${count}"]`)}
+      aria-label={`${label} ${view}`}
+      data-step={direction}
+      onClick={() => select(stepFrom(selected, view, direction), `[data-step="${direction}"]`)}
     >
       {icon}
     </Button>
   );
 
   return (
-    <AppPage title="Calendar" action={<UploadDialog calendars={calendars} />}>
+    <AppPage
+      title="Calendar"
+      action={
+        <div className="flex gap-2">
+          <UploadDialog calendars={calendars} />
+          <Button id={NEW_EVENT_ID} aria-label="New event" onClick={() => setForm({ edited: null })}>
+            <PlusIcon aria-hidden />
+            {/* One child, or the gap of the button would come between the two words. */}
+            <span>
+              New<span className="max-[359px]:hidden"> event</span>
+            </span>
+          </Button>
+        </div>
+      }
+    >
       {error && (
         <Alert variant="destructive" className="mb-3">
           <CircleAlertIcon aria-hidden />
           {error}
         </Alert>
       )}
+      {isCut && (
+        <Alert className="mb-3">
+          <CircleAlertIcon aria-hidden />
+          There are too many events here to show them all. Hide or delete a calendar to see the rest.
+        </Alert>
+      )}
       <div ref={root} className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px] min-[1440px]:grid-rows-[auto_1fr]">
         <section aria-labelledby={headingId} aria-busy={isLoading} className="flex min-w-0 flex-col gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 id={headingId} aria-live="polite" className="min-w-0 flex-1 text-lg font-extrabold">
-              <span className="max-[359px]:hidden">
-                {formatDate(days[7], { month: "long", year: "numeric" })}
+              <span className={view === "month" ? "max-[359px]:hidden" : "max-md:hidden"}>
+                {titleOf(view, selected, "long")}
               </span>
-              <span className="min-[360px]:hidden">
-                {formatDate(days[7], { month: "short", year: "numeric" })}
+              <span className={view === "month" ? "min-[360px]:hidden" : "text-base md:hidden"}>
+                {titleOf(view, selected, "short")}
               </span>
             </h2>
+            <div
+              role="group"
+              aria-label="View"
+              className="flex gap-1 rounded-md bg-muted p-1 max-md:order-first max-md:w-full"
+            >
+              {VIEWS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={view === value}
+                  onClick={() => window.history.replaceState(null, "", addressOf(selected, value))}
+                  className={cn(
+                    focusRing,
+                    "min-h-7 flex-1 rounded-sm px-3 text-sm text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:font-bold aria-pressed:text-foreground forced-colors:aria-pressed:border touch:min-h-11",
+                    // On a phone the week already shows one day at a time.
+                    value === "day" && view !== "day" && "max-md:hidden",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <Button variant="outline" data-today onClick={() => select(today, "[data-today]")}>
               Today
             </Button>
-            {monthButton("Previous month", -1, <ChevronLeftIcon aria-hidden />)}
-            {monthButton("Next month", 1, <ChevronRightIcon aria-hidden />)}
+            {stepButton("Previous", -1, <ChevronLeftIcon aria-hidden />)}
+            {stepButton("Next", 1, <ChevronRightIcon aria-hidden />)}
           </div>
-          <MonthGrid
-            labelledBy={headingId}
-            days={days}
-            month={month}
-            today={today}
-            now={now}
-            timeZone={timeZone}
-            selected={selected}
-            itemsByDay={itemsByDay}
-            eventsById={eventsById}
-            onSelect={selectAndFocus}
-          />
+          {view === "month" ? (
+            <MonthGrid
+              labelledBy={headingId}
+              days={days}
+              month={month}
+              today={today}
+              now={now}
+              timeZone={timeZone}
+              selected={selected}
+              itemsByDay={itemsByDay}
+              eventsById={eventsById}
+              onSelect={selectAndFocus}
+            />
+          ) : (
+            <HoursGrid
+              view={view}
+              today={today}
+              now={now}
+              timeZone={timeZone}
+              selected={selected}
+              itemsByDay={itemsByDay}
+              eventsById={eventsById}
+              onSelect={selectAndFocus}
+              onOpen={(day, itemKey) => select(day, agendaItem(itemKey))}
+            />
+          )}
         </section>
         {/* As high as both rows, so the imported calendars stay right under the month. */}
         <div className="flex min-w-0 flex-col gap-6 min-[1440px]:row-span-2">
@@ -154,7 +304,10 @@ export function CalendarScreen({
             timeZone={timeZone}
             items={itemsByDay.get(selected) ?? []}
             eventsById={eventsById}
-            onError={setError}
+            onEdit={({ key, eventId, occurrence, firstDay }, { seriesId }) =>
+              setForm({ edited: { itemKey: key, eventId, occurrence, firstDay, seriesId } })
+            }
+            onPlan={(target, itemKey) => setPlanning({ target, itemKey })}
           />
           <UpcomingList
             days={upcoming}
@@ -166,6 +319,30 @@ export function CalendarScreen({
         </div>
         <CalendarList calendars={calendars} onError={setError} />
       </div>
+      {planning && (
+        <PlanDialog
+          target={planning.target}
+          // Work comes before the deadline, so not on the day that is open.
+          day={today}
+          timeZone={timeZone}
+          onClose={() => setPlanning(null)}
+          onSaved={(day) => {
+            setPlanning(null);
+            showSaved(day ?? selected);
+          }}
+          returnFocus={returnFocus}
+        />
+      )}
+      {form && (
+        <EventDialog
+          edited={form.edited}
+          day={selected}
+          timeZone={timeZone}
+          onClose={() => setForm(null)}
+          onSaved={onEventSaved}
+          returnFocus={returnFocus}
+        />
+      )}
     </AppPage>
   );
 }

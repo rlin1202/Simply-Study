@@ -72,6 +72,11 @@ const dueSchema = z.object(dueFields).refine(hasOneDue, ONE_DUE);
 /** `from` is the deadline that the student saw. */
 export const changeDueSchema = z.object({ from: dueSchema, to: dueSchema });
 
+export const changeDuesSchema = z
+  .array(changeDueSchema.extend({ taskId: id }))
+  .min(1)
+  .max(LIMITS.dueChanges);
+
 /** What the browser sends for one deadline: `dueAt` is still text. */
 export type DueValues = z.input<typeof dueSchema>;
 

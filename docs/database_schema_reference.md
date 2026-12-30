@@ -1,17 +1,19 @@
 # Simply Study — Database Schema Reference (v1–v4)
 
 ## Global Invariants (Enforce in Every Schema & Query)
-1. **Tenant Isolation:** Every user-owned root table has `user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE` and `UNIQUE (user_id, id)`. Every child/link table uses composite FKs `(user_id, parent_id) -> parent(user_id, id)`.
+1. **Tenant Isolation:** Every user-owned root table has `user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE` and `UNIQUE (user_id, id)`. Better Auth's own tables and `user_profiles` (keyed by `user_id` itself) don't need the second. Every child/link table uses composite FKs `(user_id, parent_id) -> parent(user_id, id)`.
 2. **RLS Lockdown:** Enable `ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;` with **0 public policies** on all `public` tables.
 3. **Nullable Composite FKs:** Declare `onDelete: "restrict"` in Drizzle TS, then patch to PG15+ `ON DELETE SET NULL (<col>)` in a custom SQL migration.
-4. **Advisory Locks (MVCC Rule):** Always run `SELECT pg_advisory_xact_lock(...)` as its **own separate statement** inside a transaction *before* `SELECT MAX(...)` or recursive CTEs.
+4. **Advisory Locks (MVCC Rule):** Always run `SELECT pg_advisory_xact_lock(...)` as its **own separate statement** inside a transaction *before* `SELECT MAX(...)` or recursive CTEs. In code, call `lockForUser()` from `db/locks.ts`, with the scope `tasks`, `journal`, `calendar` or `reminders`.
 5. **Enums & Ordering:** Use `text` + `CHECK (col IN (...))` (no `pgEnum`). Ordering uses Base-62 `position text NOT NULL` with `CHECK (length(position) > 0 AND right(position, 1) <> '0')`, sorted `ORDER BY position COLLATE "C", id ASC`.
 6. **Temporal:** `timestamptz` for instants, `date` for all-day spans/due dates, IANA strings for timezones. Never mix `timestamptz` with `is_all_day` for dates.
 7. **Pooling:** Vercel runtime uses Supabase transaction pooler (`pg.Pool max: 2`, local Docker `max: 10`). No session-level locks, `SET`, or `LISTEN/NOTIFY`.
 
 ---
 
-## v1 Tables (15 Tables)
+## Tables Today (18 Tables)
+
+15 from v1 and three from v3.0, which are at the end of this section. v1.1, v2 and v2.1 added none. The migrations are in `drizzle/`.
 
 ### Auth & Identity (6)
 | Table | Key Columns & Constraints | Notes |
@@ -21,7 +23,7 @@
 | `account` | `id` text PK, `user_id` FK→`user.id` (cascade), `provider_id`, `account_id`, `UNIQUE(provider_id, account_id)` | Google, GitHub, or `credential` with a scrypt hash in `password` |
 | `verification` | `id` text PK, `identifier`, `value`, `expires_at` | Better Auth |
 | `rate_limit` | `id` text PK, `key` text unique, `count` int, `last_request` bigint (ms) | No owner. Better Auth counts per network and path, `db/queries/rate-limits.ts` per account and inbox (hashed) |
-| `user_profiles` | `user_id` PK FK→`user.id` (cascade), `role` (`student`\|`admin`), `timezone`, `display_name` | Lazy upsert via `ON CONFLICT DO NOTHING` |
+| `user_profiles` | `user_id` PK FK→`user.id` (cascade), `role` (`student`\|`admin`), `timezone`, `display_name`, `morning_email` boolean (default `false`), `unsubscribe_token` uuid unique (random) | Lazy upsert via `ON CONFLICT DO NOTHING`. The last two are for the morning email of v3.0. Never send the token to the browser |
 
 ### Taskboard (4)
 | Table | Key Columns & Constraints | Notes |
@@ -34,25 +36,33 @@
 ### Calendar & `.ics` Upload (2)
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `calendar_sources` | `id` uuid PK, `user_id` FK (cascade), `name`, `kind` (`native`\|`ics_upload`\|`ics_subscription`), `color_token`, `is_visible`, `is_default` · `UNIQUE(user_id, id)` | Groups event sources |
-| `calendar_events` | `id` uuid PK, `user_id` FK (cascade), `calendar_source_id` (composite FK cascade), `ics_uid`, `recurrence_id` text NOT NULL DEFAULT `''`, `master_event_id` (composite FK cascade), `title`, `description`, `url` (`CHECK (url IS NULL OR url ~* '^https?://')`), `is_all_day` boolean NOT NULL, `starts_at`/`ends_at` timestamptz, `start_date`/`end_date` date (`CHECK ((is_all_day AND start_date IS NOT NULL AND end_date IS NOT NULL AND starts_at IS NULL AND ends_at IS NULL) OR (NOT is_all_day AND starts_at IS NOT NULL AND ends_at IS NOT NULL AND start_date IS NULL AND end_date IS NULL))`), `timezone`, `rrule`, `rrule_until_at`, `exdates[]`, `deleted_at` · `UNIQUE(user_id, id)` | Partial unique `(user_id, calendar_source_id, ics_uid, recurrence_id) WHERE ics_uid IS NOT NULL`. `end_date` is exclusive (RFC 5545). Missing `DTEND` falls back to `DURATION`, else `ends_at = starts_at` or `end_date = start_date + 1`. Strip non-http(s) URLs to `NULL`. |
+| `calendar_sources` | `id` uuid PK, `user_id` FK (cascade), `name`, `kind` (`native`\|`ics_upload`\|`ics_subscription`), `color_token`, `is_visible`, `is_default` · `UNIQUE(user_id, id)` · partial unique `(user_id) WHERE kind = 'native'` | Groups event sources. The one `native` calendar holds the events made in the app, which have no `ics_uid` |
+| `calendar_events` | `id` uuid PK, `user_id` FK (cascade), `calendar_source_id` (composite FK cascade), `ics_uid`, `recurrence_id` text NOT NULL DEFAULT `''`, `master_event_id` (composite FK cascade), `title`, `description`, `url` (`CHECK (url IS NULL OR url ~* '^https?://')`), `is_all_day` boolean NOT NULL, `starts_at`/`ends_at` timestamptz, `start_date`/`end_date` date (`CHECK ((is_all_day AND start_date IS NOT NULL AND end_date IS NOT NULL AND starts_at IS NULL AND ends_at IS NULL) OR (NOT is_all_day AND starts_at IS NOT NULL AND ends_at IS NOT NULL AND start_date IS NULL AND end_date IS NULL))`), `timezone`, `rrule`, `rrule_until_at`, `exdates[]`, `deleted_at` · `UNIQUE(user_id, id)` | Partial unique `(user_id, calendar_source_id, ics_uid, recurrence_id) WHERE ics_uid IS NOT NULL`. Partial unique `(user_id, master_event_id, recurrence_id) WHERE master_event_id IS NOT NULL`: one changed version per date of a series, for imported and own events. `CHECK (master_event_id IS NULL OR recurrence_id <> '')`: it must say which date it replaces. `end_date` is exclusive (RFC 5545). Missing `DTEND` falls back to `DURATION`, else `ends_at = starts_at` or `end_date = start_date + 1`. Strip non-http(s) URLs to `NULL`. |
 
 ### Notes & Journaling (2)
 *Omit `body_md` from sidebar list queries.*
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
 | `notes` | `id` uuid PK, `user_id` FK (cascade), `title`, `excerpt`, `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, `archived_at`, `last_edited_at`, timestamps · `UNIQUE(user_id, id)` | Flat Markdown notes |
-| `journal_entries` | `id` uuid PK, `user_id` FK (cascade), `entry_number` int NOT NULL (`UNIQUE(user_id, entry_number)`), `entry_date` date NOT NULL, `entry_type` (`freeform`\|`daily_checkin`\|`pre_exam_dump`\|`session_reflection`), `mood_level` smallint (`1..5` nullable), `task_id` (**patch `SET NULL (task_id)`**), `focus_session_id` (**patch `SET NULL (focus_session_id)`**), `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, timestamps | Lock with `SELECT pg_advisory_xact_lock(hashtextextended('journal:' \|\| $user_id, 0));` as a separate statement before `MAX(entry_number) + 1`. |
+| `journal_entries` | `id` uuid PK, `user_id` FK (cascade), `UNIQUE(user_id, id)`, `entry_number` int NOT NULL (`UNIQUE(user_id, entry_number)`), `entry_date` date NOT NULL, `entry_type` (`freeform`\|`daily_checkin`\|`pre_exam_dump`\|`session_reflection`), `mood_level` smallint (`1..5` nullable), `task_id` (**patch `SET NULL (task_id)`**), `focus_session_id` (**patch `SET NULL (focus_session_id)`**), `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, timestamps | Lock with `SELECT pg_advisory_xact_lock(hashtextextended('journal:' \|\| $user_id, 0));` as a separate statement before `MAX(entry_number) + 1`. |
 
 ### Focus Sessions (1)
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `focus_sessions` | `id` uuid PK, `user_id` FK (cascade), `task_id` (**patch `SET NULL (task_id)`**), `mode` (`pomodoro`\|`flowtime`\|`custom`), `status` (`running`\|`paused`\|`completed`\|`abandoned`), `current_phase` (`work`\|`break`), `phase_started_at` timestamptz, `paused_at` timestamptz, `planned_work_minutes`, `planned_break_minutes`, `actual_work_seconds`, `actual_break_seconds`, `scratchpad_md`, `stopping_point_note`, `next_action_note`, `started_at`, `ended_at` · `UNIQUE(user_id, id)` | `CHECK ((status = 'paused') = (paused_at IS NOT NULL))`, `CHECK (status NOT IN ('running','paused') OR (current_phase IS NOT NULL AND phase_started_at IS NOT NULL))`. Partial unique `(user_id) WHERE status IN ('running','paused')`. On resume: advance `phase_started_at` by `now() - paused_at`. |
+| `focus_sessions` | `id` uuid PK, `user_id` FK (cascade), `task_id` (**patch `SET NULL (task_id)`**), `mode` (`pomodoro`\|`flowtime`\|`custom`), `status` (`running`\|`paused`\|`completed`\|`abandoned`), `current_phase` (`work`\|`break`), `phase_started_at` timestamptz, `paused_at` timestamptz, `planned_work_minutes` (default `25`, `CHECK` 5 to 90), `planned_break_minutes` (default `5`, `CHECK` 1 to 30), `actual_work_seconds`, `actual_break_seconds`, `scratchpad_md`, `stopping_point_note`, `next_action_note`, `started_at`, `ended_at` · `UNIQUE(user_id, id)` | `CHECK ((status = 'paused') = (paused_at IS NOT NULL))`, `CHECK (status NOT IN ('running','paused') OR (current_phase IS NOT NULL AND phase_started_at IS NOT NULL))`. Partial unique `(user_id) WHERE status IN ('running','paused')`. On resume: advance `phase_started_at` by `now() - paused_at`. |
+
+### Planning Your Day, v3.0 (3)
+| Table | Key Columns & Constraints | Notes |
+| :--- | :--- | :--- |
+| `task_do_blocks` | `id` uuid PK, `user_id` FK (cascade), `task_id` (composite FK cascade), `starts_at`, `ends_at` timestamptz (`CHECK` longer than nothing and at most 24 hours), timestamps · `UNIQUE(user_id, id)` · indexes `(user_id, starts_at)` and `(user_id, task_id)` | Time set aside for a task, apart from its deadline. A task can have several, and blocks may overlap |
+| `reminders` | `id` uuid PK, `user_id` FK (cascade), `title`, `starts_at` timestamptz, `timezone`, `rrule`, `rrule_until_at`, `done_until` timestamptz NOT NULL DEFAULT `now()`, `by_email` boolean NOT NULL DEFAULT `false`, `next_email_at` timestamptz (`CHECK (by_email OR next_email_at IS NULL)`), timestamps · `UNIQUE(user_id, id)` · partial index `(next_email_at) WHERE next_email_at IS NOT NULL` | Reminders that students make. The rule works like the one of an own event. The latest time after `done_until` that has come is due. `next_email_at` is worked out ahead, so that a job finds what is due without reading every rule |
+| `reminder_emails` | PK `(user_id, local_date, slot)`, `slot` text NOT NULL DEFAULT `'morning'`, `created_at` · index `(created_at)` | One row per email, saved before it goes out: the one of a morning, or one about the student's own reminders, whose `slot` is its time. Nothing points at a row, so it has no `id` |
 
 ---
 
-## Companion SQL Checklist (v1 Custom Migration)
-1. Enable RLS on all 15 `public` tables (`ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;`) with 0 policies.
+## Companion SQL Checklist (Custom Migrations)
+Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate_limit` and `0008_v3_0_rls.sql` for the tables of v3.0. A new table needs its own.
+1. Enable RLS on all 18 `public` tables (`ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;`) with 0 policies.
 2. Patch 4 nullable composite FKs to `ON DELETE SET NULL (<col>)`:
    - `tasks.source_event_id`
    - `focus_sessions.task_id`
@@ -69,11 +79,64 @@
 
 ---
 
-## Future Schema Roadmap (Do Not Build in v1)
-- **v2:** no new tables planned.
-- **v3.0 (+2 tables):** `task_do_blocks`, and `reminder_emails` (one row per student and day, `UNIQUE(user_id, local_date)`, so that a repeated run can't send twice). Also a setting on `user_profiles` that is off by default. Patch `SET NULL` on `task_do_blocks.rolled_from_block_id`.
-- **v3.1 (+1 table + `notes` upgrades):** `note_folders` (flat). Also a last-activity column on `focus_sessions` for flowtime. Patch `SET NULL` on `notes.folder_id`.
-- **v3.2 (+6 tables):** `flashcard_decks`, `flashcards`, `quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_responses`. Patch `SET NULL` on `quiz_attempt_responses.question_id`.
-- **v4 (+4 tables + sync columns):** `card_srs_states`, `card_review_logs`, `calendar_sync_runs`, `weekly_reviews`.
+## Version 3 Schema Plan
+
+Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated. 3.1 and 3.2 are only written down,** and each gets its migration with its release. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
+
+Every new table follows the invariants at the top: `user_id`, composite foreign keys, RLS without policies. The ones named "clears the link" need the hand-written `ON DELETE SET NULL (<column>)`.
+
+### 3.0: why the tables look like this
+
+| Decision | Why | Trade-off |
+| :--- | :--- | :--- |
+| One unique index for changed dates replaces the plain index on the same columns | It keeps two tabs from changing the same date twice, and still finds the dates of a series | Swapping it locks the table for a moment during the migration |
+| Deleting one date is a row with `deleted_at`, not an entry in `exdates` | It works the same for imported series: a re-upload overwrites `exdates` but leaves deleted rows alone | A row per deleted date |
+| Do Blocks are a table, not two columns on `tasks` | A task can have several | One more query in the week view |
+| A block lasts at most 24 hours | The blocks of a week are then all found by their start, in O(log n + blocks shown) | A longer one has to be split |
+| The unsubscribe token is a column, not a signature made from the user's id | A new app secret doesn't break the links in old emails | One more value that must stay on the server |
+| `reminder_emails` has no `sent_at` | The row only has to stop a second email. A failed one is in the log | The table can't say whether an email arrived |
+
+Filters, priority on the card, week and day views, assignments as tasks, renaming a calendar and moving all late tasks need no change.
+
+### 3.1: planned (+1 table)
+
+| Change | For | Details |
+| :--- | :--- | :--- |
+| `note_folders`: `id`, `user_id`, `name`, unique `(user_id, lower(name))` | Flat folders | As `tags` |
+| `notes`: `folder_id`, `pinned_at` | Folders, pinning | Deleting a folder clears the link. `archived_at` exists |
+| `notes`, `journal_entries`: `deleted_at` | Undo | Every query must leave these rows out, the limit counts them, and `MAX(entry_number)` must include them, or Undo could bring back a number that is taken |
+| `focus_sessions`: `planned_long_break_minutes` (5 to 60), `completed_work_phases` (default 0) | Long breaks | NULL means no long break, so old and running sessions keep their rules |
+| `focus_sessions`: `last_active_at` | Flowtime | NULL for the other modes |
+| `focus_sessions`: index `(user_id, started_at, id)` | History | `id` settles two sessions with the same start when paging |
+| `user_profiles`: default work, break and long break minutes | Preferences | Same ranges as in a session |
+| `tasks`: `source_occurrence_key` text `NOT NULL DEFAULT ''`, in the unique index with `source_event_id` | Tasks from repeating events | `source_event_id` always names the series, never a changed date, so changing that date later doesn't lose the task. `''` and not NULL, because NULLs count as different. No `CHECK` that ties the two together: deleting the event clears only the link, so the check would refuse the delete |
+
+### 3.2: planned (+6 tables)
+
+| Table | Columns | When something is deleted |
+| :--- | :--- | :--- |
+| `flashcard_decks` | `name` | |
+| `flashcards` | `deck_id`, `front_md`, `back_md`, timestamps | Goes with the deck |
+| `quizzes` | `deck_id` (nullable), `title`, timestamps | Without its deck it stays, clears the link |
+| `quiz_questions` | `quiz_id`, `flashcard_id` (nullable), `kind` (`choice`\|`self_check`), `question_md`, `options` jsonb, `position` | Goes with the quiz. Without its card it stays, clears the link |
+| `quiz_attempts` | `quiz_id`, `started_at`, `finished_at`, `question_count`, `correct_count` | Goes with the quiz |
+| `quiz_attempt_responses` | PK `(user_id, attempt_id, position)`, `question_id` (nullable), copy of the question (`kind`, `question_md`, `options`), `chosen_option_ids`, `is_correct`, `answered_at` | Goes with the attempt. Without its question it stays, clears the link |
+
+- **All answers of an attempt are created when it starts,** empty, with a copy of each question. An answer is an `UPDATE ... WHERE answered_at IS NULL`, so a second press can't change the first. This also covers a question that is edited or deleted halfway, which the first plan didn't: it saved the copy with the answer, and by then the question could be gone. *Trade-off:* rows for questions that are never answered.
+- **A question remembers its card.** Version 4 can then turn a missed question into a card to review. Old quizzes couldn't be linked afterwards, so the column has to be there from the start. *Trade-off:* 3.2 itself hardly uses it.
+- **One open attempt per quiz,** by a partial unique index `WHERE finished_at IS NULL`, so two tabs go on with the same one. *Trade-off:* starting over means finishing or deleting the open one.
+- **Options are JSON in the question,** because they are always read with it. *Trade-off:* the server has to check them, the database can't.
+- **Limits per student:** 100 decks, 5,000 cards, 200 quizzes, 50 questions per quiz, 20 attempts per quiz and **200 attempts in total**, the oldest deleted first. Without the total, 200 quizzes with 20 attempts would allow 200,000 copied questions. At about 1 KB each that is 200 MB of the 500 MB that everyone shares. *Trade-off:* old results disappear.
+
+### Later versions
+
+- **v4 (+4 tables + sync columns):** `card_srs_states` (one row per student and card) and `card_review_logs` point at `flashcards`, so cards don't change. `weekly_reviews` reads tasks, `journal_entries` (without deleted ones) and `task_do_blocks`, which gets `rolled_from_block_id` then: clears the link. Adding it now would be a column that nothing fills. `calendar_sync_runs` and the address of a feed go with the `ics_subscription` kind that `calendar_sources` already allows.
 - **No version yet:** `storage_objects` and `task_attachments`, for files on tasks, and `blocked_sites`, for the browser extension. See "Later" in `scope_release_plan.md`.
-- **Cut on 2026-12-30:** `task_dependencies`, for "blocked by" links between tasks. `calendar_reminders` became `reminder_emails`, because the first reminder is one email a day and not one per event.
+- **Cut on 2026-12-30:** `task_dependencies`, for "blocked by" links between tasks. `calendar_reminders` became `reminder_emails` for the morning email, and `reminders` for those that students make, which belong to no event.
+
+| Version | New tables | Total |
+| :--- | :--- | :--- |
+| Today, with 3.0 | 3 | 18 |
+| 3.1 | 1 | 19 |
+| 3.2 | 6 | 25 |
+| 4 | 4 | 29 |

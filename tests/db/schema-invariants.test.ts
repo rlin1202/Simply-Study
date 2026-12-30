@@ -28,8 +28,11 @@ const PUBLIC_TABLES = [
   "journal_entries",
   "notes",
   "rate_limit",
+  "reminder_emails",
+  "reminders",
   "session",
   "tags",
+  "task_do_blocks",
   "task_subtasks",
   "task_tags",
   "tasks",
@@ -109,6 +112,15 @@ const newEvent = (userId: string, sourceId: string, extra: Values = {}) => ({
   is_all_day: true,
   start_date: "2026-01-01",
   end_date: "2026-01-02",
+  ...extra,
+});
+
+const newDoBlock = (userId: string, taskId: string, extra: Values = {}) => ({
+  id: randomUUID(),
+  user_id: userId,
+  task_id: taskId,
+  starts_at: "2026-01-01T09:00:00Z",
+  ends_at: "2026-01-01T10:00:00Z",
   ...extra,
 });
 
@@ -224,7 +236,16 @@ describe("cross-tenant foreign keys", () => {
       column: "master_event_id",
       constraint: "calendar_events_master_event_fk",
       row: (userId, own, target) =>
-        newEvent(userId, own.sourceId, { master_event_id: target.eventId }),
+        newEvent(userId, own.sourceId, {
+          master_event_id: target.eventId,
+          recurrence_id: "2026-01-08",
+        }),
+    },
+    {
+      table: "task_do_blocks",
+      column: "task_id",
+      constraint: "task_do_blocks_task_fk",
+      row: (userId, _own, target) => newDoBlock(userId, target.taskId),
     },
     {
       table: "focus_sessions",
@@ -299,7 +320,7 @@ describe("deleting a user", () => {
       updated_at: new Date(),
     });
     await insert("user_profiles", { user_id: userId });
-    await insert("calendar_events", newEvent(userId, sourceId, { master_event_id: eventId }));
+    await insert("calendar_events", newEvent(userId, sourceId, { master_event_id: eventId, recurrence_id: "2026-01-08" }));
     const taskId = await insertId("tasks", newTask(userId, { source_event_id: eventId }));
     await insert("task_subtasks", {
       id: randomUUID(),
@@ -309,6 +330,14 @@ describe("deleting a user", () => {
       position: "a1",
     });
     await insert("task_tags", { user_id: userId, task_id: taskId, tag_id: tagId });
+    await insert("task_do_blocks", newDoBlock(userId, taskId));
+    await insert("reminder_emails", { user_id: userId, local_date: "2026-01-01" });
+    await insert("reminders", {
+      user_id: userId,
+      title: "Pay rent",
+      starts_at: "2026-01-01T09:00:00Z",
+      timezone: "UTC",
+    });
     const focusSessionId = await insertId(
       "focus_sessions",
       newFocusSession(userId, { task_id: taskId }),
@@ -512,6 +541,101 @@ describe("planned focus intervals", () => {
   });
 });
 
+describe("changed dates of a repeating event", () => {
+  const changedDate = (userId: string, { sourceId, eventId }: Workspace, extra: Values = {}) =>
+    newEvent(userId, sourceId, {
+      master_event_id: eventId,
+      recurrence_id: "2026-01-08",
+      ...extra,
+    });
+
+  it("allows one version per date", async () => {
+    const workspace = await createWorkspace(userA);
+    await insert("calendar_events", changedDate(userA, workspace));
+
+    await expect(
+      insert("calendar_events", changedDate(userA, workspace, { title: "Second version" })),
+    ).rejects.toMatchObject({
+      code: PG.uniqueViolation,
+      constraint: "calendar_events_changed_date_unique",
+    });
+    // Control: another date of the same series.
+    await insert("calendar_events", changedDate(userA, workspace, { recurrence_id: "2026-01-15" }));
+  });
+
+  it("must say which date they replace", async () => {
+    const workspace = await createWorkspace(userA);
+    await expect(
+      insert("calendar_events", changedDate(userA, workspace, { recurrence_id: "" })),
+    ).rejects.toMatchObject({
+      code: PG.checkViolation,
+      constraint: "calendar_events_changed_date_check",
+    });
+    await insert("calendar_events", changedDate(userA, workspace));
+  });
+});
+
+describe("planned work", () => {
+  const start = "2026-01-01T09:00:00Z";
+
+  it.each([
+    { name: "one minute", ends_at: "2026-01-01T09:01:00Z" },
+    { name: "24 hours", ends_at: "2026-01-02T09:00:00Z" },
+  ])("accepts a block of $name", async ({ ends_at }) => {
+    const { taskId } = await createWorkspace(userA);
+    await insert("task_do_blocks", newDoBlock(userA, taskId, { starts_at: start, ends_at }));
+  });
+
+  it.each([
+    { name: "no length", ends_at: start },
+    { name: "its end before its start", ends_at: "2026-01-01T08:59:00Z" },
+    { name: "more than 24 hours", ends_at: "2026-01-02T09:00:01Z" },
+  ])("rejects a block with $name", async ({ ends_at }) => {
+    const { taskId } = await createWorkspace(userA);
+    await expect(
+      insert("task_do_blocks", newDoBlock(userA, taskId, { starts_at: start, ends_at })),
+    ).rejects.toMatchObject({
+      code: PG.checkViolation,
+      constraint: "task_do_blocks_length_check",
+    });
+  });
+
+  it("allows several blocks per task, and deletes them with it", async () => {
+    const { taskId } = await createWorkspace(userA);
+    const ids = [
+      await insertId("task_do_blocks", newDoBlock(userA, taskId)),
+      await insertId("task_do_blocks", newDoBlock(userA, taskId)),
+    ];
+    await pool.query(`DELETE FROM tasks WHERE id = $1`, [taskId]);
+    expect(await Promise.all(ids.map((id) => findById("task_do_blocks", id)))).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+});
+
+describe("morning email", () => {
+  it("is off until the student turns it on, and every link is different", async () => {
+    const a = await insert("user_profiles", { user_id: userA });
+    const b = await insert("user_profiles", { user_id: userB });
+    expect([a.morning_email, b.morning_email]).toEqual([false, false]);
+    expect(a.unsubscribe_token).toMatch(/^[0-9a-f-]{36}$/);
+    expect(a.unsubscribe_token).not.toBe(b.unsubscribe_token);
+  });
+
+  it("can be recorded once per student and day", async () => {
+    const row = { user_id: userA, local_date: "2026-01-01" };
+    await insert("reminder_emails", row);
+    await expect(insert("reminder_emails", row)).rejects.toMatchObject({
+      code: PG.uniqueViolation,
+      constraint: "reminder_emails_pk",
+    });
+    await insert("reminder_emails", { ...row, local_date: "2026-01-02" });
+    await insert("reminder_emails", { ...row, slot: "09:15" });
+    await insert("reminder_emails", { ...row, user_id: userB });
+  });
+});
+
 describe("concurrent journal numbering", () => {
   async function appendEntry(client: PoolClient, userId: string): Promise<number> {
     // The lock is its own statement. Under READ COMMITTED each statement gets a new snapshot when
@@ -569,7 +693,7 @@ describe("concurrent journal numbering", () => {
 });
 
 describe("row level security lockdown", () => {
-  it("is enabled on exactly the 15 public tables", async () => {
+  it("is enabled on exactly the 17 public tables", async () => {
     const { rows } = await pool.query<{ tablename: string; rowsecurity: boolean }>(
       `SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public'`,
     );
@@ -580,5 +704,24 @@ describe("row level security lockdown", () => {
   it("has no policies, so non-owner roles can read nothing", async () => {
     const { rows } = await pool.query(`SELECT schemaname, tablename, policyname FROM pg_policies`);
     expect(rows).toEqual([]);
+  });
+});
+
+describe("reminders", () => {
+  const next_email_at = "2026-01-01T09:00:00Z";
+  const row = (by_email: boolean) => ({
+    user_id: userA,
+    title: "Pay rent",
+    starts_at: next_email_at,
+    timezone: "UTC",
+    by_email,
+    next_email_at,
+  });
+  it("only has an email to send if the student asked for one", async () => {
+    await insert("reminders", row(true));
+    await expect(insert("reminders", row(false))).rejects.toMatchObject({
+      code: PG.checkViolation,
+      constraint: "reminders_email_check",
+    });
   });
 });

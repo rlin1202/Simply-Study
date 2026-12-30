@@ -36,5 +36,6 @@ pnpm test:e2e    # needs the build
 - [Design system](docs/design_system_specification.md)
 - [Tech stack](docs/tech_stack_ops_reference.md)
 - [Deployment](docs/deployment.md)
+- [Testing](docs/testing.md)
 - [Rules for contributors and agents](AGENTS.md)
 - [Lessons learned](AGENT_LOG.md)

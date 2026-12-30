@@ -15,6 +15,7 @@ vi.mock("@/app/(app)/calendar/actions", () => ({
   deleteEventAction: vi.fn(),
   setCalendarVisibleAction: vi.fn(),
   deleteCalendarAction: vi.fn(),
+  editCalendarAction: vi.fn(),
 }));
 vi.mock("@/app/(app)/tasks/actions", () => ({ unarchiveTaskAction: vi.fn() }));
 // The page frame has the navigation, which needs a running Next.js router.
@@ -38,12 +39,15 @@ const event = (id: string, extra: Partial<CalendarEvent> = {}): CalendarEvent =>
   calendarName: "Canvas",
   colorToken: "info",
   canBecomeTask: true,
+  seriesId: null,
+  isOwn: false,
   linkedTask: null,
   ...extra,
 });
 const entry = (eventId: string, day = "2025-03-14"): EventEntry => ({
   eventId,
   key: `${eventId}/${day}`,
+  occurrence: "",
   firstDay: day,
   lastDay: day,
   startsAt: null,
@@ -60,7 +64,7 @@ function show(events: CalendarEvent[] = [], extra: Partial<React.ComponentProps<
       entries={events.map(({ id }) => entry(id))}
       tasks={[]}
       calendars={[]}
-      pastDueCount={0}
+      isCut={false} pastDueCount={0}
       upcoming={[]}
       {...extra}
     />,
@@ -108,6 +112,19 @@ describe("the month grid", () => {
     await user.keyboard("{PageDown}");
     expect(router.push).toHaveBeenLastCalledWith("/calendar?date=2025-04-15", { scroll: false });
     replace.mockRestore();
+  });
+
+  it("focuses the day in the new month, also when the address changes before the month is here", async () => {
+    const screenOf = (month: string) => (
+      <CalendarScreen days={monthGrid(month).days} today="2025-03-10" timeZone="America/New_York" events={[]} entries={[]} tasks={[]} calendars={[]} isCut={false} pastDueCount={0} upcoming={[]} />
+    );
+    const { rerender } = render(screenOf("2025-03-14"));
+    day(/March 14/).focus();
+    await userEvent.keyboard("{PageDown}");
+    router.search = "date=2025-04-14";
+    rerender(screenOf("2025-03-14"));
+    rerender(screenOf("2025-04-14"));
+    expect(document.activeElement).toBe(day(/April 14/));
   });
 
   it.each(["", "date=2025-13-99", "date=2024-01-01"])("falls back to today for ?%s", (search) => {
@@ -164,13 +181,15 @@ describe("the agenda", () => {
     const user = show([event("Essay")]);
     await user.click(agenda().getByRole("button", { name: "Add to tasks: Essay" }));
     expect(actions.createTaskFromEventAction).toHaveBeenCalledExactlyOnceWith("Essay");
-    expect((await screen.findByRole("alert")).textContent).toContain("It is gone.");
+    // In the list, because the top of the page can be out of sight.
+    expect((await agenda().findByRole("alert")).textContent).toContain("It is gone.");
+    expect(document.activeElement).toBe(agenda().getByRole("button", { name: "Add to tasks: Essay" }));
   });
 
   it("offers what fits the linked task", async () => {
     vi.mocked(taskActions.unarchiveTaskAction).mockResolvedValue(ok);
     const user = show([
-      event("Lecture", { repeats: true, canBecomeTask: false }),
+      event("Lecture", { repeats: true, seriesId: "Lecture", canBecomeTask: false }),
       event("Quiz", { linkedTask: { id: "quiz-task", isArchived: true } }),
       event("Lab", { linkedTask: { id: "lab-task", isArchived: false } }),
     ]);
@@ -183,17 +202,47 @@ describe("the agenda", () => {
 
   it("asks before it deletes an event", async () => {
     vi.mocked(actions.deleteEventAction).mockResolvedValue(ok);
-    const user = show([event("Lecture", { repeats: true })]);
+    const user = show([event("Lecture")]);
     const remove = agenda().getByRole("button", { name: "Delete Lecture" });
 
     await user.click(remove);
-    expect(screen.getByRole("alertdialog").textContent).toContain("every date it repeats");
+    expect(screen.getByRole("alertdialog").textContent).toContain("“Lecture” will be removed");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(actions.deleteEventAction).not.toHaveBeenCalled();
     await waitFor(() => expect(document.activeElement).toBe(remove));
 
     await user.click(remove);
     await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture");
+  });
+});
+
+describe("deleting a repeating event", () => {
+  const KEY = "2025-03-14";
+  const series = event("Lecture", { repeats: true, seriesId: "Lecture" });
+  const ask = async () => {
+    vi.mocked(actions.deleteEventAction).mockResolvedValue(ok);
+    const user = show([series], { entries: [{ ...entry("Lecture"), occurrence: KEY }] });
+    await user.click(agenda().getByRole("button", { name: "Delete Lecture" }));
+    return user;
+  };
+
+  it("can take away one date", async () => {
+    await (await ask()).click(screen.getByRole("button", { name: "Delete this date" }));
+    expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture", KEY);
+  });
+
+  it("can take away all of them", async () => {
+    await (await ask()).click(screen.getByRole("button", { name: "Delete all dates" }));
+    expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture");
+  });
+
+  it("reaches the series from a date that was changed", async () => {
+    vi.mocked(actions.deleteEventAction).mockResolvedValue(ok);
+    const user = show([event("Exam", { seriesId: "Lecture" })]);
+    expect(agenda().getByText("Changed date of a repeating event")).toBeDefined();
+    await user.click(agenda().getByRole("button", { name: "Delete Exam" }));
+    await user.click(screen.getByRole("button", { name: "Delete all dates" }));
     expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture");
   });
 });
@@ -259,6 +308,92 @@ describe("the upcoming days", () => {
   });
 });
 
+describe("the week and day views", () => {
+  const lecture = {
+    ...entry("Lecture"),
+    startsAt: new Date("2025-03-14T13:00:00Z"),
+    endsAt: new Date("2025-03-14T14:00:00Z"),
+  };
+  const view = (name: string) => screen.getByRole("button", { name });
+  /** The day has two sections here: its column of hours, and below it the list with buttons. */
+  const agendaPanel = () =>
+    within(screen.getAllByRole("region", { name: /^Friday, March 14/ }).at(-1)!);
+  let replace: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    replace = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+  });
+  afterEach(() => replace.mockRestore());
+
+  it("switches without asking the server, and keeps the day", async () => {
+    const user = show();
+    expect(view("Month").getAttribute("aria-pressed")).toBe("true");
+    await user.click(view("Week"));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/calendar?date=2025-03-14&view=week");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the month for a view that doesn't exist", () => {
+    router.search = "date=2025-03-14&view=year";
+    show();
+    expect(view("Month").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("grid")).toBeDefined();
+  });
+
+  it("moves by a week or a day, and only loads another month when it leaves this one", async () => {
+    router.search = "date=2025-03-14&view=week";
+    const user = show();
+    await user.click(view("Next week"));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/calendar?date=2025-03-21&view=week");
+    cleanup();
+
+    router.search = "date=2025-03-31&view=day";
+    const other = show();
+    await other.click(view("Previous day"));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "/calendar?date=2025-03-30&view=day");
+    expect(router.push).not.toHaveBeenCalled();
+    await other.click(view("Next day"));
+    expect(router.push).toHaveBeenLastCalledWith("/calendar?date=2025-04-01&view=day", { scroll: false });
+  });
+
+  it("names the week, also when it is in two months", () => {
+    router.search = "date=2025-03-14&view=week";
+    show();
+    expect(screen.getAllByText("Mar 9 to 15, 2025")).not.toHaveLength(0);
+    cleanup();
+    router.search = "date=2025-03-31&view=week";
+    show();
+    expect(screen.getAllByText("Mar 30 to Apr 5, 2025")).not.toHaveLength(0);
+  });
+
+  it("lists a day in order of time, and says what is a task, past due or over", () => {
+    router.search = "date=2025-03-14&view=day";
+    show([event("Lecture"), event("Holiday")], {
+      entries: [lecture, entry("Holiday")],
+      tasks: [
+        { id: "a", title: "Essay", status: "todo", dueDate: null, dueAt: new Date("2025-03-14T12:00:00Z") },
+      ],
+    });
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? "")
+      .filter((name) => /^(Lecture|Holiday|Essay),/.test(name));
+    expect(names).toEqual([
+      "Holiday, All day, over",
+      "Essay, task, Due 8:00 AM, past due",
+      "Lecture, 9:00 AM to 10:00 AM, over",
+    ]);
+  });
+
+  it("leads to what can be done about an item", async () => {
+    router.search = "date=2025-03-14&view=week";
+    const user = show([event("Lecture")], { entries: [lecture] });
+    await user.click(screen.getByRole("button", { name: /^Lecture, 9:00 AM/ }));
+    const heading = agendaPanel().getByRole("heading", { name: "Lecture" });
+    expect(document.activeElement).toBe(heading);
+    expect(agendaPanel().getByRole("button", { name: "Delete Lecture" })).toBeDefined();
+  });
+});
+
 describe("the imported calendars", () => {
   const calendars = [
     { id: "1", name: "Biology", colorToken: "info", isVisible: true },
@@ -275,6 +410,30 @@ describe("the imported calendars", () => {
     expect(actions.setCalendarVisibleAction).toHaveBeenCalledExactlyOnceWith("1", false);
     expect((await screen.findByRole("alert")).textContent).toContain("It is gone.");
     await waitFor(() => expect(biology.getAttribute("aria-checked")).toBe("true"));
+  });
+
+  it("changes the name, and keeps it when that fails", async () => {
+    vi.mocked(actions.editCalendarAction).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const user = show([], { calendars });
+    await user.click(screen.getByRole("button", { name: "Edit Sports" }));
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Swimming");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/connection/);
+    expect(name.value).toBe("Swimming");
+
+    const answer = Promise.withResolvers<typeof ok>();
+    vi.mocked(actions.editCalendarAction).mockReturnValue(answer.promise);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    // Anything typed now would be lost when the dialog closes.
+    await user.type(name, " club");
+    expect(name.value).toBe("Swimming");
+    expect(screen.getByRole("combobox", { name: "Color" }).hasAttribute("disabled")).toBe(true);
+    answer.resolve(ok);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(actions.editCalendarAction).toHaveBeenLastCalledWith("2", { name: "Swimming", colorToken: "success" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Sports" }));
   });
 
   it("asks before it deletes one", async () => {

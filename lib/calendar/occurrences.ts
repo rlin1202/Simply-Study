@@ -4,7 +4,14 @@ import type { EventTiming, IcsEvent } from "@/lib/ics/types";
 import { dayOfWallTime, toDate, toDayNumber, toWallTime } from "./days";
 import { compileRule, durationDaysIn, timeOfDayIn } from "./repeat-rule";
 
-export type Series = EventTiming & Pick<IcsEvent, "rruleUntilAt" | "exdates"> & { rrule: string };
+export type Series = EventTiming & Pick<IcsEvent, "rruleUntilAt" | "exdates"> & {
+    rrule: string;
+    /**
+     * For events made in the app: every date ends at the time that was typed, also if the first one
+     * was an hour longer or shorter because the clocks changed that night. Files give a length.
+     */
+    endsOnClock?: boolean;
+  };
 
 /** One date of a series. `key` has the format of `recurrence_id`. */
 export type Occurrence = { key: string; timing: EventTiming };
@@ -86,6 +93,12 @@ export function listOccurrences(
       : zones.toInstant(wallTime + toWallTime(durationDays), timezone).getTime();
   const rest = series.endsAt.getTime() - afterDays(series.startsAt, firstWallTime);
 
+  const wallLength = zones.toWallTime(series.endsAt, timezone) - firstWallTime;
+  const endOf = (startsAt: Date, wallTime: number) =>
+    series.endsOnClock && wallLength > 0
+      ? zones.toInstant(wallTime + wallLength, timezone)
+      : new Date(afterDays(startsAt, wallTime) + rest);
+
   const length = series.endsAt.getTime() - series.startsAt.getTime();
   const lookback = Math.min(Math.ceil(length / DAY_MS) + 1, MAX_LOOKBACK_DAYS);
   const firstDay = Math.max(startDay, from - lookback - MAX_ZONE_DIFFERENCE_DAYS);
@@ -101,7 +114,7 @@ export function listOccurrences(
       startDate: null,
       endDate: null,
       startsAt,
-      endsAt: day === startDay ? series.endsAt : new Date(afterDays(startsAt, wallTime) + rest),
+      endsAt: day === startDay ? series.endsAt : endOf(startsAt, wallTime),
       timezone,
     });
   }

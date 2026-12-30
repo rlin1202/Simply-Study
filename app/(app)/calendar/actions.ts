@@ -2,18 +2,37 @@
 
 import { refresh } from "next/cache";
 
-import { createTaskFromEvent, deleteEvent } from "@/db/queries/calendar";
+import { createTaskFromEvent, deleteEvent, deleteOccurrence } from "@/db/queries/calendar";
 import {
   deleteCalendar,
+  editCalendar,
   getImportedEvents,
   importNewCalendar,
   listUploadedCalendars,
   setCalendarVisible,
   updateCalendar,
 } from "@/db/queries/calendar-import";
+import {
+  createOwnEvent,
+  getOwnEvent,
+  updateOwnEvent,
+  updateOwnOccurrence,
+  type OwnEvent,
+} from "@/db/queries/own-events";
 import { isFull } from "@/db/queries/storage";
-import { requireProfile, requireUserId } from "@/lib/auth/session";
-import { calendarIdSchema, eventIdSchema, importSchema, previewSchema, visibleSchema } from "@/lib/calendar/input";
+import { getUserId, requireProfile, requireUserId } from "@/lib/auth/session";
+import { eventInputSchema, type EventInput } from "@/lib/calendar/event-input";
+import { toTiming } from "@/lib/calendar/event-time";
+import { toRule } from "@/lib/calendar/repeat";
+import {
+  calendarIdSchema,
+  editCalendarSchema,
+  eventIdSchema,
+  importSchema,
+  occurrenceSchema,
+  previewSchema,
+  visibleSchema,
+} from "@/lib/calendar/input";
 import {
   describeProblems,
   FILE_ERRORS,
@@ -27,6 +46,7 @@ import { parseIcsFile } from "@/lib/ics/parse";
 import { truncate } from "@/lib/ics/text";
 import type { ParsedIcsFile } from "@/lib/ics/types";
 import { fullMessage } from "@/lib/storage-limits";
+import { CALENDAR_COLORS } from "@/lib/tasks/tag-colors";
 
 import type { ActionError, ActionResult } from "../tasks/actions";
 
@@ -53,14 +73,122 @@ export async function createTaskFromEventAction(eventId: unknown): Promise<Actio
   return outcome === "unavailable" ? NOT_FOUND : DONE;
 }
 
-export async function deleteEventAction(eventId: unknown): Promise<ActionResult> {
+// A form with text in it must stay open, so saving doesn't send the student to the login page.
+const SIGNED_OUT: ActionError = {
+  ok: false,
+  error: "You're signed out. Sign in again in another tab, then come back and save.",
+};
+const CHANGED: ActionError = {
+  ok: false,
+  error:
+    "This event was changed in another tab or on another device. Copy what you need, then close this and open the event again.",
+};
+
+export async function createEventAction(values: unknown): Promise<ActionResult> {
+  const userId = await getUserId();
+  if (!userId) return SIGNED_OUT;
+  const input = readEvent(values);
+  if (!input.ok) return input;
+  const { data } = input;
+  const result = toTiming(data, data.timeZone);
+  if (!result.ok) return result;
+  const rule = toRule(data.repeat, result.timing);
+  if (!rule.ok) return rule;
+
+  if (await isFull(userId, "events")) return fail(fullMessage("events"));
+  await createOwnEvent(userId, textsOf(data), result.timing, rule);
+  refresh();
+  return DONE;
+}
+
+/**
+ * Everything the edit form needs, such as the whole description. The calendar has its start. With
+ * `occurrence`, it is one date of the series.
+ */
+export async function loadEventAction(
+  eventId: unknown,
+  occurrence: unknown = null,
+): Promise<ActionResult<OwnEvent>> {
   const userId = await requireUserId();
   const id = eventIdSchema.safeParse(eventId);
-  if (!id.success) return NOT_FOUND;
+  const date = occurrenceSchema.nullable().safeParse(occurrence);
+  const event =
+    id.success && date.success && (await getOwnEvent(userId, id.data, date.data ?? undefined));
+  return event ? { ok: true, data: event } : NOT_FOUND;
+}
 
-  const deleted = await deleteEvent(userId, id.data);
+/** `version` comes from `loadEventAction`. With `occurrence`, only that date of the series changes. */
+export async function updateEventAction(
+  eventId: unknown,
+  values: unknown,
+  version: unknown,
+  occurrence: unknown = null,
+): Promise<ActionResult> {
+  const userId = await getUserId();
+  if (!userId) return SIGNED_OUT;
+  const id = eventIdSchema.safeParse(eventId);
+  const date = occurrenceSchema.nullable().safeParse(occurrence);
+  if (!id.success || !date.success) return NOT_FOUND;
+  const input = readEvent(values);
+  if (!input.ok) return input;
+  const { data } = input;
+
+  // Anything that is not a version matches none, so it can't be used to skip the check.
+  const [seen, texts] = [String(version), textsOf(data)];
+  const outcome =
+    date.data === null
+      ? await updateOwnEvent(userId, id.data, seen, texts, data, data.repeat, data.timeZone)
+      : await updateOwnOccurrence(userId, id.data, date.data, seen, texts, data, data.timeZone);
+  if (typeof outcome === "object") return outcome;
+  if (outcome === "full") return fail(fullMessage("events"));
+  if (outcome === "changed") return CHANGED;
   refresh();
-  return deleted ? DONE : NOT_FOUND;
+  return outcome === "saved" ? DONE : NOT_FOUND;
+}
+
+const textsOf = ({ title, description, url }: EventInput) => ({
+  title,
+  description: description.trim() === "" ? null : description,
+  url: url || null,
+});
+
+/** Which part of the form a value belongs to. */
+const FIELDS: Record<string, string | undefined> = {
+  title: "title",
+  url: "url",
+  startDay: "start",
+  startTime: "start",
+  endDay: "end",
+  endTime: "end",
+  repeat: "until",
+};
+
+function readEvent(values: unknown): ActionResult<EventInput> {
+  const input = eventInputSchema.safeParse(values);
+  if (input.success) return { ok: true, data: input.data };
+  const [issue] = input.error.issues;
+  return { ok: false, error: issue.message, field: FIELDS[issue.path[0]?.toString() ?? ""] };
+}
+
+/** With `occurrence`, only that date of the series goes. */
+export async function deleteEventAction(
+  eventId: unknown,
+  occurrence: unknown = null,
+): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const id = eventIdSchema.safeParse(eventId);
+  const date = occurrenceSchema.nullable().safeParse(occurrence);
+  if (!id.success || !date.success) return NOT_FOUND;
+
+  if (date.data === null) {
+    const isDeleted = await deleteEvent(userId, id.data);
+    refresh();
+    return isDeleted ? DONE : NOT_FOUND;
+  }
+  const outcome = await deleteOccurrence(userId, id.data, date.data);
+  refresh();
+  if (outcome === "full") return fail(fullMessage("events"));
+  return outcome === "deleted" ? DONE : NOT_FOUND;
 }
 
 const fail = (error: string): ActionError => ({ ok: false, error });
@@ -141,6 +269,23 @@ export async function setCalendarVisibleAction(
   return isSaved ? DONE : CALENDAR_GONE;
 }
 
+/** Changes the name and the color. */
+export async function editCalendarAction(
+  calendarId: unknown,
+  values: unknown,
+): Promise<ActionResult> {
+  const userId = await getUserId();
+  if (!userId) return SIGNED_OUT;
+  const id = calendarIdSchema.safeParse(calendarId);
+  if (!id.success) return CALENDAR_GONE;
+  const input = editCalendarSchema.safeParse(values);
+  if (!input.success) return fail(input.error.issues[0].message);
+
+  const isSaved = await editCalendar(userId, id.data, input.data);
+  refresh();
+  return isSaved ? DONE : CALENDAR_GONE;
+}
+
 export async function deleteCalendarAction(calendarId: unknown): Promise<ActionResult> {
   const userId = await requireUserId();
   const id = calendarIdSchema.safeParse(calendarId);
@@ -150,9 +295,6 @@ export async function deleteCalendarAction(calendarId: unknown): Promise<ActionR
   refresh();
   return isDeleted ? DONE : CALENDAR_GONE;
 }
-
-/** Without "danger", which would make a whole calendar look overdue. */
-const CALENDAR_COLORS = ["info", "success", "warning", "neutral"];
 
 const fieldsOf = (form: unknown) => (form instanceof FormData ? readForm(form) : null);
 
