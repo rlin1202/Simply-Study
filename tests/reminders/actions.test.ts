@@ -182,6 +182,46 @@ describe("editing", () => {
   });
 });
 
+describe("without a time", () => {
+  const onDay = (extra: object = {}) => values({ time: "", repeat: NO_REPEAT, ...extra });
+
+  it("comes at 9 AM, and is due right away when that is already over today", async () => {
+    await createReminderAction(onDay());
+    expect((await list())[0]).toMatchObject({ isAllDay: true, due: null, upcoming: [at("09:00")] });
+    setClock(at("22:00"));
+    await createReminderAction(onDay({ title: "Added late" }));
+    expect((await list()).map(({ title, due }) => [title, due])).toEqual([
+      ["Added late", at("09:00")],
+      ["Take a break", at("09:00")],
+    ]);
+  });
+
+  it("refuses a day that is over, on the clock of the student", async () => {
+    // It is still January 3 in New York.
+    setClock(at("04:00"));
+    const newYork = (day: string) => onDay({ day, timeZone: "America/New_York" });
+    expect(await createReminderAction(newYork("2027-01-02"))).toMatchObject({ ok: false, field: "day" });
+    expect(await createReminderAction(newYork("2027-01-03"))).toMatchObject({ ok: true });
+  });
+
+  it("can lose its time in an edit, and is due then if its day has come", async () => {
+    const { id, version } = await add({ time: "20:00", repeat: NO_REPEAT });
+    setClock(at("12:00"));
+    expect(await updateReminderAction(id, onDay(), version)).toMatchObject({ ok: true });
+    expect((await list())[0]).toMatchObject({ isAllDay: true, due: at("09:00") });
+  });
+
+  it("stays done when only the last day changes", async () => {
+    const { id } = await add({ time: "" });
+    setClock(at("12:00"));
+    await finishReminderAction(id, at("09:00"));
+    const [{ version }] = await list();
+    const repeat = { ...daily, until: "2027-02-01" };
+    expect(await updateReminderAction(id, onDay({ repeat }), version)).toMatchObject({ ok: true });
+    expect((await list())[0]).toMatchObject({ due: null, repeat });
+  });
+});
+
 describe("refuses", () => {
   it.each([
     [{ title: "  " }, "title"],

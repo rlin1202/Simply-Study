@@ -575,6 +575,11 @@
 - **A layout is not rendered again when its pages change.** What it knows gets old, so a page that loads something newer has to hand it on.
 - **`map(...).find(...)` does all the work first.** A loop that returns early looked the same and was four times faster.
 
+## 2026-12-30: Reminders without a time, and in the calendar
+
+- **"No time" still needs a time.** A job and a message have to know when. A fixed hour plus a flag kept one clock for everything, and only the text on the screens differs. Midnight would have been wrong: some countries skip it when their clocks change.
+- **"Over" depends on what was chosen.** At 3 PM, "today" is not over, but "today at 9 AM" is. The check has to know which of the two the student meant.
+- **What repeats must not push out what doesn't.** A daily reminder would fill every day of a month and every row of a list of what is coming up.
 ## 2026-12-30: Tests that notice real bugs
 
 - **One row hides a missing filter.** 103 of 259 filters and locks could be taken out of the queries without a red test. Two of everything, and a comparison of all rows, noticed most of them at once.

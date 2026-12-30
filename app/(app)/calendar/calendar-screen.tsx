@@ -17,12 +17,16 @@ import { weekOf } from "@/lib/calendar/day-layout";
 import { toDate, toDayNumber } from "@/lib/calendar/days";
 import { addMonths, type EventEntry } from "@/lib/calendar/month";
 import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
+import type { Reminder } from "@/db/queries/own-reminders";
 import { focusFirst } from "@/lib/focus-first";
 import { useNow } from "@/lib/hooks/use-now";
+import { useLatestReminders, useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
+import type { ReminderEntry } from "@/lib/reminders/place";
 
+import { ReminderDialog } from "../reminders/reminder-dialog";
 import { PlanDialog, type PlanTarget } from "../tasks/plan-dialog";
 import { CalendarList } from "./calendar-list";
-import { agendaItem, DayAgenda, editEventId, planId, type CalendarEvent } from "./day-agenda";
+import { agendaItem, DayAgenda, editEventId, editReminderId, planId, type CalendarEvent } from "./day-agenda";
 import { EventDialog, type EditedEvent } from "./event-dialog";
 import { HoursGrid } from "./hours-grid";
 import { MonthGrid } from "./month-grid";
@@ -86,6 +90,8 @@ export function CalendarScreen({
   events,
   entries,
   tasks,
+  loaded,
+  reminderEntries,
   calendars,
   isCut,
   pastDueCount,
@@ -98,6 +104,9 @@ export function CalendarScreen({
   events: CalendarEvent[];
   entries: EventEntry[];
   tasks: CalendarTask[];
+  loaded: LoadedReminders;
+  /** When they come on these days. */
+  reminderEntries: ReminderEntry[];
   calendars: UploadedCalendar[];
   /** All open tasks that are past due, however old. */
   /** Whether there were too many events to show them all. */
@@ -117,6 +126,8 @@ export function CalendarScreen({
   const [form, setForm] = useState<{ edited: EditedEvent | null } | null>(null);
   /** The open form for planned time, and the row it was opened from. */
   const [planning, setPlanning] = useState<{ target: PlanTarget; itemKey: string } | null>(null);
+  /** The reminder that is being edited, and the row it was opened from. */
+  const [reminding, setReminding] = useState<{ reminder: Reminder; itemKey: string } | null>(null);
   /** The day of the event that was just saved, to focus once the form has closed. */
   const savedDay = useRef<string | null>(null);
   // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
@@ -124,10 +135,13 @@ export function CalendarScreen({
     () => () => {
       setForm(null);
       setPlanning(null);
+      setReminding(null);
     },
     [],
   );
   const now = useNow();
+  useShareReminders(loaded);
+  const reminders = useLatestReminders(loaded);
 
   // The second week always lies in the month, whatever weekday the month starts on.
   const month = monthOf(days[7]);
@@ -136,10 +150,14 @@ export function CalendarScreen({
   const selected = requested && monthOf(requested) === month && days.includes(requested) ? requested : fallback;
 
   const eventsById = useMemo(() => new Map(events.map((event) => [event.id, event])), [events]);
-  const itemsByDay = useMemo(
-    () => groupByDay(entries, tasks, { from: days[0], to: days[days.length - 1] }, timeZone),
-    [entries, tasks, days, timeZone],
+  const remindersById = useMemo(
+    () => new Map(reminders.map((reminder) => [reminder.id, reminder])),
+    [reminders],
   );
+  const itemsByDay = useMemo(() => {
+    const range = { from: days[0], to: days[days.length - 1] };
+    return groupByDay(entries, tasks, range, timeZone, reminderEntries);
+  }, [entries, tasks, days, timeZone, reminderEntries]);
 
   useEffect(() => {
     // The address can change a moment before the new month is here. Then this isn't the day yet.
@@ -185,6 +203,7 @@ export function CalendarScreen({
     savedDay.current = null;
     if (day && focusOn(root.current, `[data-day="${day}"]`)) return;
     if (planning) focusFirst(planId(planning.itemKey), NEW_EVENT_ID);
+    else if (reminding) focusFirst(editReminderId(reminding.itemKey), NEW_EVENT_ID);
     else focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
   }
 
@@ -225,7 +244,8 @@ export function CalendarScreen({
       {isCut && (
         <Alert className="mb-3">
           <CircleAlertIcon aria-hidden />
-          There are too many events here to show them all. Hide or delete a calendar to see the rest.
+          There is too much here to show it all. Hide or delete a calendar, or delete reminders, to see the
+          rest.
         </Alert>
       )}
       <div ref={root} className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px] min-[1440px]:grid-rows-[auto_1fr]">
@@ -278,6 +298,7 @@ export function CalendarScreen({
               selected={selected}
               itemsByDay={itemsByDay}
               eventsById={eventsById}
+              remindersById={remindersById}
               onSelect={selectAndFocus}
             />
           ) : (
@@ -289,6 +310,7 @@ export function CalendarScreen({
               selected={selected}
               itemsByDay={itemsByDay}
               eventsById={eventsById}
+              remindersById={remindersById}
               onSelect={selectAndFocus}
               onOpen={(day, itemKey) => select(day, agendaItem(itemKey))}
             />
@@ -304,6 +326,8 @@ export function CalendarScreen({
             timeZone={timeZone}
             items={itemsByDay.get(selected) ?? []}
             eventsById={eventsById}
+            remindersById={remindersById}
+            onEditReminder={(reminder, itemKey) => setReminding({ reminder, itemKey })}
             onEdit={({ key, eventId, occurrence, firstDay }, { seriesId }) =>
               setForm({ edited: { itemKey: key, eventId, occurrence, firstDay, seriesId } })
             }
@@ -330,6 +354,14 @@ export function CalendarScreen({
             setPlanning(null);
             showSaved(day ?? selected);
           }}
+          returnFocus={returnFocus}
+        />
+      )}
+      {reminding && (
+        <ReminderDialog
+          reminder={reminding.reminder}
+          timeZone={timeZone}
+          onClose={() => setReminding(null)}
           returnFocus={returnFocus}
         />
       )}

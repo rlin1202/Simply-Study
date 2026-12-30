@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { FormError } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/delete-button";
 import { EmptyState } from "@/components/empty-state";
-import { FormDialog } from "@/components/form-dialog";
 import { AppPage } from "@/components/shell/app-page";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,10 +16,10 @@ import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { useNow } from "@/lib/hooks/use-now";
 import { dueAt, nextAt } from "@/lib/reminders/display";
-import { useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
+import { useLatestReminders, useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
 
 import { deleteReminderAction } from "./actions";
-import { ReminderForm } from "./reminder-form";
+import { ReminderDialog } from "./reminder-dialog";
 import { ReminderText } from "./reminder-text";
 import { problemOf, useFinish } from "./use-finish";
 
@@ -38,10 +37,9 @@ export function ReminderScreen({
 }) {
   const id = useId();
   const now = useNow();
-  const { reminders } = loaded;
   useShareReminders(loaded);
+  const reminders = useLatestReminders(loaded);
   const [opened, setOpened] = useState<Opened | null>(null);
-  const [isDirty, setIsDirty] = useState(false);
   const openedFrom = useRef<HTMLElement | null>(null);
   const { error, setError, savingId, finish } = useFinish();
   const [isDeleting, startDeleting] = useTransition();
@@ -65,7 +63,6 @@ export function ReminderScreen({
 
   function open(reminder: Reminder | null) {
     openedFrom.current = document.activeElement as HTMLElement | null;
-    setIsDirty(false);
     setOpened({ reminder });
   }
 
@@ -161,24 +158,16 @@ export function ReminderScreen({
         {list("finished", "Finished", finished)}
       </div>
       {opened && (
-        <FormDialog
-          title={opened.reminder ? "Edit reminder" : "New reminder"}
-          description="It shows up in the app at the time you choose."
-          isDirty={isDirty}
+        <ReminderDialog
+          reminder={opened.reminder}
+          timeZone={timeZone}
           onClose={() => setOpened(null)}
           returnFocus={(event) => {
             event.preventDefault();
             if (openedFrom.current?.isConnected) openedFrom.current.focus();
             else focusFirst(newButton);
           }}
-        >
-          <ReminderForm
-            reminder={opened.reminder}
-            timeZone={timeZone}
-            onDirty={() => setIsDirty(true)}
-            onSaved={() => setOpened(null)}
-          />
-        </FormDialog>
+        />
       )}
     </AppPage>
   );

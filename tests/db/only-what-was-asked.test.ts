@@ -40,7 +40,7 @@ const timing: EventTiming = {
 const DAILY: Repeat = { kind: "daily", days: [], until: "" };
 const at = (day: string, time = "10:00", endTime = "11:00") => ({ isAllDay: false, startDay: day, startTime: time, endDay: day, endTime });
 const plan = (day: string) => ({ day, time: "09:00", minutes: 60 as const, timeZone: "UTC" });
-const reminderTimes = { startsAt: NOON, timezone: "UTC", rrule: "FREQ=DAILY", rruleUntilAt: null };
+const reminderTimes = { isAllDay: false, startsAt: NOON, timezone: "UTC", rrule: "FREQ=DAILY", rruleUntilAt: null };
 const form = (title: string, extra: Partial<tasks.TaskInput> = {}): tasks.TaskInput => ({
   title, descriptionMd: "", priority: "none", dueDate: "2027-01-10", dueAt: null, tagIds: [], checklist: [], ...extra,
 });

@@ -16,8 +16,10 @@ export const reminders = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
-    /** The first time. */
+    /** The first time. Without a time of day it is at 9 AM. */
     startsAt: instant("starts_at").notNull(),
+    /** Whether the student chose only a day. */
+    isAllDay: boolean("is_all_day").notNull().default(false),
     timezone: text("timezone").notNull(),
     // NULL for a reminder that comes once.
     rrule: text("rrule"),

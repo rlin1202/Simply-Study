@@ -46,7 +46,7 @@ async function student(isVerified = true) {
   await db.update(user).set({ emailVerified: isVerified }).where(eq(user.id, userId));
   return userId;
 }
-const timesAt = (startsAt: Date, rrule: string | null = null) => ({ startsAt, timezone: "UTC", rrule, rruleUntilAt: null });
+const timesAt = (startsAt: Date, rrule: string | null = null) => ({ isAllDay: false, startsAt, timezone: "UTC", rrule, rruleUntilAt: null });
 const add = async (userId: string, title: string, time = "09:00", { rrule = null as string | null, byEmail = true } = {}) =>
   (await createReminder(userId, title, timesAt(at(time), rrule), byEmail, EARLY))!;
 const inbox = () => sent.mock.calls.map(([{ to, subject }]) => [to.split("@")[0], subject]);
@@ -301,6 +301,14 @@ it("keeps a line break in a title out of the subject, and says how many more the
   const emails = new Map(sent.mock.calls.map(([email]) => [email.to.split("@")[0], email]));
   expect(emails.get(ada)!.subject).toBe("Reminder: Call Bcc: someone@example.test");
   expect(emails.get(ben)!.text).toContain("- And 2 more");
+});
+
+it("names only the day of a reminder without a time, and is sent at 9 AM", async () => {
+  const ada = await student();
+  await createReminder(ada, "Buy milk", { ...timesAt(at("09:00")), isAllDay: true }, true, EARLY);
+  expect(await runReminderEmails(at("08:59"))).toEqual(NOTHING);
+  expect(await runReminderEmails(at("09:00"))).toMatchObject({ sent: 1 });
+  expect(sent.mock.calls[0][0].text).toContain("- Buy milk (Wed, Mar 10)");
 });
 
 it("the job runs both kinds, and tells nobody whose they are", async () => {

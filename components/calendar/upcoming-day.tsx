@@ -1,3 +1,5 @@
+import { BellIcon } from "lucide-react";
+
 import { CalendarArt, TasksArt } from "@/components/illustrations/section-icons";
 import { formatDate } from "@/lib/calendar/agenda";
 import { toDate, toDayNumber } from "@/lib/calendar/days";
@@ -35,12 +37,18 @@ export function UpcomingDayCard({
   );
 }
 
+const KINDS = {
+  task: { name: "Task", Art: TasksArt },
+  event: { name: "Event", Art: CalendarArt },
+  reminder: { name: "Reminder", Art: BellIcon },
+};
+
 function Item({ item: { kind, title, when } }: { item: UpcomingItem }) {
-  const Art = kind === "task" ? TasksArt : CalendarArt;
+  const { name, Art } = KINDS[kind];
   return (
     <li className="flex items-start gap-2 text-sm">
-      <Art className="size-5" />
-      <span className="sr-only">{kind === "task" ? "Task:" : "Event:"}</span>
+      <Art aria-hidden className="size-5 shrink-0" />
+      <span className="sr-only">{name}:</span>
       <span className="min-w-0 flex-1 wrap-anywhere">
         <span className="line-clamp-2">{title}</span>{" "}
         <span className="block text-xs font-medium text-muted-foreground tabular-nums">{when}</span>

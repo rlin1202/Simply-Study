@@ -36,6 +36,9 @@ export function spanOn<Task extends DatedTask>(
   if (item.kind === "task") {
     return item.task.dueAt ? atLeast(minuteOf(item.task.dueAt), 0) : null;
   }
+  if (item.kind === "reminder") {
+    return item.entry.isAllDay ? null : atLeast(minuteOf(item.entry.time), 0);
+  }
   const { startsAt, endsAt, firstDay, lastDay } = item.entry;
   if (!startsAt || !endsAt) return null;
   const start = firstDay < day ? 0 : minuteOf(startsAt);

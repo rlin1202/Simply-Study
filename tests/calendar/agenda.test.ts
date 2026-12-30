@@ -29,12 +29,21 @@ describe("the items of a day", () => {
       { id: "noon", dueDate: null, dueAt: new Date("2025-03-14T16:00:00Z") },
       { id: "late", dueDate: null, dueAt: new Date("2025-03-15T03:59:00Z") },
     ];
-    const items = groupByDay(entries, tasks, MARCH, ZONE).get("2025-03-14")!;
-    expect(items.map((item) => (item.kind === "task" ? item.task.id : item.entry.eventId))).toEqual([
+    const remind = (id: string, isAllDay: boolean) => {
+      const time = new Date("2025-03-14T15:00:00Z");
+      return { key: id, reminderId: id, time, day: "2025-03-14", isAllDay };
+    };
+    const reminders = [remind("reminder", false), remind("reminder without a time", true)];
+    const items = groupByDay(entries, tasks, MARCH, ZONE, reminders).get("2025-03-14")!;
+    const idOf = (item: (typeof items)[number]) =>
+      item.kind === "task" ? item.task.id : item.kind === "event" ? item.entry.eventId : item.key;
+    expect(items.map(idOf)).toEqual([
       "day",
       "event 1",
       "event 2",
+      "reminder without a time",
       "event 0",
+      "reminder",
       "noon",
       "late",
     ]);

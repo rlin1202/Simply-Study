@@ -6,6 +6,7 @@ test("add a repeating reminder, edit it and delete it", { tag: "@phone" }, async
   await page.getByRole("button", { name: "New reminder" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Remind me to").fill("Water the plants");
+  await dialog.getByLabel("Time (optional)").fill("11:59 PM");
   await dialog.getByRole("combobox", { name: "Repeats" }).click();
   await page.getByRole("option", { name: "Every day" }).click();
   await expectAccessible(page, "[role=dialog]");
@@ -80,4 +81,30 @@ test("a message is gone after signing out", async ({ userPage: page, user, pool 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).not.toHaveURL(/notes/);
   await expect(page.getByText("Private thing")).toHaveCount(0);
+});
+
+test("a reminder without a time shows in the calendar", { tag: "@phone" }, async ({ userPage: page }) => {
+  await page.goto("/reminders");
+  await page.getByRole("button", { name: "New reminder" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Remind me to").fill("Buy milk");
+  await dialog.getByRole("button", { name: "Add reminder" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Buy milk", { exact: true })).toBeVisible();
+
+  await page.goto("/calendar");
+  const edit = page.getByRole("button", { name: "Edit Buy milk" });
+  await expect(edit).toBeVisible();
+  await expect(page.getByRole("region", { name: "Upcoming" }).getByText("Buy milk")).toBeVisible();
+  await expectAccessible(page);
+  await edit.click();
+  await dialog.getByLabel("Remind me to").fill("Buy bread");
+  await expectAccessible(page, "[role=dialog]");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Edit Buy bread" })).toBeFocused();
+
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await page.getByRole("button", { name: /^Buy bread, reminder, All day/ }).click();
+  await expect(page.getByRole("heading", { name: "Buy bread" })).toBeFocused();
+  await expectAccessible(page);
 });

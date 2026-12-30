@@ -40,7 +40,7 @@ const timing: EventTiming = {
   startsAt: START,
   endsAt: new Date("2027-01-04T11:00:00Z"),
 };
-const daily = { startsAt: START, timezone: "UTC", rrule: "FREQ=DAILY", rruleUntilAt: null };
+const daily = { isAllDay: false, startsAt: START, timezone: "UTC", rrule: "FREQ=DAILY", rruleUntilAt: null };
 const plan = { day: "2027-01-05", time: "09:00", minutes: 60 as const, timeZone: "UTC" };
 const file = parseOk(vcalendar(vevent("UID:essay", "SUMMARY:Essay", "DTSTART:20270110")));
 

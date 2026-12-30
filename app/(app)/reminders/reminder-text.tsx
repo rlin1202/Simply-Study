@@ -26,11 +26,11 @@ export function ReminderText({
       {due ? (
         <Badge variant="info" className="tabular-nums">
           <BellIcon aria-hidden />
-          Due · {timeText(due, today, timeZone)}
+          Due · {timeText(reminder, due, today, timeZone)}
         </Badge>
       ) : (
         <span className="text-muted-foreground tabular-nums">
-          {next ? timeText(next, today, timeZone) : "No more times"}
+          {next ? timeText(reminder, next, today, timeZone) : "No more times"}
         </span>
       )}{" "}
       {repeat && (
