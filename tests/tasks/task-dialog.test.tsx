@@ -44,7 +44,8 @@ function deferred<T>() {
 beforeAll(() => {
   // Radix measures elements, which jsdom does not support.
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  Element.prototype.scrollIntoView = () => {};
+  // Chrome answers with a promise. React takes what an effect returns for its cleanup function.
+  Element.prototype.scrollIntoView = () => Promise.resolve() as unknown as void;
 });
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
@@ -284,6 +285,14 @@ describe("the time of a deadline", () => {
     expect(time.value).toBe("11:59 AM");
     await click(user, "Save");
     await waitFor(() => expect(savedDueAt()).toBe("2027-01-15T02:59:00.000Z"));
+  });
+
+  it.each(["Choose a time", "Remove due date"])("closes the columns with %j", async (button) => {
+    const { user } = await openSaved();
+    await click(user, "Choose a time");
+    await click(user, button);
+    expect(screen.queryByRole("listbox", { name: "Hour" })).toBeNull();
+    expect((await title()).value).toBe("Essay");
   });
 
   it("only needs a tap on PM after a time without it", async () => {

@@ -447,3 +447,9 @@
 - **One random failure was a real bug.** After "Undo" the focus went to the wrong task whenever the server took longer than the message needs to close. On a computer beside its own server that was 1 run in 20, on a real connection probably most of them. The test now makes the answer late on purpose.
 - **Where the focus is doesn't say who put it there.** Sonner moves it when a message closes. A key or a click since then does say that the person went on.
 - **A button that goes away by itself can't be pressed in a hurry.** "Retry sync" disappears when the automatic retry comes first. The tests now hold every save until the button was pressed. Stopping the clock instead looked simpler, but failed in 11 of 16 runs.
+
+## 2026-12-30: The time picker crashed the page when it closed
+
+- **What an effect returns is its cleanup function.** `useEffect(() => element.scrollIntoView(), [])` returned nothing for years. Chrome now returns a promise from it, and React called that promise when the columns closed. With braces around the body, nothing is returned.
+- **TypeScript couldn't warn.** Its types still say that `scrollIntoView` returns nothing.
+- **Test the way out too.** The tests opened the columns, scrolled and measured them, but none closed them in a real browser. The simulated one had a stand-in that returned nothing. It returns a promise now.

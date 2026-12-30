@@ -35,7 +35,11 @@ export function TimeColumns({
   const choose = (part: Partial<TimeParts>) => onChange(partsToText({ ...parts, ...part }));
 
   // On a phone they open below the edge of the dialog.
-  useEffect(() => container.current?.scrollIntoView({ block: "nearest" }), []);
+  useEffect(() => {
+    // Keep the braces: Chrome returns a promise here, and React would call it as the cleanup
+    // function when the columns close.
+    container.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   return (
     <div
