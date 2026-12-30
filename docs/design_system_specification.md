@@ -1,6 +1,6 @@
-# Simply Study — v1 Design System & UI Contract
+# Simply Study — Design System & UI Contract
 
-Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScript, Tailwind CSS v4, `shadcn/ui`, `lucide-react`, `next-themes`). Every rule below is verifiable in PR review. Do not add extra UI frameworks or state libraries.
+Binding UI and accessibility contract for the whole app (Next.js 16.2+ App Router, TypeScript, Tailwind CSS v4, `shadcn/ui`, `lucide-react`, `next-themes`). Every rule below is verifiable in PR review. Do not add extra UI frameworks or state libraries.
 
 ---
 
@@ -11,7 +11,7 @@ Binding UI and accessibility contract for v1 (Next.js 16.2+ App Router, TypeScri
 - **Color-independent cues (WCAG 1.4.1):** Never convey state by color alone; always pair semantic color with text or a 14px `lucide-react` icon.
 
 ```css
-/* app/globals.css — locked v1 semantic token contract */
+/* app/globals.css — locked semantic token contract */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -220,7 +220,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 
 ---
 
-## 4. Responsive Shell & v1 Screens
+## 4. Responsive Shell & Screens
 - **Global Shell:** Top chrome strictly capped at `h-12` (48px). Zero horizontal scroll at `320px` width.
   - **Desktop (≥ 1024px):** Fixed left sidebar (`w-60 bg-sidebar`, no border) with flat links (`Home`, `Tasks`, `Calendar`, `Notes`, `Journal`, `Focus`), bottom theme switcher, and sign-out menu. Every row is `min-h-11`, and the current link has `bg-sidebar-accent`; `<main>` is `flex-1 max-w-6xl mx-auto p-6`.
   - **Tablet (768–1023px):** Collapse sidebar into `48px` top bar with `Sheet` drawer button.
@@ -238,7 +238,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 | **Notes** (`/notes`) | **List:** `grid-cols-3 gap-4` of cards on `bg-muted` (`document-card.tsx`), each a small sheet with the start of the text over the title and date. **Open:** a `48px` bar (`← Notes`, title, status, delete) over a page of paper (`max-w-[52rem] p-16`, `border-input rounded-sm shadow-sm`) on a `bg-muted` desk (`document-page.tsx`) | **List:** one column of cards with title, two lines of text and date. **Open:** the same bar takes the place of the top bar, and the paper runs down to the bottom bar | Strictly flat list (no folders), and the list and an open item are separate pages. The bar stays in view and shows live `role="status"` (`Saved`, `Saving…`, `Saved locally — retrying`), with a `Details` button that leads to the explanation when something isn't saved. The title wraps, and Enter leads from it to the text. Per-keystroke `localStorage` backup + `800ms` debounced DB save. |
 | **Journal** (`/journal`) | An open book (`components/journal/book.tsx`): a `bg-journal-cover` edge around two pages (`grid-cols-[5fr_8fr]` from 768px; the list has equal pages up to 1280px, so that a finger can hit the days of its month) with a shaded fold. **List:** a month with a mood face on each day that has an entry, beside every entry by month. **Open:** the bar and buttons of an open note, then date, mood, type and the entries before and after on the left, and the text on lined paper (`.ruled`) on the right | One page with the fold on its left and the cover behind it: the month over the entries, or date, mood and type over the text | Looks different from Notes on purpose: notes are documents, a journal is days. Purple (`journal` tokens) belongs to the Journal, and pink stays for main buttons and focus. A face always has its mood in words next to it or in its name. The mood is five radio buttons with `Clear`. The month arrows skip months without entries. Saving works as in Notes. Every line of text is `1.75rem` high, or it leaves the lines. |
 | **Focus** (`/focus`) | **Before:** `max-w-5xl grid-cols-2 gap-6`: start form + this week's tasks, with the app's navigation. **During:** `bg-muted` page with one `Card` per panel: the view (if the window is tall enough), timer and task over the scratchpad (`20rem`), the note (`max 48rem`), and on breaks this week's tasks (`15rem`). Without a note, one `40rem` column, and in a low window the page scrolls. | Timer `Card` with icon + text controls that scrolls with the page, a row of buttons (`aria-pressed`) that picks Note, Scratchpad or This week, and that one panel | Task and note are both optional. The week's tasks are hidden during work unless opened with the button, and shown on breaks. On a phone the break only adds the button and never switches panels. No text sits outside a panel, and the note's fields have borders here. Modifiable intervals (25/5 default; 5–90m work / 1–30m break), wall-clock `Date.now()` math. Returning to active session prompts **"Resume or end?"**. Ending triggers Ready-to-Resume `Dialog` (2 optional fields: *Where I stopped* + *First step next time*). |
-| **Settings, v1.1** (`/settings/profile`, `/preferences`, `/tags`, `/account`) | Link above Theme in the sidebar. Centered `max-w-3xl`: tab row + one `Card` | Link in the menu, not in the bottom nav. Four tabs in one row, `min-h-11`, no sideways scroll at `320px` | Tag rows: badge, task count, icon buttons with an `aria-label` that names the tag. Deleting a tag opens an `AlertDialog` that says how many tasks use it. |
+| **Settings** (`/settings/profile`, `/preferences`, `/tags`, `/account`) | Link above Theme in the sidebar. Centered `max-w-3xl`: tab row + one `Card` | Link in the menu, not in the bottom nav. Four tabs in one row, `min-h-11`, no sideways scroll at `320px` | Tag rows: badge, task count, icon buttons with an `aria-label` that names the tag. Deleting a tag opens an `AlertDialog` that says how many tasks use it. |
 
 ### Emails
 - **One source:** `lib/email/render.ts` builds the HTML and the plain text from one `Message`, so both say the same. It escapes every value.
@@ -249,10 +249,10 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 ---
 
 ## 5. Empty, Loading, Error & Overdue States
-Every authenticated route needs a `loading.tsx` and a `'use client' error.tsx`. The `error.tsx` may sit in a parent folder. Home uses its own boundaries instead (section 4).
+Every authenticated route needs a `loading.tsx` and a `'use client' error.tsx`. The `error.tsx` may sit in a parent folder. Home and the lists of Notes and Journal use their own `Suspense` and error boundaries instead, so that the page around them shows at once.
 - **Empty:** Centered `max-w-sm py-12 text-center` with a `40px` icon (the section's drawing, or a muted line icon), 1-line heading, 1-sentence guidance, 1 primary `Button`. Empty Taskboard columns use `border-dashed border-border`.
 - **Loading:** `Skeleton` matching exact column/row geometry. Submitting buttons stay enabled and set `aria-busy="true"` + 16px spinner (section 6). No blocking modals during Note/Journal autosave.
-- **Error:** `error.tsx` renders `Alert` (`variant="destructive"`) + `Try again` (`reset()`). Form errors use `aria-describedby` + `text-status-danger`. Notes/Journal offline state keeps `localStorage` draft and shows persistent recovery `Alert` + `Retry sync` (never silently overwrite newer local drafts).
+- **Error:** `error.tsx` renders `Alert` (`variant="destructive"`) + `Try again` (`retry()`, which this version of Next.js passes instead of `reset()`). Form errors use `aria-describedby` + `text-status-danger`. Notes/Journal offline state keeps `localStorage` draft and shows persistent recovery `Alert` + `Retry sync` (never silently overwrite newer local drafts).
 - **Overdue (`To-Do` / `In-Progress` only):** Non-interactive `Badge` (`bg-status-danger-bg text-status-danger border border-status-danger/30`) + 14px clock icon + `"Past due · [Date]"`. **Zero** full-card red fills, streak counters, or scolding copy. Completed tasks never show overdue badges. In the calendar's month the pill only swaps its circle for the clock in `text-status-danger`, and the cell tells screen readers how many are past due.
 - **Over (events):** `text-muted-foreground` and `"· Over"` after the time. Never orange-red, because an event that ended is not a problem.
 
@@ -281,6 +281,6 @@ Every authenticated route needs a `loading.tsx` and a `'use client' error.tsx`. 
 - ❌ `aria-live="polite"` or `"assertive"` on per-second Focus timer ticks.
 - ❌ `outline-none` without a compliant `focus-visible:` ring.
 - ❌ Fixed container heights (`h-[180px] overflow-hidden`) that clip text at 200% zoom (use `min-h-*`).
-- ❌ Top header > `48px` (`h-12`; the formatting row of an open document is the exception), nested `Card` inside `Card`, or folder trees in v1 Notes.
+- ❌ Top header > `48px` (`h-12`; the formatting row of an open document is the exception), nested `Card` inside `Card`, or folders in Notes (flat ones are planned for v3.1).
 - ❌ Popups/banners interrupting an active Focus Session.
 - ❌ `window.alert()`, `window.confirm()`, or unstyled `<input type="file">`.

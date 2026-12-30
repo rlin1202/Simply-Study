@@ -494,3 +494,9 @@
 - **"Not on the board" is not the same as "archived".** The screen guessed the reason. Now it asks the server.
 - **An `IntersectionObserver` counts touching as in view.** With a margin of exactly the bar's height, the time could be hidden and still count.
 - **In tests, an action that never answers holds up every later one.** React ends open transitions together, also those of another test in the same file. So each test answers its own at the end.
+
+## 2026-12-30: Checking the docs against the code
+
+- **What a test or a migration depends on had stayed right.** Tables, color tokens, sizes and limits all matched. What had gone stale were words about time: "planned", "goes out with", "after the next release". So `deployment.md` now says to update them after each release.
+- **A fix can leave its old warning behind.** The deployment guide still called the database timeouts a known problem, a day after the release that fixed them.
+- **A setting that only one person knows about is missing from the guide.** The live check needs Vercel to expose its system variables, and no doc said so.
