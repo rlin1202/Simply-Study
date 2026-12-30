@@ -20,7 +20,6 @@ What the app can't do yet, as of the first part of version 3.0, and ideas for la
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
 - **Calendar: repeating events by hand.** Own events happen once. Planned for v3.0.
-- **Calendar: week and day views.** There is only the month with a list for one day. Planned for v3.0.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.
 - **Calendar: deleting one date** of a repeating event. Only the whole series can be deleted.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
