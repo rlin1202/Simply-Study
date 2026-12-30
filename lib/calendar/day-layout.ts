@@ -39,8 +39,10 @@ export function spanOn<Task extends DatedTask>(
   const { startsAt, endsAt, firstDay, lastDay } = item.entry;
   if (!startsAt || !endsAt) return null;
   const start = firstDay < day ? 0 : minuteOf(startsAt);
-  // Midnight is the end of this day, not its start, unless the event has no length.
-  const endsAtMidnight = minuteOf(endsAt) === 0 && endsAt > startsAt;
+  // Midnight is the end of this day, not its start, unless the event has no length. A file can also
+  // have seconds, and 00:00:30 is already on the next day.
+  const isMidnight = zones.toWallTime(endsAt, timeZone) % 86_400_000 === 0;
+  const endsAtMidnight = isMidnight && endsAt > startsAt;
   const end = lastDay > day || endsAtMidnight ? MINUTES_IN_DAY : minuteOf(endsAt);
   return start === 0 && end === MINUTES_IN_DAY ? null : atLeast(start, end);
 }
