@@ -126,3 +126,37 @@ export const taskTags = pgTable(
     index("task_tags_tag_idx").on(t.userId, t.tagId),
   ],
 );
+
+/**
+ * Time set aside to work on a task, apart from its deadline. A task can have several.
+ *
+ * To find the ones in a range, look at `starts_at` from 24 hours before it. No block is longer, so
+ * the index on the start finds them all.
+ */
+export const taskDoBlocks = pgTable(
+  "task_do_blocks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id").notNull(),
+    startsAt: instant("starts_at").notNull(),
+    endsAt: instant("ends_at").notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    unique("task_do_blocks_user_id_id_unique").on(t.userId, t.id),
+    foreignKey({
+      name: "task_do_blocks_task_fk",
+      columns: [t.userId, t.taskId],
+      foreignColumns: [tasks.userId, tasks.id],
+    }).onDelete("cascade"),
+    index("task_do_blocks_starts_at_idx").on(t.userId, t.startsAt),
+    index("task_do_blocks_task_idx").on(t.userId, t.taskId),
+    check(
+      "task_do_blocks_length_check",
+      sql`${t.endsAt} > ${t.startsAt} AND ${t.endsAt} - ${t.startsAt} <= interval '24 hours'`,
+    ),
+  ],
+);
