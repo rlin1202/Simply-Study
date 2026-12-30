@@ -473,3 +473,10 @@
 - **A small save needs the big save's lock.** The form compares the version and then writes the whole checklist again. A tick between those two steps would be lost without a word, so it waits for the same row.
 - **Ids don't belong in a version.** Each save of the form gives the steps new ids. With them in the hash, a save that changed nothing would make every other tab out of date.
 - **React's events follow components, not the page.** A click in a card's menu, which is drawn elsewhere, still reaches the card's `onClick`.
+
+## 2026-12-30: Custom tag colors
+
+- **The hex code is not enough to remember.** Every gray has the same hue, so a picker that stores only the code jumps to red at the edge of the square. It keeps hue, saturation and brightness, and works out the code.
+- **Pure black or white is readable on every color.** The worst case is 4.58:1. With the app's dark gray instead of black it would be 4:1, below the 4.5:1 that WCAG asks for.
+- **The same `scrollIntoView()` trap as in the time picker,** found on the same day. Here the browser test closed the dialog after saving, so it never left the branch.
+- **A button inside its own `aria-labelledby` must not also have a `<label for>`.** The label then replaces the button's text, and screen readers hear "Color" without which one.

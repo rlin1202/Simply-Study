@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { TagBadge } from "@/components/tag-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -27,7 +28,6 @@ import { useNow } from "@/lib/hooks/use-now";
 import { COLUMNS } from "@/lib/tasks/board";
 import { isOverdue } from "@/lib/tasks/deadline";
 import type { Move } from "@/lib/tasks/input";
-import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import { Deadline } from "./deadline";
 import { NewDateItems } from "./new-date-items";
@@ -98,9 +98,7 @@ export function TaskCard({
         <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
           {task.tags.slice(0, MAX_TAGS).map((tag) => (
             <li key={tag.id} className="max-w-full">
-              <Badge variant={toTagColor(tag.colorToken)}>
-                <span className="truncate">{tag.name}</span>
-              </Badge>
+              <TagBadge tag={tag} />
             </li>
           ))}
           {hiddenTags.length > 0 && (

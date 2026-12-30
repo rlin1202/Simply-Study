@@ -355,6 +355,18 @@ Ryan chose **a view to read, with an Edit button**, over opening the form at onc
 
 ---
 
+## Custom Tag Colors (Built 2026-12-30, goes out with v2.1)
+Ryan: "color for tags should be custom colors", with "a color graph that we commonly see" to click on, and hex codes.
+
+- **Any color for a tag:** a color square, a hue slider and a hex field, on the Tags tab and beside "New tag" in a task. The five named colors stay as quick picks, and existing tags don't change.
+  - *Trade-off:* the color goes into the existing `color_token` column, so there is no migration and nothing to run on the live database. The database itself doesn't check it, only the server does.
+  - *Trade-off:* a color of its own looks the same in both themes, because it is what the student picked. The named colors still adapt to the theme.
+  - *Trade-off:* the text on it is pure black or white and can't be chosen, so it is always readable.
+  - *Trade-off:* the picker is our own, about 300 lines, instead of a package. It needs its own tests, but it adds no dependency and works with a keyboard and screen reader.
+  - Imported calendars keep the five named colors.
+
+---
+
 ## v3 — Refined Core (Future)
 - **v1 Polish:** Fix UX/autosave friction from v1 dogfooding. Color accent on the current section.
 - **Taskboard:** Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard). Filters, priority on the card, and checking off steps on the card. (Attachments moved to "Later" on 2026-12-30.)

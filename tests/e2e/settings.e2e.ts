@@ -126,6 +126,66 @@ test("a renamed tag changes on the board and a deleted one leaves the task", { t
   await expect(main.getByText("Algebra")).toBeHidden();
 });
 
+test("a tag gets any color from the picker", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+  isMobile,
+}) => {
+  await pool.query(
+    `WITH task AS (
+       INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V') RETURNING id
+     ), tag AS (
+       INSERT INTO tags (user_id, name, color_token) VALUES ($1, 'Maths', 'info') RETURNING id
+     )
+     INSERT INTO task_tags (user_id, task_id, tag_id) SELECT $1, task.id, tag.id FROM task, tag`,
+    [user.id],
+  );
+  await page.goto("/settings/tags");
+  await page.getByRole("button", { name: "Edit Maths" }).click();
+  await page.getByRole("button", { name: /^Color/ }).click();
+  const square = page.locator("[data-color-square]");
+  const code = page.getByLabel("Hex code");
+
+  // Typing moves the picker, and the picker writes the code.
+  await code.fill("00ffff");
+  await expect(page.getByRole("slider", { name: "Hue" })).toHaveValue("180");
+  const box = (await square.boundingBox())!;
+  const middle = { x: box.width / 2, y: box.height / 2 };
+  if (isMobile) await square.tap({ position: middle });
+  else await square.click({ position: middle });
+  // A pixel is 0.7%, and the dialog can start at half a pixel.
+  await expect(page.getByRole("slider", { name: "Saturation" })).toHaveValue(/^(49|50|51)$/);
+  await expect(page.getByRole("slider", { name: "Brightness" })).toHaveValue(/^(49|50|51)$/);
+  await expect(code).not.toHaveValue("#00ffff");
+  await expectAccessible(page);
+
+  if (!isMobile) {
+    // Dragging goes on outside the square and stops at its edge.
+    await square.hover({ position: middle });
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width + 40, box.y - 40, { steps: 4 });
+    await page.mouse.up();
+    await expect(code).toHaveValue("#00ffff");
+  }
+
+  await code.fill("#7C3AED");
+  await page.getByRole("button", { name: "Save" }).filter({ visible: true }).click();
+  await expect(page.getByRole("button", { name: "Edit Maths" })).toBeFocused();
+  const { rows } = await pool.query(`SELECT color_token FROM tags WHERE user_id = $1`, [user.id]);
+  expect(rows).toEqual([{ color_token: "#7c3aed" }]);
+  await expectAccessible(page);
+
+  await page.goto("/tasks");
+  const badge = page.getByRole("main").getByText("Maths").locator("..");
+  await expect(badge).toHaveCSS("background-color", "rgb(124, 58, 237)");
+  await expect(badge).toHaveCSS("color", "rgb(255, 255, 255)");
+  await page.getByRole("link", { name: "Essay" }).filter({ visible: true }).click();
+  const viewBadge = page.getByRole("dialog").getByText("Maths").locator("..");
+  await expect(viewBadge).toHaveCSS("background-color", "rgb(124, 58, 237)");
+  await expectAccessible(page);
+});
+
 test("one timezone drives the board and the calendar", { tag: "@phone" }, async ({
   userPage: page,
   user,

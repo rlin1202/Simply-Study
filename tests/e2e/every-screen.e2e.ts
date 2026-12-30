@@ -89,6 +89,15 @@ const SCREENS: Screen[] = [
       await page.getByRole("dialog").getByRole("checkbox").waitFor();
     },
   },
+  {
+    route: "/tasks",
+    name: "tag color picker",
+    async open(page) {
+      await page.getByRole("button", { name: "New task" }).first().click();
+      await page.getByRole("button", { name: /^Color/ }).click();
+      await page.getByRole("slider", { name: "Hue" }).waitFor();
+    },
+  },
   { route: "/tasks/archived" },
   { route: "/calendar", path: () => "/calendar?date=2030-01-15" },
   { route: "/notes" },
@@ -117,6 +126,15 @@ const SCREENS: Screen[] = [
   { route: "/settings/profile" },
   { route: "/settings/preferences" },
   { route: "/settings/tags" },
+  {
+    route: "/settings/tags",
+    name: "color picker",
+    async open(page) {
+      await page.getByRole("button", { name: "Edit Math" }).click();
+      await page.getByRole("button", { name: /^Color/ }).click();
+      await page.getByRole("slider", { name: "Hue" }).waitFor();
+    },
+  },
   { route: "/settings/account" },
   { route: "/welcome", sql: `UPDATE "user" SET username = NULL WHERE id = $1` },
   { route: "/landing", path: () => "/", signedOut: true },

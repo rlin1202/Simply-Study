@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { LIMITS } from "./limits";
-import { TAG_COLORS } from "./tag-colors";
+import { isTagColor } from "./tag-colors";
 
 /**
  * Checks for everything the browser sends. TypeScript types are gone at run time, and anyone can
@@ -86,7 +86,11 @@ export type Move = z.infer<typeof moveSchema>;
 
 export const tagInputSchema = z.object({
   name: requiredText(LIMITS.tagName, "a tag name"),
-  colorToken: z.enum(TAG_COLORS),
+  // It ends up in the page's styles, so nothing but a known name or a full hex code gets in.
+  colorToken: z
+    .string()
+    .refine(isTagColor, "Choose a color, or enter a hex code such as #7c3aed")
+    .transform((color) => color.toLowerCase()),
 });
 
 export type TagFormValues = z.input<typeof tagInputSchema>;

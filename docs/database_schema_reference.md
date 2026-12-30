@@ -28,7 +28,7 @@
 | :--- | :--- | :--- |
 | `tasks` | `id` uuid PK, `user_id` FK (cascade), `source_event_id` (nullable FK→`calendar_events`, **patch `SET NULL (source_event_id)`**, partial unique `(user_id, source_event_id) WHERE source_event_id IS NOT NULL`), `title`, `description_md`, `status` (`todo`\|`in_progress`\|`done`), `priority` text NOT NULL DEFAULT `'none'` (`none`\|`low`\|`medium`\|`high`), `position`, `due_date` date, `due_at` timestamptz (`CHECK (num_nonnulls(due_date, due_at) <= 1)`), `completed_at`, `archived_at`, timestamps · `UNIQUE(user_id, id)` | Core Kanban cards |
 | `task_subtasks` | `id` uuid PK, `user_id`, `task_id`, `title`, `is_completed`, `position` · composite FK `(user_id, task_id)` cascade | Optional checklists |
-| `tags` | `id` uuid PK, `user_id` FK (cascade), `name`, `color_token` · `UNIQUE(user_id, lower(name))`, `UNIQUE(user_id, id)` | Semantic color tokens |
+| `tags` | `id` uuid PK, `user_id` FK (cascade), `name`, `color_token` · `UNIQUE(user_id, lower(name))`, `UNIQUE(user_id, id)` | `color_token` is the name of a badge style (`neutral`, `info`, `success`, `warning`, `danger`) or a hex code in lower case (`#7c3aed`). The server checks it, not the database |
 | `task_tags` | PK `(user_id, task_id, tag_id)` · composite FKs to `tasks` & `tags` (cascade) | Many-to-many |
 
 ### Calendar & `.ics` Upload (2)

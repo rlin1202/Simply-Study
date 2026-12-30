@@ -13,6 +13,7 @@ import {
 import { useId, useRef, useState } from "react";
 
 import { StaticText } from "@/components/rich-text/static-text";
+import { TagBadge } from "@/components/tag-badge";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,6 @@ import { focusRing } from "@/components/ui/styles";
 import type { BoardTask, SavedStep, Tag, TaskStatus } from "@/db/queries/tasks";
 import { splitAtAddresses } from "@/lib/rich-text/inline";
 import { COLUMNS } from "@/lib/tasks/board";
-import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import { Deadline } from "./deadline";
 import { useTaskDetails } from "./use-task-details";
@@ -129,9 +129,7 @@ export function TaskView({
                 )}
                 {shownTags.map((tag) => (
                   <li key={tag.id} className="max-w-full">
-                    <Badge variant={toTagColor(tag.colorToken)}>
-                      <span className="truncate">{tag.name}</span>
-                    </Badge>
+                    <TagBadge tag={tag} />
                   </li>
                 ))}
               </ul>

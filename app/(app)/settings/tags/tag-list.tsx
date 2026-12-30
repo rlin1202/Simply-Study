@@ -8,14 +8,13 @@ import { toast } from "sonner";
 import { FormError } from "@/components/auth/form-parts";
 import { DeleteButton } from "@/components/delete-button";
 import { EmptyState } from "@/components/empty-state";
-import { Badge } from "@/components/ui/badge";
+import { TagBadge } from "@/components/tag-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { focusRing } from "@/components/ui/styles";
 import type { TagWithTaskCount } from "@/db/queries/tags";
 import { actionError } from "@/lib/action-error";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
-import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import { deleteTagAction } from "./actions";
 import { EditTagDialog } from "./edit-tag-dialog";
@@ -84,9 +83,7 @@ export function TagList({ tags }: { tags: TagWithTaskCount[] }) {
               >
                 {/* On a phone the number goes under the name, which would be cut off beside it. */}
                 <span className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
-                  <Badge variant={toTagColor(tag.colorToken)} className="max-w-full min-w-0 shrink">
-                    <span className="truncate">{tag.name}</span>
-                  </Badge>{" "}
+                  <TagBadge tag={tag} className="max-w-full min-w-0 shrink" />{" "}
                   <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
                     {countLabel(tag.taskCount)}
                   </span>
