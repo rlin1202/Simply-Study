@@ -280,6 +280,16 @@ A list for one patch release, separate from v3. **Nothing on it is built.** Ryan
   | B. Journal instead of Focus | Keeps five links and their size. Home has "Start focus". | Focus is then only in the menu and on Home, so a running timer takes one more tap to get back to from other pages. |
   | C. A "More" link for Journal and Focus | Room for later sections. | Two taps for both, and "More" says nothing about what is in it. |
 
+- **In Focus the timer stays in place while everything else scrolls, which feels cramped on a phone.** Seen by Ryan on a real S23. The measurements agree. With a note open, the top bar, the timer and the "Saved" row take 307 of the 660px, almost half. While writing, the formatting buttons take 56px more. The keyboard was only assumed to be 280px high, and then 17px are left for the text, less than one line. **To decide:**
+
+  | Option | Room for text, without and with a keyboard | Good | Trade-off |
+  | :--- | :--- | :--- | :--- |
+  | A. As it is | 353px, 17px | The time, the task and every button are always there. | Hardly any room to write, on the page that is made for working. |
+  | **B. The timer scrolls away, and the top bar then shows the time and "Pause" (recommended)** | 564px, 228px (9 lines) | As much room as C, and the time never disappears. | More to build. "Leave focus" and "This week" become icons while it shows, and the task and "End session" need a scroll to the top. |
+  | C. The timer scrolls away | 564px, 228px (9 lines) | The smallest change. | No time and no "Pause" while writing. |
+
+  B and C also solve the gap above the timer and the foldable on its side, both listed under "Focus" below.
+
 ### Found on the S23's screen size
 
 - **The main button fills the top bar (medium).** "New task", "New note", "New entry", "Import" and "This week" in Focus are 44px high in a 48px bar, so 2px are left above and below. They also end 8px from the edge of the screen, while the page below ends at 16px. *Fix:* draw them 36px high, keep the 44px that a finger can hit, and line them up with the page. *Trade-off:* the area that reacts is larger than what is drawn.
@@ -323,9 +333,9 @@ On 2026-12-29 three testers opened every screen of the same version at about 25 
 - A tag of 30 very wide letters makes the task form scroll sideways on phones. Ordinary names fit.
 - At 400% zoom the two fixed bars take 41% of the window. Everything can still be reached. *Fix:* let them scroll away in very low windows. *Trade-off:* the navigation is further away there.
 
-**Larger text on a phone.** Imitated by making the page's own text size 125% at 360px. Whether a real phone does the same depends on its browser, so **try it on the S23 before fixing it:** "End session" in Focus runs off the screen, the month for a due date is wider than the screen, "New date" is cut on both sides, and so is the last formatting button.
+**Larger text on a phone.** Imitated by making the page's own text size 125% at 360px. Whether a real phone does the same depends on its browser, so **try it on the S23 before fixing it.** Ryan saw nothing cut off at "End session" there, but the text size of that phone isn't known. In the test, "End session" in Focus runs off the screen, the month for a due date is wider than the screen, "New date" is cut on both sides, and so is the last formatting button.
 
-**To try on a real phone:** writing a note in Focus with the keyboard open. The timer stays in place, so there may be no room left to see the text. This is a calculation, not something that was seen.
+**To try on a real phone:** writing a note in Focus with the keyboard open. How high the keyboard is decides how much of the text can be seen beside the timer, which stays in place (see "Reported by Ryan").
 
 ### Checked and fine
 
