@@ -168,7 +168,9 @@ describe("the agenda", () => {
     const user = show([event("Essay")]);
     await user.click(agenda().getByRole("button", { name: "Add to tasks: Essay" }));
     expect(actions.createTaskFromEventAction).toHaveBeenCalledExactlyOnceWith("Essay");
-    expect((await screen.findByRole("alert")).textContent).toContain("It is gone.");
+    // In the list, because the top of the page can be out of sight.
+    expect((await agenda().findByRole("alert")).textContent).toContain("It is gone.");
+    expect(document.activeElement).toBe(agenda().getByRole("button", { name: "Add to tasks: Essay" }));
   });
 
   it("offers what fits the linked task", async () => {

@@ -547,3 +547,10 @@
 - **All or nothing makes Undo simple.** With "7 of 9 moved", Undo has to know which 7. One transaction that rolls back needs no such list.
 - **Lock rows in one order.** Two tabs that move the same tasks in different orders can wait for each other forever. Sorting by id first rules that out, and a test runs both orders at once.
 - **Keep limits out of the schema files.** A number imported from a file with zod in it brings zod to the browser.
+
+## 2026-12-30: What three testers found in 3.0
+
+- **A length and an end are different promises.** "10 PM to 6 AM" typed by a student means 6 AM every night. A file with a start and an end means a length. Both are the same row, so the series has to say which one it is.
+- **A version must cover what the save can destroy.** New times for a series can remove its changed dates, so those dates belong in the version, or an old tab removes them without asking.
+- **What is remembered by its time gets lost when the time moves.** A deleted date of an imported series came back when the newer file moved the class by an hour. Its key now moves to the same day.
+- **Disabling a pressed button drops the focus.** `aria-busy` and ignoring a second press does the same job and keeps it.
