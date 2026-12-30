@@ -1,30 +1,50 @@
 "use client";
 
 import { cn } from "cn";
-import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, PlusIcon } from "lucide-react";
+import {
+  BellIcon,
+  CalendarIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  ListTodoIcon,
+  PlusIcon,
+} from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import { UpcomingList } from "@/components/calendar/upcoming-list";
 import { AppPage } from "@/components/shell/app-page";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { focusRing } from "@/components/ui/styles";
 import type { CalendarTask } from "@/db/queries/calendar";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
+import type { Reminder } from "@/db/queries/own-reminders";
+import type { Tag } from "@/db/queries/tasks";
 import { formatDate, groupByDay } from "@/lib/calendar/agenda";
 import { weekOf } from "@/lib/calendar/day-layout";
 import { toDate, toDayNumber } from "@/lib/calendar/days";
 import { addMonths, type EventEntry } from "@/lib/calendar/month";
 import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
-import type { Reminder } from "@/db/queries/own-reminders";
 import { focusFirst } from "@/lib/focus-first";
 import { useNow } from "@/lib/hooks/use-now";
+import { dayIn } from "@/lib/journal/day";
 import { useLatestReminders, useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
 import type { ReminderEntry } from "@/lib/reminders/place";
+import type { TaskFormValues } from "@/lib/tasks/input";
 
 import { ReminderDialog } from "../reminders/reminder-dialog";
 import { PlanDialog, type PlanTarget } from "../tasks/plan-dialog";
+import { TaskDialog } from "../tasks/task-dialog";
 import { CalendarList } from "./calendar-list";
 import { agendaItem, DayAgenda, editEventId, editReminderId, planId, type CalendarEvent } from "./day-agenda";
 import { EventDialog, type EditedEvent } from "./event-dialog";
@@ -32,7 +52,7 @@ import { HoursGrid } from "./hours-grid";
 import { MonthGrid } from "./month-grid";
 import { UploadDialog } from "./upload-dialog";
 
-const NEW_EVENT_ID = "new-event";
+const NEW_ID = "calendar-new";
 
 const monthOf = (day: string) => day.slice(0, 7);
 
@@ -90,6 +110,7 @@ export function CalendarScreen({
   events,
   entries,
   tasks,
+  tags,
   loaded,
   reminderEntries,
   calendars,
@@ -104,6 +125,8 @@ export function CalendarScreen({
   events: CalendarEvent[];
   entries: EventEntry[];
   tasks: CalendarTask[];
+  /** For the form of a new task. */
+  tags: Tag[];
   loaded: LoadedReminders;
   /** When they come on these days. */
   reminderEntries: ReminderEntry[];
@@ -126,9 +149,12 @@ export function CalendarScreen({
   const [form, setForm] = useState<{ edited: EditedEvent | null } | null>(null);
   /** The open form for planned time, and the row it was opened from. */
   const [planning, setPlanning] = useState<{ target: PlanTarget; itemKey: string } | null>(null);
-  /** The reminder that is being edited, and the row it was opened from. */
-  const [reminding, setReminding] = useState<{ reminder: Reminder; itemKey: string } | null>(null);
-  /** The day of the event that was just saved, to focus once the form has closed. */
+  /** The open form for a reminder, and the row it was opened from. Both are null for a new one. */
+  const [reminding, setReminding] = useState<
+    { reminder: Reminder; itemKey: string } | { reminder: null; itemKey: null } | null
+  >(null);
+  const [isAddingTask, setIsAddingTask] = useState(false);
+  /** The day of what was just saved, to focus once the form has closed. */
   const savedDay = useRef<string | null>(null);
   // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
   useLayoutEffect(
@@ -136,6 +162,7 @@ export function CalendarScreen({
       setForm(null);
       setPlanning(null);
       setReminding(null);
+      setIsAddingTask(false);
     },
     [],
   );
@@ -192,6 +219,17 @@ export function CalendarScreen({
     showSaved(day);
   }
 
+  /** A deadline or a reminder that is over from the start is hardly ever meant. */
+  const comingDay = selected < today ? today : selected;
+
+  function onTaskAdded({ dueDate, dueAt }: TaskFormValues) {
+    const day = dueAt ? dayIn(timeZone, new Date(dueAt)) : dueDate;
+    if (day) {
+      toast.success("Task added");
+      showSaved(day);
+    } else toast.success("Task added. Without a due date, it is only on the Tasks page.");
+  }
+
   function showSaved(day: string) {
     savedDay.current = day;
     select(day, monthOf(day) === month ? null : `[data-day="${day}"]`);
@@ -202,9 +240,9 @@ export function CalendarScreen({
     const day = savedDay.current;
     savedDay.current = null;
     if (day && focusOn(root.current, `[data-day="${day}"]`)) return;
-    if (planning) focusFirst(planId(planning.itemKey), NEW_EVENT_ID);
-    else if (reminding) focusFirst(editReminderId(reminding.itemKey), NEW_EVENT_ID);
-    else focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
+    if (planning) focusFirst(planId(planning.itemKey), NEW_ID);
+    else if (reminding?.itemKey) focusFirst(editReminderId(reminding.itemKey), NEW_ID);
+    else focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_ID);
   }
 
   const stepButton = (label: string, direction: 1 | -1, icon: React.ReactNode) => (
@@ -225,13 +263,11 @@ export function CalendarScreen({
       action={
         <div className="flex gap-2">
           <UploadDialog calendars={calendars} />
-          <Button id={NEW_EVENT_ID} aria-label="New event" onClick={() => setForm({ edited: null })}>
-            <PlusIcon aria-hidden />
-            {/* One child, or the gap of the button would come between the two words. */}
-            <span>
-              New<span className="max-[359px]:hidden"> event</span>
-            </span>
-          </Button>
+          <NewMenu
+            onEvent={() => setForm({ edited: null })}
+            onTask={() => setIsAddingTask(true)}
+            onReminder={() => setReminding({ reminder: null, itemKey: null })}
+          />
         </div>
       }
     >
@@ -360,8 +396,25 @@ export function CalendarScreen({
       {reminding && (
         <ReminderDialog
           reminder={reminding.reminder}
+          day={comingDay}
           timeZone={timeZone}
           onClose={() => setReminding(null)}
+          onSaved={(day) => {
+            setReminding(null);
+            // One that was edited can be on many days, so the calendar stays where it is.
+            if (!reminding.reminder) showSaved(day);
+          }}
+          returnFocus={returnFocus}
+        />
+      )}
+      {isAddingTask && (
+        <TaskDialog
+          taskId={null}
+          day={comingDay}
+          tags={tags}
+          timeZone={timeZone}
+          onClose={() => setIsAddingTask(false)}
+          onSaved={onTaskAdded}
           returnFocus={returnFocus}
         />
       )}
@@ -376,5 +429,48 @@ export function CalendarScreen({
         />
       )}
     </AppPage>
+  );
+}
+
+function NewMenu(props: { onEvent: () => void; onTask: () => void; onReminder: () => void }) {
+  const { onEvent, onTask, onReminder } = props;
+  /** The menu fades out behind the form. Its button may not take the focus back after that. */
+  const opensForm = useRef(false);
+  const choose = (open: () => void) => () => {
+    opensForm.current = true;
+    open();
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button id={NEW_ID}>
+          <PlusIcon aria-hidden />
+          New
+          {/* On the narrowest phones the title needs the room. */}
+          <ChevronDownIcon aria-hidden className="max-[359px]:hidden" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-labelledby={NEW_ID}
+        onCloseAutoFocus={(event) => {
+          if (opensForm.current) event.preventDefault();
+          opensForm.current = false;
+        }}
+      >
+        <DropdownMenuItem onSelect={choose(onEvent)}>
+          <CalendarIcon aria-hidden />
+          Event
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={choose(onTask)}>
+          <ListTodoIcon aria-hidden />
+          Task
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={choose(onReminder)}>
+          <BellIcon aria-hidden />
+          Reminder
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
