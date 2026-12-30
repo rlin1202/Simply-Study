@@ -299,6 +299,14 @@ test("plan a week and a day by their hours", async ({ userPage: page, user, pool
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Physics lab" })).toBeFocused();
 
+  // An event over midnight is in the list of both days, and the focus goes to the one that opens.
+  await item(/^Night shift, /).last().focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/date=2030-01-16/);
+  await expect(page.getByRole("heading", { name: "Wednesday, January 16" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Night shift" })).toBeFocused();
+  await page.getByRole("button", { name: "Tue 15" }).click();
+
   await page.getByRole("button", { name: "Day", exact: true }).click();
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(page).toHaveURL(/date=2030-01-16&view=day/);
