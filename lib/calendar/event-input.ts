@@ -73,5 +73,9 @@ export const eventTexts = {
   repeat: texts.repeat,
   timeZone: texts.timeZone,
   day: day("Choose a day"),
-  time: time("Enter a time"),
 };
+
+/** Empty for none. */
+export const optionalTime = z
+  .string()
+  .regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d)?$/, "Enter a time, or leave it empty");

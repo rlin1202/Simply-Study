@@ -421,7 +421,7 @@ The tables of all three releases, why they look like that and what each choice c
   - *Deadlines and events under half an hour are drawn as half an hour,* so that they can be read and pressed. *Trade-off:* two short ones right after each other stand side by side as if they overlapped.
   - *Nothing can be dragged yet.* *Trade-off:* a new time means opening the form. Dragging would need a second way for the keyboard.
 - **Your own reminders (built)** (asked for by Ryan on 2026-12-30): a title, a day and a time, once or repeating like an own event. They have a page of their own, and Home lists what is due and what comes later today.
-  - *A reminder is not an event.* It has no end, and it stays "due" until the student presses Done. *Trade-off:* one more kind of thing next to tasks and events, and it doesn't show in the calendar.
+  - *A reminder is not an event.* It has no end, and it stays "due" until the student presses Done. *Trade-off:* one more kind of thing next to tasks and events.
   - *An email can go out too,* unless the student unticks it. It is on for a new reminder, because a message only reaches someone who has the app open. *Trade-off:* the job runs every 15 minutes and can start 15 minutes late, so the email can come up to 30 minutes after the time. The form says so.
     - *At most 10 emails a day for one student with Gmail, and 3 with Resend.* What is due in the same run goes into one email. All students together get at most 200, or 40 with Resend, so that some of the daily cap is left for the morning email. Whoever got the fewest goes first. *Trade-off:* over the limit, a reminder only shows in the app, and with Resend that comes soon.
     - *The email has the times of the student's own clock,* like the app. *Trade-off:* after a move they differ from what was typed in.
@@ -476,6 +476,20 @@ The tables of all three releases, why they look like that and what each choice c
   - *Moving all late tasks at once,* from the Past due panel on Home. All of them move or none does, and one Undo takes everything back. *Trade-off:* if one was changed in another tab, none moves and the student has to look again. It moves at most 100 at a time.
   - *Renaming and recoloring an imported calendar.* A newer file keeps both. *Trade-off:* only four colors, not any color as for tags. Red is left out, because the whole calendar would look overdue. "My events" can't be changed yet.
   - *A colored bar at the current section* in the navigation, next to the bold text and grey fill. *Trade-off:* none.
+
+### After v3.0 — Changes From Using It
+Asked for by Ryan on 2026-12-30, after the release. In `dev`, and live with the next release. It needs migration 0011.
+
+- **Reminders: the time is optional (built).** The form starts with today and no time. How that works was chosen by Claude:
+  - *Without a time, it comes at 9 AM,* for the message in the app and for the email. No screen says 9 AM besides the form. *Trade-off:* the hour can't be changed. Someone who wants another one types a time.
+  - *Added for today after 9 AM, it is due right away,* until the student presses Done. No email goes out then, and the form says so. *Trade-off:* a new reminder can start as "due". Refusing it, or waiting until tomorrow, would be worse.
+  - *It belongs to a day, not to a moment.* After a move to another timezone it stays on the day that was chosen, but still comes when it is 9 AM where it was added. *Trade-off:* far away, that can be the evening before or the day after.
+- **Reminders: in the calendar (built),** in the month, week and day and under Upcoming. The page of their own stays, as Ryan wanted. Chosen by Claude:
+  - *In the month they only get the room that is left* after tasks and events, because a day shows two things and a daily reminder would hide an exam. *Trade-off:* on a full day, a reminder is only in the "+1 more".
+  - *Upcoming lists each reminder once, at its next time.* *Trade-off:* it doesn't show that a daily one comes on the other days too. The month does.
+  - *Home leaves out those of today,* since its panel for reminders already has them.
+  - *Done, Edit and Delete are in the list of the day.* Editing or deleting is always about the whole reminder. *Trade-off:* one date of a repeating reminder can't be changed on its own, as it can with an event.
+  - *A time that has passed says "Over",* whether it was marked as done or missed. The app saves no history of that.
 
 ### v3.1 — Focus, Notes and Journal
 

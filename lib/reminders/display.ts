@@ -18,15 +18,24 @@ export function dueAt({ due, upcoming }: Times, now: number | null): Date | null
 export const nextAt = ({ upcoming }: Times, now: number | null): Date | null =>
   upcoming.find((time) => now === null || time.getTime() > now) ?? null;
 
+type Place = Pick<Reminder, "isAllDay" | "timezone">;
+
+/**
+ * The day of one of its times. One with only a day stays on the day that was chosen, also for a
+ * student who has moved to where 9 AM there is already tomorrow.
+ */
+export const dayOf = ({ isAllDay, timezone }: Place, moment: Date, viewerZone: string): string =>
+  dayIn(isAllDay ? timezone : viewerZone, moment);
+
 /** "Today, 3:00 PM" or "Wed, Jan 6, 3:00 PM", with the year if it is another one. */
-export function timeText(moment: Date, today: string, timeZone: string): string {
-  const day = dayIn(timeZone, moment);
+export function timeText(reminder: Place, moment: Date, today: string, viewerZone: string): string {
+  const day = dayOf(reminder, moment, viewerZone);
   const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric";
   const name =
     day === today
       ? "Today"
       : formatDate(day, { weekday: "short", month: "short", day: "numeric", year });
-  return `${name}, ${formatTime(moment, timeZone)}`;
+  return reminder.isAllDay ? name : `${name}, ${formatTime(moment, viewerZone)}`;
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

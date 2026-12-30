@@ -8,6 +8,7 @@ import {
   type UpcomingDay,
 } from "@/lib/calendar/upcoming";
 import { dayIn } from "@/lib/journal/day";
+import type { ReminderEntry } from "@/lib/reminders/place";
 
 export type PastDueTask = {
   id: string;
@@ -54,13 +55,16 @@ export const homeRange = (today: string): DayRange => upcomingRange(today, HOME_
 export function buildHomeAgenda({
   tasks,
   entries,
+  reminders,
   titles,
   now,
   timeZone,
 }: {
   tasks: CalendarTask[];
   entries: EventEntry[];
-  /** The title of each event, by its id. */
+  /** Those to show among the coming days. */
+  reminders?: ReminderEntry[];
+  /** The title of each event and reminder, by its id. */
   titles: ReadonlyMap<string, string>;
   now: Date;
   timeZone: string;
@@ -83,6 +87,14 @@ export function buildHomeAgenda({
     });
   }
 
-  const upcoming = buildUpcoming({ tasks, entries, titles, now, timeZone, daysAhead: HOME_DAYS });
+  const upcoming = buildUpcoming({
+    tasks,
+    entries,
+    reminders,
+    titles,
+    now,
+    timeZone,
+    daysAhead: HOME_DAYS,
+  });
   return { day: today, pastDue, upcoming };
 }

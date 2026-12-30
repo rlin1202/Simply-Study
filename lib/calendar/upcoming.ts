@@ -1,7 +1,8 @@
 import type { CalendarTask } from "@/db/queries/calendar";
 import { dayIn } from "@/lib/journal/day";
+import type { ReminderEntry } from "@/lib/reminders/place";
 
-import { formatDate, formatTime, groupByDay, timeLabel } from "./agenda";
+import { formatDate, formatTime, groupByDay, reminderTime, timeLabel } from "./agenda";
 import { toDate, toDayNumber } from "./days";
 import type { DayRange, EventEntry } from "./month";
 
@@ -10,9 +11,9 @@ export const UPCOMING_DAYS = 30;
 
 export type UpcomingItem = {
   key: string;
-  /** The id of the task or event. */
+  /** The id of the task, event or reminder. */
   id: string;
-  kind: "task" | "event";
+  kind: "task" | "event" | "reminder";
   title: string;
   /** Already in words, such as "Due 11:59 PM" or "Until Jan 9". */
   when: string;
@@ -54,6 +55,7 @@ export const isOver = (
 export function buildUpcoming({
   tasks,
   entries,
+  reminders,
   titles,
   now,
   timeZone,
@@ -61,7 +63,9 @@ export function buildUpcoming({
 }: {
   tasks: CalendarTask[];
   entries: EventEntry[];
-  /** The title of each event, by its id. */
+  /** From `nextReminders`, so that each is there once. */
+  reminders?: ReminderEntry[];
+  /** The title of each event and reminder, by its id. */
   titles: ReadonlyMap<string, string>;
   now: Date;
   timeZone: string;
@@ -79,6 +83,7 @@ export function buildUpcoming({
     tasks.filter((task) => task.status !== "done" && !isPastDue(task, now, today)),
     range,
     timeZone,
+    reminders,
   );
 
   function taskLabel({ dueAt }: CalendarTask, day: string): string {
@@ -99,22 +104,17 @@ export function buildUpcoming({
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([day, items]) => ({
       day,
-      items: items.map((item): UpcomingItem =>
-        item.kind === "task"
-          ? {
-              key: item.key,
-              id: item.task.id,
-              kind: "task",
-              title: item.task.title,
-              when: taskLabel(item.task, day),
-            }
-          : {
-              key: item.key,
-              id: item.entry.eventId,
-              kind: "event",
-              title: titles.get(item.entry.eventId) ?? "",
-              when: eventLabel(item.entry, day),
-            },
-      ),
+      items: items.map((item): UpcomingItem => {
+        const { key, kind } = item;
+        if (kind === "task") {
+          return { key, id: item.task.id, kind, title: item.task.title, when: taskLabel(item.task, day) };
+        }
+        if (kind === "reminder") {
+          const { reminderId: id } = item.entry;
+          return { key, id, kind, title: titles.get(id) ?? "", when: reminderTime(item.entry, timeZone) };
+        }
+        const { eventId: id } = item.entry;
+        return { key, id, kind, title: titles.get(id) ?? "", when: eventLabel(item.entry, day) };
+      }),
     }));
 }

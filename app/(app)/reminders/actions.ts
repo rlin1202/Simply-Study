@@ -16,7 +16,7 @@ import { toTiming } from "@/lib/calendar/event-time";
 import { toRule } from "@/lib/calendar/repeat";
 import { reminderInputSchema, type ReminderInput } from "@/lib/reminders/input";
 import type { LoadedReminders } from "@/lib/reminders/latest";
-import { isOver, type ReminderTimes } from "@/lib/reminders/times";
+import { ALL_DAY_TIME, isOver, type ReminderWhen } from "@/lib/reminders/times";
 import { fullMessage } from "@/lib/storage-limits";
 
 import type { ActionError, ActionResult } from "../tasks/actions";
@@ -127,14 +127,16 @@ export async function deleteReminderAction(reminderId: unknown): Promise<ActionR
 /** Checks the form and turns what it shows into moments. */
 function readInput(
   values: unknown,
-): { ok: true; data: ReminderInput; times: ReminderTimes } | ActionError {
+): { ok: true; data: ReminderInput; times: ReminderWhen } | ActionError {
   const input = reminderInputSchema.safeParse(values);
   if (!input.success) {
     const [issue] = input.error.issues;
     return { ok: false, field: String(issue.path[0] ?? ""), error: issue.message };
   }
   const { data } = input;
-  const { day, time, timeZone, repeat } = data;
+  const { day, timeZone, repeat } = data;
+  const isAllDay = data.time === "";
+  const time = isAllDay ? ALL_DAY_TIME : data.time;
   // A reminder is an event without a length.
   const when = { isAllDay: false, startDay: day, startTime: time, endDay: day, endTime: time };
   const result = toTiming(when, timeZone);
@@ -144,11 +146,13 @@ function readInput(
   if (!rule.ok) return { ok: false, field: "until", error: "The last day is before the first one." };
 
   const { rrule, rruleUntilAt } = rule;
-  const times = { startsAt: timing.startsAt!, timezone: timeZone, rrule, rruleUntilAt };
+  const times = { isAllDay, startsAt: timing.startsAt!, timezone: timeZone, rrule, rruleUntilAt };
   return { ok: true, data, times };
 }
 
-const overError = ({ rrule }: ReminderTimes): ActionError =>
-  rrule === null
-    ? { ok: false, field: "time", error: "This time is already over. Choose a later one." }
-    : { ok: false, field: "until", error: "All of these times are already over." };
+function overError({ isAllDay, rrule }: ReminderWhen): ActionError {
+  if (rrule !== null) return { ok: false, field: "until", error: "All of these times are already over." };
+  return isAllDay
+    ? { ok: false, field: "day", error: "This day is already over. Choose a later one." }
+    : { ok: false, field: "time", error: "This time is already over. Choose a later one." };
+}

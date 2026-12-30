@@ -9,7 +9,9 @@ import { daySchema } from "@/lib/calendar/input";
 import { MAX_ENTRIES, monthGrid, placeEvents, type MonthEvent } from "@/lib/calendar/month";
 import { buildUpcoming, isPastDue, upcomingRange } from "@/lib/calendar/upcoming";
 import { dayIn } from "@/lib/journal/day";
+import { nextReminders, placeReminders } from "@/lib/reminders/place";
 
+import { loadReminders } from "../reminders/load";
 import { CalendarScreen } from "./calendar-screen";
 import type { CalendarEvent } from "./day-agenda";
 
@@ -25,7 +27,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   // Always counted from today, whatever month is open.
   const ahead = upcomingRange(today);
 
-  const [events, planned, tasks, calendars, comingEvents, openTasks] = await Promise.all([
+  const [events, planned, tasks, calendars, comingEvents, openTasks, { loaded }] = await Promise.all([
     listMonthEvents(userId, month, timezone),
     listPlannedWork(userId, month, timezone),
     listMonthTasks(userId, month, timezone),
@@ -33,7 +35,10 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
     listMonthEvents(userId, ahead, timezone),
     // Goes back to the oldest open task, so the past due ones can be counted too.
     listOpenTasksDueBy(userId, ahead.to, timezone),
+    loadReminders(),
   ]);
+  const { reminders } = loaded;
+  const reminderEntries = placeReminders(reminders, month, timezone);
   // Planned time first, because what is at the end can be left out.
   const entries = placeEvents([...planned.map(toMonthEvent), ...events], month, timezone);
   const placed = new Set(entries.map(({ eventId }) => eventId));
@@ -47,14 +52,17 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
         // An event that repeats is sent once, and its dates only refer to it.
         events={[...events.map(toCalendarEvent), ...planned.map(toPlannedEvent)].filter(({ id }) => placed.has(id))}
         entries={entries}
-        isCut={entries.length === MAX_ENTRIES}
+        loaded={loaded}
+        reminderEntries={reminderEntries}
+        isCut={entries.length === MAX_ENTRIES || reminderEntries.length === MAX_ENTRIES}
         tasks={tasks}
         calendars={calendars}
         pastDueCount={openTasks.filter((task) => isPastDue(task, now, today)).length}
         upcoming={buildUpcoming({
           tasks: openTasks,
           entries: placeEvents(comingEvents, ahead, timezone),
-          titles: new Map(comingEvents.map(({ id, title }) => [id, title])),
+          reminders: nextReminders(reminders, now, timezone),
+          titles: new Map([...comingEvents, ...reminders].map(({ id, title }) => [id, title])),
           now,
           timeZone: timezone,
         })}

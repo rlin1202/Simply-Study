@@ -8,8 +8,7 @@ import { FormError } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { useNow } from "@/lib/hooks/use-now";
-import { dayIn } from "@/lib/journal/day";
-import { dueAt, nextAt } from "@/lib/reminders/display";
+import { dayOf, dueAt, nextAt } from "@/lib/reminders/display";
 import { useShareReminders, type LoadedReminders } from "@/lib/reminders/latest";
 
 import { ReminderText } from "../reminders/reminder-text";
@@ -37,7 +36,7 @@ export function RemindersPanel({
   const due = rows.filter((row) => row.due);
   const later = rows.filter(({ reminder, due }) => {
     const next = nextAt(reminder, now);
-    return !due && next && dayIn(timeZone, next) === today;
+    return !due && next && dayOf(reminder, next, timeZone) === today;
   });
   const listed = [...due, ...later];
   const doneButton = (reminderId: string) => `${id}-done-${reminderId}`;

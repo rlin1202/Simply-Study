@@ -574,3 +574,9 @@
 - **Limit the work, not only the rows.** A limit on events says little when each can have 42 dates on a page.
 - **A layout is not rendered again when its pages change.** What it knows gets old, so a page that loads something newer has to hand it on.
 - **`map(...).find(...)` does all the work first.** A loop that returns early looked the same and was four times faster.
+
+## 2026-12-30: Reminders without a time, and in the calendar
+
+- **"No time" still needs a time.** A job and a message have to know when. A fixed hour plus a flag kept one clock for everything, and only the text on the screens differs. Midnight would have been wrong: some countries skip it when their clocks change.
+- **"Over" depends on what was chosen.** At 3 PM, "today" is not over, but "today at 9 AM" is. The check has to know which of the two the student meant.
+- **What repeats must not push out what doesn't.** A daily reminder would fill every day of a month and every row of a list of what is coming up.

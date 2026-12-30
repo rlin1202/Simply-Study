@@ -115,7 +115,7 @@ export function ReminderNotices({ loaded, timeZone }: { loaded: LoadedReminders;
         ...options,
         id: messageId(reminder.id),
         cancel: { label: label("Close", reminder.title), onClick: () => {} },
-        description: `Reminder · ${timeText(time, today, timeZone)}`,
+        description: `Reminder · ${timeText(reminder, time, today, timeZone)}`,
         action: {
           label: label("Done", reminder.title),
           onClick: async () => {

@@ -78,6 +78,13 @@
       "when": 1798638583803,
       "tag": "0010_reminders_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798664957102,
+      "tag": "0011_reminders_without_a_time",
+      "breakpoints": true
     }
   ]
 }

@@ -49,7 +49,7 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 - **Search** by words in notes, and perhaps in the journal.
 - **Journal: jump to a date far back.** The month in the book goes one month at a time. Planned for v3.1.
 - **Reminders: notifications on the device,** also when the app is closed.
-- **Reminders: in the calendar,** and a button to be reminded again in ten minutes.
+- **Reminders: a button to be reminded again in ten minutes.**
 - **Undo** after deleting a note or entry.
 - **Merge two versions** of a note after a conflict, instead of choosing one.
 - **Paging** for very long lists of notes or entries.

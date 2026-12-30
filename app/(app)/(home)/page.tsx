@@ -21,6 +21,7 @@ import { buildHomeAgenda, HOME_DAYS, homeRange, type HomeAgenda } from "@/lib/ho
 import { describeSession } from "@/lib/home/focus";
 import { greeting, partOfDay } from "@/lib/home/greeting";
 import { dayIn, formatDay } from "@/lib/journal/day";
+import { nextReminders } from "@/lib/reminders/place";
 
 import { createJournalEntryAction } from "../journal/actions";
 import { loadReminders } from "../reminders/load";
@@ -136,14 +137,18 @@ const loadAgenda = cache(async (): Promise<HomeAgenda> => {
   const { userId, timezone: timeZone } = await requireProfile();
   const now = new Date();
   const range = homeRange(dayIn(timeZone, now));
-  const [tasks, events] = await Promise.all([
+  const [tasks, events, { loaded }] = await Promise.all([
     listOpenTasksDueBy(userId, range.to, timeZone),
     listMonthEvents(userId, range, timeZone),
+    loadReminders(),
   ]);
+  const { reminders } = loaded;
   return buildHomeAgenda({
     tasks,
     entries: placeEvents(events, range, timeZone),
-    titles: new Map(events.map(({ id, title }) => [id, title])),
+    // Those of today are in the panel above.
+    reminders: nextReminders(reminders, now, timeZone).filter(({ day }) => day > range.from),
+    titles: new Map([...events, ...reminders].map(({ id, title }) => [id, title])),
     now,
     timeZone,
   });
