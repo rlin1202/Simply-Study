@@ -34,8 +34,14 @@ export function Deadline({
     // As high as the badge of an overdue task.
     <span className="flex min-h-5.5 items-center gap-1.5">
       <CalendarIcon aria-hidden className="size-3.5" />
-      <span className={withWeekday ? undefined : "sr-only"}>Due</span>
-      {label}
+      {withWeekday ? (
+        `Due ${label}`
+      ) : (
+        <>
+          <span className="sr-only">Due</span>
+          {label}
+        </>
+      )}
     </span>
   );
 }

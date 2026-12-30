@@ -86,7 +86,7 @@ export function TaskView({
     <Dialog open onOpenChange={onClose}>
       <DialogContent
         // The margin keeps what has the focus clear of the row of buttons, which is 77px high.
-        className="outline-none max-md:inset-0 [&_:focus-visible]:scroll-mb-24 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-none max-md:rounded-none max-md:border-0 max-md:px-4 max-md:pt-4"
+        className="pb-0 outline-none max-md:inset-0 [&_:focus-visible]:scroll-mb-24 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-none max-md:rounded-none max-md:border-0 max-md:px-4 max-md:pt-4"
         // The first button is at the end, so a screen reader would skip the task itself.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
@@ -167,9 +167,11 @@ export function TaskView({
         )}
         {error && <Problem>{error}</Problem>}
 
+        {/* The row of buttons brings the space at the bottom with it. */}
+        {!task && <div className="h-2 shrink-0" />}
         {task && (
           // Always in view, also under a long description.
-          <div className="sticky bottom-0 -mx-6 mt-auto -mb-6 flex gap-2 border-t border-border bg-popover px-6 py-4 max-md:-mx-4 max-md:px-4 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="sticky bottom-0 -mx-6 mt-auto flex shrink-0 gap-2 border-t border-border bg-popover px-6 py-4 max-md:-mx-4 max-md:px-4 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
             <Button className="max-md:flex-1" onClick={() => actions.onEdit(task)}>
               <PencilIcon aria-hidden />
               Edit

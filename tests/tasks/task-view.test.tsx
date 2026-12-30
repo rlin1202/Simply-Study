@@ -108,7 +108,7 @@ describe("opening a task", () => {
 
     const dialog = within(await view());
     expect(await dialog.findByText("short")).toBeDefined();
-    for (const text of ["Thu, Jan 15, 2099", "High priority", "Math", "To-Do", "Checklist · 1 of 2"]) {
+    for (const text of ["Due Thu, Jan 15, 2099", "High priority", "Math", "To-Do", "Checklist · 1 of 2"]) {
       expect(dialog.getByText(text)).toBeDefined();
     }
     expect(window.location.search).toBe("?task=essay");
@@ -164,7 +164,7 @@ describe("opening a task", () => {
 
     const dialog = within(await view());
     expect((await dialog.findByRole("alert")).textContent).toContain("couldn't load");
-    expect(dialog.getByText("Thu, Jan 15, 2099")).toBeDefined();
+    expect(dialog.getByText("Due Thu, Jan 15, 2099")).toBeDefined();
   });
 
   it("only reads a task that is not on the board, such as an archived one", async () => {
