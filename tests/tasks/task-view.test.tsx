@@ -283,6 +283,19 @@ describe("ticking a step twice before the first answer", () => {
 });
 
 describe("deleting from the view", () => {
+  it("takes the question back when Back closes the view", async () => {
+    const user = show();
+    await user.click(screen.getByRole("link", { name: "Essay" }));
+    await user.click(within(await view()).getByRole("button", { name: "Delete" }));
+    await screen.findByRole("alertdialog");
+
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(window.location.search).toBe("");
+    expect(mocked.deleteTaskAction).not.toHaveBeenCalled();
+  });
+
   it("asks first, and Cancel leads back to the view", async () => {
     mocked.deleteTaskAction.mockResolvedValue(ok);
     const user = show();
