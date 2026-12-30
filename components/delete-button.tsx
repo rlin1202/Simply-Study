@@ -23,7 +23,9 @@ export function DeleteButton({
   explanation,
   disabled,
   className = "ml-auto",
+  confirmLabel = "Delete",
   onConfirm,
+  alternative,
 }: {
   /** What it deletes, for a screen reader. */
   name: string;
@@ -31,7 +33,10 @@ export function DeleteButton({
   explanation: string;
   disabled: boolean;
   className?: string;
+  confirmLabel?: string;
   onConfirm: () => void;
+  /** Another thing that can be deleted instead, such as all of them. */
+  alternative?: { label: string; onConfirm: () => void };
 }) {
   const [isOpen, setIsOpen] = useState(false);
   // Next.js keeps a page that you leave, so an open question would still be there on return.
@@ -57,7 +62,10 @@ export function DeleteButton({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>Delete</AlertDialogAction>
+          {alternative && (
+            <AlertDialogAction onClick={alternative.onConfirm}>{alternative.label}</AlertDialogAction>
+          )}
+          <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

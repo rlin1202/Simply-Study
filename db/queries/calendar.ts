@@ -6,6 +6,7 @@ import { calendarEvents, calendarSources, tasks } from "@/db/schema";
 import { toDayNumber, toWallTime } from "@/lib/calendar/days";
 import type { DayRange, MonthEvent } from "@/lib/calendar/month";
 import { MAX_LOOKBACK_DAYS } from "@/lib/calendar/occurrences";
+import { findOccurrence } from "@/lib/calendar/repeat";
 import { dueFromEvent } from "@/lib/ics/linked-task";
 import { truncate } from "@/lib/ics/text";
 import { TimeZones } from "@/lib/ics/time";
@@ -23,6 +24,8 @@ export type CalendarMonthEvent = MonthEvent &
     colorToken: string;
     /** Whether "Add to tasks" may be offered. Version 1 leaves out everything that repeats. */
     canBecomeTask: boolean;
+    /** The series that this is, or that it is a changed date of. Null for a one-time event. */
+    seriesId: string | null;
     /** Made in the app, so it can be edited. Imported events are read-only. */
     isOwn: boolean;
     /** A task made from this event, if the event is still shown. See `listMonthEvents`. */
@@ -92,6 +95,7 @@ export async function listMonthEvents(
         calendarName: calendarSources.name,
         colorToken: calendarSources.colorToken,
         canBecomeTask: sql<boolean>`${isOneTime}`,
+        masterEventId: calendarEvents.masterEventId,
         isOwn: sql<boolean>`${isOwnEvent}`,
         taskId: tasks.id,
         taskArchivedAt: tasks.archivedAt,
@@ -122,9 +126,10 @@ export async function listMonthEvents(
     if (keys) keys.push(key);
     else replacedBySeries.set(seriesId, [key]);
   }
-  return rows.map(({ taskId, taskArchivedAt, description, ...row }) => ({
+  return rows.map(({ taskId, taskArchivedAt, description, masterEventId, ...row }) => ({
     ...asTimed(row),
     description: description && truncate(description, DESCRIPTION_PREVIEW_LENGTH),
+    seriesId: row.rrule === null ? masterEventId : row.id,
     replacedKeys: replacedBySeries.get(row.id) ?? [],
     linkedTask: taskId === null ? null : { id: taskId, isArchived: taskArchivedAt !== null },
   }));
@@ -228,8 +233,9 @@ export async function createTaskFromEvent(
 
 /**
  * Removes an event, with the changed occurrences of a series. The rows of an imported one stay and
- * are only hidden, so that the next upload knows not to bring them back. One made in the app is
- * really deleted. A task made from it stays, and the foreign key clears its link. Returns false if
+ * are only hidden, so that the next upload knows not to bring them back. So does a changed date of an
+ * own series, or the original date would show again. Anything else made in the app is really deleted,
+ * and a series takes its changed dates with it. A task made from it stays, and the foreign key clears its link. Returns false if
  * the user has no such event.
  */
 export async function deleteEvent(userId: string, eventId: string): Promise<boolean> {
@@ -237,7 +243,7 @@ export async function deleteEvent(userId: string, eventId: string): Promise<bool
     // An upload that is being saved compared the event before this. Without waiting for it, it
     // would write the event again and undo the deletion.
     await lockForUser(tx, "calendar", userId);
-    const deleted = await tx.delete(calendarEvents).where(and(ownEvent(userId, eventId), isOwnEvent));
+    const deleted = await tx.delete(calendarEvents).where(and(ownEvent(userId, eventId), isOwnEvent, isNull(calendarEvents.masterEventId)));
     if (deleted.rowCount) return true;
 
     const result = await tx
@@ -251,6 +257,45 @@ export async function deleteEvent(userId: string, eventId: string): Promise<bool
         ),
       );
     return (result.rowCount ?? 0) > 0;
+  });
+}
+
+/**
+ * Removes one date of a series, imported or own. The row that says so is a changed date that is
+ * hidden, so a new upload of the file leaves it alone.
+ */
+export async function deleteOccurrence(
+  userId: string,
+  seriesId: string,
+  key: string,
+): Promise<"deleted" | "missing" | "full"> {
+  return db.transaction(async (tx) => {
+    await lockForUser(tx, "calendar", userId);
+    const [row] = await tx
+      .select()
+      .from(calendarEvents)
+      .where(and(ownEvent(userId, seriesId), isNull(calendarEvents.deletedAt)))
+      .for("update");
+    if (!row?.rrule) return "missing";
+    const series = { ...asTimed(row), rrule: row.rrule };
+    const occurrence = findOccurrence(series, key);
+    if (!occurrence) return "missing";
+    if (await isFull(userId, "events", tx)) return "full";
+    const { rowCount } = await tx
+      .insert(calendarEvents)
+      .values({
+        userId,
+        calendarSourceId: row.calendarSourceId,
+        icsUid: row.icsUid,
+        masterEventId: seriesId,
+        recurrenceId: key,
+        title: row.title,
+        ...occurrence.timing,
+        deletedAt: new Date(),
+      })
+      // Another tab was faster and changed or deleted this date.
+      .onConflictDoNothing();
+    return rowCount === 1 ? "deleted" : "missing";
   });
 }
 

@@ -348,3 +348,45 @@ test("see a week on a phone, one day at a time", async ({ userPage: page, user, 
   await expect(page.getByRole("button", { name: /^Lunch, / })).toBeHidden();
   await expect(page.getByRole("button", { name: /^Night shift, / })).toBeVisible();
 });
+
+test("repeat an event, change one date and delete another", { tag: "@phone" }, async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15");
+  await page.getByRole("button", { name: "New event" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Title").fill("Lab");
+  await dialog.getByRole("combobox", { name: "Repeats" }).click();
+  await page.getByRole("option", { name: "Every week" }).click();
+  await dialog.getByRole("button", { name: "Th, Thursday" }).click();
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Add event" }).click();
+  await expect(day(page, /January 17, 1 item/)).toBeVisible();
+  await expect(day(page, /January 22, 1 item/)).toBeVisible();
+
+  await day(page, /January 22/).click();
+  const agenda22 = agenda(page, "Tuesday, January 22");
+  await agenda22.getByRole("button", { name: "Edit Lab" }).click();
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Only Tuesday, January 22" }).click();
+  await dialog.getByLabel("Title").fill("Exam");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(agenda22.getByRole("heading", { name: "Exam" })).toBeVisible();
+  await expect(day(page, /January 22, 1 item/)).toBeFocused();
+
+  await day(page, /January 24/).click();
+  await agenda(page, "Thursday, January 24").getByRole("button", { name: "Delete Lab" }).click();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Delete this date" }).click();
+  await expect(day(page, /January 24$/)).toBeVisible();
+  await expect(day(page, /January 29, 1 item/)).toBeVisible();
+
+  await day(page, /January 29/).click();
+  await agenda(page, "Tuesday, January 29").getByRole("button", { name: "Edit Lab" }).click();
+  await dialog.getByRole("button", { name: "All dates" }).click();
+  await expect(dialog.getByText("2 dates were changed or deleted on their own.")).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Repeats" }).click();
+  await page.getByRole("option", { name: "Never" }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(day(page, /January 29$/)).toBeVisible();
+  await expect(day(page, /January 15, 1 item/)).toBeVisible();
+});

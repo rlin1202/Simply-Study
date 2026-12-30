@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { Transaction } from "@/db/locks";
@@ -28,7 +28,13 @@ export async function isFull(
   on: Transaction | typeof db = db,
 ): Promise<boolean> {
   const table = TABLES[kind];
-  const isCounted = kind === "events" ? isNull(calendarEvents.icsUid) : undefined;
+  const isCounted =
+    kind === "events"
+      ? or(
+          isNull(calendarEvents.icsUid),
+          and(isNotNull(calendarEvents.deletedAt), ne(calendarEvents.recurrenceId, "")),
+        )
+      : undefined;
   const count = await on.$count(table, and(eq(table.userId, userId), isCounted));
   return count >= MAX_PER_USER[kind];
 }

@@ -19,6 +19,7 @@ const task = (title: string, due: Partial<CalendarTask>): CalendarTask => ({
 const event = (id: string, extra: Partial<EventEntry> = {}): EventEntry => ({
   eventId: id,
   key: `${id}/`,
+  occurrence: "",
   firstDay: TODAY,
   lastDay: TODAY,
   startsAt: null,

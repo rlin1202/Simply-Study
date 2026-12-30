@@ -38,6 +38,7 @@ const event = (id: string, extra: Partial<CalendarEvent> = {}): CalendarEvent =>
   calendarName: "Canvas",
   colorToken: "info",
   canBecomeTask: true,
+  seriesId: null,
   isOwn: false,
   linkedTask: null,
   ...extra,
@@ -45,6 +46,7 @@ const event = (id: string, extra: Partial<CalendarEvent> = {}): CalendarEvent =>
 const entry = (eventId: string, day = "2025-03-14"): EventEntry => ({
   eventId,
   key: `${eventId}/${day}`,
+  occurrence: "",
   firstDay: day,
   lastDay: day,
   startsAt: null,
@@ -171,7 +173,7 @@ describe("the agenda", () => {
   it("offers what fits the linked task", async () => {
     vi.mocked(taskActions.unarchiveTaskAction).mockResolvedValue(ok);
     const user = show([
-      event("Lecture", { repeats: true, canBecomeTask: false }),
+      event("Lecture", { repeats: true, seriesId: "Lecture", canBecomeTask: false }),
       event("Quiz", { linkedTask: { id: "quiz-task", isArchived: true } }),
       event("Lab", { linkedTask: { id: "lab-task", isArchived: false } }),
     ]);
@@ -184,17 +186,47 @@ describe("the agenda", () => {
 
   it("asks before it deletes an event", async () => {
     vi.mocked(actions.deleteEventAction).mockResolvedValue(ok);
-    const user = show([event("Lecture", { repeats: true })]);
+    const user = show([event("Lecture")]);
     const remove = agenda().getByRole("button", { name: "Delete Lecture" });
 
     await user.click(remove);
-    expect(screen.getByRole("alertdialog").textContent).toContain("every date it repeats");
+    expect(screen.getByRole("alertdialog").textContent).toContain("“Lecture” will be removed");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(actions.deleteEventAction).not.toHaveBeenCalled();
     await waitFor(() => expect(document.activeElement).toBe(remove));
 
     await user.click(remove);
     await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture");
+  });
+});
+
+describe("deleting a repeating event", () => {
+  const KEY = "2025-03-14";
+  const series = event("Lecture", { repeats: true, seriesId: "Lecture" });
+  const ask = async () => {
+    vi.mocked(actions.deleteEventAction).mockResolvedValue(ok);
+    const user = show([series], { entries: [{ ...entry("Lecture"), occurrence: KEY }] });
+    await user.click(agenda().getByRole("button", { name: "Delete Lecture" }));
+    return user;
+  };
+
+  it("can take away one date", async () => {
+    await (await ask()).click(screen.getByRole("button", { name: "Delete this date" }));
+    expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture", KEY);
+  });
+
+  it("can take away all of them", async () => {
+    await (await ask()).click(screen.getByRole("button", { name: "Delete all dates" }));
+    expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture");
+  });
+
+  it("reaches the series from a date that was changed", async () => {
+    vi.mocked(actions.deleteEventAction).mockResolvedValue(ok);
+    const user = show([event("Exam", { seriesId: "Lecture" })]);
+    expect(agenda().getByText("Changed date of a repeating event")).toBeDefined();
+    await user.click(agenda().getByRole("button", { name: "Delete Exam" }));
+    await user.click(screen.getByRole("button", { name: "Delete all dates" }));
     expect(actions.deleteEventAction).toHaveBeenCalledExactlyOnceWith("Lecture");
   });
 });
