@@ -602,3 +602,4 @@
 
 - **A tool that hides its error costs more than the script that replaces it.** `drizzle-kit migrate` ends with "exit code 1" for a stopped database and for a failed statement alike. Its work is one exported function of Drizzle, so `db/migrate.ts` calls that and prints the error.
 - **Rows without `ORDER BY` have no order.** A test of the seed script compared two reads row by row and failed now and then on a busy computer, because the same tasks came back in another order. It sorts them now.
+- **A fallback can report success for the wrong database.** `db:migrate:live` used to take the local address from `.env` when `.env.deploy` had none. It reads only that one file now, and refuses a local address.
