@@ -51,18 +51,18 @@ beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
 function open(taskId: string | null = null) {
-  const [onClose, onCreated] = [vi.fn(), vi.fn()];
+  const [onClose, onSaved] = [vi.fn(), vi.fn()];
   render(
     <TaskDialog
       taskId={taskId}
       tags={tags}
       timeZone="Asia/Tokyo"
       onClose={onClose}
-      onCreated={onCreated}
+      onSaved={onSaved}
       returnFocus={() => {}}
     />,
   );
-  return { onClose, onCreated, user: userEvent.setup() };
+  return { onClose, onSaved, user: userEvent.setup() };
 }
 
 const title = () => screen.findByLabelText<HTMLInputElement>("Title");
@@ -72,7 +72,7 @@ const click = async (user: ReturnType<typeof userEvent.setup>, name: string, rol
 describe("saving", () => {
   it("creates a task and leaves out empty checklist rows", async () => {
     mocked.createTaskAction.mockResolvedValue(ok);
-    const { user, onClose, onCreated } = open();
+    const { user, onClose, onSaved } = open();
 
     await user.type(await title(), "Lab report");
     await click(user, "Math", "checkbox");
@@ -82,7 +82,7 @@ describe("saving", () => {
     await click(user, "Add task");
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(onCreated).toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalled();
     expect(mocked.createTaskAction).toHaveBeenCalledExactlyOnceWith({
       title: "Lab report",
       descriptionMd: "",

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FormDialog, FormSkeleton } from "@/components/form-dialog";
 import { Alert } from "@/components/ui/alert";
 import type { Tag } from "@/db/queries/tasks";
+import type { TaskFormValues } from "@/lib/tasks/input";
 
 import { TaskForm } from "./task-form";
 import { useTaskDetails } from "./use-task-details";
@@ -16,19 +17,28 @@ export function TaskDialog({
   tags,
   timeZone,
   onClose,
-  onCreated,
+  onSaved,
   returnFocus,
 }: {
   taskId: string | null;
   tags: Tag[];
   timeZone: string;
   onClose: () => void;
-  onCreated: () => void;
+  /** Called before closing. */
+  onSaved: (values: TaskFormValues) => void;
   /** Called after closing. */
   returnFocus: () => void;
 }) {
   const [isDirty, setIsDirty] = useState(false);
-  const formProps = { tags, timeZone, onDirty: setIsDirty, onSaved: onClose };
+  const formProps = {
+    tags,
+    timeZone,
+    onDirty: setIsDirty,
+    onSaved: (values: TaskFormValues) => {
+      onSaved(values);
+      onClose();
+    },
+  };
 
   return (
     <FormDialog
@@ -39,14 +49,7 @@ export function TaskDialog({
       returnFocus={returnFocus}
     >
       {taskId === null ? (
-        <TaskForm
-          task={null}
-          {...formProps}
-          onSaved={() => {
-            onCreated();
-            onClose();
-          }}
-        />
+        <TaskForm task={null} {...formProps} />
       ) : (
         <EditForm taskId={taskId} {...formProps} />
       )}

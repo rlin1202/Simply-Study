@@ -102,3 +102,38 @@ test("signing out in another tab does not take a new task away", async ({
   await expect(page.getByLabel("Title")).toHaveValue("Lab report");
   await expect(page).toHaveURL("/tasks");
 });
+
+test("filter the board, and keep it through a reload and an open task", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, status, priority, due_date)
+     VALUES ($1, 'Essay', 'F', 'todo', 'high', (now() AT TIME ZONE 'America/New_York')::date),
+            ($1, 'Reading', 'V', 'todo', 'low', NULL)`,
+    [user.id],
+  );
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("checkbox", { name: "High" }).click();
+  await expect(page.getByText("Showing 1 of 2")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("combobox", { name: "Due" }).click();
+  await page.getByRole("option", { name: "Today" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/tasks?priority=high&due=today");
+  await expect(page.getByRole("link", { name: "Reading" })).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByText("Showing 1 of 2")).toBeVisible();
+  await page.getByRole("link", { name: "Essay" }).click();
+  await expect(page.getByRole("dialog", { name: "Essay" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/tasks?priority=high&due=today");
+
+  await page.getByRole("button", { name: "Clear filter" }).click();
+  await expect(page.getByRole("link", { name: "Reading" })).toBeVisible();
+  await expect(page).toHaveURL("/tasks");
+  await expect(page.getByRole("button", { name: "Filter" })).toBeFocused();
+});

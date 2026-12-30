@@ -66,6 +66,16 @@ const SCREENS: Screen[] = [
   },
   {
     route: "/tasks",
+    name: "filter",
+    sql: `UPDATE tasks SET priority = 'medium' WHERE user_id = $1`,
+    async open(page) {
+      await page.getByRole("button", { name: "Filter" }).click();
+      await page.getByRole("checkbox", { name: "Medium" }).click();
+      await page.getByText(/^Showing/).waitFor();
+    },
+  },
+  {
+    route: "/tasks",
     name: "time columns",
     async open(page) {
       await page.getByRole("button", { name: "New task" }).first().click();

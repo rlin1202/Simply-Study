@@ -2,7 +2,6 @@
 
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { toast } from "sonner";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -50,7 +49,7 @@ export function TaskForm({
   tags: Tag[];
   timeZone: string;
   onDirty: (isDirty: boolean) => void;
-  onSaved: () => void;
+  onSaved: (values: TaskFormValues) => void;
   titleRef?: React.Ref<HTMLInputElement>;
 }) {
   const id = useId();
@@ -111,8 +110,7 @@ export function TaskForm({
           ? await updateTaskAction(task.id, values, task.version)
           : await createTaskAction(values);
         if (result.ok) {
-          toast.success(task ? "Task saved" : "Task added");
-          onSaved();
+          onSaved(values);
         } else {
           setError(result);
         }
