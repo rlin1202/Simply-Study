@@ -93,7 +93,14 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/tasks");
   mocked.loadTaskAction.mockResolvedValue({ ok: true, data: details });
 });
-afterEach(cleanup);
+/** React waits for every open action before it ends any other, so the test must not leave one behind. */
+let answerAll: (() => void)[] = [];
+const noAnswerYet = () => new Promise<typeof ok>((resolve) => answerAll.push(() => resolve(ok)));
+afterEach(async () => {
+  await act(async () => answerAll.forEach((answer) => answer()));
+  answerAll = [];
+  cleanup();
+});
 
 const show = (tasks = [card]) => {
   render(<Board tasks={tasks} tags={card.tags} timeZone="Asia/Tokyo" />);
@@ -118,7 +125,7 @@ describe("opening a task", () => {
     const user = show();
     await user.click(screen.getByRole("button", { name: "Actions for Essay" }));
     // No answer, or the card would go back to its old column during the next click.
-    mocked.moveTaskAction.mockReturnValue(new Promise(() => {}));
+    mocked.moveTaskAction.mockReturnValue(noAnswerYet());
     await user.click(await screen.findByRole("menuitem", { name: "Move to Complete" }));
     const complete = within(screen.getByRole("region", { name: /^Complete/ }));
     const count = await complete.findByText("1/2");
@@ -179,7 +186,7 @@ describe("opening a task", () => {
 
 describe("ticking a step", () => {
   it("shows at once and saves that step", async () => {
-    mocked.tickStepAction.mockReturnValue(new Promise(() => {}));
+    mocked.tickStepAction.mockReturnValue(noAnswerYet());
     const user = show();
     await user.click(screen.getByRole("link", { name: "Essay" }));
     const dialog = within(await view());
@@ -203,7 +210,51 @@ describe("ticking a step", () => {
     await user.click(await dialog.findByRole("checkbox", { name: "Draft" }));
 
     expect((await dialog.findByRole("alert")).textContent).toContain(message);
+    // Not on the board behind it as well, or a screen reader would read it twice.
+    expect(screen.getAllByRole("alert", { hidden: true })).toHaveLength(1);
     expect(dialog.getByText("Checklist · 1 of 2")).toBeDefined();
+  });
+});
+
+describe("a task that another tab takes off the board", () => {
+  const leave = async (answer: Awaited<ReturnType<typeof actions.loadTaskAction>>) => {
+    const board = (tasks: BoardTask[]) => <Board tasks={tasks} tags={card.tags} timeZone="Asia/Tokyo" />;
+    window.history.replaceState(null, "", "/tasks?task=essay");
+    const { rerender } = render(board([card]));
+    await within(await view()).findByText("short");
+    mocked.loadTaskAction.mockResolvedValue(answer);
+    rerender(board([]));
+    return within(screen.getByRole("dialog"));
+  };
+
+  it("is not called archived when it was deleted", async () => {
+    const dialog = await leave({ ok: false, error: "This task is no longer there." });
+    expect((await dialog.findByRole("alert")).textContent).toContain("no longer there");
+    expect(dialog.queryByText("Archived")).toBeNull();
+    expect(dialog.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("can still be read when it was archived", async () => {
+    const dialog = await leave({ ok: true, data: details });
+    expect(await dialog.findByText("Archived")).toBeDefined();
+    expect(dialog.getByRole("checkbox", { name: "Draft" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("leaving the page", () => {
+  const isAsked = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+  it("asks first while a tick is on its way", async () => {
+    let answer: (result: typeof ok) => void = () => {};
+    mocked.tickStepAction.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const user = show();
+    await user.click(screen.getByRole("link", { name: "Essay" }));
+    const draft = await within(await view()).findByRole("checkbox", { name: "Draft" });
+    expect(isAsked()).toBe(false);
+    await user.click(draft);
+    expect(isAsked()).toBe(true);
+    await act(async () => answer(ok));
+    await waitFor(() => expect(isAsked()).toBe(false));
   });
 });
 

@@ -90,6 +90,22 @@ test("archive and delete from the view", { tag: "@phone" }, async ({ userPage: p
   expect(await count("title = 'Essay'")).toBe(0);
 });
 
+test("Back closes the question about deleting too", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await addTasks(pool, user.id);
+  await page.goto("/tasks");
+  await openEssay(page);
+  await view(page).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(view(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Essay", exact: true })).toBeFocused();
+  // The question belongs to that visit, so it doesn't come back with the view.
+  await page.goForward();
+  await expect(view(page).getByText("short")).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+});
+
 test("a task on Home opens, and closing it stays on the board", async ({ userPage: page, user, pool }) => {
   await addTasks(pool, user.id);
   // Opened and closed once before, so the board has a step in the history that is not this one's.

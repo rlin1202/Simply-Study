@@ -80,7 +80,7 @@ export function TaskView({
   /** Called after closing. */
   returnFocus: () => void;
 }) {
-  const result = useTaskDetails(taskId);
+  const result = useTaskDetails(taskId, task !== undefined);
   const details = result?.ok ? result.data : null;
   const shown = task ?? details;
   const priority = shown && PRIORITIES[shown.priority];

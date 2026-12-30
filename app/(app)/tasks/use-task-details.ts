@@ -5,9 +5,12 @@ import { actionError } from "@/lib/action-error";
 
 import { loadTaskAction, type ActionResult } from "./actions";
 
-/** Loads what the board leaves out. Null until the answer is there. */
-export function useTaskDetails(taskId: string): ActionResult<TaskDetails> | null {
-  const [result, setResult] = useState<ActionResult<TaskDetails> | null>(null);
+/**
+ * Loads what the board leaves out. Null until the answer is there. When the task leaves the board,
+ * it loads again: another tab may have archived it, or deleted it.
+ */
+export function useTaskDetails(taskId: string, isOnBoard = true): ActionResult<TaskDetails> | null {
+  const [loaded, setLoaded] = useState<{ isOnBoard: boolean; result: ActionResult<TaskDetails> } | null>(null);
 
   useEffect(() => {
     // Ignores the answer if the dialog was closed before it arrived.
@@ -20,13 +23,13 @@ export function useTaskDetails(taskId: string): ActionResult<TaskDetails> | null
           "This task couldn't load. Check your connection, then open it again.",
         ),
       }))
-      .then((loaded) => {
-        if (isCurrent) setResult(loaded);
+      .then((result) => {
+        if (isCurrent) setLoaded({ isOnBoard, result });
       });
     return () => {
       isCurrent = false;
     };
-  }, [taskId]);
+  }, [taskId, isOnBoard]);
 
-  return result;
+  return loaded?.isOnBoard === isOnBoard ? loaded.result : null;
 }

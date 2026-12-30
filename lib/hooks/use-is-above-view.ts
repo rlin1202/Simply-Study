@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-/** The top bar covers this much of the window. */
-const TOP_BAR = 48;
+/** The top bar covers this much of the window, and an element that only touches it counts as in view. */
+const TOP_BAR = 48 + 1;
 
 /** Whether the element has scrolled out of view at the top, under the top bar. */
 export function useIsAboveView<T extends HTMLElement>() {

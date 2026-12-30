@@ -649,6 +649,16 @@ test.describe("the timer of a focus session", () => {
     await expect(page.getByText("Paused", { exact: true })).toBeVisible();
   });
 
+  test("the bar takes over as soon as the time only touches it", async ({ userPage: page, user, pool }) => {
+    await page.setViewportSize({ width: 320, height: 400 });
+    await startSession(page, pool, user.id);
+    const time = page.getByRole("timer");
+    const { y, height } = await box(time);
+    await page.evaluate((y) => scrollTo(0, y), y + height - 48);
+    expect(await time.evaluate((el) => el.getBoundingClientRect().bottom)).toBe(48);
+    await expect(page.locator("header").filter({ visible: true }).getByText(/^\d\d:\d\d$/)).toBeVisible();
+  });
+
   test("a Pause in the top bar that fails says so in view", async ({ userPage: page, user, pool }) => {
     await startSession(page, pool, user.id, "A line of text.\n".repeat(90));
     await page.evaluate(() => scrollTo(0, 700));

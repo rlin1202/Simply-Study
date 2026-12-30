@@ -18,6 +18,7 @@ import { formatDate } from "@/lib/calendar/agenda";
 import { followUndo } from "@/lib/focus-after-undo";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
+import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import {
   applyChange,
   COLUMNS,
@@ -61,12 +62,15 @@ export function Board({
   // Shows a change at once. When the action ends, React drops this copy and uses `savedTasks`,
   // so a move that the server refused goes back by itself.
   const [tasks, showChange] = useOptimistic(savedTasks, applyChange);
-  const [, startTransition] = useTransition();
+  const [isSaving, startTransition] = useTransition();
+  useLeaveWarning(isSaving);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [dialog, setDialog] = useState<{ taskId: string | null } | null>(null);
   const view = useTaskInAddress();
-  const [deleting, setDeleting] = useState<BoardTask | null>(null);
+  const [deleting, setDeleting] = useState<{ task: BoardTask; isInView: boolean } | null>(null);
+  // Back closes the view, and the question that was asked in it.
+  if (deleting?.isInView && view.taskId !== deleting.task.id) setDeleting(null);
   const [openColumn, setOpenColumn] = useState<TaskStatus>("todo");
   const [dragged, setDragged] = useState<BoardTask | null>(null);
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
@@ -74,7 +78,7 @@ export function Board({
   const restored = useRef<{ id: string; focus: (id: string) => void } | null>(null);
   const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
   // What to focus when a dialog closes. The menu item that opened it is gone by then.
-  const dialogOpener = useRef(NEW_TASK_ID);
+  const dialogOpener = useRef([NEW_TASK_ID]);
 
   const columnTasks = (status: TaskStatus) => tasks.filter((task) => task.status === status);
 
@@ -141,7 +145,7 @@ export function Board({
       view.open(task.id);
     },
     onEdit: (task) => {
-      dialogOpener.current = cardMenuId(task.id);
+      dialogOpener.current = [cardMenuId(task.id)];
       setDialog({ taskId: task.id });
     },
     onNewDate: (task, day) => {
@@ -166,15 +170,15 @@ export function Board({
       );
     },
     onDelete: (task) => {
-      dialogOpener.current = cardMenuId(task.id);
-      setDeleting(task);
+      dialogOpener.current = [cardMenuId(task.id)];
+      setDeleting({ task, isInView: false });
     },
   };
 
   const viewActions: ViewActions = {
     // The view comes back when the form closes, with what was saved.
     onEdit: (task) => {
-      dialogOpener.current = cardTitleId(task.id);
+      dialogOpener.current = [cardTitleId(task.id)];
       setDialog({ taskId: task.id });
     },
     onMoveToColumn: (task, status) => {
@@ -187,8 +191,8 @@ export function Board({
       actions.onArchive(task);
     },
     onDelete: (task) => {
-      dialogOpener.current = VIEW_DELETE_ID;
-      setDeleting(task);
+      dialogOpener.current = [VIEW_DELETE_ID, cardTitleId(task.id)];
+      setDeleting({ task, isInView: true });
     },
     onTick: (taskId, stepId, isCompleted, onAnswer) =>
       run(
@@ -275,13 +279,13 @@ export function Board({
     },
   };
 
-  const returnFocus = () => focusFirst(dialogOpener.current, NEW_TASK_ID);
+  const returnFocus = () => focusFirst(...dialogOpener.current, NEW_TASK_ID);
 
   const newTaskButton = (
     <Button
       id={NEW_TASK_ID}
       onClick={() => {
-        dialogOpener.current = NEW_TASK_ID;
+        dialogOpener.current = [NEW_TASK_ID];
         setDialog({ taskId: null });
       }}
     >
@@ -297,7 +301,8 @@ export function Board({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      {error && (
+      {/* The view shows it too, and a screen reader would read both. */}
+      {error && !view.taskId && (
         <Alert variant="destructive" className="mb-3">
           <CircleAlertIcon aria-hidden />
           {error}
@@ -375,7 +380,7 @@ export function Board({
         />
       )}
       <DeleteDialog
-        task={deleting}
+        task={deleting?.task ?? null}
         onCancel={() => setDeleting(null)}
         onConfirm={(task) => {
           setDeleting(null);
