@@ -452,3 +452,9 @@
 
 - **Sharing the rules wasn't enough.** Home used the same function and the same day card, but built its own list around them. So the heading, an empty Today, its color and the "Show more days" button all differed, and it felt like another feature. Now both pages render one component and only pass how far it looks ahead.
 - **A page from the server can't pass a function to a client component.** So the list takes an optional `onSelect`: the calendar passes one, and without it each day is a link.
+
+## 2026-12-30: The time picker crashed the page when it closed
+
+- **What an effect returns is its cleanup function.** `useEffect(() => element.scrollIntoView(), [])` returned nothing for years. Chrome now returns a promise from it, and React called that promise when the columns closed. With braces around the body, nothing is returned.
+- **TypeScript couldn't warn.** Its types still say that `scrollIntoView` returns nothing.
+- **Test the way out too.** The tests opened the columns, scrolled and measured them, but none closed them in a real browser. The simulated one had a stand-in that returned nothing. It returns a promise now.
