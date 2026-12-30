@@ -64,6 +64,20 @@
       "when": 1798611866969,
       "tag": "0008_v3_0_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798638578374,
+      "tag": "0009_repeating_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798638583803,
+      "tag": "0010_reminders_rls",
+      "breakpoints": true
     }
   ]
 }

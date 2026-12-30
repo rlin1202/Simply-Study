@@ -11,6 +11,8 @@ export const MAX_PER_USER = {
   /** Those made in the app, and dates that were deleted from an imported series. A file has its own limit. */
   events: 5_000,
   "planned times": 5_000,
+  /** Low, because every page looks through all of them. */
+  reminders: 200,
 };
 
 export type Limited = keyof typeof MAX_PER_USER;

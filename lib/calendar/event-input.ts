@@ -66,3 +66,12 @@ export const eventInputSchema = z.discriminatedUnion("isAllDay", [
 ]);
 
 export type EventInput = z.output<typeof eventInputSchema>;
+
+/** The parts that a reminder has too. */
+export const eventTexts = {
+  title: texts.title,
+  repeat: texts.repeat,
+  timeZone: texts.timeZone,
+  day: day("Choose a day"),
+  time: time("Enter a time"),
+};

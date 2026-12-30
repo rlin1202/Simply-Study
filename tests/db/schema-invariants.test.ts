@@ -29,6 +29,7 @@ const PUBLIC_TABLES = [
   "notes",
   "rate_limit",
   "reminder_emails",
+  "reminders",
   "session",
   "tags",
   "task_do_blocks",
@@ -331,6 +332,12 @@ describe("deleting a user", () => {
     await insert("task_tags", { user_id: userId, task_id: taskId, tag_id: tagId });
     await insert("task_do_blocks", newDoBlock(userId, taskId));
     await insert("reminder_emails", { user_id: userId, local_date: "2026-01-01" });
+    await insert("reminders", {
+      user_id: userId,
+      title: "Pay rent",
+      starts_at: "2026-01-01T09:00:00Z",
+      timezone: "UTC",
+    });
     const focusSessionId = await insertId(
       "focus_sessions",
       newFocusSession(userId, { task_id: taskId }),
@@ -624,6 +631,7 @@ describe("morning email", () => {
       constraint: "reminder_emails_pk",
     });
     await insert("reminder_emails", { ...row, local_date: "2026-01-02" });
+    await insert("reminder_emails", { ...row, slot: "09:15" });
     await insert("reminder_emails", { ...row, user_id: userB });
   });
 });
@@ -696,5 +704,24 @@ describe("row level security lockdown", () => {
   it("has no policies, so non-owner roles can read nothing", async () => {
     const { rows } = await pool.query(`SELECT schemaname, tablename, policyname FROM pg_policies`);
     expect(rows).toEqual([]);
+  });
+});
+
+describe("reminders", () => {
+  const next_email_at = "2026-01-01T09:00:00Z";
+  const row = (by_email: boolean) => ({
+    user_id: userA,
+    title: "Pay rent",
+    starts_at: next_email_at,
+    timezone: "UTC",
+    by_email,
+    next_email_at,
+  });
+  it("only has an email to send if the student asked for one", async () => {
+    await insert("reminders", row(true));
+    await expect(insert("reminders", row(false))).rejects.toMatchObject({
+      code: PG.checkViolation,
+      constraint: "reminders_email_check",
+    });
   });
 });

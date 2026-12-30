@@ -1,0 +1,162 @@
+import { and, eq } from "drizzle-orm";
+
+import { db } from "@/db";
+import type { Transaction } from "@/db/locks";
+import { reminders } from "@/db/schema";
+import { versionOf } from "@/db/version";
+import { toRepeat, type Repeat } from "@/lib/calendar/repeat";
+import { isOver, ReminderClock, type ReminderTimes } from "@/lib/reminders/times";
+
+/** Reminders that students make themselves. */
+
+export type Reminder = {
+  id: string;
+  title: string;
+  /** The first time, and the timezone on whose clock the others are. */
+  startsAt: Date;
+  timezone: string;
+  repeat: Repeat;
+  /** The latest time that has come and isn't marked as done. */
+  due: Date | null;
+  /** The next times, the soonest first. A tab that stays open for days knows them all. */
+  upcoming: Date[];
+  /** Changes with everything the form can edit. `updateReminder` compares it. */
+  version: string;
+};
+
+export type SavedReminder = "saved" | "missing" | "changed" | "over";
+
+const UPCOMING_TIMES = 7;
+
+/** All of the user's reminders: due ones first, then by their next time, and finished ones last. */
+export async function listReminders(userId: string, now: Date): Promise<Reminder[]> {
+  const rows = await db.select().from(reminders).where(eq(reminders.userId, userId));
+  const clock = new ReminderClock();
+  const order = ({ due, upcoming: [next] }: Reminder) =>
+    due ? due.getTime() - now.getTime() : next ? next.getTime() : Infinity;
+  return rows
+    .map((row) => toReminder(row, clock, now))
+    .sort((a, b) => compare(order(a), order(b)) || a.title.localeCompare(b.title));
+}
+
+/** Two finished reminders are both at infinity, whose difference is not a number. */
+const compare = (a: number, b: number) => (a === b ? 0 : a - b);
+
+/** Times that are already over when it is made never become due. */
+export async function createReminder(
+  userId: string,
+  title: string,
+  times: ReminderTimes,
+  now: Date,
+): Promise<string> {
+  const [{ id }] = await db
+    .insert(reminders)
+    .values({ ...times, title, userId, doneUntil: now })
+    .returning({ id: reminders.id });
+  return id;
+}
+
+/**
+ * Saves the edit form if the reminder is still as it was when the form loaded it. With other times,
+ * those that are already over are dealt with, so an old one doesn't come up again.
+ */
+export async function updateReminder(
+  userId: string,
+  reminderId: string,
+  version: string,
+  title: string,
+  times: ReminderTimes,
+  now: Date,
+): Promise<SavedReminder> {
+  return db.transaction(async (tx) => {
+    const row = await readReminder(tx, userId, reminderId);
+    if (!row) return "missing";
+    if (versionOfRow(row) !== version) return "changed";
+    const isMoved = JSON.stringify(timesOf(row)) !== JSON.stringify(timesOf(times));
+    // The title of one that has already come can still be corrected.
+    if (isMoved && isOver(times, now)) return "over";
+    await tx
+      .update(reminders)
+      .set({ ...times, title, ...(isMoved && { doneUntil: now }) })
+      .where(reminderWith(userId, reminderId));
+    return "saved";
+  });
+}
+
+/**
+ * Marks the time `due` as done, and every one before it. Returns false if there is no such reminder
+ * or it hasn't had that time. Pressing twice does no harm.
+ */
+export async function finishReminder(
+  userId: string,
+  reminderId: string,
+  due: Date,
+  now: Date,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const row = await readReminder(tx, userId, reminderId);
+    if (!row || due > now || !hasTime(row, due)) return false;
+    if (due > row.doneUntil) {
+      await tx.update(reminders).set({ doneUntil: due }).where(reminderWith(userId, reminderId));
+    }
+    return true;
+  });
+}
+
+/** Undoes `finishReminder`. Returns false if another time was marked as done since. */
+export async function unfinishReminder(
+  userId: string,
+  reminderId: string,
+  due: Date,
+): Promise<boolean> {
+  const { rowCount } = await db
+    .update(reminders)
+    .set({ doneUntil: new Date(due.getTime() - 1) })
+    .where(and(reminderWith(userId, reminderId), eq(reminders.doneUntil, due)));
+  return rowCount === 1;
+}
+
+/** Returns false if the user has no such reminder. */
+export async function deleteReminder(userId: string, reminderId: string): Promise<boolean> {
+  const { rowCount } = await db.delete(reminders).where(reminderWith(userId, reminderId));
+  return rowCount === 1;
+}
+
+type Row = typeof reminders.$inferSelect;
+
+const reminderWith = (userId: string, reminderId: string) =>
+  and(eq(reminders.userId, userId), eq(reminders.id, reminderId));
+
+/** Locks the row, so nobody else changes it before this transaction does. */
+async function readReminder(tx: Transaction, userId: string, reminderId: string): Promise<Row | null> {
+  const [row] = await tx.select().from(reminders).where(reminderWith(userId, reminderId)).for("update");
+  return row ?? null;
+}
+
+/** Only the times of a row, always in the same order. */
+const timesOf = ({ startsAt, timezone, rrule, rruleUntilAt }: ReminderTimes): ReminderTimes => ({
+  startsAt,
+  timezone,
+  rrule,
+  rruleUntilAt,
+});
+
+const versionOfRow = (row: Row) => versionOf({ title: row.title, ...timesOf(row) });
+
+const hasTime = (row: Row, moment: Date) =>
+  new ReminderClock().latest(timesOf(row), moment)?.getTime() === moment.getTime();
+
+function toReminder(row: Row, clock: ReminderClock, now: Date): Reminder {
+  const { id, title, startsAt, timezone, rrule, doneUntil } = row;
+  const latest = clock.latest(timesOf(row), now);
+  return {
+    id,
+    title,
+    startsAt,
+    timezone,
+    repeat: toRepeat(rrule),
+    due: latest && latest > doneUntil ? latest : null,
+    upcoming: clock.upcoming(timesOf(row), now, UPCOMING_TIMES),
+    version: versionOfRow(row),
+  };
+}
