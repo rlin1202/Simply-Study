@@ -215,7 +215,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 - **Global Shell:** Top chrome strictly capped at `h-12` (48px). Zero horizontal scroll at `320px` width.
   - **Desktop (≥ 1024px):** Fixed left sidebar (`w-60 bg-sidebar`, no border) with flat links (`Home`, `Tasks`, `Calendar`, `Notes`, `Journal`, `Focus`), bottom theme switcher, and sign-out menu. Every row is `min-h-11`, and the current link has `bg-sidebar-accent`; `<main>` is `flex-1 max-w-6xl mx-auto p-6`.
   - **Tablet (768–1023px):** Collapse sidebar into `48px` top bar with `Sheet` drawer button.
-  - **Mobile (320–767px):** `48px` top bar (`<h1>` + primary action) + fixed `h-14` bottom nav (`pb-[env(safe-area-inset-bottom)]`, `min-h-11` targets). The bar holds five links: `Home`, `Tasks`, `Calendar`, `Notes`, `Focus`. `Journal` is in the drawer and on Home.
+  - **Mobile (320–767px):** `48px` top bar (`<h1>` + primary action) + fixed `h-14` bottom nav (`pb-[env(safe-area-inset-bottom)]`, `min-h-11` targets). The bar holds five links: `Home`, `Tasks`, `Calendar`, `Notes`, `Focus`. `Journal` is in the drawer and on Home, and later sections go into the drawer too.
   - **Focus mode (all sizes):** While a session is open on `/focus`, the sidebar, top bar and bottom nav are hidden (`focus-mode:` variant in `app/globals.css`). A `48px` bar holds `Leave focus` and `This week`. Leaving goes to Home and the timer keeps running.
 
 | Screen & Route | Desktop (≥ 1024px) | Mobile (320–767px) | Key Rules |

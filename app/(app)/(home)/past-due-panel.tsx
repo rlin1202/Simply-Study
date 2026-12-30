@@ -26,7 +26,7 @@ import {
 import type { Due } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { formatDate } from "@/lib/calendar/agenda";
-import { focusAfterUndo } from "@/lib/focus-after-undo";
+import { followUndo } from "@/lib/focus-after-undo";
 import { focusFirst } from "@/lib/focus-first";
 import type { PastDueTask } from "@/lib/home/agenda";
 import { useNow } from "@/lib/hooks/use-now";
@@ -75,7 +75,7 @@ export function PastDuePanel({
   const [isChoosing, setIsChoosing] = useState(false);
   const hasActed = useRef(false);
   /** The task that Undo is bringing back. */
-  const restored = useRef<string | null>(null);
+  const restored = useRef<{ id: string; focus: (id: string) => void } | null>(null);
   const shown = tasks.slice(0, max);
   const dateButton = (taskId: string) => `${id}-date-${taskId}`;
   const doneButton = (taskId: string) => `${id}-done-${taskId}`;
@@ -88,10 +88,10 @@ export function PastDuePanel({
   }, [tasks.length, nextButton]);
 
   useEffect(() => {
-    const id = restored.current;
-    if (id === null || !tasks.some((task) => task.id === id)) return;
+    const back = restored.current;
+    if (back === null || !tasks.some((task) => task.id === back.id)) return;
     restored.current = null;
-    focusAfterUndo(doneButton(id));
+    back.focus(doneButton(back.id));
   });
 
   function run(
@@ -123,7 +123,7 @@ export function PastDuePanel({
     const page = location.pathname;
     const onUndo = () => {
       // The message stays when the student goes to another page. The focus is not taken from there.
-      if (location.pathname === page) restored.current = task.id;
+      if (location.pathname === page) restored.current = { id: task.id, focus: followUndo() };
       run(
         undo,
         () => toast.success(`Undone: ${task.title}`),

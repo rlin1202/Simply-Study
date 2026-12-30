@@ -442,6 +442,12 @@
 - **While the focus moves, nothing has it.** A toolbar that shows only with `:focus-within` is hidden for that moment and then can't get the focus.
 - **Sonner hands the focus back once.** When the focus leaves a message, it goes to what had it before, also if the code had just chosen something else. A second call wins (`lib/focus-after-undo.ts`).
 
+## 2026-12-29: Two tests that failed at random
+
+- **One random failure was a real bug.** After "Undo" the focus went to the wrong task whenever the server took longer than the message needs to close. On a computer beside its own server that was 1 run in 20, on a real connection probably most of them. The test now makes the answer late on purpose.
+- **Where the focus is doesn't say who put it there.** Sonner moves it when a message closes. A key or a click since then does say that the person went on.
+- **A button that goes away by itself can't be pressed in a hurry.** "Retry sync" disappears when the automatic retry comes first. The tests now hold every save until the button was pressed. Stopping the clock instead looked simpler, but failed in 11 of 16 runs.
+
 ## 2026-12-30: The time picker crashed the page when it closed
 
 - **What an effect returns is its cleanup function.** `useEffect(() => element.scrollIntoView(), [])` returned nothing for years. Chrome now returns a promise from it, and React called that promise when the columns closed. With braces around the body, nothing is returned.
