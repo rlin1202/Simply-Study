@@ -286,3 +286,14 @@ describe("on Home", () => {
     expect(screen.getByText("Late")).toBeTruthy();
   });
 });
+
+it("has no message for a reminder that was just added for today without a time", async () => {
+  clock.now = time("15:00").getTime();
+  const today = { isAllDay: true, due: time("09:00"), upcoming: [] };
+  const old = reminder("Buy bread", today);
+  const { rerender } = render(tree([old]));
+  expect(await screen.findByText("Buy bread")).toBeTruthy();
+  rerender(tree([old, reminder("Buy milk", today), reminder("Call home", { ...today, isAllDay: false })]));
+  expect(await screen.findByText("Call home")).toBeTruthy();
+  expect(screen.queryByText("Buy milk")).toBeNull();
+});

@@ -49,6 +49,8 @@ export function ReminderNotices({ loaded, timeZone }: { loaded: LoadedReminders;
   /** The last time of each reminder that the student was told about. */
   const told = useRef(new Map<string, number>());
   const open = useRef(new Set<string>());
+  /** The reminders of the last look, or null before the first. */
+  const known = useRef<Set<string> | null>(null);
   /** The number in the message for many, while it can be open. */
   const summarized = useRef(0);
 
@@ -76,6 +78,12 @@ export function ReminderNotices({ loaded, timeZone }: { loaded: LoadedReminders;
         if (reminder.due?.getTime() === time.getTime()) told.current.set(reminder.id, time.getTime());
       }
     }
+    // Added a moment ago for today, without a time. Whoever just typed it needs no message.
+    for (const { reminder, time } of due) {
+      const isNew = known.current !== null && !known.current.has(reminder.id);
+      if (isNew && reminder.isAllDay && reminder.due?.getTime() === time.getTime()) told.current.set(reminder.id, time.getTime());
+    }
+    known.current = new Set(reminders.map(({ id }) => id));
     const fresh = due.filter(({ reminder, time }) => told.current.get(reminder.id) !== time.getTime());
     if (fresh.length === 0 || isBusy()) return;
     for (const { reminder, time } of fresh) told.current.set(reminder.id, time.getTime());

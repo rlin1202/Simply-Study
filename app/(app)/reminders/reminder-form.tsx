@@ -28,9 +28,9 @@ import { createReminderAction, updateReminderAction } from "./actions";
 
 const UNREACHABLE = "Couldn't save. Check your connection and try again. Your text is still here.";
 
-/** The day and the time in the form at first: as saved, or today without a time. */
-function firstWhen(reminder: Reminder | null, timeZone: string) {
-  if (!reminder) return { day: dayIn(timeZone, new Date()), time: "" };
+/** The day and the time in the form at first: as saved, or a day without a time. */
+function firstWhen(reminder: Reminder | null, day: string | undefined, timeZone: string) {
+  if (!reminder) return { day: day ?? dayIn(timeZone, new Date()), time: "" };
   const { startsAt, timezone, isAllDay } = reminder;
   const { startDay, startTime } = toWhen(
     { isAllDay: false, startDate: null, endDate: null, startsAt, endsAt: startsAt, timezone },
@@ -56,21 +56,25 @@ function allDayHint(day: string, timeZone: string, now: number | null): string {
 
 export function ReminderForm({
   reminder,
+  day,
   timeZone: profileZone,
   onDirty,
   onSaved,
 }: {
   reminder: Reminder | null;
+  /** The day that a new one starts with. Today if it is left out. */
+  day?: string;
   timeZone: string;
   onDirty: () => void;
-  onSaved: () => void;
+  /** Gets the day that was chosen. */
+  onSaved: (day: string) => void;
 }) {
   const id = useId();
   // It repeats on the clock and the weekdays of its own zone, so the form shows those. The profile
   // can have moved to another zone since.
   const timeZone = reminder?.timezone ?? profileZone;
   const [title, setTitle] = useState(reminder?.title ?? "");
-  const [when, setWhen] = useState(() => firstWhen(reminder, timeZone));
+  const [when, setWhen] = useState(() => firstWhen(reminder, day, timeZone));
   const now = useNow();
   const [repeat, setRepeat] = useState(reminder?.repeat ?? NO_REPEAT);
   const [byEmail, setByEmail] = useState(reminder?.byEmail ?? true);
@@ -112,7 +116,7 @@ export function ReminderForm({
           : await createReminderAction(values);
         if (!result.ok) return refuse(result);
         toast.success(reminder ? "Reminder saved" : "Reminder added");
-        onSaved();
+        onSaved(when.day);
       } catch (reason) {
         refuse({ ok: false, error: actionError(reason, UNREACHABLE) });
       }

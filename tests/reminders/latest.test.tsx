@@ -69,6 +69,7 @@ it.each([
       events={[]}
       entries={[]}
       tasks={[]}
+      tags={[]}
       calendars={[]}
       isCut={false}
       pastDueCount={0}
