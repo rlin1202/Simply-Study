@@ -6,7 +6,6 @@ import {
   ArrowRightIcon,
   CircleAlertIcon,
   EllipsisIcon,
-  FlagIcon,
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -32,12 +31,11 @@ import { splitAtAddresses } from "@/lib/rich-text/inline";
 import { COLUMNS } from "@/lib/tasks/board";
 
 import { Deadline } from "./deadline";
+import { PriorityBadge } from "./priority-badge";
 import { useTaskDetails } from "./use-task-details";
 
 /** The board moves focus here when deleting is cancelled. */
 export const VIEW_DELETE_ID = "task-view-delete";
-
-const PRIORITIES = { none: null, low: "Low", medium: "Medium", high: "High" } as const;
 
 export interface ViewActions {
   onEdit: (task: BoardTask) => void;
@@ -83,7 +81,6 @@ export function TaskView({
   const result = useTaskDetails(taskId, task !== undefined);
   const details = result?.ok ? result.data : null;
   const shown = task ?? details;
-  const priority = shown && PRIORITIES[shown.priority];
   const shownTags = task?.tags ?? tags.filter(({ id }) => details?.tagIds.includes(id));
   const status = COLUMNS.find((column) => column.status === shown?.status)?.label;
 
@@ -119,12 +116,9 @@ export function TaskView({
                 <li>
                   <Badge>{task ? status : "Archived"}</Badge>
                 </li>
-                {priority && (
+                {shown.priority !== "none" && (
                   <li>
-                    <Badge variant={priority === "High" ? "warning" : "neutral"}>
-                      <FlagIcon aria-hidden />
-                      {priority} priority
-                    </Badge>
+                    <PriorityBadge priority={shown.priority} />
                   </li>
                 )}
                 {shownTags.map((tag) => (

@@ -8,6 +8,7 @@ export default function TasksLoading() {
       <p role="status" className="sr-only">
         Loading tasks
       </p>
+      <Skeleton className="mb-3 h-9 w-24 touch:h-11" />
       <Skeleton className="mb-3 h-11 md:hidden" />
       <div className="grid gap-4 md:grid-cols-3">
         {COLUMNS.map(({ status }) => (

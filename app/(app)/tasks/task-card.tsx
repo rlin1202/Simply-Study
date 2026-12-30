@@ -31,6 +31,7 @@ import type { Move } from "@/lib/tasks/input";
 
 import { Deadline } from "./deadline";
 import { NewDateItems } from "./new-date-items";
+import { PriorityBadge } from "./priority-badge";
 import { taskHref } from "./use-task-in-address";
 
 const MAX_TAGS = 3;
@@ -120,6 +121,7 @@ export function TaskCard({
           </span>
         )}
         <Deadline task={task} timeZone={timeZone} />
+        <PriorityBadge priority={task.priority} isShort />
       </div>
     </Card>
   );

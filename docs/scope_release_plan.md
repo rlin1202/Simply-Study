@@ -409,9 +409,14 @@ The tables of all three releases, why they look like that and what each choice c
   - *Trade-off:* a grid of hours is a new layout that also has to work on a phone, with the keyboard, and with events that overlap.
   - *Overlapping events (chosen by Claude):* each goes into the first column that is free, which uses the fewest columns possible. *Trade-off:* a day with many overlaps has narrow events.
   - *On phones (chosen by Claude):* one day with a strip of the week above it. *Trade-off:* no view of all seven days at once there.
-- **Filters on the Taskboard:** by tag, priority or due date.
+- **Filters on the Taskboard (built):** by tag, priority or due date.
   - *Trade-off:* cards that are filtered out are easy to forget, so the board must say that a filter is on. Moving a card must also keep its place among the hidden ones.
-- **Priority on the card.**
+  - *Any of the chosen tags and any of the chosen priorities, but both kinds together (chosen by Claude).* *Trade-off:* "Math and exam" at once can't be asked for.
+  - *The browser filters,* because the board already has every task. *Trade-off:* filtering on the server would send less, but every tick would wait for a round trip.
+  - *The filter is in the address,* so a reload and Back from another page keep it. *Trade-off:* the Tasks link in the navigation opens the whole board again, and changing the filter can't be undone with Back.
+  - *Moves go by the cards that show.* "Move up" and dropping at the top put a card above the hidden ones too when nothing visible is above it. *Trade-off:* without the filter, it can stand higher than expected.
+  - *A saved task that the filter hides* gets a message that says so, with a button that clears the filter.
+- **Priority on the card (built).**
   - *Trade-off:* the design spec allows four things on a card, and this is a fifth. The spec has to change, and "none" should show nothing.
 - **Reminders: one optional morning email** (chosen on 2026-12-29, moved into 3.0 by Ryan on 2026-12-30). Off by default. It lists the tasks that are due soon and names each late task once, the morning after it became late.
   - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.

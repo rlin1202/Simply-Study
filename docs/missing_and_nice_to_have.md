@@ -39,8 +39,6 @@ What the app can't do yet, as of the first part of version 3.0, and ideas for la
 - **Focus: long break:** a longer break after every fourth work phase.
 - **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.1.
 - **Focus: alert when a phase ends:** a sound or a browser notification.
-- **Priority on the card:** the design spec allows four things on a card, and priority isn't one of them. It shows in the view of the task and in the form.
-- **Taskboard filters:** by tag, priority or due date.
 - **.ics: test with real exports** from Ryan's Canvas, Google and Outlook calendars. The tests use files written to match those formats.
 - **.ics: HTML descriptions** as plain text or Markdown.
 - **.ics: zipped exports,** which is how Google Calendar provides them.

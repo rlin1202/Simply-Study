@@ -516,3 +516,9 @@
 - **Multiply the limits.** 200 quizzes, 20 attempts and 50 questions each sound small. Together they are 200,000 rows for one student.
 - **A CHECK and `ON DELETE SET NULL` can block each other.** Clearing the link would break a check that says "both or neither", and the delete of the parent fails.
 - **A test that takes "the first row" needs an order.** The limit test of own events failed at random, because Postgres sometimes returned the imported event first.
+
+## 2026-12-30: Filters and priority on the Taskboard
+
+- **A filter changes more than the list.** Counting ("2 of 5"), the check for a drop in the same place, and the message after saving all have to use the cards that show. Only the place in the database uses all of them.
+- **Read an address as if anyone wrote it.** A deleted tag in a bookmark would match nothing and leave the board empty without a reason, so unknown values are dropped.
+- **Two things in one address must not overwrite each other.** Opening a task used to replace the whole query. Now each part changes only its own parameters.
