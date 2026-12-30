@@ -17,7 +17,8 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The browser tests alone take about 8 minutes.
+    timeout-minutes: 20
 
     # Same image, port and database name as docker-compose.yml.
     services:

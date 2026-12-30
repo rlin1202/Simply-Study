@@ -12,6 +12,7 @@ const GOOD = {
   BETTER_AUTH_URL: "https://simply-study.example",
   GMAIL_USER: "app@example.test",
   GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop",
+  CRON_SECRET: "s".repeat(44),
 };
 
 describe("findSettingProblems", () => {
@@ -36,6 +37,9 @@ describe("findSettingProblems", () => {
     ["BETTER_AUTH_SECRET", ""],
     ["BETTER_AUTH_SECRET", "too short"],
     ["BETTER_AUTH_URL", undefined],
+    ["CRON_SECRET", undefined],
+    ["CRON_SECRET", "short"],
+    ["CRON_SECRET", "s".repeat(44) + "\n"],
     ["BETTER_AUTH_URL", "simply-study.example"],
     ["BETTER_AUTH_URL", "http://localhost:3000"],
     ["BETTER_AUTH_URL", "https://simply-study.example/"],

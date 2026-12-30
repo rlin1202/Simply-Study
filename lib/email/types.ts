@@ -5,6 +5,8 @@ export interface Email {
   text: string;
   /** Says the same as `text`. Build both with renderEmail(), which also escapes what people typed. */
   html: string;
+  /** A page that stops emails of this kind. Mail apps show a button for it next to the sender. */
+  unsubscribeUrl?: string;
 }
 
 /**
@@ -12,6 +14,10 @@ export interface Email {
  * a service that doesn't answer. Any other error is about one email, such as an unknown address.
  */
 export class EmailServiceDown extends Error {}
+
+/** The header behind that button. */
+export const unsubscribeHeader = ({ unsubscribeUrl }: Email): Record<string, string> =>
+  unsubscribeUrl ? { "List-Unsubscribe": `<${unsubscribeUrl}>` } : {};
 
 export interface EmailService {
   name: string;

@@ -301,7 +301,7 @@ export async function deleteOccurrence(
   });
 }
 
-const calendarTaskColumns = {
+export const calendarTaskColumns = {
   id: tasks.id,
   title: tasks.title,
   status: tasks.status,
@@ -309,7 +309,7 @@ const calendarTaskColumns = {
   dueAt: tasks.dueAt,
 };
 
-const calendarTaskOrder = [sql`${tasks.dueAt} ASC NULLS FIRST`, asc(tasks.title), asc(tasks.id)];
+export const calendarTaskOrder = [sql`${tasks.dueAt} ASC NULLS FIRST`, asc(tasks.title), asc(tasks.id)];
 
 const ownEvent = (userId: string, eventId: string) =>
   and(eq(calendarEvents.userId, userId), eq(calendarEvents.id, eventId));

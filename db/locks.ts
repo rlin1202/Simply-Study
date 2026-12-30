@@ -18,3 +18,8 @@ export async function lockForUser(
 ): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope}:${userId}`}, 0))`);
 }
+
+/** Makes the runs of a job wait for each other until the transaction ends, for all users together. */
+export async function lockForJob(tx: Transaction, job: "morning-email"): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`job:${job}`}, 0))`);
+}

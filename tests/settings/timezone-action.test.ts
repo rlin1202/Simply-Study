@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { updateTimezoneAction } from "@/app/(app)/settings/preferences/actions";
+import { setMorningEmailAction, updateTimezoneAction } from "@/app/(app)/settings/preferences/actions";
 import { getOrCreateProfile } from "@/db/queries/profiles";
 
 import { testUserFactory } from "../users";
@@ -53,4 +53,14 @@ it.each(["Mars/Olympus_Mons", "+05:00", "", null])("refuses %j", async (value) =
 it("does nothing for a signed-out visitor", async () => {
   session.userId = null;
   await expect(updateTimezoneAction("Asia/Tokyo")).rejects.toThrow("/login");
+});
+
+it("turns the morning email on only for the user who asks", async () => {
+  expect(await setMorningEmailAction(true)).toEqual({ ok: true });
+  expect((await profileOf(userA)).morningEmail).toBe(true);
+  expect((await profileOf(userB)).morningEmail).toBe(false);
+  expect(await setMorningEmailAction({ userId: userB, isOn: true })).toMatchObject({ ok: false });
+  expect((await profileOf(userB)).morningEmail).toBe(false);
+  // Other tests count who has it on.
+  await setMorningEmailAction(false);
 });
