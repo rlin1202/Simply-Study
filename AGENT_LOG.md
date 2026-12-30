@@ -535,3 +535,9 @@
 - **A key from the browser must be proven, not only parsed.** "One date of a series" is looked up in the series itself. Any other moment would leave a hidden row that nothing refers to.
 - **Really deleting can bring something back.** A changed date hides the original. Deleting its row showed the original again, so that row is only marked as deleted.
 - **A rule has a clock.** "Wednesday at 14:00" is only right in the zone where it was typed. The form has to show the series in that zone, or saving it unchanged from another one would move it.
+
+## 2026-12-30: Planned time
+
+- **Draw it as what it already looks like.** Planned time has a start and an end, like a one-time event. Turned into one for the grid, it needed no layout of its own in the month, week or day.
+- **Ask for the length, not the end.** An end can be before the start, and a form then needs a rule for midnight. A length can't be wrong, and an hour stays an hour when clocks change.
+- **Half a time is worse than none.** "10:00 AM to 11:0" in a narrow block reads as another time. The block asks its own width (a container query) and shows both times, the start or nothing.

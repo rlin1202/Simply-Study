@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { CircleCheckIcon, CircleIcon, ClockIcon } from "lucide-react";
+import { CircleCheckIcon, CircleIcon, ClockIcon, HourglassIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { badgeVariants } from "@/components/ui/badge";
@@ -281,7 +281,7 @@ function DayColumn({
           {blocks.map(({ item, start, end, column, columns }) => (
             <li
               key={item.key}
-              className="absolute p-px"
+              className="@container absolute p-px"
               style={{
                 top: topOf(start),
                 height: `calc(var(--hour) * ${(end - start) / 60})`,
@@ -336,11 +336,12 @@ function ItemButton({
       : item.task.dueAt
         ? `Due ${formatTime(item.task.dueAt, timeZone)}`
         : "Due this day";
+  const [start, end] = time.split(" to ");
   const state = isLate ? ", past due" : hasPassed ? ", over" : "";
   return (
     <button
       type="button"
-      aria-label={`${title}, ${task ? "task, " : ""}${time}${state}`}
+      aria-label={`${title}, ${task ? "task, " : event?.planned ? "planned time, " : ""}${time}${state}`}
       onClick={onOpen}
       className={cn(
         badgeVariants({ variant: event ? toTagColor(event.colorToken) : "neutral" }),
@@ -352,10 +353,17 @@ function ItemButton({
       )}
     >
       <span className="flex min-w-0 items-center gap-1">
+        {event?.planned && <HourglassIcon aria-hidden className="size-3.5 shrink-0" />}
         {task && <TaskIcon aria-hidden className={cn("size-3.5 shrink-0", isLate && "text-status-danger")} />}
         <span className="truncate">{title}</span>
       </span>{" "}
-      {showsTime && <span className="truncate font-medium tabular-nums">{time}</span>}
+      {showsTime && (
+        // Half a time would be wrong to read, so a narrow block only shows where it stands.
+        <span className="hidden font-medium whitespace-nowrap tabular-nums @min-[6rem]:block">
+          {start}
+          {end && <span className="hidden @min-[9.5rem]:inline"> to {end}</span>}
+        </span>
+      )}
     </button>
   );
 }

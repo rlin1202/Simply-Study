@@ -390,3 +390,37 @@ test("repeat an event, change one date and delete another", { tag: "@phone" }, a
   await expect(day(page, /January 29$/)).toBeVisible();
   await expect(day(page, /January 15, 1 item/)).toBeVisible();
 });
+
+test("plan time for a task, from the calendar and from the task", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    "INSERT INTO tasks (user_id, title, position, due_date) VALUES ($1, 'Essay', 'n', '2030-01-18')",
+    [user.id],
+  );
+  await page.goto("/calendar?date=2030-01-18");
+  await page.getByRole("button", { name: "Plan time: Essay" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Start time" }).fill("2pm");
+  await dialog.getByRole("combobox", { name: "How long" }).click();
+  await page.getByRole("option", { name: "2 hours" }).click();
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Plan time" }).click();
+  await expect(page.getByText("Time planned")).toBeVisible();
+  await expect(dialog).toBeHidden();
+  // It is today, so the calendar went there.
+  await expect(page.getByText("2:00 PM to 4:00 PM")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("link", { name: "Open task: Essay" }).click();
+  await expect(dialog.getByText(/, 2:00 PM to 4:00 PM$/)).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: /^Change planned time/ }).click();
+  await dialog.getByRole("textbox", { name: "Start time" }).fill("5pm");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  // The task is there again, with the new time.
+  await expect(dialog.getByText(/, 5:00 PM to 7:00 PM$/)).toBeVisible();
+
+  await dialog.getByRole("button", { name: /^Change planned time/ }).click();
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(dialog.getByRole("button", { name: "Plan time" })).toBeVisible();
+  await expect(dialog.getByText(/ to 7:00 PM$/)).toHaveCount(0);
+});

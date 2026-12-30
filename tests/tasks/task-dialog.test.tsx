@@ -4,8 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/tasks/actions";
+import type { LoadedTask } from "@/app/(app)/tasks/actions";
 import { TaskDialog } from "@/app/(app)/tasks/task-dialog";
-import type { Tag, TaskDetails } from "@/db/queries/tasks";
+import type { Tag } from "@/db/queries/tasks";
 
 // The actions have their own tests against the database. Here only the form is under test.
 vi.mock("@/app/(app)/tasks/actions", () => ({
@@ -21,7 +22,7 @@ const tags: Tag[] = [
   { id: "tag-math", name: "Math", colorToken: "info" },
   { id: "tag-art", name: "Art", colorToken: "neutral" },
 ];
-const saved: TaskDetails = {
+const saved: LoadedTask = {
   id: "task-1",
   title: "Essay",
   descriptionMd: "Draft",
@@ -32,6 +33,7 @@ const saved: TaskDetails = {
   tagIds: ["tag-math"],
   checklist: [{ id: "step-1", title: "Outline", isCompleted: true }],
   version: "v1",
+  planned: [],
 };
 
 /** A promise that the test settles by hand, to stand in for a slow server. */
@@ -208,7 +210,7 @@ describe("closing", () => {
 });
 
 it("starts in the title of a task that took a moment to load", async () => {
-  const response = deferred<{ ok: true; data: TaskDetails }>();
+  const response = deferred<{ ok: true; data: LoadedTask }>();
   mocked.loadTaskAction.mockReturnValue(response.promise);
   open("task-1");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" }));

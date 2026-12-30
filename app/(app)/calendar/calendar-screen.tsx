@@ -20,8 +20,9 @@ import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
 import { focusFirst } from "@/lib/focus-first";
 import { useNow } from "@/lib/hooks/use-now";
 
+import { PlanDialog, type PlanTarget } from "../tasks/plan-dialog";
 import { CalendarList } from "./calendar-list";
-import { agendaItem, DayAgenda, editEventId, type CalendarEvent } from "./day-agenda";
+import { agendaItem, DayAgenda, editEventId, planId, type CalendarEvent } from "./day-agenda";
 import { EventDialog, type EditedEvent } from "./event-dialog";
 import { HoursGrid } from "./hours-grid";
 import { MonthGrid } from "./month-grid";
@@ -111,10 +112,18 @@ export function CalendarScreen({
   const headingId = useId();
   /** The open form. `edited` is null for a new event. */
   const [form, setForm] = useState<{ edited: EditedEvent | null } | null>(null);
+  /** The open form for planned time, and the row it was opened from. */
+  const [planning, setPlanning] = useState<{ target: PlanTarget; itemKey: string } | null>(null);
   /** The day of the event that was just saved, to focus once the form has closed. */
   const savedDay = useRef<string | null>(null);
   // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
-  useLayoutEffect(() => () => setForm(null), []);
+  useLayoutEffect(
+    () => () => {
+      setForm(null);
+      setPlanning(null);
+    },
+    [],
+  );
   const now = useNow();
 
   // The second week always lies in the month, whatever weekday the month starts on.
@@ -158,6 +167,10 @@ export function CalendarScreen({
     // An event that stayed on its day keeps its button, and that is where the focus returns to. A
     // series can have moved away from this day, and a changed date gets another button.
     if (edited && !edited.seriesId && days.includes(day) && day === selected) return;
+    showSaved(day);
+  }
+
+  function showSaved(day: string) {
     savedDay.current = day;
     select(day, monthOf(day) === month ? null : `[data-day="${day}"]`);
   }
@@ -167,7 +180,8 @@ export function CalendarScreen({
     const day = savedDay.current;
     savedDay.current = null;
     if (day && focusOn(root.current, `[data-day="${day}"]`)) return;
-    focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
+    if (planning) focusFirst(planId(planning.itemKey), NEW_EVENT_ID);
+    else focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
   }
 
   const stepButton = (label: string, direction: 1 | -1, icon: React.ReactNode) => (
@@ -283,6 +297,7 @@ export function CalendarScreen({
             onEdit={({ key, eventId, occurrence }, { seriesId }) =>
               setForm({ edited: { itemKey: key, eventId, occurrence, seriesId } })
             }
+            onPlan={(target, itemKey) => setPlanning({ target, itemKey })}
             onError={setError}
           />
           <UpcomingList
@@ -295,6 +310,20 @@ export function CalendarScreen({
         </div>
         <CalendarList calendars={calendars} onError={setError} />
       </div>
+      {planning && (
+        <PlanDialog
+          target={planning.target}
+          // Work comes before the deadline, so not on the day that is open.
+          day={today}
+          timeZone={timeZone}
+          onClose={() => setPlanning(null)}
+          onSaved={(day) => {
+            setPlanning(null);
+            showSaved(day ?? selected);
+          }}
+          returnFocus={returnFocus}
+        />
+      )}
       {form && (
         <EventDialog
           edited={form.edited}

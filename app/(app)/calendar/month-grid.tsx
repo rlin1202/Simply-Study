@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { CircleCheckIcon, CircleIcon, ClockIcon } from "lucide-react";
+import { CircleCheckIcon, CircleIcon, ClockIcon, HourglassIcon } from "lucide-react";
 
 import { badgeVariants } from "@/components/ui/badge";
 import { insetFocusRing } from "@/components/ui/styles";
@@ -195,6 +195,7 @@ function Pill({
         event ? "max-md:bg-current max-md:forced-colors:bg-[CanvasText]" : "max-md:bg-transparent",
       )}
     >
+      {event?.planned && <HourglassIcon className="max-md:hidden" />}
       {task && <TaskIcon className={cn("max-md:hidden", isLate && "text-status-danger")} />}
       <span className="truncate max-md:hidden">{event?.title ?? task?.title}</span>
     </span>

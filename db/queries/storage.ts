@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { Transaction } from "@/db/locks";
-import { calendarEvents, calendarSources, journalEntries, notes, tags, tasks } from "@/db/schema";
+import { calendarEvents, calendarSources, journalEntries, notes, tags, taskDoBlocks, tasks } from "@/db/schema";
 import { MAX_PER_USER, type Limited } from "@/lib/storage-limits";
 
 const TABLES = {
@@ -12,6 +12,7 @@ const TABLES = {
   "journal entries": journalEntries,
   calendars: calendarSources,
   events: calendarEvents,
+  "planned times": taskDoBlocks,
 };
 
 /**

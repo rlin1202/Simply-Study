@@ -5,8 +5,9 @@ import { useSyncExternalStore } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/tasks/actions";
+import type { LoadedTask } from "@/app/(app)/tasks/actions";
 import { Board } from "@/app/(app)/tasks/board";
-import type { BoardTask, TaskDetails } from "@/db/queries/tasks";
+import type { BoardTask } from "@/db/queries/tasks";
 
 // The actions have their own tests against the database. Here only the screen is under test.
 vi.mock("@/app/(app)/tasks/actions", () => ({
@@ -60,7 +61,7 @@ const card: BoardTask = {
   checklistDone: 1,
   checklistTotal: 2,
 };
-const details: TaskDetails = {
+const details: LoadedTask = {
   id: "essay",
   title: "Essay",
   descriptionMd: "Keep it **short**",
@@ -74,6 +75,7 @@ const details: TaskDetails = {
     { id: "step-2", title: "Draft", isCompleted: false },
   ],
   version: "v1",
+  planned: [],
 };
 
 beforeAll(() => {
@@ -309,5 +311,23 @@ describe("deleting from the view", () => {
     await waitFor(() => expect(mocked.deleteTaskAction).toHaveBeenCalledExactlyOnceWith("essay"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(window.location.search).toBe("");
+  });
+});
+
+describe("planning time from the view", () => {
+  it("comes back to where it was opened, and Back closes both", async () => {
+    window.history.replaceState(null, "", "/tasks?task=essay");
+    const user = show();
+    await user.click(await within(await view()).findByRole("button", { name: /^Plan time/ }));
+    await screen.findByRole("textbox", { name: "Start time" });
+    await user.keyboard("{Escape}");
+    await waitFor(async () =>
+      expect(document.activeElement).toBe(within(await view()).getByRole("button", { name: /^Plan time/ })),
+    );
+
+    await user.click(within(await view()).getByRole("button", { name: /^Plan time/ }));
+    await screen.findByRole("textbox", { name: "Start time" });
+    act(() => window.history.replaceState(null, "", "/tasks"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
