@@ -18,17 +18,18 @@ function Calendar({ className, classNames, labels, ...props }: React.ComponentPr
       className={cn("w-fit", className)}
       classNames={{
         months: "relative",
-        month: "flex flex-col gap-3",
+        month: "flex flex-col gap-3 low:gap-1",
         nav: "absolute inset-x-0 top-0 z-10 flex justify-between",
-        button_previous: buttonVariants({ variant: "ghost", size: "icon" }),
-        button_next: buttonVariants({ variant: "ghost", size: "icon" }),
-        month_caption: "flex h-9 items-center justify-center touch:h-11",
+        button_previous: cn(buttonVariants({ variant: "ghost", size: "icon" }), "low:h-9 low:min-h-9"),
+        button_next: cn(buttonVariants({ variant: "ghost", size: "icon" }), "low:h-9 low:min-h-9"),
+        month_caption: "flex h-9 items-center justify-center touch:h-11 low:h-9",
         caption_label: "text-sm font-bold",
-        weekday: "size-9 min-[360px]:touch:w-11 text-xs font-medium text-muted-foreground",
+        weekday: "size-9 min-[360px]:touch:w-11 text-xs font-medium text-muted-foreground low:h-5",
         day: "p-0 text-center",
         day_button: cn(
           // Seven days of 44px don't fit in the picker on the narrowest phones.
-          "size-9 rounded-md text-sm tabular-nums touch:h-11 min-[360px]:touch:w-11 hover:bg-accent hover:text-accent-foreground",
+          "size-9 rounded-md text-sm tabular-nums touch:h-11 min-[360px]:touch:w-11 low:h-[clamp(1.5rem,calc((100dvh-10rem)/6),2.25rem)] hover:bg-accent hover:text-accent-foreground",
+          // Six weeks fit in a low window, down to the 24px that a target needs at least.
           focusRing,
         ),
         outside: "text-muted-foreground",

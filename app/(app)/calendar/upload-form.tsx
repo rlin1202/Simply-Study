@@ -123,7 +123,7 @@ export function UploadForm({
             Choose a file
           </label>
           <span className="min-w-0 truncate text-sm text-muted-foreground">
-            {file?.name ?? "No file chosen"}
+            {file?.name ?? "No file yet"}
           </span>
         </div>
       </div>

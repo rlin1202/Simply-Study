@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
-const WEEK = "Today and the next 7 days";
+const UPCOMING = "Upcoming";
 const card = (page: Page, name: string) => page.getByRole("region", { name });
 
 test("a new student sees an empty home page and can start from it", { tag: "@phone" }, async ({
@@ -11,7 +11,7 @@ test("a new student sees an empty home page and can start from it", { tag: "@pho
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
   await expect(page.getByText(/^Good (morning|afternoon|evening), Test$/)).toBeVisible();
-  await expect(card(page, WEEK).getByText("Nothing today.")).toBeVisible();
+  await expect(card(page, UPCOMING).getByText("Nothing coming up")).toBeVisible();
   await expect(card(page, "Past due")).toHaveCount(0);
   await expect(card(page, "Recent notes").getByText("No notes yet.")).toBeVisible();
   await expect(card(page, "Focus").getByRole("link", { name: "Start focus" })).toBeVisible();
@@ -51,10 +51,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(
       card(page, "Past due").getByRole("link", { name: /Return books.*Past due · Jan 15, 2020/ }),
     ).toBeVisible();
-    // Today, and the one other day with something on it.
-    const days = card(page, WEEK).getByRole("heading", { level: 3 });
-    await expect(days).toHaveCount(2);
-    await expect(card(page, WEEK).getByText("Lab report")).toBeVisible();
+    // Only the day with something on it. Today is empty, so it is left out as in the calendar.
+    const days = card(page, UPCOMING).getByRole("heading", { level: 3 });
+    await expect(days).toHaveCount(1);
+    await expect(card(page, UPCOMING).getByText("Lab report")).toBeVisible();
     await expect(card(page, "Recent notes").getByRole("link", { name: /Enzymes/ })).toBeVisible();
     await expect(card(page, "Journal").getByRole("link", { name: /Entry #12/ })).toBeVisible();
     await expect(card(page, "Focus").getByText(/^Work until/)).toBeVisible();
@@ -66,7 +66,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     }
 
     // The whole card leads to the day, not only its name.
-    await card(page, WEEK)
+    await card(page, UPCOMING)
       .getByRole("listitem")
       .filter({ hasText: "Lab report", has: page.getByRole("link") })
       .click();
@@ -132,7 +132,7 @@ test("a late task is finished or gets a new date", { tag: "@phone" }, async ({ u
   await expectAccessible(page, '[role="menu"]');
   await page.getByRole("menuitem", { name: /Tomorrow/ }).click();
   await expect(pastDue.getByText("Lab report")).toHaveCount(0);
-  await expect(card(page, WEEK).getByText("Lab report")).toBeVisible();
+  await expect(card(page, UPCOMING).getByText("Lab report")).toBeVisible();
   await expect.poll(() => saved("Lab report")).toMatchObject({ ahead: true });
 
   await pastDue.getByRole("button", { name: "New date: Return books" }).click();
@@ -162,7 +162,7 @@ test("an Undo that fails says so on the page that is open by then", async ({ use
 
 test("a task that is added shows up when coming back to home", async ({ userPage: page, user, pool }) => {
   await page.goto("/");
-  await expect(card(page, WEEK).getByText("Nothing today.")).toBeVisible();
+  await expect(card(page, UPCOMING).getByText("Nothing coming up")).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Tasks" }).click();
   await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();

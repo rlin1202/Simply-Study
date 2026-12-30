@@ -3,11 +3,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function CalendarLoading() {
   return (
-    <AppPage title="Calendar" action={<Skeleton className="h-9 w-28 touch:h-11" />}>
+    <AppPage title="Calendar" action={<Skeleton className="h-9 w-28 lg:touch:h-11" />}>
       <p role="status" className="sr-only">
         Loading your calendar
       </p>
-      <div className="grid items-start gap-6 xl:grid-cols-[1fr_320px]">
+      <div className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-3">
           <Skeleton className="h-9 touch:h-11" />
           <Skeleton className="h-80 md:h-[540px]" />

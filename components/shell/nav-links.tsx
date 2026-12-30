@@ -88,7 +88,7 @@ export function NavLink({
   );
 }
 
-/** The fixed bar at the bottom of a phone screen. */
+/** The bar at the bottom of a phone screen. In a very low window it is at the end of the page. */
 export function BottomNav() {
   return <WithPathname>{(pathname) => <BottomNavList pathname={pathname} />}</WithPathname>;
 }
@@ -97,7 +97,7 @@ function BottomNavList({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden focus-mode:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] very-low:absolute md:hidden focus-mode:hidden"
     >
       <ul className="grid h-14 grid-cols-5">
         {BOTTOM_NAV_ITEMS.map(({ href, label, icon: Icon }) => (
