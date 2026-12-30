@@ -7,6 +7,7 @@ import {
   createReminder,
   deleteReminder,
   finishReminder,
+  listReminders,
   unfinishReminder,
   updateReminder,
 } from "@/db/queries/own-reminders";
@@ -14,6 +15,7 @@ import { getUserId, requireUserId } from "@/lib/auth/session";
 import { toTiming } from "@/lib/calendar/event-time";
 import { toRule } from "@/lib/calendar/repeat";
 import { reminderInputSchema, type ReminderInput } from "@/lib/reminders/input";
+import type { LoadedReminders } from "@/lib/reminders/latest";
 import { isOver, type ReminderTimes } from "@/lib/reminders/times";
 import { fullMessage } from "@/lib/storage-limits";
 
@@ -43,6 +45,14 @@ const DONE = { ok: true, data: undefined } as const;
 const idSchema = z.uuid();
 /** Dates arrive as dates, but anyone can call this with anything. */
 const momentSchema = z.date().min(new Date("1900-01-01")).max(new Date("2200-01-01"));
+
+/** For a tab that has been open for days. Null when signed out. */
+export async function loadRemindersAction(): Promise<LoadedReminders | null> {
+  const userId = await getUserId();
+  if (!userId) return null;
+  const loadedAt = new Date();
+  return { reminders: await listReminders(userId, loadedAt), loadedAt };
+}
 
 export async function createReminderAction(values: unknown): Promise<ActionResult> {
   const userId = await getUserId();

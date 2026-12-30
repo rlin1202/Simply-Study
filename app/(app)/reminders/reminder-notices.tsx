@@ -17,6 +17,7 @@ import {
 } from "@/lib/reminders/latest";
 
 import { finish } from "./use-finish";
+import { useRefill } from "./use-refill";
 
 /** These pages list what is due. Only what comes while they are open needs a message there. */
 const LISTED_ON = ["/", "/reminders"];
@@ -42,6 +43,7 @@ export function ReminderNotices({ loaded, timeZone }: { loaded: LoadedReminders;
   const reminders = useLatestReminders(loaded);
   // Changes once a minute, so whatever holds a message back now is tried again soon.
   const now = useNow();
+  useRefill(reminders, now);
   const pathname = usePathname();
   const { push } = useRouter();
   /** The last time of each reminder that the student was told about. */

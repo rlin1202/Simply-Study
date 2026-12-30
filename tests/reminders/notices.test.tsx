@@ -15,6 +15,7 @@ import { NO_REPEAT } from "@/lib/calendar/repeat";
 // The actions have their own tests against the database.
 vi.mock("@/app/(app)/reminders/actions", () => ({
   finishReminderAction: vi.fn(),
+  loadRemindersAction: vi.fn(),
   unfinishReminderAction: vi.fn(),
 }));
 const at = vi.hoisted(() => ({ path: "/notes", push: vi.fn() }));
@@ -27,6 +28,7 @@ vi.mock("next/navigation", async (importActual) => ({
 vi.mock("@/lib/hooks/use-now", () => ({ useNow: () => clock.now }));
 
 const finish = vi.mocked(actions.finishReminderAction);
+const load = vi.mocked(actions.loadRemindersAction);
 const ok = { ok: true, data: undefined } as const;
 const time = (text: string) => new Date(`2027-01-04T${text}:00Z`);
 const reminder = (title: string, extra: Partial<Reminder> = {}): Reminder => ({
@@ -57,6 +59,7 @@ const button = (name: string | RegExp) => screen.findByRole("button", { name });
 
 beforeEach(() => {
   vi.resetAllMocks();
+  load.mockResolvedValue(null);
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   at.path = "/notes";
   clock.now = time("08:59").getTime();
@@ -64,6 +67,56 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup();
   act(() => void toast.dismiss());
+});
+
+describe("a tab that stays open past the times it knows", () => {
+  const daily = { ...NO_REPEAT, kind: "daily" } as const;
+  const old = [reminder("Old break", { repeat: daily })];
+  const fresh = { reminders: [reminder("New break", { repeat: daily, due: time("10:00"), upcoming: [time("23:00")] })], loadedAt: time("10:00") };
+  const show = (text: string, rerender: (ui: React.ReactNode) => void) => {
+    clock.now = time(text).getTime();
+    rerender(tree(old));
+  };
+
+  it("loads them again, once", async () => {
+    load.mockResolvedValue(fresh);
+    const { rerender } = render(tree(old));
+    expect(load).not.toHaveBeenCalled();
+    show("10:00", rerender);
+    expect(await screen.findByText("New break")).toBeTruthy();
+    show("10:30", rerender);
+    expect(load).toHaveBeenCalledOnce();
+  });
+
+  it("keeps what it has when that fails, and tries again later", async () => {
+    load.mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValue(fresh);
+    const { rerender } = render(tree(old));
+    show("10:00", rerender);
+    expect(await screen.findByText("Old break")).toBeTruthy();
+    show("10:01", rerender);
+    expect(load).toHaveBeenCalledOnce();
+    show("10:05", rerender);
+    expect(await screen.findByText("New break")).toBeTruthy();
+  });
+
+  it("shows nothing that arrives after signing out", async () => {
+    let answer: (loaded: typeof fresh) => void;
+    load.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { rerender } = render(tree(old));
+    show("10:00", rerender);
+    rerender(<Toaster key="toaster" />);
+    await act(async () => answer(fresh));
+    clock.now = time("10:00").getTime();
+    rerender(tree([late("Next student")]));
+    expect(await screen.findByText("Next student")).toBeTruthy();
+    expect(screen.queryByText("New break")).toBeNull();
+  });
+
+  it("asks nothing for a reminder that comes once", () => {
+    clock.now = time("10:00").getTime();
+    render(tree([reminder("Once")]));
+    expect(load).not.toHaveBeenCalled();
+  });
 });
 
 describe("the message", () => {

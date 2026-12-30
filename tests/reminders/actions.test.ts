@@ -5,6 +5,7 @@ import {
   createReminderAction,
   deleteReminderAction,
   finishReminderAction,
+  loadRemindersAction,
   unfinishReminderAction,
   updateReminderAction,
 } from "@/app/(app)/reminders/actions";
@@ -64,9 +65,11 @@ describe("tenant isolation", () => {
     const { id, version } = await add();
     setClock(at("09:00"));
     const before = await list();
+    expect(await loadRemindersAction()).toEqual({ reminders: before, loadedAt: at("09:00") });
 
     session.userId = userB;
     expect(await list(userB)).toEqual([]);
+    expect(await loadRemindersAction()).toMatchObject({ reminders: [] });
     expect(await updateReminderAction(id, values({ title: "Mine" }), version)).toMatchObject({ ok: false });
     expect(await finishReminderAction(id, at("09:00"))).toMatchObject({ ok: false });
     expect(await deleteReminderAction(id)).toMatchObject({ ok: false });
@@ -84,6 +87,7 @@ describe("tenant isolation", () => {
     session.userId = null;
     const signedOut = { ok: false, error: expect.stringContaining("signed out") };
     expect(await createReminderAction(values())).toMatchObject(signedOut);
+    expect(await loadRemindersAction()).toBeNull();
     expect(await updateReminderAction(id, values(), version)).toMatchObject(signedOut);
     await expect(finishReminderAction(id, at("09:00"))).rejects.toThrow("/login");
     await expect(unfinishReminderAction(id, at("09:00"))).rejects.toThrow("/login");
