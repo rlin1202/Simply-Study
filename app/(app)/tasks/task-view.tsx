@@ -10,7 +10,7 @@ import {
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { StaticText } from "@/components/rich-text/static-text";
 import { Alert } from "@/components/ui/alert";
@@ -44,8 +44,13 @@ export interface ViewActions {
   onMoveToColumn: (task: BoardTask, status: TaskStatus) => void;
   onArchive: (task: BoardTask) => void;
   onDelete: (task: BoardTask) => void;
-  /** `onFailed` is called when the server did not save it. */
-  onTick: (taskId: string, stepId: string, isCompleted: boolean, onFailed: () => void) => void;
+  /** `onAnswer` is called once it is known whether the server saved it. */
+  onTick: (
+    taskId: string,
+    stepId: string,
+    isCompleted: boolean,
+    onAnswer: (isSaved: boolean) => void,
+  ) => void;
 }
 
 /**
@@ -159,8 +164,8 @@ export function TaskView({
             <Steps
               saved={details.checklist}
               isReadOnly={!task}
-              onTick={(stepId, isCompleted, onFailed) =>
-                actions.onTick(taskId, stepId, isCompleted, onFailed)
+              onTick={(stepId, isCompleted, onAnswer) =>
+                actions.onTick(taskId, stepId, isCompleted, onAnswer)
               }
             />
           </>
@@ -232,16 +237,32 @@ function Steps({
 }: {
   saved: SavedStep[];
   isReadOnly: boolean;
-  onTick: (stepId: string, isCompleted: boolean, onFailed: () => void) => void;
+  onTick: (stepId: string, isCompleted: boolean, onAnswer: (isSaved: boolean) => void) => void;
 }) {
   const id = useId();
   const [steps, setSteps] = useState(saved);
+  /** What the server has for each step that was ticked here, and how many answers are missing. */
+  const known = useRef(new Map<string, { isCompleted: boolean; waiting: number }>());
   if (steps.length === 0) return null;
 
   const mark = (stepId: string, isCompleted: boolean) =>
     setSteps((current) =>
       current.map((step) => (step.id === stepId ? { ...step, isCompleted } : step)),
     );
+
+  function tick(step: SavedStep, isCompleted: boolean) {
+    const server = known.current.get(step.id) ?? { isCompleted: step.isCompleted, waiting: 0 };
+    known.current.set(step.id, server);
+    server.waiting++;
+    mark(step.id, isCompleted);
+    // Next.js runs actions one after the other, so the answers arrive in the order of the clicks.
+    onTick(step.id, isCompleted, (isSaved) => {
+      server.waiting--;
+      if (isSaved) server.isCompleted = isCompleted;
+      // With a later click on its way, that one decides.
+      if (server.waiting === 0) mark(step.id, server.isCompleted);
+    });
+  }
 
   return (
     <section className="flex flex-col gap-1.5">
@@ -255,11 +276,7 @@ function Steps({
               id={`${id}-${step.id}`}
               checked={step.isCompleted}
               disabled={isReadOnly}
-              onCheckedChange={(checked) => {
-                const isCompleted = checked === true;
-                mark(step.id, isCompleted);
-                onTick(step.id, isCompleted, () => mark(step.id, !isCompleted));
-              }}
+              onCheckedChange={(checked) => tick(step, checked === true)}
             />
             <label
               htmlFor={`${id}-${step.id}`}

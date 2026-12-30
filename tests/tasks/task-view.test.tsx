@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -204,6 +204,30 @@ describe("ticking a step", () => {
 
     expect((await dialog.findByRole("alert")).textContent).toContain(message);
     expect(dialog.getByText("Checklist · 1 of 2")).toBeDefined();
+  });
+});
+
+describe("ticking a step twice before the first answer", () => {
+  type Answer = Awaited<ReturnType<typeof actions.tickStepAction>>;
+  const refused = { ok: false, error: "Down." } as const;
+
+  it.each([
+    { answers: [refused, refused], done: 1, what: "neither was saved" },
+    { answers: [ok, refused], done: 2, what: "only the first was saved" },
+    { answers: [refused, ok], done: 1, what: "only the second was saved" },
+  ])("shows what the server has when $what", async ({ answers, done }) => {
+    const settle: ((answer: Answer) => void)[] = [];
+    mocked.tickStepAction.mockImplementation(() => new Promise((resolve) => settle.push(resolve)));
+    const user = show();
+    await user.click(screen.getByRole("link", { name: "Essay" }));
+    const dialog = within(await view());
+    const draft = await dialog.findByRole("checkbox", { name: "Draft" });
+    await user.click(draft);
+    await user.click(draft);
+
+    expect(settle).toHaveLength(2);
+    for (const [i, answer] of answers.entries()) await act(async () => settle[i](answer));
+    expect(dialog.getByText(`Checklist · ${done} of 2`)).toBeDefined();
   });
 });
 

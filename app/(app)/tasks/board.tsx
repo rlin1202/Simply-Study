@@ -190,14 +190,14 @@ export function Board({
       dialogOpener.current = VIEW_DELETE_ID;
       setDeleting(task);
     },
-    onTick: (taskId, stepId, isCompleted, onFailed) =>
+    onTick: (taskId, stepId, isCompleted, onAnswer) =>
       run(
         { type: "step", id: taskId, isCompleted },
         () => tickStepAction(taskId, { stepId, isCompleted }),
-        undefined,
+        () => onAnswer(true),
         (message) => {
           setError(message);
-          onFailed();
+          onAnswer(false);
         },
       ),
   };
