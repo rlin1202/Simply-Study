@@ -464,3 +464,4 @@
 - **Being in view is a question for `IntersectionObserver`.** It answers only when the answer changes, so scrolling renders nothing in between. The time in the bar reads the clock in its own small component, as the timer does.
 - **"Nothing has the focus" is normal, not a loss.** The first version gave the focus to the timer's button whenever nothing had it. So the page jumped back to its top for everyone who was only reading. Now the button in the bar hands the focus on only if it has it.
 - **A sticky button can scroll the page.** When it gets the focus, the browser scrolls to it, although it is in view. In a `fixed` bar it doesn't.
+- **A button that moves takes its error message with it.** `Pause` worked from the bar, but when it failed, the message was on the timer, out of view. Codex found it. The message is one element that changes its place, so a screen reader reads it once.

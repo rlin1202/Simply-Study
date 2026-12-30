@@ -649,6 +649,36 @@ test.describe("the timer of a focus session", () => {
     await expect(page.getByText("Paused", { exact: true })).toBeVisible();
   });
 
+  test("a Pause in the top bar that fails says so in view", async ({ userPage: page, user, pool }) => {
+    await startSession(page, pool, user.id, "A line of text.\n".repeat(90));
+    await page.evaluate(() => scrollTo(0, 700));
+    const pause = page.locator("header").filter({ visible: true }).getByRole("button", { name: "Pause" });
+    await expect(pause).toBeVisible();
+    await page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+    await pause.click();
+    const alert = page.getByRole("alert").filter({ hasText: "Check your connection" });
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(700);
+    // It covers neither the bar nor whether the note is saved.
+    const { y, height } = await box(alert);
+    expect(y).toBeGreaterThanOrEqual(48);
+    await expect
+      .poll(async () => (await box(page.locator("[data-status-bar]"))).y)
+      .toBeGreaterThanOrEqual(y + height);
+    await expectAccessible(page);
+
+    // Back at the timer, it has its place above it again.
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(pause).toHaveCount(0);
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    expect((await box(alert)).y + height).toBeLessThanOrEqual((await box(page.getByRole("button", { name: "Pause" }))).y);
+
+    await page.unroute("**/*");
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+    await expect(alert).toHaveCount(0);
+  });
+
   test("nothing moves when it is paused", async ({ userPage: page, user, pool }) => {
     await startSession(page, pool, user.id);
     const below = page.getByRole("group", { name: "Show below the timer" });

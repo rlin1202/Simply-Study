@@ -14,6 +14,7 @@ import { rememberOpenNote, useOpenNoteId } from "@/lib/focus/open-note";
 import type { WeekGroup } from "@/lib/focus/week";
 import type { PartOfDay } from "@/lib/home/greeting";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
+import { useHeightVariable } from "@/lib/hooks/use-height-variable";
 import { useIsAboveView } from "@/lib/hooks/use-is-above-view";
 
 import { LinkSelect } from "./link-select";
@@ -64,6 +65,7 @@ export function SessionPanel({
   // Once the timer has scrolled away, the top bar shows the time and "Pause", so the note gets the
   // whole window and the time never disappears.
   const [timerRef, isTimerAway] = useIsAboveView<HTMLDivElement>();
+  const barAlertRef = useHeightVariable("--bar-alert");
   const scratchpad = useScratchpad(session.id, session.scratchpadMd);
   const noteId = useOpenNoteId(session.id);
   const [chosenView, setChosenView] = useState<View | null>(null);
@@ -163,7 +165,17 @@ export function SessionPanel({
         )}
       >
         <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1">
-          {alert}
+          {alert && (
+            // One element for both places, or a screen reader would read the problem again on scrolling.
+            <div
+              ref={isTimerAway ? barAlertRef : undefined}
+              className={
+                isTimerAway ? "fixed inset-x-0 top-12 z-20 border-b border-border bg-background p-2" : ""
+              }
+            >
+              {alert}
+            </div>
+          )}
           <TimerCard
             timeRef={timerRef}
             pauseId={`${id}-pause`}
