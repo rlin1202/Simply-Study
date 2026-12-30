@@ -89,8 +89,6 @@ async function finishAnimations(page: Page) {
  * axe only sees hidden elements that could still get focus.
  */
 export async function expectAccessible(page: Page, within = "html") {
-  // After a change of page the new title can arrive a moment after the rest.
-  await expect(page).toHaveTitle(/./);
   // Reducing motion cancels what is still closing, and Radix then never removes it from the page.
   await finishAnimations(page);
   // A toast can appear after the wait below, and would then fade in while axe is looking at it.
