@@ -175,6 +175,35 @@ test("the day list goes below the month until there is room for both", async ({
     .toBe(true);
 });
 
+test("the upcoming days stand side by side under the month, however full the chosen day is", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_date)
+     SELECT $1, 'Essay ' || n, 'a' || n, (now() AT TIME ZONE 'America/New_York')::date + CASE WHEN n > 3 THEN 0 ELSE n END
+     FROM generate_series(1, 9) n`,
+    [user.id],
+  );
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto("/calendar");
+  const upcoming = page.getByRole("region", { name: "Upcoming" });
+  const days = upcoming.getByRole("heading", { level: 3 });
+  await expect(days).toHaveCount(4);
+  const [today, tomorrow] = [await box(days.nth(0)), await box(days.nth(1))];
+  expect(tomorrow.y).toBe(today.y);
+  expect(tomorrow.x).toBeGreaterThan(today.x);
+
+  const month = await box(page.getByRole("grid"));
+  const list = await box(upcoming);
+  expect(list.x).toBe(month.x);
+  // Only the space between two panels, although the list of the chosen day goes on beside it.
+  expect(list.y - (month.y + month.height)).toBeLessThan(40);
+  const agenda = page.getByRole("region", { name: /^\w+day, / }).getByText("Essay 9");
+  expect((await box(agenda)).x).toBeGreaterThan(month.x + month.width);
+});
+
 test.describe("with a finger on a tablet", () => {
   const { viewport, userAgent, hasTouch, isMobile } = devices["iPad (gen 7) landscape"];
   test.use({ viewport, userAgent, hasTouch, isMobile });

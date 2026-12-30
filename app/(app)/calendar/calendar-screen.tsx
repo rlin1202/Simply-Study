@@ -284,7 +284,7 @@ export function CalendarScreen({
           rest.
         </Alert>
       )}
-      <div ref={root} className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px] min-[1440px]:grid-rows-[auto_1fr]">
+      <div ref={root} className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px] min-[1440px]:grid-rows-[auto_auto_1fr]">
         <section aria-labelledby={headingId} aria-busy={isLoading} className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id={headingId} aria-live="polite" className="min-w-0 flex-1 text-lg font-extrabold">
@@ -352,8 +352,8 @@ export function CalendarScreen({
             />
           )}
         </section>
-        {/* As high as both rows, so the imported calendars stay right under the month. */}
-        <div className="flex min-w-0 flex-col gap-6 min-[1440px]:row-span-2">
+        {/* As high as all rows, so a day with a lot on it leaves no gap under the month. */}
+        <div className="min-w-0 min-[1440px]:row-span-3">
           <DayAgenda
             // A new day starts without the last one's open question or busy button.
             key={selected}
@@ -369,14 +369,14 @@ export function CalendarScreen({
             }
             onPlan={(target, itemKey) => setPlanning({ target, itemKey })}
           />
-          <UpcomingList
-            days={upcoming}
-            today={today}
-            daysAhead={UPCOMING_DAYS}
-            pastDueCount={pastDueCount}
-            onSelect={selectAndFocus}
-          />
         </div>
+        <UpcomingList
+          days={upcoming}
+          today={today}
+          daysAhead={UPCOMING_DAYS}
+          pastDueCount={pastDueCount}
+          onSelect={selectAndFocus}
+        />
         <CalendarList calendars={calendars} onError={setError} />
       </div>
       {planning && (
