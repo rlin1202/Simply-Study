@@ -1,4 +1,5 @@
 import { devices, type Locator, type Page } from "@playwright/test";
+import type { Pool } from "pg";
 
 import { renderEmail } from "@/lib/email/render";
 
@@ -593,5 +594,126 @@ test.describe("on tablets, foldables and a phone on its side", () => {
     await page.goto("/");
     const link = page.getByRole("navigation", { name: "Features" }).getByRole("link", { name: "Focus" });
     expect((await box(link)).height).toBeGreaterThanOrEqual(44);
+  });
+});
+
+test.describe("the timer of a focus session", () => {
+  test.use({ viewport: { width: 360, height: 660 }, hasTouch: true, isMobile: true });
+
+  async function startSession(page: Page, pool: Pool, userId: string, note?: string) {
+    await pool.query(`INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at)
+       VALUES ($1, 'pomodoro', 'running', 'work', now())`, [userId]);
+    if (note !== undefined) {
+      await pool.query(`INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, 'Essay', $2, 2)`, [
+        userId,
+        note,
+      ]);
+    }
+    await page.goto("/focus");
+    await page.getByRole("button", { name: "Resume" }).click();
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    if (note === undefined) return;
+    const picker = page.getByRole("combobox", { name: "Note" });
+    if (!(await picker.isVisible())) await page.getByRole("button", { name: "Note", exact: true }).click();
+    await picker.click();
+    await page.getByRole("option", { name: "Essay" }).click();
+    await expect(page.getByLabel("Text", { exact: true })).toBeEditable();
+  }
+
+  test("moves into the top bar with its button when it scrolls away", async ({ userPage: page, user, pool }) => {
+    await startSession(page, pool, user.id, "A line of text.\n".repeat(90));
+    const bar = page.locator("header").filter({ visible: true });
+    await expect(bar.getByRole("button", { name: "Pause" })).toHaveCount(0);
+    // Someone who only reads has no focus anywhere, and the page must not take them back up.
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement).blur();
+      scrollTo(0, 700);
+    });
+    const pause = bar.getByRole("button", { name: "Pause" });
+    await expect(pause).toBeInViewport({ ratio: 1 });
+    await expect(bar.getByText(/^\d\d:\d\d$/)).toBeInViewport({ ratio: 1 });
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page);
+    // Everything that stays in place takes less than a sixth of the window.
+    const status = await box(page.locator("[data-status-bar]"));
+    expect(status.y + status.height).toBeLessThanOrEqual(110);
+
+    await pause.press("Enter");
+    const resume = bar.getByRole("button", { name: "Resume" });
+    await expect(resume).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(700);
+    // The button in the bar goes away, and the one on the timer takes over the focus.
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(resume).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Resume" })).toBeFocused();
+    await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  });
+
+  test("a Pause in the top bar that fails says so in view", async ({ userPage: page, user, pool }) => {
+    await startSession(page, pool, user.id, "A line of text.\n".repeat(90));
+    await page.evaluate(() => scrollTo(0, 700));
+    const pause = page.locator("header").filter({ visible: true }).getByRole("button", { name: "Pause" });
+    await expect(pause).toBeVisible();
+    await page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+    await pause.click();
+    const alert = page.getByRole("alert").filter({ hasText: "Check your connection" });
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(700);
+    // It covers neither the bar nor whether the note is saved.
+    const { y, height } = await box(alert);
+    expect(y).toBeGreaterThanOrEqual(48);
+    await expect
+      .poll(async () => (await box(page.locator("[data-status-bar]"))).y)
+      .toBeGreaterThanOrEqual(y + height);
+    await expectAccessible(page);
+
+    // Back at the timer, it has its place above it again.
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(pause).toHaveCount(0);
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    expect((await box(alert)).y + height).toBeLessThanOrEqual((await box(page.getByRole("button", { name: "Pause" }))).y);
+
+    await page.unroute("**/*");
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+    await expect(alert).toHaveCount(0);
+  });
+
+  test("nothing moves when it is paused", async ({ userPage: page, user, pool }) => {
+    await startSession(page, pool, user.id);
+    const below = page.getByRole("group", { name: "Show below the timer" });
+    const { y } = await box(below);
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+    expect((await box(below)).y).toBe(y);
+  });
+
+  test("This week comes into view on a phone on its side", async ({ userPage: page, user, pool }) => {
+    await page.setViewportSize({ width: 780, height: 300 });
+    await startSession(page, pool, user.id);
+    await page.getByRole("button", { name: "This week" }).first().click();
+    await expect(page.getByRole("heading", { name: "This week" })).toBeInViewport({ ratio: 1 });
+  });
+
+  test("leaves room for the scratchpad on a laptop, and for every formatting button on a tablet", async ({
+    userPage: page,
+    user,
+    pool,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 657 });
+    await startSession(page, pool, user.id);
+    const scratchpad = page.getByRole("region", { name: "Scratchpad" });
+    expect(await scratchpad.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await pool.query(`DELETE FROM focus_sessions WHERE user_id = $1`, [user.id]);
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await startSession(page, pool, user.id, "Text");
+    await page.getByRole("button", { name: "This week" }).click();
+    await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
+    const note = await box(page.getByRole("region", { name: "Note" }));
+    for (const button of await page.getByRole("toolbar").getByRole("button").all()) {
+      const { x, width } = await box(button);
+      expect(x + width).toBeLessThanOrEqual(note.x + note.width);
+    }
   });
 });

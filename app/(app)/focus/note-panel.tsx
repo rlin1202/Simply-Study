@@ -58,7 +58,8 @@ export function NotePanel({
   const isListed = noteId === null || options.some((option) => option.id === noteId);
   return (
     <Card role="region" aria-label="Note" className={className}>
-      <div className="flex items-end gap-2">
+      {/* On a phone the button goes below, or it would take half of the note's name. */}
+      <div className="flex items-end gap-2 max-sm:flex-col max-sm:items-stretch">
         <LinkSelect
           id={`${id}-note`}
           label="Note"

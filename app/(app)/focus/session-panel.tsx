@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { ArrowLeftIcon, CalendarDaysIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { StudyView } from "@/components/illustrations/study-view";
 import { Button } from "@/components/ui/button";
@@ -15,14 +15,19 @@ import type { WeekGroup } from "@/lib/focus/week";
 import type { PartOfDay } from "@/lib/home/greeting";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { useHeightVariable } from "@/lib/hooks/use-height-variable";
+import { useIsAboveView } from "@/lib/hooks/use-is-above-view";
 
 import { LinkSelect } from "./link-select";
 import { NotePanel } from "./note-panel";
+import { BarPauseButton } from "./pause-button";
 import { Scratchpad } from "./scratchpad";
+import { BarTime } from "./bar-time";
 import { TimerCard } from "./timer-card";
 import type { useFocusSession } from "./use-focus-session";
 import { useScratchpad } from "./use-scratchpad";
 import { WeekTasks } from "./week-tasks";
+
+const BAR_HEIGHT = 48;
 
 /** Below 1024px there is room for one of these under the timer. */
 type View = "note" | "scratchpad" | "week";
@@ -57,8 +62,10 @@ export function SessionPanel({
 }) {
   const id = useId();
   const router = useRouter();
-  // Below 1024px the timer stays on top, so globals.css makes what gets the focus stop under it.
-  const timerRef = useHeightVariable("--timer-height");
+  // Once the timer has scrolled away, the top bar shows the time and "Pause", so the note gets the
+  // whole window and the time never disappears.
+  const [timerRef, isTimerAway] = useIsAboveView<HTMLDivElement>();
+  const barAlertRef = useHeightVariable("--bar-alert");
   const scratchpad = useScratchpad(session.id, session.scratchpadMd);
   const noteId = useOpenNoteId(session.id);
   const [chosenView, setChosenView] = useState<View | null>(null);
@@ -88,41 +95,65 @@ export function SessionPanel({
   // On a small screen only the chosen panel shows. On a large one they all do.
   const inView = (panel: View) => (view === panel ? "" : "max-lg:hidden");
 
+  // On a phone on its side the week opens below the window, as if nothing had happened.
+  const weekCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isWeekOpen || !weekCard.current) return;
+    const { top } = weekCard.current.getBoundingClientRect();
+    if (top < BAR_HEIGHT || top > window.innerHeight - 2 * BAR_HEIGHT) {
+      weekCard.current.scrollIntoView({ block: "start" });
+    }
+  }, [isWeekOpen]);
+
   function toggleWeek() {
     setIsWeekOpen(!isWeekOpen);
     setChosenView(isWeekOpen ? null : "week");
   }
+  const barLabel = isTimerAway ? "max-sm:sr-only" : "";
 
   return (
-    <div data-focus-session className="flex flex-1 flex-col bg-muted">
-      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background pr-4 pl-2 lg:pl-4">
+    <div data-focus-session className="flex flex-1 flex-col bg-muted pt-12">
+      {/* Fixed, not sticky: the browser scrolls the page for a sticky button that gets the focus. */}
+      <header className="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-border bg-background pr-4 pl-2 lg:pl-4">
         <h1 className="sr-only">Focus</h1>
         <Button variant="ghost" asChild className="px-2">
           <Link id={`${id}-leave`} href="/">
             <ArrowLeftIcon aria-hidden />
-            Leave focus
+            <span className={barLabel}>Leave focus</span>
           </Link>
         </Button>
-        {!isBreak && (
-          <div className={barButtons}>
+        {isTimerAway && <BarTime session={session} />}
+        <div className={cn(barButtons, "flex gap-3")}>
+          {isTimerAway && (
+            <BarPauseButton
+              id={`${id}-bar-pause`}
+              pauseId={`${id}-pause`}
+              session={session}
+              focus={focus}
+            />
+          )}
+          {!isBreak && (
             <Button
               id={`${id}-week-button`}
               variant="outline"
               aria-expanded={isWeekOpen}
               onClick={toggleWeek}
+              className={isTimerAway ? "max-sm:px-3" : ""}
             >
               <CalendarDaysIcon aria-hidden />
-              This week
+              <span className={barLabel}>This week</span>
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </header>
       <div
         className={cn(
-          "flex w-full flex-1 flex-col gap-4 p-4 lg:grid lg:h-[calc(100dvh-3rem)] lg:min-h-[40rem] lg:flex-none lg:justify-center lg:gap-6 lg:p-6",
+          "flex w-full flex-1 flex-col gap-4 p-4 lg:grid lg:flex-none lg:justify-center lg:gap-6 lg:p-6",
+          // With a note, its panel scrolls. Without one the page does, or a low window would leave
+          // the scratchpad only a line or two.
           noteId
-            ? "lg:grid-rows-[auto_minmax(0,1fr)]"
-            : "lg:grid-rows-[auto_auto_minmax(0,1fr)]",
+            ? "lg:h-[calc(100dvh-3rem)] lg:min-h-[40rem] lg:grid-rows-[auto_minmax(0,1fr)]"
+            : "lg:min-h-[calc(100dvh-3rem)] lg:grid-rows-[auto_auto_minmax(15rem,1fr)]",
           noteId &&
             (showWeek
               ? "lg:grid-cols-[20rem_minmax(0,48rem)_15rem]"
@@ -133,12 +164,21 @@ export function SessionPanel({
               : "lg:grid-cols-[minmax(0,40rem)]"),
         )}
       >
-        <div
-          ref={timerRef}
-          className="z-20 flex flex-col gap-4 lg:col-start-1 lg:row-start-1 [@media(max-width:1023px)_and_(min-height:600px)]:sticky [@media(max-width:1023px)_and_(min-height:600px)]:top-16"
-        >
-          {alert}
+        <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1">
+          {alert && (
+            // One element for both places, or a screen reader would read the problem again on scrolling.
+            <div
+              ref={isTimerAway ? barAlertRef : undefined}
+              className={
+                isTimerAway ? "fixed inset-x-0 top-12 z-20 border-b border-border bg-background p-2" : ""
+              }
+            >
+              {alert}
+            </div>
+          )}
           <TimerCard
+            timeRef={timerRef}
+            pauseId={`${id}-pause`}
             session={session}
             focus={focus}
             view={
@@ -200,7 +240,7 @@ export function SessionPanel({
             inView("note"),
             "max-lg:flex-1",
             noteId
-              ? "lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:scroll-pt-12 lg:overflow-y-auto"
+              ? "lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:scroll-pt-36 lg:overflow-y-auto"
               : "lg:col-start-1 lg:row-start-2",
           )}
         />
@@ -214,12 +254,15 @@ export function SessionPanel({
         />
         {showWeek && (
           <Card
+            ref={weekCard}
             role="region"
             aria-labelledby={`${id}-week`}
             className={cn(
               inView("week"),
-              "max-lg:flex-1 lg:row-start-1 lg:overflow-y-auto",
-              noteId ? "lg:col-start-3 lg:row-span-2" : "lg:col-start-2 lg:row-span-3",
+              "scroll-mt-16 max-lg:flex-1 lg:row-start-1 lg:overflow-y-auto",
+              noteId
+                ? "lg:col-start-3 lg:row-span-2"
+                : "lg:col-start-2 lg:row-span-3 lg:max-h-[calc(100dvh-6rem)]",
             )}
           >
             <h2 id={`${id}-week`} tabIndex={-1} className="text-lg font-extrabold">
