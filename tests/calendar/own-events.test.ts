@@ -60,7 +60,8 @@ const rowsOf = (userId: string) => db.select().from(calendarEvents).where(eq(cal
 /** Adds an event as User A and returns its id and version. */
 async function add(extra: Partial<typeof values> = {}) {
   expect(await createEventAction({ ...values, ...extra })).toMatchObject({ ok: true });
-  const [{ id }] = await rowsOf(userA);
+  // Postgres returns rows in any order, so an imported one could come first.
+  const { id } = (await rowsOf(userA)).find(({ icsUid }) => icsUid === null)!;
   const { version } = (await getOwnEvent(userA, id))!;
   return { id, version };
 }
