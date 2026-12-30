@@ -60,6 +60,8 @@ The first three fail when a new query or form isn't listed, and the fourth when 
 9. **Fix the kind of bug, not the place.** Search for the same mistake elsewhere before the fix is done. If it was in two places or more, write a check that goes through all of them and fails for a new one that isn't listed.
 10. **Don't test what can't fail.** A test that repeats the types, a constant or its own mock proves nothing. Ask which change to the code would turn it red.
 
+11. **Never weaken a test to get a green check.** If a test is wrong, say why. A pull request that deletes, skips or loosens an existing test waits for Ryan and lists each one under "Weaker tests". This was added on 2026-12-30, because the same agent can write the code, change its tests and turn on the merge. The trade-off is that a few more pull requests wait.
+
 ### Taking out filters and locks
 
 Repeat this for new queries that are risky: replace one `eq(...)` in a `where` with `undefined`, or delete one lock, and run the tests that use the file. If they pass, a test is missing, or the condition isn't needed. Conditions on `user_id` stay even if nothing notices them, because they are the second lock on the door.
