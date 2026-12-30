@@ -121,6 +121,13 @@ describe("spanOn", () => {
     });
   });
 
+  it("keeps an event that ends seconds after midnight on the next day too", () => {
+    // Files can have seconds. 00:00:30 is not the end of the day that the event also touches.
+    const late = event("2025-03-15T03:00:00Z", "2025-03-15T04:00:30Z", "2025-03-14", "2025-03-15");
+    expect(span(late, "2025-03-14")).toEqual({ start: at("23:00"), end: at("24:00") });
+    expect(span(late, "2025-03-15")).toEqual({ start: 0, end: at("00:30") });
+  });
+
   it("gives a deadline half an hour, which still fits a minute before midnight", () => {
     expect(span(task("2025-03-14T13:00:00Z"))).toEqual({ start: at("09:00"), end: at("09:30") });
     expect(span(task("2025-03-15T03:59:00Z"))).toEqual({ start: at("23:30"), end: at("24:00") });

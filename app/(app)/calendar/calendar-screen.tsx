@@ -166,9 +166,8 @@ export function CalendarScreen({
     event.preventDefault();
     const day = savedDay.current;
     savedDay.current = null;
-    const cell = day && root.current?.querySelector<HTMLElement>(`[data-day="${day}"]`);
-    if (cell) cell.focus();
-    else focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
+    if (day && focusOn(root.current, `[data-day="${day}"]`)) return;
+    focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
   }
 
   const stepButton = (label: string, direction: 1 | -1, icon: React.ReactNode) => (
