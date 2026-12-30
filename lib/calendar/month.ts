@@ -40,6 +40,8 @@ export type MonthEvent = EventTiming &
 export type EventEntry = {
   eventId: string;
   key: string;
+  /** Which date of a series this is, as in `recurrence_id`. Empty for everything else. */
+  occurrence: string;
   /** In the viewer's time zone. An event over midnight covers more than one day. */
   firstDay: string;
   lastDay: string;
@@ -64,7 +66,7 @@ export function placeEvents(events: MonthEvent[], range: DayRange, timeZone: str
       // The query and the series both look a little too far, because time zones differ.
       if (days.lastDay < range.from || days.firstDay > range.to) continue;
       const { startsAt, endsAt } = timing;
-      entries.push({ eventId: event.id, key: `${event.id}/${key}`, ...days, startsAt, endsAt });
+      entries.push({ eventId: event.id, key: `${event.id}/${key}`, occurrence: key, ...days, startsAt, endsAt });
     }
   }
   return entries.sort(byStart);

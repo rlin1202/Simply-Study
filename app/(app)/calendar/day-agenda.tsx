@@ -22,6 +22,7 @@ import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarMonthEvent, CalendarTask } from "@/db/queries/calendar";
 import { actionError } from "@/lib/action-error";
 import { formatDate, formatTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
+import type { EventEntry } from "@/lib/calendar/month";
 import { COLUMNS } from "@/lib/tasks/board";
 import { isOverdue } from "@/lib/tasks/deadline";
 import { toTagColor } from "@/lib/tasks/tag-colors";
@@ -35,7 +36,7 @@ import { DeleteButton } from "@/components/delete-button";
 export const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
 /** The button that opens the form, to return the focus to. */
-export const editEventId = (eventId: string) => `edit-event-${eventId}`;
+export const editEventId = (itemKey: string) => `edit-event-${itemKey}`;
 
 /** The week and day views move the focus here, so that what can be done about the item is next. */
 export const agendaItem = (itemKey: string) => `[data-item=${JSON.stringify(itemKey)}]`;
@@ -51,6 +52,7 @@ export type CalendarEvent = Pick<
   | "calendarName"
   | "colorToken"
   | "canBecomeTask"
+  | "seriesId"
   | "isOwn"
   | "linkedTask"
 > & { repeats: boolean };
@@ -72,7 +74,7 @@ export function DayAgenda({
   items: DayItem<CalendarTask>[];
   eventsById: Map<string, CalendarEvent>;
   /** Only for events made in the app. */
-  onEdit: (eventId: string) => void;
+  onEdit: (entry: EventEntry, event: CalendarEvent) => void;
   onError: (message: string | null) => void;
 }) {
   const headingId = useId();
@@ -141,8 +143,17 @@ export function DayAgenda({
                 onRestore={(taskId) =>
                   run(event, () => unarchiveTaskAction(taskId), "Task restored")
                 }
-                onEdit={() => onEdit(event.id)}
-                onDelete={() => run(event, () => deleteEventAction(event.id), "Event deleted")}
+                onEdit={() => onEdit(item.entry, event)}
+                onDelete={() => {
+                  const { occurrence } = item.entry;
+                  // A changed date of a series is a row of its own, and needs no key.
+                  const remove = () =>
+                    occurrence ? deleteEventAction(event.id, occurrence) : deleteEventAction(event.id);
+                  run(event, remove, event.seriesId ? "Date deleted" : "Event deleted");
+                }}
+                onDeleteSeries={(seriesId) =>
+                  run(event, () => deleteEventAction(seriesId), "Repeating event deleted")
+                }
               />
             );
           })}
@@ -209,6 +220,7 @@ function EventRow({
   onRestore,
   onEdit,
   onDelete,
+  onDeleteSeries,
 }: {
   itemKey: string;
   event: CalendarEvent;
@@ -219,8 +231,9 @@ function EventRow({
   onRestore: (taskId: string) => void;
   onEdit: () => void;
   onDelete: () => void;
+  onDeleteSeries: (seriesId: string) => void;
 }) {
-  const { linkedTask } = event;
+  const { linkedTask, seriesId } = event;
   const busy = { disabled: isBusy, "aria-busy": isBusy };
   return (
     <li className={rowClasses}>
@@ -232,10 +245,10 @@ function EventRow({
       </h3>
       <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">
         {hasPassed ? `${time} · Over` : time}
-        {event.repeats && (
+        {event.seriesId && (
           <span className="flex items-center gap-1.5">
             <RepeatIcon aria-hidden className="size-3.5" />
-            Repeats
+            {event.repeats ? "Repeats" : "Changed date of a repeating event"}
           </span>
         )}
       </p>
@@ -290,7 +303,7 @@ function EventRow({
         )}
         {event.isOwn && (
           <Button
-            id={editEventId(event.id)}
+            id={editEventId(itemKey)}
             variant="ghost"
             size="icon"
             aria-label={`Edit ${event.title}`}
@@ -304,12 +317,23 @@ function EventRow({
         <DeleteButton
           className={event.isOwn ? "" : undefined}
           name={event.title}
-          question="Delete this event?"
-          explanation={`“${event.title}” will be removed from your calendar${
-            event.repeats ? ", on every date it repeats" : ""
-          }. A task you made from it stays.${event.isOwn ? " This can't be undone." : ""}`}
           disabled={isBusy}
           onConfirm={onDelete}
+          {...(seriesId
+            ? {
+                question: "Delete a repeating event?",
+                explanation: `“${event.title}” can be removed from this date only, or from every date it repeats on.${
+                  event.isOwn ? " This can't be undone." : ""
+                }`,
+                confirmLabel: "Delete this date",
+                alternative: { label: "Delete all dates", onConfirm: () => onDeleteSeries(seriesId) },
+              }
+            : {
+                question: "Delete this event?",
+                explanation: `“${event.title}” will be removed from your calendar. A task you made from it stays.${
+                  event.isOwn ? " This can't be undone." : ""
+                }`,
+              })}
         />
       </div>
     </li>

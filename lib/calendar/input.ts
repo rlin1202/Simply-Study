@@ -13,6 +13,8 @@ export const daySchema = z.iso
   .refine((day) => day >= "1900-01-01" && day <= "2199-12-31");
 
 export const eventIdSchema = z.uuid();
+/** Which date of a series is meant: a day, or a moment in UTC. It has to be one of its dates too. */
+export const occurrenceSchema = z.union([daySchema, z.iso.datetime()]);
 export const calendarIdSchema = z.uuid();
 export const visibleSchema = z.boolean();
 

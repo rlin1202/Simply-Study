@@ -5,46 +5,84 @@ import { useEffect, useState } from "react";
 
 import { FormDialog, FormSkeleton } from "@/components/form-dialog";
 import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import type { OwnEvent } from "@/db/queries/own-events";
 import { actionError } from "@/lib/action-error";
+import { formatDate } from "@/lib/calendar/agenda";
 
 import type { ActionResult } from "../tasks/actions";
 import { loadEventAction } from "./actions";
 import { EventForm } from "./event-form";
 
-/** Adds an event on `day` when `eventId` is null, and otherwise loads that event and edits it. */
+/** What the student chose to edit. */
+export type EditedEvent = {
+  /** The row in the day agenda, whose button gets the focus back. */
+  itemKey: string;
+  eventId: string;
+  /** Which date of the series was chosen. Empty for a one-time event and for a changed date. */
+  occurrence: string;
+  seriesId: string | null;
+};
+
+/** Which row the form is for. `occurrence` is null for the whole row. */
+type Target = { eventId: string; occurrence: string | null };
+
+/** Adds an event on `day` when `edited` is null, and otherwise loads that event and edits it. */
 export function EventDialog({
-  eventId,
+  edited,
   day,
   timeZone,
   onClose,
   onSaved,
   returnFocus,
 }: {
-  eventId: string | null;
+  edited: EditedEvent | null;
   day: string;
   timeZone: string;
   onClose: () => void;
-  /** Gets the day on which the event now starts. */
+  /** Gets the day to show now: the one on which the event starts, or `day` for a whole series. */
   onSaved: (day: string) => void;
   /** Called after closing. */
   returnFocus: (event: Event) => void;
 }) {
   const [isDirty, setIsDirty] = useState(false);
+  const [target, setTarget] = useState<Target | null>(
+    edited && !edited.seriesId ? { eventId: edited.eventId, occurrence: null } : null,
+  );
   const formProps = { day, timeZone, onDirty: () => setIsDirty(true), onSaved };
+  const isAsking = edited !== null && target === null;
 
   return (
     <FormDialog
-      title={eventId === null ? "New event" : "Edit event"}
-      description="Only the title and the times are required."
+      title={edited === null ? "New event" : isAsking ? "Edit a repeating event" : "Edit event"}
+      description={
+        isAsking ? "What do you want to change?" : "Only the title and the times are required."
+      }
       isDirty={isDirty}
       onClose={onClose}
       returnFocus={returnFocus}
     >
-      {eventId === null ? (
+      {edited === null ? (
         <EventForm event={null} {...formProps} />
+      ) : target === null ? (
+        <div className="flex flex-col gap-2">
+          <Button
+            variant="outline"
+            onClick={() =>
+              setTarget({ eventId: edited.eventId, occurrence: edited.occurrence || null })
+            }
+          >
+            Only {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setTarget({ eventId: edited.seriesId!, occurrence: null })}
+          >
+            All dates
+          </Button>
+        </div>
       ) : (
-        <EditForm eventId={eventId} {...formProps} />
+        <EditForm target={target} {...formProps} />
       )}
     </FormDialog>
   );
@@ -54,14 +92,14 @@ export function EventDialog({
 const focusTitle = (input: HTMLInputElement | null) => input?.focus();
 
 function EditForm({
-  eventId,
+  target: { eventId, occurrence },
   ...formProps
-}: { eventId: string } & Omit<React.ComponentProps<typeof EventForm>, "event">) {
+}: { target: Target } & Omit<React.ComponentProps<typeof EventForm>, "event" | "occurrence">) {
   const [result, setResult] = useState<ActionResult<OwnEvent> | null>(null);
   useEffect(() => {
     // Ignores the answer if the dialog was closed before it arrived.
     let isCurrent = true;
-    loadEventAction(eventId)
+    loadEventAction(eventId, occurrence)
       .catch((reason) => ({
         ok: false as const,
         error: actionError(
@@ -75,7 +113,7 @@ function EditForm({
     return () => {
       isCurrent = false;
     };
-  }, [eventId]);
+  }, [eventId, occurrence]);
 
   if (result === null) return <FormSkeleton label="Loading the event" />;
   if (!result.ok) {
@@ -86,5 +124,5 @@ function EditForm({
       </Alert>
     );
   }
-  return <EventForm event={result.data} titleRef={focusTitle} {...formProps} />;
+  return <EventForm event={result.data} occurrence={occurrence} titleRef={focusTitle} {...formProps} />;
 }

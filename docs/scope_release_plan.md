@@ -402,8 +402,15 @@ The tables of all three releases, why they look like that and what each choice c
     - *At most 5,000 per student.* Imported events don't count, because a file has its own limit.
     - *Two tabs:* an edit is refused if the event was changed since the form opened. *Trade-off:* the student has to open it again and copy what they typed.
     - *On phones "Import" is only an icon,* because adding an event is now the page's main button.
-  - **Repeating events (next):** need a choice between "this date" and "the whole series". "This and all later dates" is left out: end the series and add a new one instead. *Trade-off:* a new time or rule for the whole series resets the dates that were changed one by one, and the form says how many.
-  - *With them (placed by Claude):* deleting one date of a series, also of an imported one.
+  - **Repeating events (built):** every day, every week or every two weeks on chosen weekdays, or every month, with an optional last day.
+    - *Editing and deleting ask: only this date, or all dates.* "This and all later dates" is left out: end the series and add a new one instead. *Trade-off:* a new time from the middle of a semester takes two steps.
+    - *A changed date is an event of its own* that takes the place of the original. *Trade-off:* a new title or description for the series doesn't reach it.
+    - *Changed and deleted dates stay as long as the series still has them.* A later last day keeps them, new times remove them, and the form says how many there are. *Trade-off:* the student has to change those dates again after moving a class by an hour, because nobody can tell what "the exam on the 10th" means in the new times.
+    - *Dates can also be deleted from an imported series,* and a new upload doesn't bring them back. *Trade-off:* the only way to get one back is to delete the calendar and import it again. The day's own title and time are in the file, so nothing is lost for good.
+    - *A series keeps the timezone it was added in,* and its form shows times in that zone. *Trade-off:* after a move, the form says "Times are in America/New York", which is one more thing to read. Otherwise, saving a new title would move every class.
+    - *The weekday of the first date can't be turned off.* *Trade-off:* a series can't begin on a day it doesn't repeat on. Files may do that, and it surprises people.
+    - *Months without the day are left out,* such as February for the 31st, as RFC 5545 has it. *Trade-off:* "the last day of each month" can't be asked for.
+    - *A repeating event can't become a task yet.* That comes with 3.1.
 - **Week and day views (built)** next to the month. The view is in the address, so a reload and a bookmark keep it.
   - *Why here:* a month shows which day something is on, but not which hours are free.
   - *Trade-off:* a grid of hours is a new layout that also has to work on a phone, with the keyboard, and with events that overlap.

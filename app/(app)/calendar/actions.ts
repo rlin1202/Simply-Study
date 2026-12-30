@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 
-import { createTaskFromEvent, deleteEvent } from "@/db/queries/calendar";
+import { createTaskFromEvent, deleteEvent, deleteOccurrence } from "@/db/queries/calendar";
 import {
   deleteCalendar,
   getImportedEvents,
@@ -15,13 +15,15 @@ import {
   createOwnEvent,
   getOwnEvent,
   updateOwnEvent,
+  updateOwnOccurrence,
   type OwnEvent,
 } from "@/db/queries/own-events";
 import { isFull } from "@/db/queries/storage";
 import { getUserId, requireProfile, requireUserId } from "@/lib/auth/session";
 import { eventInputSchema, type EventInput } from "@/lib/calendar/event-input";
 import { toTiming } from "@/lib/calendar/event-time";
-import { calendarIdSchema, eventIdSchema, importSchema, previewSchema, visibleSchema } from "@/lib/calendar/input";
+import { toRule } from "@/lib/calendar/repeat";
+import { calendarIdSchema, eventIdSchema, importSchema, occurrenceSchema, previewSchema, visibleSchema } from "@/lib/calendar/input";
 import {
   describeProblems,
   FILE_ERRORS,
@@ -80,45 +82,55 @@ export async function createEventAction(values: unknown): Promise<ActionResult> 
   const { data } = input;
   const result = toTiming(data, data.timeZone);
   if (!result.ok) return result;
+  const rule = toRule(data.repeat, result.timing);
+  if (!rule.ok) return rule;
 
   if (await isFull(userId, "events")) return fail(fullMessage("events"));
-  await createOwnEvent(userId, textsOf(data), result.timing);
+  await createOwnEvent(userId, textsOf(data), result.timing, rule);
   refresh();
   return DONE;
 }
 
-/** Everything the edit form needs, such as the whole description. The calendar has its start. */
-export async function loadEventAction(eventId: unknown): Promise<ActionResult<OwnEvent>> {
+/**
+ * Everything the edit form needs, such as the whole description. The calendar has its start. With
+ * `occurrence`, it is one date of the series.
+ */
+export async function loadEventAction(
+  eventId: unknown,
+  occurrence: unknown = null,
+): Promise<ActionResult<OwnEvent>> {
   const userId = await requireUserId();
   const id = eventIdSchema.safeParse(eventId);
-  const event = id.success && (await getOwnEvent(userId, id.data));
+  const date = occurrenceSchema.nullable().safeParse(occurrence);
+  const event =
+    id.success && date.success && (await getOwnEvent(userId, id.data, date.data ?? undefined));
   return event ? { ok: true, data: event } : NOT_FOUND;
 }
 
-/** `version` comes from `loadEventAction`. */
+/** `version` comes from `loadEventAction`. With `occurrence`, only that date of the series changes. */
 export async function updateEventAction(
   eventId: unknown,
   values: unknown,
   version: unknown,
+  occurrence: unknown = null,
 ): Promise<ActionResult> {
   const userId = await getUserId();
   if (!userId) return SIGNED_OUT;
   const id = eventIdSchema.safeParse(eventId);
-  if (!id.success) return NOT_FOUND;
+  const date = occurrenceSchema.nullable().safeParse(occurrence);
+  if (!id.success || !date.success) return NOT_FOUND;
   const input = readEvent(values);
   if (!input.ok) return input;
   const { data } = input;
 
   // Anything that is not a version matches none, so it can't be used to skip the check.
-  const outcome = await updateOwnEvent(
-    userId,
-    id.data,
-    String(version),
-    textsOf(data),
-    data,
-    data.timeZone,
-  );
+  const [seen, texts] = [String(version), textsOf(data)];
+  const outcome =
+    date.data === null
+      ? await updateOwnEvent(userId, id.data, seen, texts, data, data.repeat, data.timeZone)
+      : await updateOwnOccurrence(userId, id.data, date.data, seen, texts, data, data.timeZone);
   if (typeof outcome === "object") return outcome;
+  if (outcome === "full") return fail(fullMessage("events"));
   if (outcome === "changed") return CHANGED;
   refresh();
   return outcome === "saved" ? DONE : NOT_FOUND;
@@ -138,6 +150,7 @@ const FIELDS: Record<string, string | undefined> = {
   startTime: "start",
   endDay: "end",
   endTime: "end",
+  repeat: "until",
 };
 
 function readEvent(values: unknown): ActionResult<EventInput> {
@@ -147,14 +160,25 @@ function readEvent(values: unknown): ActionResult<EventInput> {
   return { ok: false, error: issue.message, field: FIELDS[issue.path[0]?.toString() ?? ""] };
 }
 
-export async function deleteEventAction(eventId: unknown): Promise<ActionResult> {
+/** With `occurrence`, only that date of the series goes. */
+export async function deleteEventAction(
+  eventId: unknown,
+  occurrence: unknown = null,
+): Promise<ActionResult> {
   const userId = await requireUserId();
   const id = eventIdSchema.safeParse(eventId);
-  if (!id.success) return NOT_FOUND;
+  const date = occurrenceSchema.nullable().safeParse(occurrence);
+  if (!id.success || !date.success) return NOT_FOUND;
 
-  const deleted = await deleteEvent(userId, id.data);
+  if (date.data === null) {
+    const isDeleted = await deleteEvent(userId, id.data);
+    refresh();
+    return isDeleted ? DONE : NOT_FOUND;
+  }
+  const outcome = await deleteOccurrence(userId, id.data, date.data);
   refresh();
-  return deleted ? DONE : NOT_FOUND;
+  if (outcome === "full") return fail(fullMessage("events"));
+  return outcome === "deleted" ? DONE : NOT_FOUND;
 }
 
 const fail = (error: string): ActionError => ({ ok: false, error });

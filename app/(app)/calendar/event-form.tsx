@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { OwnEvent } from "@/db/queries/own-events";
 import { actionError } from "@/lib/action-error";
 import { endDayFor, movedEnd, newEventWhen, toWhen } from "@/lib/calendar/event-time";
+import { movedDays, NO_REPEAT } from "@/lib/calendar/repeat";
 import { partsToText, readTime, toParts } from "@/lib/tasks/time-text";
 
 import type { ActionError } from "../tasks/actions";
@@ -21,6 +22,7 @@ import { DayField } from "../tasks/day-field";
 import { TimeField } from "../tasks/time-field";
 import { createEventAction, updateEventAction } from "./actions";
 import { UNREACHABLE } from "./day-agenda";
+import { RepeatFields } from "./repeat-fields";
 
 const toText = (time: string) => partsToText(toParts(time));
 
@@ -38,13 +40,16 @@ function timeProblem(text: string): string | null {
 
 export function EventForm({
   event,
+  occurrence = null,
   day,
-  timeZone,
+  timeZone: profileZone,
   onDirty,
   onSaved,
   titleRef,
 }: {
   event: OwnEvent | null;
+  /** The date of a series that `event` is, or null for a whole one. */
+  occurrence?: string | null;
   /** The day for a new event. */
   day: string;
   timeZone: string;
@@ -53,6 +58,10 @@ export function EventForm({
   titleRef?: React.Ref<HTMLInputElement>;
 }) {
   const id = useId();
+  // A series repeats on the clock and the weekdays of its own zone, so its form shows those. The
+  // profile can have moved to another zone since.
+  const isPartOfSeries = event !== null && event.repeat?.kind !== "none";
+  const timeZone = (isPartOfSeries && event.timing.timezone) || profileZone;
   const [title, setTitle] = useState(event?.title ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
   const [url, setUrl] = useState(event?.url ?? "");
@@ -64,6 +73,7 @@ export function EventForm({
     const end = saved?.endTime || fresh.endTime;
     return { ...(saved ?? fresh), startTime: toText(start), endTime: toText(end) };
   });
+  const [repeat, setRepeat] = useState(event ? event.repeat : NO_REPEAT);
   // The last start that could be read. The end moves along with it, so the event keeps its length
   // also while a time is half typed.
   const lastStart = useRef({
@@ -88,6 +98,9 @@ export function EventForm({
     // The message was about the times as they were.
     if (error?.field === "start" || error?.field === "end") setError(null);
     const next = { ...when, ...change };
+    if (repeat && next.startDay !== when.startDay) {
+      setRepeat({ ...repeat, days: movedDays(repeat.days, when.startDay, next.startDay) });
+    }
     const startTime = readTimeOrNull(next.startTime);
     if (startTime !== null) {
       const start = { startDay: next.startDay, startTime };
@@ -122,17 +135,19 @@ export function EventForm({
       ...when,
       startTime: readTimeOrNull(when.startTime) ?? "",
       endTime: readTimeOrNull(when.endTime) ?? "",
+      ...(repeat && { repeat }),
     };
     setError(null);
     submittedFrom.current = document.activeElement as HTMLElement | null;
     startSaving(async () => {
       try {
         const result = event
-          ? await updateEventAction(event.id, values, event.version)
+          ? await updateEventAction(event.id, values, event.version, occurrence)
           : await createEventAction(values);
         if (result.ok) {
           toast.success(event ? "Event saved" : "Event added");
-          onSaved(when.startDay);
+          // The first date of a series can be months away from the day the student looks at.
+          onSaved(event?.repeat && isPartOfSeries ? day : when.startDay);
         } else {
           setError(result);
         }
@@ -197,7 +212,7 @@ export function EventForm({
     );
   };
 
-  const isPlaced = ["title", "url", "start", "end"].includes(error?.field ?? "");
+  const isPlaced = ["title", "url", "start", "end", "until"].includes(error?.field ?? "");
   return (
     // noValidate: the server's messages are shown instead of the browser's own popups.
     <form onSubmit={save} noValidate>
@@ -227,6 +242,33 @@ export function EventForm({
         </div>
         {row("start", "Starts")}
         {row("end", "Ends")}
+        {timeZone !== profileZone && (
+          <p className="text-sm text-muted-foreground">
+            Times are in {timeZone.replaceAll("_", " ")}, where this event was added.
+          </p>
+        )}
+        {repeat && (
+          <RepeatFields
+            id={id}
+            repeat={repeat}
+            startDay={when.startDay}
+            timeZone={timeZone}
+            error={errorOf("until")}
+            disabled={isSaving}
+            onChange={(next) => {
+              if (error?.field === "until") setError(null);
+              edit(setRepeat)(next);
+            }}
+          />
+        )}
+        {event !== null && event.changedDates > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {event.changedDates === 1
+              ? "1 date was changed or deleted on its own."
+              : `${event.changedDates} dates were changed or deleted on their own.`}{" "}
+            New times or other days can undo that.
+          </p>
+        )}
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-description`}>Description</Label>

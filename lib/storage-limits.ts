@@ -8,7 +8,7 @@ export const MAX_PER_USER = {
   notes: 1_000,
   "journal entries": 2_000,
   calendars: 20,
-  /** Only those made in the app. An imported file has its own limit. */
+  /** Those made in the app, and dates that were deleted from an imported series. A file has its own limit. */
   events: 5_000,
 };
 

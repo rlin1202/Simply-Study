@@ -22,7 +22,7 @@ import { useNow } from "@/lib/hooks/use-now";
 
 import { CalendarList } from "./calendar-list";
 import { agendaItem, DayAgenda, editEventId, type CalendarEvent } from "./day-agenda";
-import { EventDialog } from "./event-dialog";
+import { EventDialog, type EditedEvent } from "./event-dialog";
 import { HoursGrid } from "./hours-grid";
 import { MonthGrid } from "./month-grid";
 import { UploadDialog } from "./upload-dialog";
@@ -109,8 +109,8 @@ export function CalendarScreen({
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const headingId = useId();
-  /** The open form. `eventId` is null for a new event. */
-  const [form, setForm] = useState<{ eventId: string | null } | null>(null);
+  /** The open form. `edited` is null for a new event. */
+  const [form, setForm] = useState<{ edited: EditedEvent | null } | null>(null);
   /** The day of the event that was just saved, to focus once the form has closed. */
   const savedDay = useRef<string | null>(null);
   // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
@@ -152,10 +152,11 @@ export function CalendarScreen({
   const selectAndFocus = (day: string) => select(day, `[data-day="${day}"]`);
 
   function onEventSaved(day: string) {
-    const eventId = form?.eventId;
+    const edited = form?.edited;
     setForm(null);
-    // An event that stayed on its day keeps its button, and that is where the focus returns to.
-    if (eventId && days.includes(day) && day === selected) return;
+    // An event that stayed on its day keeps its button, and that is where the focus returns to. A
+    // series can have moved away from this day, and a changed date gets another button.
+    if (edited && !edited.seriesId && days.includes(day) && day === selected) return;
     savedDay.current = day;
     select(day, monthOf(day) === month ? null : `[data-day="${day}"]`);
   }
@@ -166,7 +167,7 @@ export function CalendarScreen({
     savedDay.current = null;
     const cell = day && root.current?.querySelector<HTMLElement>(`[data-day="${day}"]`);
     if (cell) cell.focus();
-    else focusFirst(...(form?.eventId ? [editEventId(form.eventId)] : []), NEW_EVENT_ID);
+    else focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
   }
 
   const stepButton = (label: string, direction: 1 | -1, icon: React.ReactNode) => (
@@ -187,7 +188,7 @@ export function CalendarScreen({
       action={
         <div className="flex gap-2">
           <UploadDialog calendars={calendars} />
-          <Button id={NEW_EVENT_ID} aria-label="New event" onClick={() => setForm({ eventId: null })}>
+          <Button id={NEW_EVENT_ID} aria-label="New event" onClick={() => setForm({ edited: null })}>
             <PlusIcon aria-hidden />
             {/* One child, or the gap of the button would come between the two words. */}
             <span>
@@ -279,7 +280,9 @@ export function CalendarScreen({
             timeZone={timeZone}
             items={itemsByDay.get(selected) ?? []}
             eventsById={eventsById}
-            onEdit={(eventId) => setForm({ eventId })}
+            onEdit={({ key, eventId, occurrence }, { seriesId }) =>
+              setForm({ edited: { itemKey: key, eventId, occurrence, seriesId } })
+            }
             onError={setError}
           />
           <UpcomingList
@@ -294,7 +297,7 @@ export function CalendarScreen({
       </div>
       {form && (
         <EventDialog
-          eventId={form.eventId}
+          edited={form.edited}
           day={selected}
           timeZone={timeZone}
           onClose={() => setForm(null)}

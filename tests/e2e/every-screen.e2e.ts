@@ -124,6 +124,17 @@ const SCREENS: Screen[] = [
       await page.getByRole("listbox", { name: "Hour" }).waitFor();
     },
   },
+  {
+    route: "/calendar",
+    name: "repeating event form",
+    path: () => "/calendar?date=2030-01-31",
+    async open(page) {
+      await page.getByRole("button", { name: "New event" }).click();
+      await page.getByRole("combobox", { name: "Repeats" }).click();
+      await page.getByRole("option", { name: "Every week" }).click();
+      await page.getByRole("button", { name: /^Last day/ }).waitFor();
+    },
+  },
   { route: "/notes" },
   { route: "/notes/[noteId]", path: ({ note }) => `/notes/${note}` },
   { route: "/journal" },

@@ -1,14 +1,24 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import type { Transaction } from "@/db/locks";
+import { lockForUser, type Transaction } from "@/db/locks";
 import { calendarEvents, calendarSources } from "@/db/schema";
 import { versionOf } from "@/db/version";
 import { toTiming, type EventWhen, type RefusedTiming } from "@/lib/calendar/event-time";
+import type { Occurrence, Series } from "@/lib/calendar/occurrences";
+import {
+  findOccurrence,
+  NO_REPEAT,
+  toRepeat,
+  toRule,
+  type RefusedRepeat,
+  type Repeat,
+} from "@/lib/calendar/repeat";
 import type { EventTiming } from "@/lib/ics/types";
 
-import { asTimed, isOwnEvent, timingColumns } from "./calendar";
+import { asTimed, isOwnEvent } from "./calendar";
 import { moveLinkedTasks } from "./calendar-import";
+import { isFull } from "./storage";
 
 /** Events that students add themselves. They are in the user's one `native` calendar. */
 
@@ -16,53 +26,61 @@ export type OwnEventTexts = { title: string; description: string | null; url: st
 
 export type OwnEvent = OwnEventTexts & {
   id: string;
+  /** For a series, its first date. */
   timing: EventTiming;
+  /** Null for a single date of a series. */
+  repeat: Repeat | null;
+  /** How many dates of the series were changed or deleted on their own. */
+  changedDates: number;
   /** Changes with everything the form can edit. `updateOwnEvent` compares it. */
   version: string;
 };
 
-/** Adds a one-time event and returns its id. */
+export type SavedEvent = "saved" | "missing" | "changed" | "full" | RefusedTiming | RefusedRepeat;
+
+/** Adds an event and returns its id. */
 export async function createOwnEvent(
   userId: string,
   texts: OwnEventTexts,
   timing: EventTiming,
+  rule: { rrule: string | null; rruleUntilAt: Date | null } = { rrule: null, rruleUntilAt: null },
 ): Promise<string> {
   return db.transaction(async (tx) => {
     const calendarSourceId = await ownCalendar(tx, userId);
+    const { rrule, rruleUntilAt } = rule;
     const [{ id }] = await tx
       .insert(calendarEvents)
-      .values({ ...texts, ...timing, userId, calendarSourceId })
+      .values({ ...texts, ...timing, rrule, rruleUntilAt, userId, calendarSourceId })
       .returning({ id: calendarEvents.id });
     return id;
   });
 }
 
-/** The event with its whole description, or null if the user made no such event. */
+/**
+ * The event with its whole description, or null if the user made no such event. With `occurrence`,
+ * it is that one date of the series as long as nobody changed or deleted it.
+ */
 export async function getOwnEvent(
   userId: string,
   eventId: string,
-  on: Transaction | typeof db = db,
+  occurrence = "",
 ): Promise<OwnEvent | null> {
-  const query = on
-    .select({
-      title: calendarEvents.title,
-      description: calendarEvents.description,
-      url: calendarEvents.url,
-      ...timingColumns,
-    })
-    .from(calendarEvents)
-    .where(ownEventWith(userId, eventId));
-  // In a transaction the event is about to be changed, so nobody else may change it first.
-  const [row] = await (on === db ? query : query.for("update"));
+  const row = await readEvent(db, userId, eventId);
   if (!row) return null;
-  const { title, description, url, ...timing } = asTimed(row);
-  const form = { title, description, url, timing: timing as EventTiming };
-  return { id: eventId, ...form, version: versionOf(form) };
+  if (occurrence) {
+    const found = await findOpenOccurrence(db, userId, row, occurrence);
+    return found && { ...formOf(row), timing: found.timing, repeat: null };
+  }
+  const changedDates = row.rrule === null ? 0 : await db.$count(calendarEvents, datesOf(userId, eventId));
+  return { ...formOf(row), changedDates };
 }
 
 /**
  * Saves the edit form if the event is still as it was when the form loaded it. If the form's times
  * can't be used, nothing is saved and the reason is returned.
+ *
+ * Dates of a series that were changed on their own stay changed while the series still has them.
+ * With new times or another rule, those it no longer has are removed.
  *
  * A task made from the event moves along, unless the student gave it another date.
  */
@@ -72,24 +90,134 @@ export async function updateOwnEvent(
   version: string,
   texts: OwnEventTexts,
   when: EventWhen,
+  repeat: Repeat,
   timeZone: string,
-): Promise<"saved" | "missing" | "changed" | RefusedTiming> {
+): Promise<SavedEvent> {
   return db.transaction(async (tx) => {
-    const saved = await getOwnEvent(userId, eventId, tx);
-    if (!saved) return "missing";
-    if (saved.version !== version) return "changed";
-    const result = toTiming(when, timeZone, saved.timing);
+    await lockForUser(tx, "calendar", userId);
+    const row = await readEvent(tx, userId, eventId);
+    if (!row) return "missing";
+    if (formOf(row).version !== version) return "changed";
+    const result = toTiming(when, timeZone, timingOf(row));
     if (!result.ok) return result;
+    // A changed date belongs to a series and can't start one of its own.
+    const rule = toRule(row.masterEventId === null ? repeat : NO_REPEAT, result.timing);
+    if (!rule.ok) return rule;
 
+    const { rrule, rruleUntilAt } = rule;
     await tx
       .update(calendarEvents)
-      .set({ ...texts, ...result.timing })
+      .set({ ...texts, ...result.timing, rrule, rruleUntilAt })
       .where(ownEventWith(userId, eventId));
+    if (row.rrule !== null) {
+      const series = rrule === null ? null : { ...result.timing, rrule, rruleUntilAt, exdates: [] };
+      await removeLostDates(tx, userId, eventId, series);
+    }
     await moveLinkedTasks(tx, userId, [
-      { id: eventId, before: saved.timing, after: result.timing },
+      { id: eventId, before: timingOf(row), after: result.timing },
     ]);
     return "saved";
   });
+}
+
+/** Saves the form of one date. From then on, that date is an event of its own within the series. */
+export async function updateOwnOccurrence(
+  userId: string,
+  seriesId: string,
+  occurrence: string,
+  version: string,
+  texts: OwnEventTexts,
+  when: EventWhen,
+  timeZone: string,
+): Promise<SavedEvent> {
+  return db.transaction(async (tx) => {
+    await lockForUser(tx, "calendar", userId);
+    const row = await readEvent(tx, userId, seriesId);
+    if (!row) return "missing";
+    if (formOf(row).version !== version) return "changed";
+    const found = await findOpenOccurrence(tx, userId, row, occurrence);
+    // The version of the series is still right, so another tab changed just this date.
+    if (!found) return "changed";
+    const result = toTiming(when, timeZone, found.timing);
+    if (!result.ok) return result;
+    if (await isFull(userId, "events", tx)) return "full";
+    await tx.insert(calendarEvents).values({
+      ...texts,
+      ...result.timing,
+      userId,
+      calendarSourceId: row.calendarSourceId,
+      masterEventId: seriesId,
+      recurrenceId: occurrence,
+    });
+    return "saved";
+  });
+}
+
+type Row = typeof calendarEvents.$inferSelect;
+const timingOf = (row: Row) => {
+  const { isAllDay, startDate, endDate, startsAt, endsAt, timezone } = row;
+  return asTimed({ isAllDay, startDate, endDate, startsAt, endsAt, timezone }) as EventTiming;
+};
+
+async function readEvent(
+  on: Transaction | typeof db,
+  userId: string,
+  eventId: string,
+): Promise<Row | null> {
+  const query = on
+    .select()
+    .from(calendarEvents)
+    .where(and(ownEventWith(userId, eventId), isNull(calendarEvents.deletedAt)));
+  // In a transaction the event is about to be changed, so nobody else may change it first.
+  const [row] = await (on === db ? query : query.for("update"));
+  return row ?? null;
+}
+
+function formOf(row: Row): OwnEvent {
+  const { id, title, description, url, rrule } = row;
+  const form = { title, description, url, timing: timingOf(row) };
+  const repeat = row.masterEventId === null ? toRepeat(rrule) : null;
+  return { id, ...form, repeat, changedDates: 0, version: versionOf({ ...form, rrule }) };
+}
+
+/** The dates of a series that were changed or deleted on their own. */
+const datesOf = (userId: string, seriesId: string) =>
+  and(eq(calendarEvents.userId, userId), eq(calendarEvents.masterEventId, seriesId));
+
+/** One date of a series, unless it was already changed or deleted on its own. */
+async function findOpenOccurrence(
+  on: Transaction | typeof db,
+  userId: string,
+  row: Row,
+  occurrence: string,
+): Promise<Occurrence | null> {
+  if (row.rrule === null) return null;
+  const { rrule, rruleUntilAt, exdates } = row;
+  const found = findOccurrence({ ...timingOf(row), rrule, rruleUntilAt, exdates }, occurrence);
+  if (!found) return null;
+  const replaced = await on.$count(
+    calendarEvents,
+    and(datesOf(userId, row.id), eq(calendarEvents.recurrenceId, occurrence)),
+  );
+  return replaced > 0 ? null : found;
+}
+
+/** O(changed dates), each of which is looked up on its own day. */
+async function removeLostDates(
+  tx: Transaction,
+  userId: string,
+  seriesId: string,
+  series: Series | null,
+) {
+  const dates = await tx
+    .select({ id: calendarEvents.id, key: calendarEvents.recurrenceId })
+    .from(calendarEvents)
+    .where(datesOf(userId, seriesId));
+  const lost = dates.filter(({ key }) => !series || !findOccurrence(series, key)).map(({ id }) => id);
+  if (lost.length === 0) return;
+  await tx
+    .delete(calendarEvents)
+    .where(and(eq(calendarEvents.userId, userId), inArray(calendarEvents.id, lost)));
 }
 
 const ownEventWith = (userId: string, eventId: string) =>

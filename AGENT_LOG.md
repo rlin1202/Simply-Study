@@ -528,3 +528,10 @@
 - **Overlapping events are interval partitioning.** Sorted by start, each event takes the first column that is free. A new column only opens when all others are busy, so the number of columns is never more than the most events at one moment. O(n log n + n·c).
 - **An empty heading still shifts a grid.** On phones the heading leaves the layout, and the next child took its row. Children of a subgrid that can be hidden need fixed rows.
 - **An `aria-label` must repeat what is visible.** The button said "Tue 15" and its label "Tuesday, January 15", so voice control couldn't find it by what it shows. Hidden text after the visible text is safer than a label.
+
+## 2026-12-30: Repeating events
+
+- **Send rules from a form through the same check as rules from a file.** `readRule` already knew about the last day, time zones and skipped times. The form only builds the text.
+- **A key from the browser must be proven, not only parsed.** "One date of a series" is looked up in the series itself. Any other moment would leave a hidden row that nothing refers to.
+- **Really deleting can bring something back.** A changed date hides the original. Deleting its row showed the original again, so that row is only marked as deleted.
+- **A rule has a clock.** "Wednesday at 14:00" is only right in the zone where it was typed. The form has to show the series in that zone, or saving it unchanged from another one would move it.
