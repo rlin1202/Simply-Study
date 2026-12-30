@@ -70,8 +70,8 @@ test("turn an event into a task, and delete another", async ({ userPage: page, u
   await expect(list.getByText("Reading group")).toHaveCount(0);
   await expectAccessible(page);
 
-  await list.getByRole("link", { name: /Open tasks/ }).click();
-  await expect(page.getByRole("heading", { level: 3, name: "Essay due" })).toBeVisible();
+  await list.getByRole("link", { name: /Open task/ }).click();
+  await expect(page.getByRole("dialog", { name: "Essay due" })).toBeVisible();
 });
 
 test("open a day from the upcoming ones", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
@@ -206,7 +206,7 @@ test("a newer file moves the task made from its event", async ({ userPage: page 
   await page.getByRole("button", { name: "Preview events" }).click();
   await page.getByRole("button", { name: "Import 1 event" }).click();
   await page.getByRole("button", { name: "Add to tasks: Essay" }).click();
-  await expect(page.getByRole("link", { name: "Open tasks: Essay" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open task: Essay" })).toBeVisible();
 
   await openImport.click();
   await page.getByLabel("Choose a file").setInputFiles(ics(["Essay", "20300118"]));
@@ -218,6 +218,6 @@ test("a newer file moves the task made from its event", async ({ userPage: page 
   await expect(agenda(page, "Tuesday, January 15").getByText("Nothing on this day")).toBeVisible();
   await day(page, /January 18, 1 item/).click();
   await expect(
-    agenda(page, "Friday, January 18").getByRole("link", { name: "Open tasks: Essay" }),
+    agenda(page, "Friday, January 18").getByRole("link", { name: "Open task: Essay" }),
   ).toBeVisible();
 });

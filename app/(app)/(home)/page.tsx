@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
-import { cn } from "cn";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 
-import { UpcomingDayCard, upcomingDayName, upcomingDayTarget } from "@/components/calendar/upcoming-day";
+import { UpcomingList } from "@/components/calendar/upcoming-list";
 import { CreateButton } from "@/components/editor/create-button";
 import { ListErrorBoundary } from "@/components/editor/load-error";
 import { JournalArt, NotesArt } from "@/components/illustrations/section-icons";
 import { StudyView } from "@/components/illustrations/study-view";
 import { AppPage } from "@/components/shell/app-page";
 import { RefreshOnNewDay } from "@/components/shell/refresh-on-new-day";
-import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listMonthEvents, listOpenTasksDueBy } from "@/db/queries/calendar";
 import { getActiveFocusSession, getReadyToResumeNote } from "@/db/queries/focus";
@@ -19,22 +17,20 @@ import { listNotes } from "@/db/queries/notes";
 import { requireAccount, requireProfile } from "@/lib/auth/session";
 import { formatDate } from "@/lib/calendar/agenda";
 import { placeEvents } from "@/lib/calendar/month";
-import { buildHomeAgenda, homeRange, type HomeAgenda } from "@/lib/home/agenda";
+import { buildHomeAgenda, HOME_DAYS, homeRange, type HomeAgenda } from "@/lib/home/agenda";
 import { describeSession } from "@/lib/home/focus";
 import { greeting, partOfDay } from "@/lib/home/greeting";
 import { dayIn, formatDay } from "@/lib/journal/day";
 
 import { createJournalEntryAction } from "../journal/actions";
 import { FocusCard } from "./focus-card";
-import { CardEmpty, cardRow, HomePanel, LoadsAlone, SectionHeader } from "./home-card";
+import { CardEmpty, cardRow, HomePanel, LoadsAlone } from "./home-card";
 import { PastDuePanel } from "./past-due-panel";
 
 export const metadata: Metadata = { title: "Home" };
 
 const RECENT_NOTES = 3;
-const MAX_TODAY = 8;
 const MAX_PAST_DUE = 5;
-const MAX_PER_DAY = 4;
 
 /** Every part is its own async component, so they load side by side and appear when ready. */
 export default function HomePage() {
@@ -51,16 +47,18 @@ export default function HomePage() {
             </ListErrorBoundary>
           </Banner>
         </Suspense>
-        {/* On a phone past due tasks come before the week. Moving one copy with CSS would leave
+        {/* On a phone past due tasks come before the coming days. Moving one copy with CSS would leave
             the keyboard order behind, so there are two and one is always hidden. This one appears
-            together with the week, which would jump down otherwise. */}
+            together with the list, which would jump down otherwise. */}
         <Suspense fallback={<Skeleton className="h-56 rounded-lg" />}>
           <div className="empty:hidden lg:hidden">
             <ListErrorBoundary what="your past due tasks">
               <PastDue />
             </ListErrorBoundary>
           </div>
-          <Week />
+          <ListErrorBoundary what="your upcoming days">
+            <Upcoming />
+          </ListErrorBoundary>
         </Suspense>
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <HomePanel title="Recent notes" link={{ href: "/notes", label: "All notes" }}>
@@ -127,7 +125,7 @@ async function Focus() {
   return <FocusCard session={session && describeSession(session, now, timezone)} note={note} />;
 }
 
-/** Past due and the week show parts of this. `cache` makes them share one load. */
+/** Past due and upcoming show parts of this. `cache` makes them share one load. */
 const loadAgenda = cache(async (): Promise<HomeAgenda> => {
   const { userId, timezone: timeZone } = await requireProfile();
   const now = new Date();
@@ -150,43 +148,10 @@ async function PastDue() {
   return <PastDuePanel tasks={pastDue} max={MAX_PAST_DUE} timeZone={timezone} />;
 }
 
-function Week() {
-  return (
-    <Panel role="region" aria-labelledby="home-week">
-      <div className="px-2">
-        <SectionHeader
-          id="home-week"
-          title="Today and the next 7 days"
-          link={{ href: "/calendar", label: "Calendar" }}
-        />
-      </div>
-      <ListErrorBoundary what="your week">
-        <Days />
-      </ListErrorBoundary>
-    </Panel>
-  );
-}
-
-/** Today, and the days after it that have something on them. As many columns as fit. */
-async function Days() {
-  const { day: today, today: items, upcoming } = await loadAgenda();
-  return (
-    <ol className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-2">
-      {[{ day: today, items }, ...upcoming].map(({ day, items }) => (
-        <UpcomingDayCard
-          key={day}
-          items={items}
-          max={day === today ? MAX_TODAY : MAX_PER_DAY}
-          emptyText="Nothing today."
-          className={cn(day === today && "bg-highlight")}
-        >
-          <Link href={`/calendar?date=${day}`} className={upcomingDayTarget}>
-            {upcomingDayName(day, today)}
-          </Link>
-        </UpcomingDayCard>
-      ))}
-    </ol>
-  );
+/** The same list as in the calendar. Past due tasks have their own panel here. */
+async function Upcoming() {
+  const { day, upcoming } = await loadAgenda();
+  return <UpcomingList days={upcoming} today={day} daysAhead={HOME_DAYS} />;
 }
 
 async function RecentNotes() {
@@ -202,20 +167,25 @@ async function RecentNotes() {
             className={cardRow}
           >
             <NotesArt />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold">
-                {note.title || "Untitled note"}
+            {/* On a phone the date goes under the text, or it takes a third of the row. */}
+            <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+              <span className="min-w-0 sm:flex-1">
+                <span className="block truncate text-sm font-bold">
+                  {note.title || "Untitled note"}
+                </span>{" "}
+                {note.excerpt && (
+                  <span className="block truncate text-sm text-muted-foreground">
+                    {note.excerpt}
+                  </span>
+                )}
               </span>{" "}
-              {note.excerpt && (
-                <span className="block truncate text-sm text-muted-foreground">{note.excerpt}</span>
-              )}
-            </span>{" "}
-            <time
-              dateTime={note.lastEditedAt.toISOString()}
-              className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums"
-            >
-              {formatDay(dayIn(timezone, note.lastEditedAt))}
-            </time>
+              <time
+                dateTime={note.lastEditedAt.toISOString()}
+                className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums"
+              >
+                {formatDay(dayIn(timezone, note.lastEditedAt))}
+              </time>
+            </span>
           </Link>
         </li>
       ))}

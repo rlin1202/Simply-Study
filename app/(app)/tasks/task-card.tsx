@@ -5,14 +5,14 @@ import {
   ArrowDownIcon,
   ArrowRightIcon,
   ArrowUpIcon,
-  CalendarIcon,
-  ClockIcon,
   EllipsisIcon,
   ListChecksIcon,
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
+import Link from "next/link";
 
+import { TagBadge } from "@/components/tag-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,21 +22,27 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { focusRing } from "@/components/ui/styles";
 import type { BoardTask, TaskStatus } from "@/db/queries/tasks";
 import { useNow } from "@/lib/hooks/use-now";
 import { COLUMNS } from "@/lib/tasks/board";
-import { formatDeadline, isOverdue } from "@/lib/tasks/deadline";
+import { isOverdue } from "@/lib/tasks/deadline";
 import type { Move } from "@/lib/tasks/input";
-import { toTagColor } from "@/lib/tasks/tag-colors";
 
+import { Deadline } from "./deadline";
 import { NewDateItems } from "./new-date-items";
+import { taskHref } from "./use-task-in-address";
 
 const MAX_TAGS = 3;
 
 /** The board moves focus here after a card changes column. */
 export const cardMenuId = (taskId: string) => `task-menu-${taskId}`;
 
+/** The view of the task gives the focus back to this. */
+export const cardTitleId = (taskId: string) => `task-title-${taskId}`;
+
 export interface CardActions {
+  onOpen: (task: BoardTask) => void;
   onEdit: (task: BoardTask) => void;
   onMove: (task: BoardTask, to: Move) => void;
   /** Makes the task due on another day. Only offered once it is past due. */
@@ -60,18 +66,39 @@ export function TaskCard({
 }) {
   const hiddenTags = task.tags.slice(MAX_TAGS);
   return (
-    <Card className="gap-2">
+    <Card
+      className="gap-2 md:hover:border-input"
+      // For a mouse or a finger. The keyboard has the link in the title.
+      onClick={({ target, currentTarget }) => {
+        // React also reports clicks in the open menu, which is drawn outside the card.
+        if (!(target instanceof Element) || !currentTarget.contains(target)) return;
+        if (!target.closest("a, button")) actions.onOpen(task);
+      }}
+    >
       <div className="flex items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-base font-bold break-words">{task.title}</h3>
+        <h3 className="min-w-0 flex-1 text-base font-bold break-words">
+          <Link
+            id={cardTitleId(task.id)}
+            href={taskHref(task.id)}
+            prefetch={false}
+            // Or a drag that starts here would move the link instead of the card.
+            draggable={false}
+            onNavigate={(event) => {
+              event.preventDefault();
+              actions.onOpen(task);
+            }}
+            className={`${focusRing} rounded-sm`}
+          >
+            {task.title}
+          </Link>
+        </h3>
         <CardMenu task={task} moves={moves} actions={actions} timeZone={timeZone} />
       </div>
       {task.tags.length > 0 && (
         <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
           {task.tags.slice(0, MAX_TAGS).map((tag) => (
             <li key={tag.id} className="max-w-full">
-              <Badge variant={toTagColor(tag.colorToken)}>
-                <span className="truncate">{tag.name}</span>
-              </Badge>
+              <TagBadge tag={tag} />
             </li>
           ))}
           {hiddenTags.length > 0 && (
@@ -98,33 +125,6 @@ export function TaskCard({
   );
 }
 
-function Deadline({ task, timeZone }: { task: BoardTask; timeZone: string }) {
-  const now = useNow();
-  // The server can't know if it is overdue. An empty line keeps the cards below from moving later.
-  if (now === null) {
-    return (task.dueAt ?? task.dueDate) && <span aria-hidden className="h-5.5" />;
-  }
-  const label = formatDeadline(task, now, timeZone);
-  if (label === null) return null;
-
-  if (isOverdue(task, now, timeZone)) {
-    return (
-      <Badge variant="danger">
-        <ClockIcon aria-hidden />
-        Past due · {label}
-      </Badge>
-    );
-  }
-  return (
-    // As high as the badge of an overdue task.
-    <span className="flex min-h-5.5 items-center gap-1.5">
-      <CalendarIcon aria-hidden className="size-3.5" />
-      <span className="sr-only">Due</span>
-      {label}
-    </span>
-  );
-}
-
 function CardMenu({
   task,
   moves,
@@ -145,7 +145,8 @@ function CardMenu({
           variant="ghost"
           size="icon"
           aria-label={`Actions for ${task.title}`}
-          className="-mt-1.5 -mr-2"
+          // No higher than the first line of the title, which would leave a gap under a short one.
+          className="-my-1.5 -mr-2 touch:-my-2.5"
         >
           <EllipsisIcon aria-hidden />
         </Button>

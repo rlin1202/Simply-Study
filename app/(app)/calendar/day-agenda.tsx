@@ -28,6 +28,7 @@ import { isOverdue } from "@/lib/tasks/deadline";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import { unarchiveTaskAction, type ActionResult } from "../tasks/actions";
+import { taskHref } from "../tasks/use-task-in-address";
 import { createTaskFromEventAction, deleteEventAction } from "./actions";
 import { DeleteButton } from "@/components/delete-button";
 
@@ -165,9 +166,9 @@ function TaskRow({
           <Icon aria-hidden />
           Task · {status}
         </Badge>
-        <Button asChild variant="ghost" className="ml-auto">
-          <Link href="/tasks" aria-label={`Open tasks: ${task.title}`}>
-            Open tasks
+        <Button asChild variant="ghost" className="-my-2 -mr-2 ml-auto">
+          <Link href={taskHref(task.id)} aria-label={`Open task: ${task.title}`}>
+            Open task
           </Link>
         </Button>
       </div>
@@ -251,7 +252,7 @@ function EventRow({
         )}
         {linkedTask && !linkedTask.isArchived && (
           <Button asChild variant="outline">
-            <Link href="/tasks" aria-label={`In your tasks: ${event.title}`}>
+            <Link href={taskHref(linkedTask.id)} aria-label={`In your tasks: ${event.title}`}>
               <CircleCheckIcon aria-hidden />
               In your tasks
             </Link>

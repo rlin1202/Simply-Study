@@ -58,7 +58,7 @@ it("does nothing for a signed-out visitor", async () => {
 it.each([
   ["an empty name", { ...values, name: "  " }],
   ["a long name", { ...values, name: "x".repeat(31) }],
-  ["a color that is not in the list", { ...values, colorToken: "#ff0000" }],
+  ["an unfinished color", { ...values, colorToken: "#ff000" }],
   ["nothing", null],
 ])("refuses %s", async (_, invalid) => {
   expect(await updateTagAction(tag.id, invalid)).toMatchObject({ ok: false });

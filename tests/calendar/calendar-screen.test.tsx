@@ -126,7 +126,7 @@ describe("the agenda", () => {
     });
     expect(agenda().getByText("Due 11:59 PM")).toBeDefined();
     expect(agenda().getByText("Task · Complete")).toBeDefined();
-    expect(agenda().getByRole("link", { name: "Open tasks: Essay" }).getAttribute("href")).toBe("/tasks");
+    expect(agenda().getByRole("link", { name: "Open task: Essay" }).getAttribute("href")).toBe("/tasks?task=t");
   });
 
   it("says that an open task is past due, and that an event is over", () => {

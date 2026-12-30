@@ -4,25 +4,33 @@ import { ClockIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { UpcomingDayCard, upcomingDayName, upcomingDayTarget } from "@/components/calendar/upcoming-day";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { insetFocusRing } from "@/components/ui/styles";
-import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
+import type { UpcomingDay } from "@/lib/calendar/upcoming";
+
+import { UpcomingDayCard, upcomingDayName, upcomingDayTarget } from "./upcoming-day";
 
 const FIRST_DAYS = 5;
 
-/** The coming days that have something on them. Choosing one shows it in the calendar. */
+/**
+ * The coming days that have something on them. Home and the calendar both show this list and only
+ * differ in how far it looks ahead. Choosing a day shows it in the calendar.
+ */
 export function UpcomingList({
   days,
   today,
-  pastDueCount,
+  daysAhead,
+  pastDueCount = 0,
   onSelect,
 }: {
   days: UpcomingDay[];
   today: string;
-  pastDueCount: number;
-  onSelect: (day: string) => void;
+  daysAhead: number;
+  /** Left out where the past due tasks have a panel of their own. */
+  pastDueCount?: number;
+  /** For the calendar, which is already open. Without it, each day is a link there. */
+  onSelect?: (day: string) => void;
 }) {
   const headingId = useId();
   const list = useRef<HTMLOListElement>(null);
@@ -32,7 +40,7 @@ export function UpcomingList({
 
   // The button goes away once it is pressed, so the keyboard continues at the first new day.
   useEffect(() => {
-    if (showsAll) list.current?.querySelectorAll("button")[FIRST_DAYS]?.focus();
+    if (showsAll) list.current?.querySelectorAll<HTMLElement>("h3 > *")[FIRST_DAYS]?.focus();
   }, [showsAll]);
 
   return (
@@ -41,7 +49,7 @@ export function UpcomingList({
         <h2 id={headingId} className="text-lg font-extrabold">
           Upcoming
         </h2>
-        <p className="text-sm text-muted-foreground tabular-nums">Next {UPCOMING_DAYS} days</p>
+        <p className="text-sm text-muted-foreground tabular-nums">Next {daysAhead} days</p>
       </div>
       {pastDueCount > 0 && (
         <Link
@@ -60,12 +68,18 @@ export function UpcomingList({
           Nothing coming up
         </p>
       ) : (
-        <ol ref={list} className="flex flex-col gap-2">
+        <ol ref={list} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-2">
           {shown.map(({ day, items }) => (
             <UpcomingDayCard key={day} items={items}>
-              <button type="button" onClick={() => onSelect(day)} className={upcomingDayTarget}>
-                {upcomingDayName(day, today)}
-              </button>
+              {onSelect ? (
+                <button type="button" onClick={() => onSelect(day)} className={upcomingDayTarget}>
+                  {upcomingDayName(day, today)}
+                </button>
+              ) : (
+                <Link href={`/calendar?date=${day}`} className={upcomingDayTarget}>
+                  {upcomingDayName(day, today)}
+                </Link>
+              )}
             </UpcomingDayCard>
           ))}
         </ol>

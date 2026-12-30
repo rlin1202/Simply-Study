@@ -12,6 +12,7 @@ import {
   deleteTask,
   getTaskDetails,
   moveTask,
+  setStepCompleted,
   unarchiveTask,
   updateTask,
   type Tag,
@@ -19,7 +20,14 @@ import {
 } from "@/db/queries/tasks";
 import { getUserId, requireUserId } from "@/lib/auth/session";
 import { fullMessage } from "@/lib/storage-limits";
-import { changeDueSchema, moveSchema, tagInputSchema, taskIdSchema, taskInputSchema } from "@/lib/tasks/input";
+import {
+  changeDueSchema,
+  moveSchema,
+  tagInputSchema,
+  taskIdSchema,
+  taskInputSchema,
+  tickSchema,
+} from "@/lib/tasks/input";
 
 /*
  * Every action takes the user from the session and treats its arguments as unknown. An expected
@@ -116,7 +124,22 @@ export async function deleteTaskAction(taskId: unknown): Promise<ActionResult> {
   return changeTask(taskId, deleteTask);
 }
 
-/** Loads what the board leaves out, when the edit form opens. */
+/** `tick` is `{ stepId, isCompleted }`. It saves that step alone. */
+export async function tickStepAction(taskId: unknown, tick: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const id = taskIdSchema.safeParse(taskId);
+  const step = tickSchema.safeParse(tick);
+  if (!id.success || !step.success) return fail(NOT_FOUND);
+
+  const { stepId, isCompleted } = step.data;
+  const saved = await setStepCompleted(userId, id.data, stepId, isCompleted);
+  refresh();
+  return saved
+    ? done
+    : fail("This checklist was changed in another tab or on another device. Close the task and open it again.");
+}
+
+/** Loads what the board leaves out, when a task or its edit form opens. */
 export async function loadTaskAction(taskId: unknown): Promise<ActionResult<TaskDetails>> {
   const userId = await requireUserId();
   const id = taskIdSchema.safeParse(taskId);

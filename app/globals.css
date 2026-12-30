@@ -14,6 +14,19 @@
   }
 }
 
+/* A phone on its side, or a page zoomed to 200% and more. The month of a dialog gets lower there. */
+@custom-variant low {
+  @media (max-height: 33.75rem) {
+    @slot;
+  }
+}
+/* So low that bars which stay in place would take most of the window. */
+@custom-variant very-low {
+  @media (max-height: 25rem) {
+    @slot;
+  }
+}
+
 :root {
   --background: #FFFFFF;           --foreground: #262124;
   --card: #FFFFFF;                 --card-foreground: #262124;
@@ -50,6 +63,12 @@
      face, and the others are decoration. */
   --journal: #5E4185; --journal-edge: #7B5AA6; --journal-soft: #F5EFFB; --journal-line: #E3D8EE;
   --journal-cover: #7B5AA6; --journal-fold: #E4DCEC;
+  /* The text on a tag with its own color, and the edges of the color picker's handles. Black and white
+     in both themes, because only they are readable on every color. */
+  --tag-ink-dark: #000000; --tag-ink-light: #FFFFFF;
+  /* The color picker. White to the left and black to the bottom, over the hue. */
+  --picker-shades: linear-gradient(to top, #000000, transparent), linear-gradient(to right, #FFFFFF, transparent);
+  --picker-hues: linear-gradient(to right, #FF0000, #FFFF00, #00FF00, #00FFFF, #0000FF, #FF00FF, #FF0000);
 }
 
 .dark {
@@ -136,6 +155,7 @@ html:not(.dark) [data-scene="afternoon"] {
   --color-journal-soft: var(--journal-soft); --color-journal-line: var(--journal-line);
   --color-journal-cover: var(--journal-cover); --color-journal-fold: var(--journal-fold);
   --color-highlight: var(--highlight);
+  --color-tag-ink-dark: var(--tag-ink-dark); --color-tag-ink-light: var(--tag-ink-light);
   --color-scene-sky-top: var(--scene-sky-top); --color-scene-sky-middle: var(--scene-sky-middle);
   --color-scene-sky-bottom: var(--scene-sky-bottom); --color-scene-light: var(--scene-light);
   --color-scene-hill-back: var(--scene-hill-back); --color-scene-hill-middle: var(--scene-hill-middle);
@@ -164,10 +184,11 @@ html:not(.dark) [data-scene="afternoon"] {
 
   /*
    * Keeps a focused element clear of whatever stays at the top of the window, and of the mobile
-   * bottom nav. --sticky-top covers the top bar and a gap of 1rem.
+   * bottom nav. --sticky-top covers the top bar and a gap of 1rem, and on the
+   * Focus page a problem that shows under the bar (--bar-alert).
    */
   :root {
-    --sticky-top: 4rem;
+    --sticky-top: calc(4rem + var(--bar-alert, 0px));
     --sticky-row: 0rem;
     --toast-bottom: 1.5rem;
   }
@@ -176,6 +197,17 @@ html:not(.dark) [data-scene="afternoon"] {
   @media (width < 48rem) {
     :root {
       --toast-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* In a very low window the top and the bottom bar scroll away. The bar of an open document stays,
+     because it says whether the text is saved. */
+  @media (max-height: 25rem) {
+    :root {
+      --toast-bottom: 1rem;
+    }
+    :root:not(:has([data-document-bar], [data-focus-session])) {
+      --sticky-top: 1rem;
     }
   }
 
@@ -203,13 +235,6 @@ html:not(.dark) [data-scene="afternoon"] {
   @media (width < 48rem) {
     :root:has([data-document-bar], [data-status-bar]) {
       scroll-padding-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom));
-    }
-  }
-
-  /* During a focus session the timer stays under the top bar, where there is room for it. */
-  @media (width < 64rem) and (min-height: 600px) {
-    :root:has([data-focus-page]):has([data-focus-session]) {
-      --sticky-top: calc(5rem + var(--timer-height, 0px));
     }
   }
 
@@ -260,6 +285,25 @@ html:not(.dark) [data-scene="afternoon"] {
     p.is-editor-empty:first-child::before {
       content: attr(data-placeholder);
       @apply pointer-events-none float-left h-0 text-muted-foreground;
+    }
+  }
+  /* The hue in the tag color picker. Chrome and Safari need their own names for the parts, and one
+     name that a browser doesn't know would drop the whole rule, so nothing can be shared. */
+  .hue-slider {
+    @apply w-full cursor-pointer appearance-none bg-transparent;
+
+    &::-webkit-slider-runnable-track {
+      @apply h-3 rounded-full bg-(image:--picker-hues);
+    }
+    &::-moz-range-track {
+      @apply h-3 rounded-full bg-(image:--picker-hues);
+    }
+    /* currentColor is the chosen hue. */
+    &::-webkit-slider-thumb {
+      @apply -mt-1 size-5 appearance-none rounded-full border-2 border-tag-ink-light bg-current outline outline-tag-ink-dark;
+    }
+    &::-moz-range-thumb {
+      @apply box-border size-5 rounded-full border-2 border-tag-ink-light bg-current outline outline-tag-ink-dark;
     }
   }
   /* Lines under the text of a journal entry. Every line of it is 1.75rem high (leading-7). */

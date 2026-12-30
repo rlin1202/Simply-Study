@@ -44,7 +44,7 @@ describe("homeRange", () => {
 
 describe("buildHomeAgenda", () => {
   it("lists the most recently late task first, with the year when it is another one", () => {
-    const { pastDue, today } = build([
+    const { pastDue, upcoming } = build([
       task("Yesterday", { dueDate: "2026-01-01" }),
       task("Books", { dueDate: "2025-12-23" }),
       // Late before "Yesterday", which had until the end of the day.
@@ -61,20 +61,20 @@ describe("buildHomeAgenda", () => {
       "Lab: Dec 31, 2025",
       "Books: Dec 23, 2025",
     ]);
-    expect(today).toEqual([]);
+    expect(upcoming).toEqual([]);
   });
 
   it("does not call a task late on its day, or at its exact time", () => {
-    const { pastDue, today } = build([
+    const { pastDue, upcoming } = build([
       task("Reading", { dueDate: TODAY }),
       task("Quiz", { dueAt: NOW }),
     ]);
     expect(pastDue).toEqual([]);
-    expect(words(today)).toEqual(["Reading: Due today", "Quiz: Due 10:00 AM"]);
+    expect(words(upcoming[0].items)).toEqual(["Reading: Due today", "Quiz: Due 10:00 AM"]);
   });
 
   it("mixes today's tasks and events by time", () => {
-    const { today } = build(
+    const { upcoming } = build(
       [task("Forum", { dueAt: new Date("2026-01-03T04:59:00Z") })],
       [
         event("Holiday"),
@@ -84,15 +84,15 @@ describe("buildHomeAgenda", () => {
         }),
       ],
     );
-    expect(words(today)).toEqual([
+    expect(words(upcoming[0].items)).toEqual([
       "Holiday: All day",
       "Study group: 2:00 PM to 3:30 PM",
       "Forum: Due 11:59 PM",
     ]);
   });
 
-  it("lists only those of the next seven days with something on them", () => {
-    const { day, today, upcoming } = build(
+  it("lists only days with something on them, from today to seven days ahead", () => {
+    const { day, upcoming } = build(
       [
         task("Tomorrow", { dueDate: "2026-01-03" }),
         task("Last", { dueDate: "2026-01-09" }),
@@ -101,7 +101,6 @@ describe("buildHomeAgenda", () => {
       [event("Trip", { firstDay: "2026-01-03", lastDay: "2026-01-04" })],
     );
     expect(day).toBe(TODAY);
-    expect(today).toEqual([]);
     expect(upcoming.map(({ day, items }) => [day, ...words(items)])).toEqual([
       ["2026-01-03", "Tomorrow: Due", "Trip: Until Jan 4"],
       ["2026-01-09", "Last: Due"],

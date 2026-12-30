@@ -5,7 +5,7 @@
 
 ## Hard Engineering Guardrails
 - **Data Access:** All Drizzle queries live in `db/queries/` and require `userId`. ESLint blocks raw `db` imports outside `db/**` and `tests/**`.
-- **Supabase Lockdown:** Never use `@supabase/supabase-js` for DB queries (`auth.uid()` is empty with Better Auth). Enable RLS with zero public policies on all `public` tables. *(v3 exception: one server-only module strictly for Supabase Storage.)*
+- **Supabase Lockdown:** Never use `@supabase/supabase-js` for DB queries (`auth.uid()` is empty with Better Auth). Enable RLS with zero public policies on all `public` tables. *(The only exception, if files are ever added: one server-only module strictly for Supabase Storage.)*
 - **Isolation Tests:** Every API route and Server Action must have a test verifying User B cannot read or mutate User A's rows.
 - **Migrations & CI:** Use versioned migrations (`drizzle-kit generate` + `migrate`), never `drizzle-kit push`. CI must pass `typecheck`, `lint`, `test`, and Playwright E2E against Docker Postgres. Agents never receive production DB credentials.
 
@@ -32,7 +32,7 @@
     - *Trade-off:* 30 days covers about a month of deadlines and keeps the list short, but an exam further away only shows in the month. A longer view would mostly repeat weekly lectures.
     - *Trade-off:* an event over several days is listed once, on its first day still ahead, with its last day. A long break would otherwise push the deadlines out of the first five days.
     - *Trade-off:* each visit to the page, and each change of month, runs three more small queries.
-    - Home follows the same rules with 7 days. *Trade-off:* clicking a task there opens its day in the calendar and no longer the Taskboard, which is one click further.
+    - Home shows the same list with 7 days, also without an empty Today, so both pages always look and work the same. *Trade-off:* clicking a task there opens its day in the calendar and no longer the Taskboard, which is one click further.
   - **Past due and over (added 2026-12-29):** an open task whose deadline has passed says "Past due" here too, as on every other screen, and one line above Upcoming counts all of them. An event that has passed turns grey and says "Over".
     - *Trade-off:* only tasks can be past due. An event has no "done", so the app can't know whether anything was left to do. A deadline from Canvas that was never added to the tasks still passes quietly.
     - *Trade-off:* over events lose the color of their calendar in the month. The day's list still shows it.
@@ -253,7 +253,7 @@ Three testers tried what was new since version 2 on a local copy of `dev`: the t
 
 ## v2.1 — Patch (Planned)
 
-A list for one patch release, separate from v3. Ryan asked for the list first on 2026-12-29, and for building it later that evening. What Ryan still finds goes to the next patch.
+A list for one patch release, separate from v3. Ryan asked for the list first on 2026-12-29, and for building it later that evening. What Ryan still finds goes to the next patch. **Everything on it is built,** except where an item says so. "Fix" and "Trade-off" below say what was done.
 
 **How it was checked:** the released version, run locally with made-up data at the size of a Galaxy S23. That is 360px wide, and 660px high because the bars of the browser take about 120 of the 780px. Chromium imitated the phone. A real S23, Samsung Internet and the on-screen keyboard were not tried, so something that only happens there can still be missing. Every size below was measured there, unless the item says otherwise.
 
@@ -270,7 +270,7 @@ A list for one patch release, separate from v3. Ryan asked for the list first on
   | Items per day | 8 today, 4 on other days | 4 |
   | Nothing ahead | Only the empty today | "Nothing coming up" |
 
-  *Suggested fix:* one list for both pages. Home keeps seven days, which Ryan chose, and its own Past due panel. *Trade-off:* Home loses the pink today and "Nothing today.", and can only differ again through an extra option.
+  *Fix:* one list for both pages. Home keeps seven days, which Ryan chose, and its own Past due panel. *Trade-off:* Home loses the pink today and "Nothing today.", and can only differ again through an extra option.
 
 - **Journal is missing from the bottom bar on phones: it stays that way.** Decided by Ryan on 2026-12-29. Journal is already in the side menu and on Home, and later features go into the side menu too, not into the bottom bar. So the five links keep their size. *Trade-off:* from any page but Home, Journal takes two taps on a phone, and so will every later feature. Nothing to build.
 
@@ -304,32 +304,32 @@ On 2026-12-29 three testers opened every screen of the same version at about 25 
 **Focus**
 - **Formatting buttons are cut off on tablets (medium).** With a note and "This week" open, the row of buttons is wider than the note. At 1024px "Numbered list", "Checklist", "Link", "Undo" and "Redo" can't be reached, at 1180px "Undo" and "Redo". At 1280px all fit. A break opens the week by itself. *Fix:* let the row wrap. *Trade-off:* a second row of buttons takes height from the note.
 - **The scratchpad is squashed on laptops (medium).** Without a note, and from 1024px wide, the page can't get higher than the window. At 1366 by 657 the card shows 117 of its 236px, and 53px on "Resume or end?", which is only the title. At 1440 by 789 it is 218px, and at 1920 by 970 all of it shows. *Fix:* let the page scroll in low windows. *Trade-off:* the timer can scroll out of view there.
-- **Text shows through above the timer (medium, also on the S23).** Below 1024px the timer stays 16px under the top bar while the page scrolls, and what passes behind can be read in that gap. *Fix:* cover the gap. *Trade-off:* none.
+- **Text shows through above the timer (medium, also on the S23).** Below 1024px the timer stays 16px under the top bar while the page scrolls, and what passes behind can be read in that gap. *Fix:* the timer scrolls away with the page (option B above). *Trade-off:* the one of option B.
 - **"This week" seems to do nothing on a phone on its side (medium).** The list opens 345px down in a window of 300px, and the page doesn't move. *Fix:* scroll to it. *Trade-off:* the timer moves out of view.
-- **Little room for a note on a foldable on its side (medium).** At 841 by 673 the text field starts below the window, so writing needs a scroll first. *Fix:* don't keep the timer in place in windows this low. *Trade-off:* the time is out of view while writing.
-- **"Pause" moves the page (low, also on the S23).** The "Paused" badge takes a line of its own, and everything below moves down 30px. It fits from 393px. *Fix:* keep its place free, or put it beside "Completed". *Trade-off:* a little more height, or a less visible badge.
+- **Little room for a note on a foldable on its side (medium).** At 841 by 673 the text field starts below the window, so writing needs a scroll first. *Fix:* the timer scrolls away with the page (option B above), so the text gets the window after one scroll. *Trade-off:* that first scroll stays.
+- **"Pause" moves the page (low, also on the S23).** The "Paused" badge takes a line of its own, and everything below moves down 30px. It fits from 393px. *Fix:* the badge is on the line that says how much is done. That line is now shorter, so both fit at 320px. *Trade-off:* the badge is less visible there.
 - **Long note names are cut (low).** The list of notes shows 163px of the name at 360px, beside "New note". *Fix:* the button below the list on phones. *Trade-off:* one more row.
 
 **Month and dates**
-- **The month opens scrolled down on a phone on its side (medium).** At 780 by 300 "New date" and "Due date" hide their title, the close button, the month's name and its arrows. Late days are the worst, because the page scrolls to today. *Fix:* a lower month in low windows. *Trade-off:* days under 44px there.
+- **The month opens scrolled down on a phone on its side (medium).** At 780 by 300 "New date" and "Due date" hide their title, the close button, the month's name and its arrows. Late days are the worst, because the page scrolls to today. *Fix:* a lower month in low windows. *Trade-off:* days under 44px there, down to 24px at a height of 300px.
 - **"New date" has an empty side on tablets and computers (low).** The dialog is 512px wide and the month 308px, with 25px on its left and 179px on its right. *Fix:* the same as on phones, a dialog as wide as the month. *Trade-off:* long task titles wrap sooner.
 
 **Journal and calendar**
-- **Mood faces touch each other in the month (medium).** At 768 to about 800px, and at 1024 to about 1055px, a day is 30 to 32px wide and a face is 32px. On most tablets the days are 30 to 39px wide, below the 44px for a finger. *Fix:* one page instead of two up to a wider window, or smaller faces. *Trade-off:* less of a book on tablets, or faces that are harder to tell apart.
+- **Mood faces touch each other in the month (medium).** At 768 to about 800px, and at 1024 to about 1055px, a day is 30 to 32px wide and a face is 32px. On most tablets the days are 30 to 39px wide, below the 44px for a finger. *Fix:* both pages of the list are equally wide up to 1280px, so a day gets 41px or more. *Trade-off:* the entries beside the month are narrower, and at 768px and 1024px a day is still a little under 44px.
 - **Days in the calendar get narrower in a wider window (low).** A day is 141px wide at 1279px and 92px at 1280px, because the list moves beside the month, as the design spec says. Names then show only a few letters. *Fix:* move the list later, at 1440px, where a day gets about 115px. *Trade-off:* on small laptops the list stays below the month and needs a scroll. Claude's choice, because it is one number and easy to change.
 - **"Imported calendars" is narrower than the panels above it (low).** It stops at 512px, for example beside 772px on an iPad. *Fix:* the same width. *Trade-off:* none.
 
 **Small ones (low)**
-- On a phone on its side, menus show 122px at a time, fewer than three items, so "Delete" needs a scroll.
+- On a phone on its side, menus show 122px at a time, fewer than three items, so "Delete" needs a scroll. *Fix:* in low windows a menu opens beside its button and uses the whole height. *Trade-off:* it covers what is beside the button.
 - Long titles in the list of notes get one line of 190px on a 1024px tablet. *Fix:* two lines. *Trade-off:* higher cards.
-- The links to the sections in the landing page's top bar are 28px high on tablets, not 44px.
-- At 320px "Today and the next 7 days" and "December 2026" wrap, and "No file chosen" is cut. Seen by a tester only.
-- A tag of 30 very wide letters makes the task form scroll sideways on phones. Ordinary names fit.
-- At 400% zoom the two fixed bars take 41% of the window. Everything can still be reached. *Fix:* let them scroll away in very low windows. *Trade-off:* the navigation is further away there.
+- The links to the sections in the landing page's top bar are 28px high on tablets, not 44px. *Fix:* 44px. *Trade-off:* none.
+- At 320px "Today and the next 7 days" and "December 2026" wrap, and "No file chosen" is cut. *Fix:* the heading on Home is now "Upcoming", the month is short ("Dec 2026") below 360px, and the text is "No file yet". *Trade-off:* none.
+- A tag of 30 very wide letters makes the task form scroll sideways on phones. Ordinary names fit. *Fix:* the name is shortened. *Trade-off:* none.
+- At 400% zoom the two fixed bars take 41% of the window. Everything can still be reached. *Fix:* both scroll away in windows up to 400px high. The bar of an open note or entry stays, because it says whether the text is saved. *Trade-off:* the navigation is further away there, also on a phone on its side.
 
-**Larger text on a phone.** Imitated by making the page's own text size 125% at 360px. Whether a real phone does the same depends on its browser, so **try it on the S23 before fixing it.** Ryan saw nothing cut off at "End session" there, but the text size of that phone isn't known. In the test, "End session" in Focus runs off the screen, the month for a due date is wider than the screen, "New date" is cut on both sides, and so is the last formatting button.
+**Larger text on a phone.** Imitated by making the page's own text size 125% at 360px. Whether a real phone does the same depends on its browser, so **try it on the S23 before fixing it. Not built.** Ryan saw nothing cut off at "End session" there, but the text size of that phone isn't known. In the test, "End session" in Focus runs off the screen, the month for a due date is wider than the screen, "New date" is cut on both sides, and so is the last formatting button.
 
-**To try on a real phone:** writing a note in Focus with the keyboard open. How high the keyboard is decides how much of the text can be seen beside the timer, which stays in place (see "Reported by Ryan").
+**To try on a real phone:** writing a note in Focus with the keyboard open. How much of the text can be seen depends on how high the keyboard is.
 
 ### Found by a test that failed at random
 
@@ -341,23 +341,110 @@ No page scrolls sideways at any size with normal text. At the S23's size the bot
 
 ---
 
+### Found by testers before the release
+
+Three testers tried what is new on 2026-12-30, on a local copy: layout and touch, keyboard, and outages. No crash and nothing high. All seven findings are fixed.
+
+- **A long tag name made the color picker wider than its window on phones (medium).** The colors on the right were cut off. *Trade-off:* the example beside the hex code now shortens the name.
+- **Steps ticked just before closing the tab were lost without a word (low).** The browser now asks first while something on the Taskboard is still being saved. *Trade-off:* one more question on a slow connection, and Safari on an iPhone never asks.
+- **A task deleted in another tab was called "Archived" (low).** The view now asks the server what happened to it.
+- **Back closed the view of a task, but not its question about deleting (low).**
+- **A failed save in the view was announced twice to screen readers (low).**
+- **Links took a closing bracket or curly quote of the sentence along (low),** in tasks and in notes.
+- **In Focus, time and "Pause" could both be out of view (low),** when the time only just touched the top bar.
+
+## View of a Task (Built 2026-12-30, goes out with v2.1)
+
+Ryan: "Task doesn't seem like it can be opened to see a view of the title, description, and checklist, and deadline". A click on a card did nothing. The description and the steps were only in the form behind `…` and `Edit`.
+
+Ryan chose **a view to read, with an Edit button**, over opening the form at once (quick to build, but it is a form to scroll through) and over a page per task (more room, but it leaves the board).
+
+- **Opening:** a click anywhere on a card, or Enter on its title. Past due tasks on Home and tasks in the calendar lead to the same view. In Focus a click still picks the task to work on. *Trade-off:* text on a card can't be selected with the mouse any more. In the view it can.
+- **The open task is in the address** (`/tasks?task=…`), so Back closes it. *Trade-off:* after archiving or deleting from the view, one press of Back does nothing.
+- **Ticking a step saves that step alone.** *Trade-off:* a form that is open in another tab is then out of date and has to be opened again, instead of undoing the tick.
+- **Links:** web addresses in the description and the steps open in a new tab, `http` and `https` only. In the description, `[text](https://…)` works too, and so does an email address written that way. *Trade-off:* `www.example.com` without `https://` stays text.
+- **Delete** is in the view and in the card's `…` menu, and always asks first, which Ryan asked for. *Trade-off:* one more click than an Undo message, but nothing is lost when the message goes unnoticed. Focus sessions, journal entries and the calendar event of a deleted task stay and only lose their link to it.
+
+---
+
+## Custom Tag Colors (Built 2026-12-30, goes out with v2.1)
+Ryan: "color for tags should be custom colors", with "a color graph that we commonly see" to click on, and hex codes.
+
+- **Any color for a tag:** a color square, a hue slider and a hex field, on the Tags tab and beside "New tag" in a task. The five named colors stay as quick picks, and existing tags don't change.
+  - *Trade-off:* the color goes into the existing `color_token` column, so there is no migration and nothing to run on the live database. The database itself doesn't check it, only the server does.
+  - *Trade-off:* a color of its own looks the same in both themes, because it is what the student picked. The named colors still adapt to the theme.
+  - *Trade-off:* the text on it is pure black or white and can't be chosen, so it is always readable.
+  - *Trade-off:* the picker is our own, about 300 lines, instead of a package. It needs its own tests, but it adds no dependency and works with a keyboard and screen reader.
+  - Imported calendars keep the five named colors.
+
+---
+
 ## v3 — Refined Core (Future)
-- **v1 Polish:** Fix UX/autosave friction from v1 dogfooding. Color accent on the current section.
-- **Taskboard:** File/link attachments (Supabase Storage) + Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard). Filters, priority on the card, and checking off steps on the card.
-- **Calendar:**
-  - Adding, editing and deleting your own events by hand: one-time first, then repeating with the same form. They go into the user's `native` calendar and need a storage limit too.
-  - Week and day views next to the month view.
-  - Visual split of Due Dates vs. Do Blocks, moving all late tasks at once (one at a time is built).
-  - **Reminders (chosen 2026-12-29):** first one optional morning email, off by default, with what is due soon. It names each late task once, the morning after it became late.
-    - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
-    - *Needs:* something that runs every hour, so that it is morning in each student's timezone, a setting, a link to turn it off, and a record of what was sent with a unique key on student and day, so that a repeated run can't send twice.
-  - Offer to add Canvas assignments as tasks during an import, so that none passes quietly.
-  - Tasks from repeating events, deleting one date of a series, renaming or recoloring a calendar, full and readable event descriptions.
-- **Focus:** Flowtime mode toggle. Alert when a phase ends, time left in the tab's title, finishing a phase early and counting partial work, long breaks, default lengths under Preferences, session history, and a scratchpad backup.
-- **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting in task descriptions (Notes and Journal have it), search, and undo after deleting.
-- **Journal:** Link an entry to a task or focus session; search and undo as in Notes.
-- **Flashcards & Quizzes:** Basic CRUD, generate quizzes from flashcards, multiple-answer support, attempt history.
-- **Extension:** Companion browser extension site blocker synced to active Focus Session.
+
+Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one, so their place is a suggestion.
+
+*Trade-off:* something useful arrives sooner and each release is easier to test, but every release costs its own tester round and migration, and flashcards come later.
+
+### v3.0 — Planning Your Day
+
+- **Your own events:** add, edit and delete them by hand. One-time events first, then repeating ones with the same form. They go into the user's `native` calendar and need a storage limit too.
+  - *Why first:* without them the calendar only shows what an .ics file brought in, so a day can't really be planned.
+  - *Trade-off:* repeating events need a choice between "this date" and "the whole series", so they come second.
+  - *With them (placed by Claude):* deleting one date of a series, and showing a description in full, because the same form must be able to edit it.
+- **Week and day views** next to the month.
+  - *Why here:* a month shows which day something is on, but not which hours are free.
+  - *Trade-off:* a grid of hours is a new layout that also has to work on a phone, with the keyboard, and with events that overlap.
+- **Filters on the Taskboard:** by tag, priority or due date.
+  - *Trade-off:* cards that are filtered out are easy to forget, so the board must say that a filter is on. Moving a card must also keep its place among the hidden ones.
+- **Priority on the card.**
+  - *Trade-off:* the design spec allows four things on a card, and this is a fifth. The spec has to change, and "none" should show nothing.
+- **Reminders: one optional morning email** (chosen on 2026-12-29, moved into 3.0 by Ryan on 2026-12-30). Off by default. It lists the tasks that are due soon and names each late task once, the morning after it became late.
+  - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
+  - *Needs a job that runs every hour,* so that it is morning in each student's timezone. Vercel's [Schedules](https://vercel.com/docs/schedules) can do that on the free plan, at most every 15 minutes (checked on 2026-12-30). *Trade-off:* they are still in beta. The older [Cron Jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing) are stable, but run only once a day on the free plan, so everyone would get the email at the same moment, which is the middle of the night for some.
+  - *Needs a record of what was sent,* with a unique key on student and day, so that a repeated run can't send twice. *Trade-off:* the record is saved before the email goes out. If sending then fails, that student misses a morning instead of getting two emails.
+  - *Needs a setting* under Preferences, and a link in the email that turns it off without signing in.
+  - *Needs a cap below the daily email limit* (500 with Gmail, 100 with Resend), so that sign-up and password emails still go out. *Trade-off:* on a day over the cap some students get no reminder.
+- **Offer to add Canvas assignments as tasks** during an import *(placed by Claude)*.
+  - *Why here:* the morning email lists tasks, so a deadline that stays only an event would be missing from it.
+  - *Trade-off:* one more step in the import, and the assignments are recognized by how Canvas names its events, which can change.
+- **Planned work apart from deadlines** ("Do Blocks" and due dates) *(placed by Claude, built last)*.
+  - *Why here:* it belongs to planning a day and needs the week view first.
+  - *Trade-off:* it is the largest item after the views and needs a table. If 3.0 gets too big, this one moves to 3.1.
+- **Small ones** *(placed by Claude)*: moving all late tasks at once (one at a time is built), renaming or recoloring a calendar, and a color accent on the current section. *Trade-off:* none of them is needed for planning, so they are the first to wait.
+
+### v3.1 — Focus, Notes and Journal
+
+- **Alert when a phase ends,** and the time left in the tab's title. *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
+- **Session history** with notes and total study time. *Trade-off:* the data is already saved, but a session that was ended early shows less time than was really worked until partial work counts.
+- **Flowtime mode.** *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact.
+- **Finishing a phase early and counting partial work.** *Trade-off:* the history becomes more honest, but it changes the rule that only completed phases count, so old and new sessions can't be compared exactly.
+- **Long breaks,** default lengths under Preferences, and a local backup of the scratchpad as in Notes. *Trade-off:* more settings for a timer that is simple today.
+- **Notes** *(placed by Claude)*: flat folders (no nesting), pinning, archiving, search by words, and undo after deleting. *Trade-off:* 3.0 is already full, so search comes later than it could.
+- **Journal: find an entry by date** (Ryan, 2026-12-30). The Journal is one book, so it gets no folders. Those are for Notes only.
+  - *Already built:* the open book has a month with every day that has an entry marked, and a click opens it. The arrows skip months without entries.
+  - *Missing:* a quick way to a date far back, because the arrows go one month at a time. Choosing a month and year above the days, or typing a date, would do it. The month could also be opened from an entry, not only from the list.
+  - *Why in 3.1 (placed by Claude):* a focus session can link to an entry in the same release, and with the month already there it isn't urgent. It needs no new table: the list already loads every entry's date.
+  - *To settle, a day with several entries:* today a click opens the newest. *Suggested:* show that day's entries to choose from. *Trade-off:* one more click on those days, but no entry stays hidden behind another.
+  - *To settle, a day without one:* today it can't be clicked. *Suggested:* a typed date without an entry says so and offers the nearest one before and after. *Trade-off:* it can't offer to write one for that day, because entries get today's date by themselves.
+- **Journal: link an entry to a task or focus session, and undo after deleting** *(placed by Claude)*. *Trade-off:* the columns for the link exist, but the page of an entry gets one more thing to fill in.
+- **Optional extra: search the Journal by words,** with the search from Notes. Ryan only asked for dates. *Trade-off:* little extra work once Notes has it, but one more control in a book that is meant to be calm.
+- **Formatting buttons for task descriptions** *(placed by Claude)*. The view of a task already shows the formatting, and the editor from Notes can be reused. *Trade-off:* the task form gets heavier to load.
+- **Tasks from repeating events** *(placed by Claude)*. *Trade-off:* it lifts a rule from v1 and must decide which date the task belongs to, so it waits until repeating events can be edited.
+
+### v3.2 — Flashcards & Quizzes (Place Open)
+
+- Create, edit and delete cards, generate quizzes from them, questions with several right answers, and past attempts.
+- *Why last:* they are almost an app of their own, with six of version 3's nine new tables, and nothing else in version 3 needs them.
+- *Trade-off:* the app stays a planner without a way to practice for longer. **Ryan hasn't decided on this place.** They can move earlier, because they depend on nothing in 3.0 or 3.1. The scheduling of cards in v4 needs them first.
+
+### Taken Out of v3 on 2026-12-30
+
+| What | Where it went | Why, and the trade-off |
+| :--- | :--- | :--- |
+| Browser extension that blocks sites | "Later" below | Ryan: "Browser extension can really wait honestly". It is a second codebase with its own store review. Until then nothing stops a student from opening other sites during a session. |
+| "Blocked by" links between tasks | Cut | They suit a team, and need a table, a lock and a check for circles. A checklist covers most of it for one student, but it can't show that one task waits for another. |
+| Checking off steps on the card | Cut | The view of a task does it, and the cards stay simple. It takes one more click. |
+| Files on tasks | "Later" below | There is nowhere to store them. Links work until then. |
 
 ---
 
@@ -369,3 +456,8 @@ No page scrolls sideways at any size with normal text. At the S23's size the bot
 
 ## Later (No Version Yet)
 - **Focus:** Caterpillar-to-butterfly progress animation.
+- **Focus: browser extension that blocks distracting sites** while a session runs (moved here from v3 on 2026-12-30). *Trade-off:* a website can't block other sites by itself, so this needs a separate extension to build, publish and keep working in each browser.
+- **Taskboard: files attached to a task (moved here from v3 on 2026-12-30).** Ryan took it out because the app has nowhere to store files.
+  - *Until then:* links. A web address in a description or a step can be clicked in the view of the task, so a file can stay in Google Drive or Canvas. *Trade-off:* the file can be moved or deleted there without the app knowing, and it needs that service's sign-in.
+  - *Option for later:* the Supabase project that holds the database includes file storage, so no separate CDN is needed. Free, checked on 2026-12-30 on [Supabase's pricing page](https://supabase.com/pricing): 1 GB in total, 50 MB per file, 5 GB of egress a month. All students share that. *Trade-off:* it needs private access per user (the server hands out links that expire), a limit per student and per file, a check of the file type, and a cleanup, because deleting a row in the database doesn't delete its file.
+  - **"Add from Drive" (Ryan, 2026-12-30: "later down the line as well, we'll just do links for now").** A button that opens Google's own file picker and saves only the link and the name of the file. The app would see just the files a student picks (the `drive.file` permission), never the whole Drive. *Trade-off:* no storage or cleanup of our own, but it needs a second Google permission, also from students who sign in another way, and it leaves out files that aren't in Drive. Someone without access to the file can't open the link.

@@ -83,12 +83,13 @@ function outline(text: string) {
   };
 }
 
-/** The end of an address without the punctuation of the sentence around it. */
+/** The end of an address without the punctuation of the sentence around it. O(n). */
 function addressEnd(address: string): number {
-  const bracket = address.indexOf("(");
+  // A bracket at the end belongs to the address only if it was opened in it: ".../A_(b)".
+  let surplus = address.split(")").length - address.split("(").length;
   let end = address.length;
-  while (/[.,;:!?')\\]/.test(address[end - 1])) {
-    if (address[end - 1] === ")" && bracket !== -1 && bracket < end) break;
+  while (/[.,;:!?'‘’“”«»)\\]/.test(address[end - 1])) {
+    if (address[end - 1] === ")" && surplus-- <= 0) break;
     end--;
   }
   return end;
@@ -200,6 +201,24 @@ export function parseInline(
   }
   flush();
   return merge(nodes);
+}
+
+/**
+ * Plain text cut at its web addresses, for text without formatting, such as a step of a checklist.
+ * `href` is only set for http and https. O(n).
+ */
+export function splitAtAddresses(text: string): { text: string; href?: string }[] {
+  const parts: { text: string; href?: string }[] = [];
+  let from = 0;
+  for (const { 0: found, index } of text.matchAll(new RegExp(ADDRESS.source, "gi"))) {
+    const href = found.slice(0, addressEnd(found));
+    if (isWord(text[index - 1]) || href.length <= "https://".length) continue;
+    if (index > from) parts.push({ text: text.slice(from, index) });
+    parts.push({ text: href, href });
+    from = index + href.length;
+  }
+  if (from < text.length) parts.push({ text: text.slice(from) });
+  return parts;
 }
 
 const linkTo = (href: string): Mark => ({ type: "link", attrs: { href } });

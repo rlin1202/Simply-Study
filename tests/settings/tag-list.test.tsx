@@ -54,6 +54,30 @@ it("keeps the dialog and the text when the name is taken", async () => {
   expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Maths");
 });
 
+it("saves a color of its own, but never an unfinished code", async () => {
+  mocked.updateTagAction.mockResolvedValue({ ok: true });
+  const user = userEvent.setup();
+  render(<TagList tags={[math]} />);
+
+  await user.click(button("Edit Math"));
+  await user.click(button("Color Blue"));
+  const code = screen.getByLabelText<HTMLInputElement>("Hex code");
+  await user.clear(code);
+  await user.type(code, "7c3a");
+  await user.click(button("Save"));
+
+  expect(mocked.updateTagAction).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toContain("Use 6 digits");
+  expect(document.activeElement).toBe(code);
+
+  await user.type(code, "ed");
+  await user.click(button("Save"));
+  expect(mocked.updateTagAction).toHaveBeenCalledExactlyOnceWith("tag-math", {
+    name: "Math",
+    colorToken: "#7c3aed",
+  });
+});
+
 it("says how many tasks use a tag before it deletes", async () => {
   mocked.deleteTagAction.mockResolvedValue({ ok: true });
   const user = userEvent.setup();

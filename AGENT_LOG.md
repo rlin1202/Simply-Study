@@ -448,8 +448,49 @@
 - **Where the focus is doesn't say who put it there.** Sonner moves it when a message closes. A key or a click since then does say that the person went on.
 - **A button that goes away by itself can't be pressed in a hurry.** "Retry sync" disappears when the automatic retry comes first. The tests now hold every save until the button was pressed. Stopping the clock instead looked simpler, but failed in 11 of 16 runs.
 
+## 2026-12-29: One Upcoming list for Home and the calendar
+
+- **Sharing the rules wasn't enough.** Home used the same function and the same day card, but built its own list around them. So the heading, an empty Today, its color and the "Show more days" button all differed, and it felt like another feature. Now both pages render one component and only pass how far it looks ahead.
+- **A page from the server can't pass a function to a client component.** So the list takes an optional `onSelect`: the calendar passes one, and without it each day is a link.
+
 ## 2026-12-30: The time picker crashed the page when it closed
 
 - **What an effect returns is its cleanup function.** `useEffect(() => element.scrollIntoView(), [])` returned nothing for years. Chrome now returns a promise from it, and React called that promise when the columns closed. With braces around the body, nothing is returned.
 - **TypeScript couldn't warn.** Its types still say that `scrollIntoView` returns nothing.
 - **Test the way out too.** The tests opened the columns, scrolled and measured them, but none closed them in a real browser. The simulated one had a stand-in that returned nothing. It returns a promise now.
+
+## 2026-12-29: The focus timer moves into the top bar
+
+- **Being in view is a question for `IntersectionObserver`.** It answers only when the answer changes, so scrolling renders nothing in between. The time in the bar reads the clock in its own small component, as the timer does.
+- **"Nothing has the focus" is normal, not a loss.** The first version gave the focus to the timer's button whenever nothing had it. So the page jumped back to its top for everyone who was only reading. Now the button in the bar hands the focus on only if it has it.
+- **A sticky button can scroll the page.** When it gets the focus, the browser scrolls to it, although it is in view. In a `fixed` bar it doesn't.
+- **A button that moves takes its error message with it.** `Pause` worked from the bar, but when it failed, the message was on the timer, out of view. Codex found it. The message is one element that changes its place, so a screen reader reads it once.
+
+## 2026-12-30: The view of a task
+
+- **What is open belongs in the address.** Then Back closes it on a phone, and Home and the calendar can link to it without code of their own. `history.pushState` does it without asking the server, because the board already has its data.
+- **Going back interrupts.** `history.back()` arrives a moment later, and Next.js then drops the screen update of an action that has just started. So archiving and deleting replace the address first.
+- **A small save needs the big save's lock.** The form compares the version and then writes the whole checklist again. A tick between those two steps would be lost without a word, so it waits for the same row.
+- **Ids don't belong in a version.** Each save of the form gives the steps new ids. With them in the hash, a save that changed nothing would make every other tab out of date.
+- **React's events follow components, not the page.** A click in a card's menu, which is drawn elsewhere, still reaches the card's `onClick`.
+
+## 2026-12-30: Custom tag colors
+
+- **The hex code is not enough to remember.** Every gray has the same hue, so a picker that stores only the code jumps to red at the edge of the square. It keeps hue, saturation and brightness, and works out the code.
+- **Pure black or white is readable on every color.** The worst case is 4.58:1. With the app's dark gray instead of black it would be 4:1, below the 4.5:1 that WCAG asks for.
+- **The same `scrollIntoView()` trap as in the time picker,** found on the same day. Here the browser test closed the dialog after saving, so it never left the branch.
+- **A button inside its own `aria-labelledby` must not also have a `<label for>`.** The label then replaces the button's text, and screen readers hear "Color" without which one.
+
+## 2026-12-30: Version 3 is split into three releases
+
+- **A feature can belong to a release because of another one.** The morning email lists tasks, so Canvas deadlines have to become tasks in the same release, or it would leave them out.
+- **Ask what the free plan can schedule before planning a reminder.** Vercel's Cron Jobs run once a day there, which can't be morning in every timezone. Its newer Schedules can run every hour, but are in beta.
+- **Write down what was cut, and why.** Otherwise the next reader finds an idea missing and adds it again.
+
+## 2026-12-30: What testers found in version 2.1
+
+- **The check of every screen looked at the edge of a window, not at its inside.** A dialog that scrolls sideways has the right width, so nothing was reported. The check measures the content now, and its pickers use a long tag name.
+- **Server Actions wait in line in the browser.** Four quick ticks are four requests, one after the other, and closing the tab drops the ones that haven't started. So the page asks before it goes.
+- **"Not on the board" is not the same as "archived".** The screen guessed the reason. Now it asks the server.
+- **An `IntersectionObserver` counts touching as in view.** With a margin of exactly the bar's height, the time could be hidden and still count.
+- **In tests, an action that never answers holds up every later one.** React ends open transitions together, also those of another test in the same file. So each test answers its own at the end.

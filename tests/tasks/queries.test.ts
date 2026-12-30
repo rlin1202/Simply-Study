@@ -86,6 +86,7 @@ describe("creating and editing", () => {
       status: "todo",
       version: expect.any(String),
       ...saved,
+      checklist: saved.checklist.map((step) => ({ id: expect.any(String), ...step })),
     });
     expect(await listBoardTasks(userA)).toMatchObject([
       { id, tags: [tag], checklistDone: 1, checklistTotal: 2, dueDate: "2027-01-15" },

@@ -28,7 +28,7 @@
 | :--- | :--- | :--- |
 | `tasks` | `id` uuid PK, `user_id` FK (cascade), `source_event_id` (nullable FK→`calendar_events`, **patch `SET NULL (source_event_id)`**, partial unique `(user_id, source_event_id) WHERE source_event_id IS NOT NULL`), `title`, `description_md`, `status` (`todo`\|`in_progress`\|`done`), `priority` text NOT NULL DEFAULT `'none'` (`none`\|`low`\|`medium`\|`high`), `position`, `due_date` date, `due_at` timestamptz (`CHECK (num_nonnulls(due_date, due_at) <= 1)`), `completed_at`, `archived_at`, timestamps · `UNIQUE(user_id, id)` | Core Kanban cards |
 | `task_subtasks` | `id` uuid PK, `user_id`, `task_id`, `title`, `is_completed`, `position` · composite FK `(user_id, task_id)` cascade | Optional checklists |
-| `tags` | `id` uuid PK, `user_id` FK (cascade), `name`, `color_token` · `UNIQUE(user_id, lower(name))`, `UNIQUE(user_id, id)` | Semantic color tokens |
+| `tags` | `id` uuid PK, `user_id` FK (cascade), `name`, `color_token` · `UNIQUE(user_id, lower(name))`, `UNIQUE(user_id, id)` | `color_token` is the name of a badge style (`neutral`, `info`, `success`, `warning`, `danger`) or a hex code in lower case (`#7c3aed`). The server checks it, not the database |
 | `task_tags` | PK `(user_id, task_id, tag_id)` · composite FKs to `tasks` & `tags` (cascade) | Many-to-many |
 
 ### Calendar & `.ics` Upload (2)
@@ -71,5 +71,9 @@
 
 ## Future Schema Roadmap (Do Not Build in v1)
 - **v2:** no new tables planned.
-- **v3 (+13 tables + `notes` upgrades):** `task_dependencies` (cycle check with separate `pg_advisory_xact_lock`), `storage_objects`, `task_attachments`, `task_do_blocks`, `calendar_reminders`, `note_folders` (flat), `blocked_sites`, `flashcard_decks`, `flashcards`, `quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_responses`. Patch `SET NULL` on `notes.folder_id`, `task_do_blocks.rolled_from_block_id`, `quiz_attempt_responses.question_id`.
+- **v3.0 (+2 tables):** `task_do_blocks`, and `reminder_emails` (one row per student and day, `UNIQUE(user_id, local_date)`, so that a repeated run can't send twice). Also a setting on `user_profiles` that is off by default. Patch `SET NULL` on `task_do_blocks.rolled_from_block_id`.
+- **v3.1 (+1 table + `notes` upgrades):** `note_folders` (flat). Also a last-activity column on `focus_sessions` for flowtime. Patch `SET NULL` on `notes.folder_id`.
+- **v3.2 (+6 tables):** `flashcard_decks`, `flashcards`, `quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_responses`. Patch `SET NULL` on `quiz_attempt_responses.question_id`.
 - **v4 (+4 tables + sync columns):** `card_srs_states`, `card_review_logs`, `calendar_sync_runs`, `weekly_reviews`.
+- **No version yet:** `storage_objects` and `task_attachments`, for files on tasks, and `blocked_sites`, for the browser extension. See "Later" in `scope_release_plan.md`.
+- **Cut on 2026-12-30:** `task_dependencies`, for "blocked by" links between tasks. `calendar_reminders` became `reminder_emails`, because the first reminder is one email a day and not one per event.

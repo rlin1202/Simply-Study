@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { splitAtAddresses } from "@/lib/rich-text/inline";
 import { parseMarkdown, plainText, writeMarkdown } from "@/lib/rich-text/markdown";
 import type { Block, Doc, List, Mark, Paragraph, TextNode } from "@/lib/rich-text/types";
 
@@ -67,6 +68,18 @@ describe("reading", () => {
     expect(JSON.stringify(parseMarkdown("[x](javascript:alert(1)) [y](data:text/html,1)"))).not.toContain(
       "link",
     );
+  });
+
+  it.each([
+    ["(https://a.example/A_(b)).", "https://a.example/A_(b)"],
+    ["(https://a.example/x)", "https://a.example/x"],
+    ["“https://a.example/x”, and", "https://a.example/x"],
+    ["‘https://a.example/x’", "https://a.example/x"],
+    ["https://a.example/it’s", "https://a.example/it’s"],
+  ])("leaves the punctuation around an address out of it: %s", (typed, address) => {
+    expect(splitAtAddresses(typed).find(({ href }) => href)?.href).toBe(address);
+    expect(JSON.stringify(parseMarkdown(typed))).toContain(JSON.stringify({ href: address }));
+    expect(roundTrip(typed)).toBe(typed);
   });
 
   it("reads nested lists", () => {

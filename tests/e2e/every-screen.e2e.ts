@@ -6,13 +6,15 @@ import { coveredFocus, cutOffText, missingIds, outsideWindow } from "./screen-ch
 import { expect, expectNoSidewaysScroll, test } from "./test";
 
 /**
- * Opens every screen with a full account at five sizes and looks for the layout and keyboard
+ * Opens every screen with a full account at six sizes and looks for the layout and keyboard
  * problems that axe can't see. A new page fails the first test until it is listed here.
  */
 
 /** The phone project has a touch screen, which makes buttons and fields larger. */
 const PHONE_SIZES = [
   { width: 320, height: 640 },
+  // A Galaxy S23 with the bars of its browser, and the size of most Android phones.
+  { width: 360, height: 660 },
   { width: 390, height: 844 },
   { width: 667, height: 375 },
 ];
@@ -73,6 +75,31 @@ const SCREENS: Screen[] = [
       await page.getByRole("listbox", { name: "Hour" }).waitFor();
     },
   },
+  {
+    route: "/tasks",
+    name: "task view",
+    sql: `WITH task AS (
+            UPDATE tasks SET priority = 'high', description_md = repeat(E'A line of text.\n\n', 12)
+            WHERE user_id = $1 RETURNING id
+          )
+          INSERT INTO task_subtasks (user_id, task_id, title, position)
+          SELECT $1, id, 'Read chapter 7 and write down three questions', 'V' FROM task`,
+    async open(page) {
+      await page.getByRole("link", { name: /^Read chapter 7/ }).filter({ visible: true }).click();
+      await page.getByRole("dialog").getByRole("checkbox").waitFor();
+    },
+  },
+  {
+    route: "/tasks",
+    name: "tag color picker",
+    async open(page) {
+      await page.getByRole("button", { name: "New task" }).first().click();
+      await page.getByRole("button", { name: /^Color/ }).click();
+      // It is shown beside the hex code, on one line.
+      await page.getByLabel("New tag").fill("Introduction to Psychology");
+      await page.getByRole("slider", { name: "Hue" }).waitFor();
+    },
+  },
   { route: "/tasks/archived" },
   { route: "/calendar", path: () => "/calendar?date=2030-01-15" },
   { route: "/notes" },
@@ -101,6 +128,15 @@ const SCREENS: Screen[] = [
   { route: "/settings/profile" },
   { route: "/settings/preferences" },
   { route: "/settings/tags" },
+  {
+    route: "/settings/tags",
+    name: "color picker",
+    async open(page) {
+      await page.getByRole("button", { name: "Edit Introduction to Psychology" }).click();
+      await page.getByRole("button", { name: /^Color/ }).click();
+      await page.getByRole("slider", { name: "Hue" }).waitFor();
+    },
+  },
   { route: "/settings/account" },
   { route: "/welcome", sql: `UPDATE "user" SET username = NULL WHERE id = $1` },
   { route: "/landing", path: () => "/", signedOut: true },

@@ -18,6 +18,7 @@ import { formatDate } from "@/lib/calendar/agenda";
 import { followUndo } from "@/lib/focus-after-undo";
 import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
+import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import {
   applyChange,
   COLUMNS,
@@ -34,12 +35,15 @@ import {
   changeDueAction,
   deleteTaskAction,
   moveTaskAction,
+  tickStepAction,
   unarchiveTaskAction,
   type ActionResult,
 } from "./actions";
 import { DeleteDialog } from "./delete-dialog";
-import { cardMenuId, TaskCard, type CardActions } from "./task-card";
+import { cardMenuId, cardTitleId, TaskCard, type CardActions } from "./task-card";
 import { TaskDialog } from "./task-dialog";
+import { TaskView, VIEW_DELETE_ID, type ViewActions } from "./task-view";
+import { useTaskInAddress } from "./use-task-in-address";
 
 const NEW_TASK_ID = "new-task";
 /** Reading a message and reaching its button takes longer than the usual 4 seconds. */
@@ -58,11 +62,15 @@ export function Board({
   // Shows a change at once. When the action ends, React drops this copy and uses `savedTasks`,
   // so a move that the server refused goes back by itself.
   const [tasks, showChange] = useOptimistic(savedTasks, applyChange);
-  const [, startTransition] = useTransition();
+  const [isSaving, startTransition] = useTransition();
+  useLeaveWarning(isSaving);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [dialog, setDialog] = useState<{ taskId: string | null } | null>(null);
-  const [deleting, setDeleting] = useState<BoardTask | null>(null);
+  const view = useTaskInAddress();
+  const [deleting, setDeleting] = useState<{ task: BoardTask; isInView: boolean } | null>(null);
+  // Back closes the view, and the question that was asked in it.
+  if (deleting?.isInView && view.taskId !== deleting.task.id) setDeleting(null);
   const [openColumn, setOpenColumn] = useState<TaskStatus>("todo");
   const [dragged, setDragged] = useState<BoardTask | null>(null);
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
@@ -70,7 +78,7 @@ export function Board({
   const restored = useRef<{ id: string; focus: (id: string) => void } | null>(null);
   const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
   // What to focus when a dialog closes. The menu item that opened it is gone by then.
-  const dialogOpener = useRef(NEW_TASK_ID);
+  const dialogOpener = useRef([NEW_TASK_ID]);
 
   const columnTasks = (status: TaskStatus) => tasks.filter((task) => task.status === status);
 
@@ -131,8 +139,13 @@ export function Board({
   }
 
   const actions: CardActions = {
+    onOpen: (task) => {
+      // An old message has nothing to do with this task, and the view would show it again.
+      setError(null);
+      view.open(task.id);
+    },
     onEdit: (task) => {
-      dialogOpener.current = cardMenuId(task.id);
+      dialogOpener.current = [cardMenuId(task.id)];
       setDialog({ taskId: task.id });
     },
     onNewDate: (task, day) => {
@@ -157,9 +170,40 @@ export function Board({
       );
     },
     onDelete: (task) => {
-      dialogOpener.current = cardMenuId(task.id);
-      setDeleting(task);
+      dialogOpener.current = [cardMenuId(task.id)];
+      setDeleting({ task, isInView: false });
     },
+  };
+
+  const viewActions: ViewActions = {
+    // The view comes back when the form closes, with what was saved.
+    onEdit: (task) => {
+      dialogOpener.current = [cardTitleId(task.id)];
+      setDialog({ taskId: task.id });
+    },
+    onMoveToColumn: (task, status) => {
+      actions.onMoveToColumn(task, status);
+      // The focus stays in the view instead of following the card.
+      lastMove.current = null;
+    },
+    onArchive: (task) => {
+      view.closeNow();
+      actions.onArchive(task);
+    },
+    onDelete: (task) => {
+      dialogOpener.current = [VIEW_DELETE_ID, cardTitleId(task.id)];
+      setDeleting({ task, isInView: true });
+    },
+    onTick: (taskId, stepId, isCompleted, onAnswer) =>
+      run(
+        { type: "step", id: taskId, isCompleted },
+        () => tickStepAction(taskId, { stepId, isCompleted }),
+        () => onAnswer(true),
+        (message) => {
+          setError(message);
+          onAnswer(false);
+        },
+      ),
   };
 
   function changeDue(
@@ -235,13 +279,13 @@ export function Board({
     },
   };
 
-  const returnFocus = () => focusFirst(dialogOpener.current, NEW_TASK_ID);
+  const returnFocus = () => focusFirst(...dialogOpener.current, NEW_TASK_ID);
 
   const newTaskButton = (
     <Button
       id={NEW_TASK_ID}
       onClick={() => {
-        dialogOpener.current = NEW_TASK_ID;
+        dialogOpener.current = [NEW_TASK_ID];
         setDialog({ taskId: null });
       }}
     >
@@ -257,7 +301,8 @@ export function Board({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      {error && (
+      {/* The view shows it too, and a screen reader would read both. */}
+      {error && !view.taskId && (
         <Alert variant="destructive" className="mb-3">
           <CircleAlertIcon aria-hidden />
           {error}
@@ -308,6 +353,20 @@ export function Board({
         <ArchiveIcon aria-hidden />
         Archived tasks
       </Link>
+      {view.taskId && !dialog && (
+        <TaskView
+          key={view.taskId}
+          taskId={view.taskId}
+          task={tasks.find(({ id }) => id === view.taskId)}
+          tags={tags}
+          timeZone={timeZone}
+          error={error}
+          actions={viewActions}
+          onClose={view.close}
+          // On phones its card can be under a tab that is not open.
+          returnFocus={() => focusFirst(cardTitleId(view.taskId!), tabId(openColumn), NEW_TASK_ID)}
+        />
+      )}
       {dialog && (
         <TaskDialog
           key={dialog.taskId ?? "new"}
@@ -321,10 +380,11 @@ export function Board({
         />
       )}
       <DeleteDialog
-        task={deleting}
+        task={deleting?.task ?? null}
         onCancel={() => setDeleting(null)}
         onConfirm={(task) => {
           setDeleting(null);
+          if (view.taskId) view.closeNow();
           run({ type: "remove", id: task.id }, () => deleteTaskAction(task.id), () =>
             toast.success("Task deleted"),
           );
@@ -453,7 +513,7 @@ function Column({
               }}
               onDragEnd={drag.onEnd}
               className={cn(
-                "relative md:cursor-grab",
+                "relative cursor-pointer",
                 drag.dragged?.id === task.id && "opacity-50",
               )}
             >

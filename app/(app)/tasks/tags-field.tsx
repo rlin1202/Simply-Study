@@ -3,8 +3,8 @@
 import { LoaderCircleIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { TagColorSelect } from "@/components/tag-color-select";
-import { Badge } from "@/components/ui/badge";
+import { TagBadge } from "@/components/tag-badge";
+import { focusHexField, TagColorField } from "@/components/tag-color-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import type { Tag } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { LIMITS } from "@/lib/tasks/limits";
-import { toTagColor, type TagColor } from "@/lib/tasks/tag-colors";
+import { isTagColor } from "@/lib/tasks/tag-colors";
 
 import { createTagAction } from "./actions";
 
@@ -40,7 +40,7 @@ export function TagsField({
 }) {
   const id = useId();
   const nameInput = useRef<HTMLInputElement>(null);
-  const [color, setColor] = useState<TagColor>("neutral");
+  const [color, setColor] = useState("neutral");
   const [added, setAdded] = useState("");
   const [addError, setError] = useState<string | null>(null);
   const error = addError ?? nameError;
@@ -52,6 +52,8 @@ export function TagsField({
   function add() {
     // The button stays enabled, because disabling it would drop the keyboard focus.
     if (isAdding) return;
+    // The field already says what is wrong.
+    if (!isTagColor(color)) return focusHexField(`${id}-color`);
     setError(null);
     setAdded("");
     startAdding(async () => {
@@ -72,7 +74,7 @@ export function TagsField({
   }
 
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">Tags</legend>
       <p role="status" className="sr-only">
         {added}
@@ -93,9 +95,7 @@ export function TagsField({
                 }
               />
               <Label htmlFor={`${id}-${tag.id}`} className="min-w-0">
-                <Badge variant={toTagColor(tag.colorToken)}>
-                  <span className="truncate">{tag.name}</span>
-                </Badge>
+                <TagBadge tag={tag} />
               </Label>
             </li>
           ))}
@@ -121,10 +121,7 @@ export function TagsField({
             aria-describedby={error ? `${id}-error` : undefined}
           />
         </div>
-        <div className="flex w-28 flex-col gap-2">
-          <Label htmlFor={`${id}-color`}>Color</Label>
-          <TagColorSelect id={`${id}-color`} value={color} onChange={setColor} />
-        </div>
+        <TagColorField id={`${id}-color`} value={color} onChange={setColor} tagName={name} />
         <Button
           type="button"
           variant="outline"
