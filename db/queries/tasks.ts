@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, TransactionRollbackError } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, ne, sql, TransactionRollbackError } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
-import { tags, tasks, taskSubtasks, taskTags } from "@/db/schema";
+import { taskDoBlocks, tags, tasks, taskSubtasks, taskTags } from "@/db/schema";
 import { versionOf } from "@/db/version";
+import { LONGEST_PLAN_MS, type PlannedWork } from "@/lib/calendar/planned";
 import { keyBetween } from "@/lib/tasks/position";
 
 export type Task = typeof tasks.$inferSelect;
@@ -22,6 +23,8 @@ export type BoardTask = Pick<
   tags: Tag[];
   checklistDone: number;
   checklistTotal: number;
+  /** The next time planned for it, or the one that is going on. */
+  planned: Pick<PlannedWork, "startsAt" | "endsAt"> | null;
 };
 
 export type TaskDetails = Pick<
@@ -48,10 +51,10 @@ const tagColumns = { id: tags.id, name: tags.name, colorToken: tags.colorToken }
 /**
  * The user's unarchived tasks in board order.
  *
- * Two queries, whatever the number of tasks, instead of one more for each card. Matching tags to
- * tasks through a Map is O(tasks + tags).
+ * Three queries, whatever the number of tasks, instead of two more for each card. Matching tags and
+ * planned times to tasks through a Map is O(tasks + tags + planned times).
  */
-export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
+export async function listBoardTasks(userId: string, now = new Date()): Promise<BoardTask[]> {
   const checklist = db
     .select({
       taskId: taskSubtasks.taskId,
@@ -63,7 +66,7 @@ export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
     .groupBy(taskSubtasks.taskId)
     .as("checklist");
 
-  const [rows, links] = await Promise.all([
+  const [rows, links, planned] = await Promise.all([
     db
       .select({
         id: tasks.id,
@@ -86,15 +89,37 @@ export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
       .innerJoin(tags, and(eq(tags.userId, taskTags.userId), eq(tags.id, taskTags.tagId)))
       .where(eq(taskTags.userId, userId))
       .orderBy(asc(tags.name)),
+    // The first one of each task that isn't over.
+    db
+      .selectDistinctOn([taskDoBlocks.taskId], {
+        taskId: taskDoBlocks.taskId,
+        startsAt: taskDoBlocks.startsAt,
+        endsAt: taskDoBlocks.endsAt,
+      })
+      .from(taskDoBlocks)
+      .where(
+        and(
+          eq(taskDoBlocks.userId, userId),
+          // Says nothing new, but lets the index on the start skip the past.
+          gte(taskDoBlocks.startsAt, new Date(now.getTime() - LONGEST_PLAN_MS)),
+          gt(taskDoBlocks.endsAt, now),
+        ),
+      )
+      .orderBy(taskDoBlocks.taskId, asc(taskDoBlocks.startsAt)),
   ]);
 
+  const plannedByTask = new Map(planned.map(({ taskId, ...time }) => [taskId, time]));
   const tagsByTask = new Map<string, Tag[]>();
   for (const { taskId, ...tag } of links) {
     const list = tagsByTask.get(taskId);
     if (list) list.push(tag);
     else tagsByTask.set(taskId, [tag]);
   }
-  return rows.map((row) => ({ ...row, tags: tagsByTask.get(row.id) ?? [] }));
+  return rows.map((row) => ({
+    ...row,
+    tags: tagsByTask.get(row.id) ?? [],
+    planned: plannedByTask.get(row.id) ?? null,
+  }));
 }
 
 /** Everything the view and the edit form need, or null if the user has no such task. */

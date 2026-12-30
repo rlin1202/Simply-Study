@@ -6,7 +6,7 @@ import { loadTaskAction } from "@/app/(app)/tasks/actions";
 import { deletePlanAction, savePlanAction } from "@/app/(app)/tasks/plan-actions";
 import { db } from "@/db";
 import { listPlannedFor, listPlannedWork } from "@/db/queries/planned-work";
-import { archiveTask, createTask, deleteTask } from "@/db/queries/tasks";
+import { archiveTask, createTask, deleteTask, listBoardTasks } from "@/db/queries/tasks";
 import { taskDoBlocks } from "@/db/schema";
 import { lengthLabel, PLAN_LENGTHS, planFor } from "@/lib/calendar/planned";
 import { MAX_PER_USER } from "@/lib/storage-limits";
@@ -214,4 +214,26 @@ it("names the lengths", () => {
     "3 hours",
     "4 hours",
   ]);
+});
+
+it("a card of the board has the next planned time of its own task, also while it goes on", async () => {
+  await newTask(userA, "Without a plan");
+  const other = await newTask(userA, "Lab");
+  const at = (time: string, day = "2027-03-10") => ({ ...plan, day, time, minutes: 60 });
+  // The later one first, so the order they were added in doesn't help.
+  for (const when of [at("16:00"), at("14:00"), at("09:00")]) await savePlanAction({ taskId }, when);
+  await savePlanAction({ taskId: other }, at("08:00", "2027-03-11"));
+  session.userId = userB;
+  await savePlanAction({ taskId: await newTask(userB) }, at("13:00"));
+
+  const starts = async (now: string, userId = userA) =>
+    Object.fromEntries(
+      (await listBoardTasks(userId, new Date(now))).map(({ title, planned }) => [title, planned?.startsAt.toISOString()]),
+    );
+  const lab = { Lab: "2027-03-11T13:00:00.000Z", "Without a plan": undefined };
+  expect(await starts("2027-03-10T15:00Z")).toEqual({ ...lab, Essay: "2027-03-10T19:00:00.000Z" });
+  expect(await starts("2027-03-10T19:59Z")).toEqual({ ...lab, Essay: "2027-03-10T19:00:00.000Z" });
+  expect(await starts("2027-03-10T20:00Z")).toEqual({ ...lab, Essay: "2027-03-10T21:00:00.000Z" });
+  expect(await starts("2027-03-12T00:00Z")).toEqual({ Lab: undefined, "Without a plan": undefined, Essay: undefined });
+  expect(await starts("2027-03-10T15:00Z", userB)).toEqual({ Essay: "2027-03-10T18:00:00.000Z" });
 });

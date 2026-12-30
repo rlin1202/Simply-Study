@@ -48,6 +48,7 @@ const task = (id: string, extra: Partial<BoardTask> = {}): BoardTask => ({
   tags: [],
   checklistDone: 0,
   checklistTotal: 0,
+  planned: null,
   ...extra,
 });
 const high = { priority: "high" } as const;
