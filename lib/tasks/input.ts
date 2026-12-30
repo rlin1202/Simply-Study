@@ -80,6 +80,8 @@ export const moveSchema = z.object({
   afterId: id.nullable(),
 });
 
+export const tickSchema = z.object({ stepId: id, isCompleted: z.boolean() });
+
 export type Move = z.infer<typeof moveSchema>;
 
 export const tagInputSchema = z.object({

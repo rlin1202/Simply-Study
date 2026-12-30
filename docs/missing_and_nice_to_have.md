@@ -8,7 +8,7 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 ## Missing from v1
 
 - **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
-- **Markdown in task descriptions:** it is saved, but shown as plain text in the form.
+- **Markdown in task descriptions:** the view of a task shows it formatted, but the form has no buttons for it and shows the signs.
 - **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
 - **.ics: "this and all later occurrences" changes:** skipped and reported.
 - **.ics: custom time zones:** zones that only the file defines are skipped and reported. IANA and common Windows names work.
@@ -39,9 +39,9 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Focus: long break:** a longer break after every fourth work phase.
 - **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.
 - **Focus: alert when a phase ends:** a sound or a browser notification.
-- **Priority on the card:** the design spec allows four things on a card, and priority isn't one of them. It only shows in the form.
+- **Priority on the card:** the design spec allows four things on a card, and priority isn't one of them. It shows in the view of the task and in the form.
 - **Taskboard filters:** by tag, priority or due date.
-- **Check off steps on the card:** without opening the form.
+- **Check off steps on the card:** without opening the task.
 - **.ics: test with real exports** from Ryan's Canvas, Google and Outlook calendars. The tests use files written to match those formats.
 - **.ics: HTML descriptions** as plain text or Markdown.
 - **.ics: zipped exports,** which is how Google Calendar provides them.

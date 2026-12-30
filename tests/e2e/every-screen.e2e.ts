@@ -73,6 +73,20 @@ const SCREENS: Screen[] = [
       await page.getByRole("listbox", { name: "Hour" }).waitFor();
     },
   },
+  {
+    route: "/tasks",
+    name: "task view",
+    sql: `WITH task AS (
+            UPDATE tasks SET priority = 'high', description_md = repeat(E'A line of text.\n\n', 12)
+            WHERE user_id = $1 RETURNING id
+          )
+          INSERT INTO task_subtasks (user_id, task_id, title, position)
+          SELECT $1, id, 'Read chapter 7 and write down three questions', 'V' FROM task`,
+    async open(page) {
+      await page.getByRole("link", { name: /^Read chapter 7/ }).filter({ visible: true }).click();
+      await page.getByRole("dialog").getByRole("checkbox").waitFor();
+    },
+  },
   { route: "/tasks/archived" },
   { route: "/calendar", path: () => "/calendar?date=2030-01-15" },
   { route: "/notes" },

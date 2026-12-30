@@ -202,6 +202,24 @@ export function parseInline(
   return merge(nodes);
 }
 
+/**
+ * Plain text cut at its web addresses, for text without formatting, such as a step of a checklist.
+ * `href` is only set for http and https. O(n).
+ */
+export function splitAtAddresses(text: string): { text: string; href?: string }[] {
+  const parts: { text: string; href?: string }[] = [];
+  let from = 0;
+  for (const { 0: found, index } of text.matchAll(new RegExp(ADDRESS.source, "gi"))) {
+    const href = found.slice(0, addressEnd(found));
+    if (isWord(text[index - 1]) || href.length <= "https://".length) continue;
+    if (index > from) parts.push({ text: text.slice(from, index) });
+    parts.push({ text: href, href });
+    from = index + href.length;
+  }
+  if (from < text.length) parts.push({ text: text.slice(from) });
+  return parts;
+}
+
 const linkTo = (href: string): Mark => ({ type: "link", attrs: { href } });
 const ORDER = ["link", "bold", "italic", "underline"];
 function textNode(text: string, marks: Mark[]): TextNode {

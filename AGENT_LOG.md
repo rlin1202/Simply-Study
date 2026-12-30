@@ -441,3 +441,11 @@
 - **Tab has two jobs in a list.** It indents while someone writes and moves on while someone passes through. The difference is whether a key or click came before.
 - **While the focus moves, nothing has it.** A toolbar that shows only with `:focus-within` is hidden for that moment and then can't get the focus.
 - **Sonner hands the focus back once.** When the focus leaves a message, it goes to what had it before, also if the code had just chosen something else. A second call wins (`lib/focus-after-undo.ts`).
+
+## 2026-12-30: The view of a task
+
+- **What is open belongs in the address.** Then Back closes it on a phone, and Home and the calendar can link to it without code of their own. `history.pushState` does it without asking the server, because the board already has its data.
+- **Going back interrupts.** `history.back()` arrives a moment later, and Next.js then drops the screen update of an action that has just started. So archiving and deleting replace the address first.
+- **A small save needs the big save's lock.** The form compares the version and then writes the whole checklist again. A tick between those two steps would be lost without a word, so it waits for the same row.
+- **Ids don't belong in a version.** Each save of the form gives the steps new ids. With them in the hash, a save that changed nothing would make every other tab out of date.
+- **React's events follow components, not the page.** A click in a card's menu, which is drawn elsewhere, still reaches the card's `onClick`.

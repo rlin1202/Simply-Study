@@ -19,16 +19,21 @@ export function isOverdue({ dueDate, dueAt, status }: Dated, now: number, timeZo
   return dueDate !== null && dueDate < dayIn(timeZone, new Date(now));
 }
 
-/** "Jan 15", with the time and, when it is not this year, the year. Null without a due date. */
+/**
+ * "Jan 15" or "Fri, Jan 15", with the time and, when it is not this year, the year. Null without
+ * a due date.
+ */
 export function formatDeadline(
   { dueDate, dueAt }: Dated,
   now: number,
   timeZone: string,
+  withWeekday = false,
 ): string | null {
   const day = dueAt ? dayIn(timeZone, dueAt) : dueDate;
   if (!day) return null;
   const isThisYear = day.slice(0, 4) === dayIn(timeZone, new Date(now)).slice(0, 4);
   const date = formatDate(day, {
+    ...(withWeekday && { weekday: "short" }),
     month: "short",
     day: "numeric",
     ...(!isThisYear && { year: "numeric" }),

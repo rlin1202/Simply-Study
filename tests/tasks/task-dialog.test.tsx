@@ -30,7 +30,7 @@ const saved: TaskDetails = {
   dueDate: "2027-01-15",
   dueAt: null,
   tagIds: ["tag-math"],
-  checklist: [{ title: "Outline", isCompleted: true }],
+  checklist: [{ id: "step-1", title: "Outline", isCompleted: true }],
   version: "v1",
 };
 
