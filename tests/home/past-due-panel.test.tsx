@@ -264,7 +264,8 @@ describe("New date for all", () => {
     await press("New date for all 2");
     await userEvent.click(screen.getByRole("menuitem", { name: /Today/ }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/connection/);
-    expect(screen.getByRole("button", { name: "Done: Books" })).toBeDefined();
+    // They come back when the change ends, which can be a moment after the message.
+    expect(await screen.findByRole("button", { name: "Done: Books" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Done: Quiz" })).toBeDefined();
   });
 

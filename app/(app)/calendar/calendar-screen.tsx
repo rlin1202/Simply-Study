@@ -66,9 +66,9 @@ function titleOf(view: View, day: string, length: "short" | "long"): string {
  * What to focus once another month or day is there, as a CSS selector. The page can be drawn anew
  * with the new month, which loses keyboard focus, so this has to live outside of it.
  */
-let focusAfterLoad: string | null = null;
-const requestFocus = (selector: string | null) => {
-  focusAfterLoad = selector;
+let focusAfterLoad: { day: string; selector: string } | null = null;
+const requestFocus = (day: string, selector: string | null) => {
+  focusAfterLoad = selector === null ? null : { day, selector };
 };
 
 /** A day can be on the page twice, and only one of the two is visible at this width. */
@@ -139,9 +139,10 @@ export function CalendarScreen({
   );
 
   useEffect(() => {
-    if (!focusAfterLoad) return;
-    focusOn(root.current, focusAfterLoad);
-    requestFocus(null);
+    // The address can change a moment before the new month is here. Then this isn't the day yet.
+    if (focusAfterLoad?.day !== selected) return;
+    focusOn(root.current, focusAfterLoad.selector);
+    focusAfterLoad = null;
   }, [month, selected]);
 
   function select(day: string, focus: string | null) {
@@ -152,10 +153,10 @@ export function CalendarScreen({
       window.history.replaceState(null, "", address);
       // The list of another day is drawn anew, so what has the focus in this one goes away. An event
       // over midnight is in both.
-      if (focus && (!focusOn(root.current, focus) || day !== selected)) requestFocus(focus);
+      if (focus && (!focusOn(root.current, focus) || day !== selected)) requestFocus(day, focus);
       return;
     }
-    requestFocus(focus);
+    requestFocus(day, focus);
     startTransition(() => router.push(address, { scroll: false }));
   }
 

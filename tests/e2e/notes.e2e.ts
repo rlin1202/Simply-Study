@@ -6,6 +6,8 @@ async function writeNote(page: Page, title: string, text: string) {
   // An empty list offers the same button a second time, in its guidance.
   await page.getByRole("button", { name: "New note" }).first().click();
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
+  // The old title goes away a moment before the new one is there, and axe wants one.
+  await expect(page).toHaveTitle(/Untitled note/);
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByLabel("Text", { exact: true }).fill(text);
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
