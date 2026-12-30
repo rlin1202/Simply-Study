@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import { migrateDatabase } from "@/db/migrate";
+import { migrateDatabase, migrateLiveDatabase } from "@/db/migrate";
 
 /** Every test gets an empty database of its own. */
 let name: string;
@@ -83,4 +83,38 @@ it("says which setting is wrong", async () => {
   missing.pathname = "/nowhere_to_be_found";
   await expect(migrateDatabase(missing.href)).rejects.toThrow("The database named in DATABASE_URL doesn't exist.");
   await expect(migrateDatabase(undefined)).rejects.toThrow("DATABASE_URL is not set");
+});
+
+/** Made-up settings. Nothing here may ever connect to the real live database. */
+function deployFile(...lines: string[]) {
+  const file = join(folder, ".env.deploy");
+  writeFileSync(file, lines.join("\n"));
+  return file;
+}
+const messageOf = (run: Promise<string>) => run.then(() => expect.fail("It worked"), (error: Error) => error.message);
+
+it("refuses to migrate the live database without its address", async () => {
+  // The address of the local one is set, and must not be used instead.
+  expect(process.env.DATABASE_URL).toBeTruthy();
+  expect(await messageOf(migrateLiveDatabase(join(folder, "nothing")))).toMatch(/^There is no file .+\nNo migration was applied\.$/);
+  expect(await messageOf(migrateLiveDatabase(deployFile('DATABASE_CA_CERT="x"')))).toContain("DATABASE_URL is not set in");
+  expect(await messageOf(migrateLiveDatabase(deployFile(`DATABASE_URL="${url}"`)))).toContain("points to this computer");
+  expect(await messageOf(migrateLiveDatabase(deployFile('DATABASE_URL="postgresql://a:secret@db.example.com/x"')))).toContain(
+    "DATABASE_CA_CERT is not set",
+  );
+  // None of them did anything to the local one.
+  expect(await run(url, "SELECT 1 FROM pg_namespace WHERE nspname = 'drizzle'")).toEqual([]);
+});
+
+// 0.0.0.0 is this computer, but counts as another one because it isn't called localhost.
+it("says why the live database can't be reached, without the password or a hint about Docker", async () => {
+  const off = await messageOf(migrateLiveDatabase(deployFile('DATABASE_URL="postgresql://a:secret@0.0.0.0:1/x"', 'DATABASE_CA_CERT="x"')));
+  expect(off).toMatch(/^The connection failed: .+\nCheck the host, the port and the certificate in \.env\.deploy\.\nNo migration was applied\.$/);
+  expect(off).not.toMatch(/secret|docker/);
+
+  // The local server has no certificate, and the live one may never be used without.
+  const own = new URL(url);
+  own.hostname = "0.0.0.0";
+  const plain = await messageOf(migrateLiveDatabase(deployFile(`DATABASE_URL="${own.href}"`, 'DATABASE_CA_CERT="x"')));
+  expect(plain).toContain("does not support SSL");
 });
