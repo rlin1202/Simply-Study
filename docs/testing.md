@@ -103,6 +103,18 @@ Before the pull request from `dev` to `main`:
 4. Fix what is clear, in `dev`, each with a test that fails without the fix. Put larger or unclear findings in `scope_release_plan.md` with a short trade-off. Security problems stay out of this public repository until they are fixed.
 5. Ask what kind of check would have caught each finding. If one check covers several, add it here.
 
+### The test sweep before a release
+
+Also before that pull request, go through the tests that changed since the last release:
+
+1. List them with `git diff origin/main...origin/dev -- tests`, with deleted ones and removed lines.
+2. For each one, ask which change to the code would turn it red. If there is none, rewrite or delete it.
+3. Look for tests that became weaker: a removed or looser assertion, a longer time limit, a skip, a retry, a new exception on a list, or a mock in place of the real thing. Put back what had no good reason.
+4. Plant a bug or two in the riskiest new code, and take out filters and locks in new queries, as described above.
+5. Write in the release pull request what was changed or deleted. A pull request that deletes or loosens a test waits for Ryan, and one that makes tests stricter doesn't.
+
+This started on 2026-12-30. A rule can't fully stop an agent from weakening a test to get a green check, so the sweep makes it likely that someone notices. It covers only what changed, because going through all tests takes hours. The trade-off is that a weak test can stay in `dev` until the next release.
+
 ### The round for 3.0
 
 On 2026-12-30 three testers tried all of 3.0 in Chromium and reported 29 findings, one of them serious. Clear ones were fixed, most with a test that failed before. The rest is in `missing_and_nice_to_have.md`. Not tried: a real phone, a screen reader, Safari and Firefox.
