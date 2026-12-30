@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlertIcon, LoaderCircleIcon, Trash2Icon } from "lucide-react";
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { FormDialog } from "@/components/form-dialog";
@@ -24,6 +24,7 @@ import {
   type Plan,
   type PlannedWork,
 } from "@/lib/calendar/planned";
+import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import { partsToText, readTime, toParts } from "@/lib/tasks/time-text";
 
 import type { ActionError, ActionResult } from "./actions";
@@ -62,6 +63,16 @@ export function PlanDialog({
   const [error, setError] = useState<ActionError | null>(null);
   const [isSaving, startSaving] = useTransition();
   const timeInput = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const pressed = useRef<HTMLElement>(null);
+  useLeaveWarning(isSaving);
+
+  useEffect(() => {
+    // Disabling the fields took the focus from the button, and a disabled one can't get it back.
+    if (!error || isSaving) return;
+    if (error.field === "time") timeInput.current?.focus();
+    else if (document.activeElement === document.body) pressed.current?.focus();
+  }, [error, isSaving]);
 
   function change(part: Partial<Plan>) {
     setIsDirty(true);
@@ -71,6 +82,7 @@ export function PlanDialog({
 
   function run(action: () => Promise<ActionResult>, onDone: () => void) {
     setError(null);
+    pressed.current = document.activeElement as HTMLElement | null;
     startSaving(async () => {
       let result: ActionResult;
       try {
@@ -80,7 +92,9 @@ export function PlanDialog({
         result = { ok: false, error: actionError(reason, message) };
       }
       if (result.ok) onDone();
-      else setError(result);
+      else if (form.current) setError(result);
+      // The student left the page, so the message goes where it can be seen.
+      else toast.error(`Not saved: planned time for “${title}”. ${result.error}`);
     });
   }
 
@@ -89,7 +103,6 @@ export function PlanDialog({
     const typed = readTime(plan.time);
     if (!("time" in typed)) {
       setError({ ok: false, error: typed.error ?? "Enter a time.", field: "time" });
-      timeInput.current?.focus();
       return;
     }
     run(
@@ -110,7 +123,7 @@ export function PlanDialog({
       returnFocus={returnFocus}
     >
       {/* noValidate: the messages here are shown instead of the browser's own popups. */}
-      <form onSubmit={save} noValidate>
+      <form ref={form} onSubmit={save} noValidate>
         {/* Disabled while saving, or edits made in that moment would be lost. */}
         <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-end gap-3">

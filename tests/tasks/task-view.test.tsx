@@ -313,3 +313,21 @@ describe("deleting from the view", () => {
     expect(window.location.search).toBe("");
   });
 });
+
+describe("planning time from the view", () => {
+  it("comes back to where it was opened, and Back closes both", async () => {
+    window.history.replaceState(null, "", "/tasks?task=essay");
+    const user = show();
+    await user.click(await within(await view()).findByRole("button", { name: /^Plan time/ }));
+    await screen.findByRole("textbox", { name: "Start time" });
+    await user.keyboard("{Escape}");
+    await waitFor(async () =>
+      expect(document.activeElement).toBe(within(await view()).getByRole("button", { name: /^Plan time/ })),
+    );
+
+    await user.click(within(await view()).getByRole("button", { name: /^Plan time/ }));
+    await screen.findByRole("textbox", { name: "Start time" });
+    act(() => window.history.replaceState(null, "", "/tasks"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});

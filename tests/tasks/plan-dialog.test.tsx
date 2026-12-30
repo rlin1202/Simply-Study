@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/tasks/plan-actions";
@@ -101,4 +102,25 @@ it("keeps what was typed when the server can't be reached", async () => {
   await user.keyboard("{Escape}");
   expect(await screen.findByText("Discard your changes?")).toBeDefined();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it("gives the focus back to the button when saving failed", async () => {
+  const user = show(null);
+  mocked.savePlanAction.mockResolvedValue({ ok: false, error: "Try again." });
+  const button = screen.getByRole("button", { name: "Plan time" });
+  button.focus();
+  await user.keyboard("{Enter}");
+  await screen.findByRole("alert");
+  await waitFor(() => expect(document.activeElement).toBe(button));
+});
+
+it("tells the student about a failure after they left the page", async () => {
+  const error = vi.spyOn(toast, "error");
+  const user = show(null);
+  const answer = Promise.withResolvers<{ ok: false; error: string }>();
+  mocked.savePlanAction.mockReturnValue(answer.promise);
+  await user.click(screen.getByRole("button", { name: "Plan time" }));
+  cleanup();
+  answer.resolve({ ok: false, error: "Try again." });
+  await waitFor(() => expect(error).toHaveBeenCalledWith("Not saved: planned time for “Essay”. Try again."));
 });

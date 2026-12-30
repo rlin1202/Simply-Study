@@ -74,7 +74,12 @@ export function Board({
   const [announcement, setAnnouncement] = useState("");
   const [dialog, setDialog] = useState<{ taskId: string | null } | null>(null);
   const [planning, setPlanning] = useState<PlanTarget | null>(null);
+  /** Set when the view comes back from that form, to go on where the student was. */
+  const [plannedFrom, setPlannedFrom] = useState<PlanTarget | null>(null);
   const view = useTaskInAddress();
+  // Back closes the view, and the form that was opened from it.
+  if (planning && view.taskId !== planning.taskId) setPlanning(null);
+  if (plannedFrom && view.taskId !== plannedFrom.taskId) setPlannedFrom(null);
   const { filter, change: changeFilter } = useFilterInAddress(tags);
   const now = useNow();
   const [deleting, setDeleting] = useState<{ task: BoardTask; isInView: boolean } | null>(null);
@@ -314,14 +319,20 @@ export function Board({
       action: {
         label: "Clear filter",
         onClick: () => {
+          const focus = followUndo();
           // The message stays when the student goes to another page.
           if (location.pathname !== "/tasks") return;
           changeFilter(NO_FILTER);
-          focusFirst(FILTER_ID);
+          focus(FILTER_ID);
         },
       },
       duration: UNDO_TIME,
     });
+  }
+
+  function closePlanning() {
+    setPlannedFrom(planning);
+    setPlanning(null);
   }
 
   const returnFocus = () => focusFirst(...dialogOpener.current, NEW_TASK_ID);
@@ -415,6 +426,7 @@ export function Board({
           timeZone={timeZone}
           error={error}
           actions={viewActions}
+          plannedFrom={plannedFrom}
           onClose={view.close}
           // On phones its card can be under a tab that is not open.
           returnFocus={() => focusFirst(cardTitleId(view.taskId!), tabId(openColumn), NEW_TASK_ID)}
@@ -426,8 +438,8 @@ export function Board({
           target={planning}
           day={dayIn(timeZone, new Date())}
           timeZone={timeZone}
-          onClose={() => setPlanning(null)}
-          onSaved={() => setPlanning(null)}
+          onClose={closePlanning}
+          onSaved={closePlanning}
           returnFocus={returnFocus}
         />
       )}
