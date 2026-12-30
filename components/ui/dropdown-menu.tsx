@@ -18,7 +18,7 @@ function DropdownMenuContent({
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
     <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.Content
+      <MenuPanel
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         className={cn(
@@ -31,6 +31,18 @@ function DropdownMenuContent({
       />
     </DropdownMenuPrimitive.Portal>
   );
+}
+
+/** Below this height a menu shows only two or three items above or under its button. */
+const LOW_WINDOW = 540;
+
+/** Only on the page while the menu is open, so it can look at the window. */
+function MenuPanel(props: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  // Beside its button, the menu can use the whole height of the window.
+  const [beside] = React.useState(() =>
+    window.innerHeight < LOW_WINDOW ? ({ side: "left", collisionPadding: 8 } as const) : {},
+  );
+  return <DropdownMenuPrimitive.Content {...beside} {...props} />;
 }
 
 function DropdownMenuItem({

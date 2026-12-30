@@ -56,7 +56,7 @@ export default function LandingPage() {
                 <a
                   key={href}
                   href={href}
-                  className="rounded-sm py-1 text-sm font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex items-center rounded-sm py-1 text-sm font-bold touch:min-h-11 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {name}
                 </a>

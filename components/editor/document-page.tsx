@@ -66,8 +66,9 @@ export function DocumentPage({
       <div className="mx-auto flex w-full max-w-[52rem] flex-1 flex-col gap-3 px-2 pt-2 md:p-6 lg:p-8">
         {notice}
         {/* The writing fields have no border of their own: the edge of the paper is theirs, and it
-            shows the focus. On phones the paper runs down to the bottom bar. */}
-        <div className="flex flex-1 flex-col gap-4 rounded-sm border border-input bg-card p-5 text-card-foreground shadow-sm has-[[data-on-paper]:focus-visible]:border-ring max-md:rounded-b-none max-md:border-b-0 md:p-12 lg:min-h-[60rem] lg:p-16 dark:shadow-none">
+            shows the focus. On phones the paper runs down to the bottom bar, so the edge would be
+            two loose lines. The text cursor and the formatting buttons show the focus there. */}
+        <div className="flex flex-1 flex-col gap-4 rounded-sm border border-input bg-card p-5 text-card-foreground shadow-sm md:has-[[data-on-paper]:focus-visible]:border-ring max-md:rounded-b-none max-md:border-b-0 md:p-12 lg:min-h-[60rem] lg:p-16 dark:shadow-none">
           {children}
         </div>
       </div>

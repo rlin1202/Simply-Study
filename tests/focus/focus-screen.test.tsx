@@ -62,6 +62,8 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 beforeEach(() => {
   vi.useFakeTimers({ now: START });
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  // No layout either, so the timer never scrolls away. The browser tests cover that.
+  vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
   // By default the server can't be reached, and a running session goes on without it.
   vi.mocked(actions.resumeSession).mockReset().mockRejectedValue(new Error("offline"));
   Element.prototype.scrollIntoView = vi.fn();

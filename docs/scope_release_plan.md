@@ -32,7 +32,7 @@
     - *Trade-off:* 30 days covers about a month of deadlines and keeps the list short, but an exam further away only shows in the month. A longer view would mostly repeat weekly lectures.
     - *Trade-off:* an event over several days is listed once, on its first day still ahead, with its last day. A long break would otherwise push the deadlines out of the first five days.
     - *Trade-off:* each visit to the page, and each change of month, runs three more small queries.
-    - Home follows the same rules with 7 days. *Trade-off:* clicking a task there opens its day in the calendar and no longer the Taskboard, which is one click further.
+    - Home shows the same list with 7 days, also without an empty Today, so both pages always look and work the same. *Trade-off:* clicking a task there opens its day in the calendar and no longer the Taskboard, which is one click further.
   - **Past due and over (added 2026-12-29):** an open task whose deadline has passed says "Past due" here too, as on every other screen, and one line above Upcoming counts all of them. An event that has passed turns grey and says "Over".
     - *Trade-off:* only tasks can be past due. An event has no "done", so the app can't know whether anything was left to do. A deadline from Canvas that was never added to the tasks still passes quietly.
     - *Trade-off:* over events lose the color of their calendar in the month. The day's list still shows it.
@@ -253,7 +253,7 @@ Three testers tried what was new since version 2 on a local copy of `dev`: the t
 
 ## v2.1 — Patch (Planned)
 
-A list for one patch release, separate from v3. **Nothing on it is built.** Ryan asked for the list first on 2026-12-29 and is still testing, so it can grow.
+A list for one patch release, separate from v3. Ryan asked for the list first on 2026-12-29, and for building it later that evening. What Ryan still finds goes to the next patch. **Everything on it is built,** except where an item says so. "Fix" and "Trade-off" below say what was done.
 
 **How it was checked:** the released version, run locally with made-up data at the size of a Galaxy S23. That is 360px wide, and 660px high because the bars of the browser take about 120 of the 780px. Chromium imitated the phone. A real S23, Samsung Internet and the on-screen keyboard were not tried, so something that only happens there can still be missing. Every size below was measured there, unless the item says otherwise.
 
@@ -270,15 +270,19 @@ A list for one patch release, separate from v3. **Nothing on it is built.** Ryan
   | Items per day | 8 today, 4 on other days | 4 |
   | Nothing ahead | Only the empty today | "Nothing coming up" |
 
-  *Suggested fix:* one list for both pages. Home keeps seven days, which Ryan chose, and its own Past due panel. *Trade-off:* Home loses the pink today and "Nothing today.", and can only differ again through an extra option.
+  *Fix:* one list for both pages. Home keeps seven days, which Ryan chose, and its own Past due panel. *Trade-off:* Home loses the pink today and "Nothing today.", and can only differ again through an extra option.
 
-- **Journal is missing from the bottom bar on phones.** It was left out on purpose, because the bar holds five links. It is in the menu at the top left and on Home. **To decide:**
+- **Journal is missing from the bottom bar on phones: it stays that way.** Decided by Ryan on 2026-12-29. Journal is already in the side menu and on Home, and later features go into the side menu too, not into the bottom bar. So the five links keep their size. *Trade-off:* from any page but Home, Journal takes two taps on a phone, and so will every later feature. Nothing to build.
 
-  | Option | Good | Trade-off |
-  | :--- | :--- | :--- |
-  | **A. Six links with smaller labels (recommended)** | Every section is one tap away, as on a computer. | Each link gets 60px instead of 72px. In bold, "Calendar" is 60px wide at today's 14px, so the labels must shrink to 12px. The design spec asks for 14px on links, so it needs an exception. At 320px it only just fits. |
-  | B. Journal instead of Focus | Keeps five links and their size. Home has "Start focus". | Focus is then only in the menu and on Home, so a running timer takes one more tap to get back to from other pages. |
-  | C. A "More" link for Journal and Focus | Room for later sections. | Two taps for both, and "More" says nothing about what is in it. |
+- **In Focus the timer stays in place while everything else scrolls, which feels cramped on a phone.** Seen by Ryan on a real S23. The measurements agree. With a note open, the top bar, the timer and the "Saved" row take 307 of the 660px, almost half. While writing, the formatting buttons take 56px more. The keyboard was only assumed to be 280px high, and then 17px are left for the text, less than one line. **Decided by Ryan on 2026-12-29: option B.**
+
+  | Option | Room for text, without and with a keyboard | Good | Trade-off |
+  | :--- | :--- | :--- | :--- |
+  | A. As it is | 353px, 17px | The time, the task and every button are always there. | Hardly any room to write, on the page that is made for working. |
+  | **B. The timer scrolls away, and the top bar then shows the time and "Pause" (chosen)** | 564px, 228px (9 lines) | As much room as C, and the time never disappears. | More to build. "Leave focus" and "This week" become icons while it shows, and the task and "End session" need a scroll to the top. |
+  | C. The timer scrolls away | 564px, 228px (9 lines) | The smallest change. | No time and no "Pause" while writing. |
+
+  B and C also solve the gap above the timer and the foldable on its side, both listed under "Focus" below.
 
 ### Found on the S23's screen size
 
@@ -300,32 +304,36 @@ On 2026-12-29 three testers opened every screen of the same version at about 25 
 **Focus**
 - **Formatting buttons are cut off on tablets (medium).** With a note and "This week" open, the row of buttons is wider than the note. At 1024px "Numbered list", "Checklist", "Link", "Undo" and "Redo" can't be reached, at 1180px "Undo" and "Redo". At 1280px all fit. A break opens the week by itself. *Fix:* let the row wrap. *Trade-off:* a second row of buttons takes height from the note.
 - **The scratchpad is squashed on laptops (medium).** Without a note, and from 1024px wide, the page can't get higher than the window. At 1366 by 657 the card shows 117 of its 236px, and 53px on "Resume or end?", which is only the title. At 1440 by 789 it is 218px, and at 1920 by 970 all of it shows. *Fix:* let the page scroll in low windows. *Trade-off:* the timer can scroll out of view there.
-- **Text shows through above the timer (medium, also on the S23).** Below 1024px the timer stays 16px under the top bar while the page scrolls, and what passes behind can be read in that gap. *Fix:* cover the gap. *Trade-off:* none.
+- **Text shows through above the timer (medium, also on the S23).** Below 1024px the timer stays 16px under the top bar while the page scrolls, and what passes behind can be read in that gap. *Fix:* the timer scrolls away with the page (option B above). *Trade-off:* the one of option B.
 - **"This week" seems to do nothing on a phone on its side (medium).** The list opens 345px down in a window of 300px, and the page doesn't move. *Fix:* scroll to it. *Trade-off:* the timer moves out of view.
-- **Little room for a note on a foldable on its side (medium).** At 841 by 673 the text field starts below the window, so writing needs a scroll first. *Fix:* don't keep the timer in place in windows this low. *Trade-off:* the time is out of view while writing.
-- **"Pause" moves the page (low, also on the S23).** The "Paused" badge takes a line of its own, and everything below moves down 30px. It fits from 393px. *Fix:* keep its place free, or put it beside "Completed". *Trade-off:* a little more height, or a less visible badge.
+- **Little room for a note on a foldable on its side (medium).** At 841 by 673 the text field starts below the window, so writing needs a scroll first. *Fix:* the timer scrolls away with the page (option B above), so the text gets the window after one scroll. *Trade-off:* that first scroll stays.
+- **"Pause" moves the page (low, also on the S23).** The "Paused" badge takes a line of its own, and everything below moves down 30px. It fits from 393px. *Fix:* the badge is on the line that says how much is done. That line is now shorter, so both fit at 320px. *Trade-off:* the badge is less visible there.
 - **Long note names are cut (low).** The list of notes shows 163px of the name at 360px, beside "New note". *Fix:* the button below the list on phones. *Trade-off:* one more row.
 
 **Month and dates**
-- **The month opens scrolled down on a phone on its side (medium).** At 780 by 300 "New date" and "Due date" hide their title, the close button, the month's name and its arrows. Late days are the worst, because the page scrolls to today. *Fix:* a lower month in low windows. *Trade-off:* days under 44px there.
+- **The month opens scrolled down on a phone on its side (medium).** At 780 by 300 "New date" and "Due date" hide their title, the close button, the month's name and its arrows. Late days are the worst, because the page scrolls to today. *Fix:* a lower month in low windows. *Trade-off:* days under 44px there, down to 24px at a height of 300px.
 - **"New date" has an empty side on tablets and computers (low).** The dialog is 512px wide and the month 308px, with 25px on its left and 179px on its right. *Fix:* the same as on phones, a dialog as wide as the month. *Trade-off:* long task titles wrap sooner.
 
 **Journal and calendar**
-- **Mood faces touch each other in the month (medium).** At 768 to about 800px, and at 1024 to about 1055px, a day is 30 to 32px wide and a face is 32px. On most tablets the days are 30 to 39px wide, below the 44px for a finger. *Fix:* one page instead of two up to a wider window, or smaller faces. *Trade-off:* less of a book on tablets, or faces that are harder to tell apart.
-- **Days in the calendar get narrower in a wider window (low).** A day is 141px wide at 1279px and 92px at 1280px, because the list moves beside the month, as the design spec says. Names then show only a few letters. *Fix:* move the list later, at about 1440px. *Trade-off:* on small laptops the list stays below the month. **Ryan decides.**
+- **Mood faces touch each other in the month (medium).** At 768 to about 800px, and at 1024 to about 1055px, a day is 30 to 32px wide and a face is 32px. On most tablets the days are 30 to 39px wide, below the 44px for a finger. *Fix:* both pages of the list are equally wide up to 1280px, so a day gets 41px or more. *Trade-off:* the entries beside the month are narrower, and at 768px and 1024px a day is still a little under 44px.
+- **Days in the calendar get narrower in a wider window (low).** A day is 141px wide at 1279px and 92px at 1280px, because the list moves beside the month, as the design spec says. Names then show only a few letters. *Fix:* move the list later, at 1440px, where a day gets about 115px. *Trade-off:* on small laptops the list stays below the month and needs a scroll. Claude's choice, because it is one number and easy to change.
 - **"Imported calendars" is narrower than the panels above it (low).** It stops at 512px, for example beside 772px on an iPad. *Fix:* the same width. *Trade-off:* none.
 
 **Small ones (low)**
-- On a phone on its side, menus show 122px at a time, fewer than three items, so "Delete" needs a scroll.
+- On a phone on its side, menus show 122px at a time, fewer than three items, so "Delete" needs a scroll. *Fix:* in low windows a menu opens beside its button and uses the whole height. *Trade-off:* it covers what is beside the button.
 - Long titles in the list of notes get one line of 190px on a 1024px tablet. *Fix:* two lines. *Trade-off:* higher cards.
-- The links to the sections in the landing page's top bar are 28px high on tablets, not 44px.
-- At 320px "Today and the next 7 days" and "December 2026" wrap, and "No file chosen" is cut. Seen by a tester only.
-- A tag of 30 very wide letters makes the task form scroll sideways on phones. Ordinary names fit.
-- At 400% zoom the two fixed bars take 41% of the window. Everything can still be reached. *Fix:* let them scroll away in very low windows. *Trade-off:* the navigation is further away there.
+- The links to the sections in the landing page's top bar are 28px high on tablets, not 44px. *Fix:* 44px. *Trade-off:* none.
+- At 320px "Today and the next 7 days" and "December 2026" wrap, and "No file chosen" is cut. *Fix:* the heading on Home is now "Upcoming", the month is short ("Dec 2026") below 360px, and the text is "No file yet". *Trade-off:* none.
+- A tag of 30 very wide letters makes the task form scroll sideways on phones. Ordinary names fit. *Fix:* the name is shortened. *Trade-off:* none.
+- At 400% zoom the two fixed bars take 41% of the window. Everything can still be reached. *Fix:* both scroll away in windows up to 400px high. The bar of an open note or entry stays, because it says whether the text is saved. *Trade-off:* the navigation is further away there, also on a phone on its side.
 
-**Larger text on a phone.** Imitated by making the page's own text size 125% at 360px. Whether a real phone does the same depends on its browser, so **try it on the S23 before fixing it:** "End session" in Focus runs off the screen, the month for a due date is wider than the screen, "New date" is cut on both sides, and so is the last formatting button.
+**Larger text on a phone.** Imitated by making the page's own text size 125% at 360px. Whether a real phone does the same depends on its browser, so **try it on the S23 before fixing it. Not built.** Ryan saw nothing cut off at "End session" there, but the text size of that phone isn't known. In the test, "End session" in Focus runs off the screen, the month for a due date is wider than the screen, "New date" is cut on both sides, and so is the last formatting button.
 
-**To try on a real phone:** writing a note in Focus with the keyboard open. The timer stays in place, so there may be no room left to see the text. This is a calculation, not something that was seen.
+**To try on a real phone:** writing a note in Focus with the keyboard open. How much of the text can be seen depends on how high the keyboard is.
+
+### Found by a test that failed at random
+
+- **After "Undo" the keyboard focus went to the wrong task (medium).** On Home and the board, "Undo" gives the focus back to the task that returns. That only worked when the server answered before the message had closed, in 0.2 seconds. On a slower connection the focus stayed on the next task, so Enter would have finished that one. *Fixed:* a key or a click after "Undo" now decides whether someone has gone on, not the place of the focus.
 
 ### Checked and fine
 

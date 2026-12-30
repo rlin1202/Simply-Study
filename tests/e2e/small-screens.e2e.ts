@@ -1,8 +1,9 @@
 import { devices, type Locator, type Page } from "@playwright/test";
+import type { Pool } from "pg";
 
 import { renderEmail } from "@/lib/email/render";
 
-import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+import { expect, expectAccessible, expectNoSidewaysScroll, holdSaves, test } from "./test";
 
 const LONG_TITLE = "Read chapter 7 and write down three questions for Thursday's seminar";
 
@@ -69,6 +70,31 @@ test("the time columns follow the field and can be scrolled", { tag: "@phone" },
   await expectNoSidewaysScroll(page);
 });
 
+for (const end of ["the clock", "the X", "saving", "discarding"]) {
+  test(`the time columns close with ${end}`, async ({ userPage: page }) => {
+    await openTaskWithDueDate(page);
+    await page.getByLabel("Title", { exact: true }).fill("Essay");
+    const clock = page.getByRole("button", { name: "Choose a time" });
+    await clock.click();
+    const columns = page.getByRole("group", { name: "Choose a time" });
+    await expect(columns).toBeVisible();
+
+    if (end === "the clock") await clock.click();
+    if (end === "the X") await page.getByRole("button", { name: "Remove due date" }).click();
+    if (end === "saving") await page.getByRole("button", { name: "Add task" }).click();
+    if (end === "discarding") {
+      await page.getByRole("button", { name: "Close" }).click();
+      await page.getByRole("button", { name: "Discard" }).click();
+    }
+
+    await expect(columns).toBeHidden();
+    // A crash also takes the columns away, together with the rest of the page.
+    const isFormOpen = end === "the clock" || end === "the X";
+    if (isFormOpen) await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Essay");
+    else await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+  });
+}
+
 test("every day can be chosen on a phone on its side", async ({ userPage: page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
   await page.goto("/tasks");
@@ -110,7 +136,7 @@ test("the day list goes below the month until there is room for both", async ({
   await page.goto("/calendar?date=2030-01-15");
   const day = page.getByRole("gridcell").first();
   expect((await box(day)).width).toBeGreaterThan(90);
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1440, height: 800 });
   const agenda = page.getByRole("heading", { name: "Tuesday, January 15" });
   await expect
     .poll(async () => (await box(agenda)).x > (await box(page.getByRole("grid"))).x + 500)
@@ -210,8 +236,9 @@ for (const kind of ["note", "journal entry"] as const) {
       await page.getByRole("button", { name: "Details" }).click();
       await expect(problem).toBeInViewport({ ratio: 1 });
       await expectAccessible(page);
-      await page.unroute(`**/api/${path}/**`);
+      const release = await holdSaves(page, `**/api/${path}/**`);
       await page.getByRole("button", { name: "Retry sync" }).click();
+      release();
       await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     }
   });
@@ -342,8 +369,8 @@ test("Home doesn't jump when its parts arrive one after the other", async ({
     const places = new Set<number>();
     Object.assign(window, { places });
     const look = () => {
-      const week = document.getElementById("home-week");
-      if (week?.checkVisibility()) places.add(Math.round(week.getBoundingClientRect().top));
+      const heading = [...document.querySelectorAll("h2")].find((h2) => h2.textContent === "Upcoming");
+      if (heading?.checkVisibility()) places.add(Math.round(heading.getBoundingClientRect().top));
       requestAnimationFrame(look);
     };
     look();
@@ -390,4 +417,303 @@ test("an email with the longest username fits a small phone", async ({ page }) =
   await page.setViewportSize({ width: 320, height: 640 });
   await page.setContent(html);
   await expectNoSidewaysScroll(page);
+});
+
+test.describe("on a Galaxy S23", () => {
+  // With the bars of its browser, which leave about 660 of its 780px.
+  test.use({ viewport: { width: 360, height: 660 }, hasTouch: true, isMobile: true });
+
+  test("the button in the top bar has room around it and a finger still hits its edge", async ({
+    userPage: page,
+  }) => {
+    await page.goto("/notes");
+    const button = page.locator("header").getByRole("button", { name: "New note" });
+    const { x, y, width, height } = await box(button);
+    expect(height).toBe(36);
+    // In line with the cards below it.
+    expect(x + width).toBe(360 - 16);
+    const isHit = (down: number) =>
+      button.evaluate(
+        (el, [x, y]) => el.contains(document.elementFromPoint(x, y)),
+        [x + width / 2, down],
+      );
+    expect(await isHit(y - 3)).toBe(true);
+    expect(await isHit(y + height + 3)).toBe(true);
+  });
+
+  test("a short title leaves no gap in its card, and Restore and Delete share a row", async ({
+    userPage: page,
+    user,
+    pool,
+  }) => {
+    await pool.query(
+      `WITH tag AS (INSERT INTO tags (user_id, name, color_token) VALUES ($1, 'Math', 'info') RETURNING id),
+            task AS (INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V') RETURNING id)
+       INSERT INTO task_tags (user_id, task_id, tag_id) SELECT $1, task.id, tag.id FROM task, tag`,
+      [user.id],
+    );
+    await pool.query(
+      `INSERT INTO tasks (user_id, title, position, archived_at) VALUES ($1, 'Old essay', 'V', now())`,
+      [user.id],
+    );
+    await page.goto("/tasks");
+    const title = await box(page.getByRole("heading", { name: "Essay" }));
+    const tags = await box(page.getByRole("list", { name: "Tags" }));
+    expect(tags.y - title.y - title.height).toBeLessThanOrEqual(8);
+
+    await page.goto("/tasks/archived");
+    const restore = await box(page.getByRole("button", { name: "Restore Old essay" }));
+    const remove = await box(page.getByRole("button", { name: "Delete Old essay" }));
+    expect(remove.y).toBe(restore.y);
+  });
+
+  test("Undo in a message looks like the app's other buttons", async ({ userPage: page, user, pool }) => {
+    await pool.query(`INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V')`, [user.id]);
+    await page.goto("/tasks");
+    await page.getByRole("button", { name: "Actions for Essay" }).click();
+    await page.getByRole("menuitem", { name: "Archive" }).click();
+    const undo = page.getByRole("button", { name: "Undo" });
+    await expect(undo).toHaveCSS("border-radius", "12px");
+    await expect(undo).toHaveCSS("font-family", /Nunito/);
+    expect((await box(undo)).height).toBeGreaterThanOrEqual(44);
+  });
+
+  test("the date of a recent note is under its text", async ({ userPage: page, user, pool }) => {
+    await pool.query(
+      `INSERT INTO notes (user_id, title, body_md, excerpt, content_version)
+       VALUES ($1, 'Lecture', 'Text', 'Text', 2)`,
+      [user.id],
+    );
+    await page.goto("/");
+    const note = page.getByRole("link", { name: /Lecture/ });
+    const text = await box(note.getByText("Text", { exact: true }));
+    expect((await box(note.locator("time"))).y).toBeGreaterThanOrEqual(text.y + text.height);
+  });
+});
+
+test.describe("on tablets, foldables and a phone on its side", () => {
+  test.use({ viewport: { width: 780, height: 300 }, hasTouch: true, isMobile: true });
+
+  test("a whole month and a useful menu fit a phone on its side", async ({ userPage: page, user, pool }) => {
+    await pool.query(
+      `INSERT INTO tasks (user_id, title, position, due_date) VALUES ($1, 'Essay', 'V', '2020-01-15')`,
+      [user.id],
+    );
+    await page.goto("/");
+    await page.getByRole("button", { name: "New date: Essay" }).filter({ visible: true }).click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    expect(await menu.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await page.getByRole("menuitem", { name: "Choose a day…" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("grid")).toBeVisible();
+    expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await expect(dialog.getByRole("heading", { name: "New date" })).toBeInViewport({ ratio: 1 });
+  });
+
+  test("in a very low window the bars scroll away, but not the one that says if a note is saved", async ({
+    userPage: page,
+    user,
+    pool,
+  }) => {
+    const { rows } = await pool.query(
+      `INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, 'Essay', $2, 2) RETURNING id`,
+      [user.id, "A line of text.\n".repeat(60)],
+    );
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.goto("/settings/preferences");
+    const bars = [page.locator("main > header"), page.getByRole("navigation", { name: "Main" })];
+    await expect(bars[0]).toBeInViewport();
+    await expect(bars[1]).not.toBeInViewport();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect(bars[0]).not.toBeInViewport();
+    await expect(bars[1]).toBeInViewport({ ratio: 1 });
+
+    await page.goto(`/notes/${rows[0].id}`);
+    await expect(page.getByLabel("Text", { exact: true })).toBeEditable();
+    await page.evaluate(() => scrollTo(0, 400));
+    await expect(page.locator("[data-document-bar]")).toBeInViewport({ ratio: 1 });
+  });
+
+  test("days are wide enough in the Journal's month and in the calendar", async ({ userPage: page, user, pool }) => {
+    await pool.query(
+      `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md, content_version, mood_level)
+       VALUES ($1, 1, '2030-01-15', 'Text', 2, 3)`,
+      [user.id],
+    );
+    for (const width of [768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/journal");
+      expect((await box(page.getByRole("table").getByRole("link"))).width).toBeGreaterThan(40);
+    }
+    const day = page.getByRole("gridcell").first();
+    await page.setViewportSize({ width: 1279, height: 900 });
+    await page.goto("/calendar");
+    const before = (await box(day)).width;
+    await page.setViewportSize({ width: 1280, height: 900 });
+    expect((await box(day)).width).toBeGreaterThanOrEqual(before);
+    const calendars = await box(page.getByRole("region", { name: "Imported calendars" }));
+    expect(calendars.width).toBeCloseTo((await box(page.getByRole("grid"))).width, -1);
+  });
+
+  test("the month sits in the middle of its dialog on a tablet", async ({ userPage: page, user, pool }) => {
+    await pool.query(
+      `INSERT INTO tasks (user_id, title, position, due_date) VALUES ($1, $2, 'V', '2020-01-15')`,
+      [user.id, LONG_TITLE],
+    );
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/");
+    await page.getByRole("button", { name: /^New date/ }).filter({ visible: true }).click();
+    await page.getByRole("menuitem", { name: "Choose a day…" }).click();
+    const dialog = await box(page.getByRole("dialog"));
+    const month = await box(page.getByRole("dialog").getByRole("grid"));
+    const left = month.x - dialog.x;
+    expect(Math.abs(dialog.width - month.width - 2 * left)).toBeLessThanOrEqual(2);
+  });
+
+  test("long tags, note titles and the landing page's links have room", async ({ userPage: page, user, pool }) => {
+    await pool.query(
+      `INSERT INTO tags (user_id, name, color_token) VALUES ($1, $2, 'info'), ($1, 'Introduction to Psychology', 'info')`,
+      [user.id, "W".repeat(30)],
+    );
+    await pool.query(`INSERT INTO notes (user_id, title) VALUES ($1, $2)`, [user.id, LONG_TITLE]);
+    await page.setViewportSize({ width: 360, height: 660 });
+    await page.goto("/settings/tags");
+    const name = page.getByText("Introduction to Psychology", { exact: true });
+    expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.goto("/tasks");
+    await page.getByRole("button", { name: "New task" }).first().click();
+    const form = page.getByRole("dialog");
+    await expect(form.getByText("W".repeat(30))).toBeVisible();
+    expect(await form.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/notes");
+    expect((await box(page.getByRole("heading", { name: LONG_TITLE }))).height).toBeGreaterThan(40);
+    await page.context().clearCookies();
+    await page.goto("/");
+    const link = page.getByRole("navigation", { name: "Features" }).getByRole("link", { name: "Focus" });
+    expect((await box(link)).height).toBeGreaterThanOrEqual(44);
+  });
+});
+
+test.describe("the timer of a focus session", () => {
+  test.use({ viewport: { width: 360, height: 660 }, hasTouch: true, isMobile: true });
+
+  async function startSession(page: Page, pool: Pool, userId: string, note?: string) {
+    await pool.query(`INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at)
+       VALUES ($1, 'pomodoro', 'running', 'work', now())`, [userId]);
+    if (note !== undefined) {
+      await pool.query(`INSERT INTO notes (user_id, title, body_md, content_version) VALUES ($1, 'Essay', $2, 2)`, [
+        userId,
+        note,
+      ]);
+    }
+    await page.goto("/focus");
+    await page.getByRole("button", { name: "Resume" }).click();
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    if (note === undefined) return;
+    const picker = page.getByRole("combobox", { name: "Note" });
+    if (!(await picker.isVisible())) await page.getByRole("button", { name: "Note", exact: true }).click();
+    await picker.click();
+    await page.getByRole("option", { name: "Essay" }).click();
+    await expect(page.getByLabel("Text", { exact: true })).toBeEditable();
+  }
+
+  test("moves into the top bar with its button when it scrolls away", async ({ userPage: page, user, pool }) => {
+    await startSession(page, pool, user.id, "A line of text.\n".repeat(90));
+    const bar = page.locator("header").filter({ visible: true });
+    await expect(bar.getByRole("button", { name: "Pause" })).toHaveCount(0);
+    // Someone who only reads has no focus anywhere, and the page must not take them back up.
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement).blur();
+      scrollTo(0, 700);
+    });
+    const pause = bar.getByRole("button", { name: "Pause" });
+    await expect(pause).toBeInViewport({ ratio: 1 });
+    await expect(bar.getByText(/^\d\d:\d\d$/)).toBeInViewport({ ratio: 1 });
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page);
+    // Everything that stays in place takes less than a sixth of the window.
+    const status = await box(page.locator("[data-status-bar]"));
+    expect(status.y + status.height).toBeLessThanOrEqual(110);
+
+    await pause.press("Enter");
+    const resume = bar.getByRole("button", { name: "Resume" });
+    await expect(resume).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(700);
+    // The button in the bar goes away, and the one on the timer takes over the focus.
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(resume).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Resume" })).toBeFocused();
+    await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  });
+
+  test("a Pause in the top bar that fails says so in view", async ({ userPage: page, user, pool }) => {
+    await startSession(page, pool, user.id, "A line of text.\n".repeat(90));
+    await page.evaluate(() => scrollTo(0, 700));
+    const pause = page.locator("header").filter({ visible: true }).getByRole("button", { name: "Pause" });
+    await expect(pause).toBeVisible();
+    await page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+    await pause.click();
+    const alert = page.getByRole("alert").filter({ hasText: "Check your connection" });
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(700);
+    // It covers neither the bar nor whether the note is saved.
+    const { y, height } = await box(alert);
+    expect(y).toBeGreaterThanOrEqual(48);
+    await expect
+      .poll(async () => (await box(page.locator("[data-status-bar]"))).y)
+      .toBeGreaterThanOrEqual(y + height);
+    await expectAccessible(page);
+
+    // Back at the timer, it has its place above it again.
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(pause).toHaveCount(0);
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    expect((await box(alert)).y + height).toBeLessThanOrEqual((await box(page.getByRole("button", { name: "Pause" }))).y);
+
+    await page.unroute("**/*");
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+    await expect(alert).toHaveCount(0);
+  });
+
+  test("nothing moves when it is paused", async ({ userPage: page, user, pool }) => {
+    await startSession(page, pool, user.id);
+    const below = page.getByRole("group", { name: "Show below the timer" });
+    const { y } = await box(below);
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+    expect((await box(below)).y).toBe(y);
+  });
+
+  test("This week comes into view on a phone on its side", async ({ userPage: page, user, pool }) => {
+    await page.setViewportSize({ width: 780, height: 300 });
+    await startSession(page, pool, user.id);
+    await page.getByRole("button", { name: "This week" }).first().click();
+    await expect(page.getByRole("heading", { name: "This week" })).toBeInViewport({ ratio: 1 });
+  });
+
+  test("leaves room for the scratchpad on a laptop, and for every formatting button on a tablet", async ({
+    userPage: page,
+    user,
+    pool,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 657 });
+    await startSession(page, pool, user.id);
+    const scratchpad = page.getByRole("region", { name: "Scratchpad" });
+    expect(await scratchpad.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await pool.query(`DELETE FROM focus_sessions WHERE user_id = $1`, [user.id]);
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await startSession(page, pool, user.id, "Text");
+    await page.getByRole("button", { name: "This week" }).click();
+    await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
+    const note = await box(page.getByRole("region", { name: "Note" }));
+    for (const button of await page.getByRole("toolbar").getByRole("button").all()) {
+      const { x, width } = await box(button);
+      expect(x + width).toBeLessThanOrEqual(note.x + note.width);
+    }
+  });
 });

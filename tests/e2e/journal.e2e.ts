@@ -175,7 +175,8 @@ test("an entry that can't load says so, and what was typed comes back", async ({
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 });
 
-test("the edge of the page shows that the text has the focus", { tag: "@phone" }, async ({
+// A phone shows only two loose lines of that edge, so there the text cursor has to do.
+test("the edge of the page shows that the text has the focus", async ({
   userPage: page,
   user,
   pool,

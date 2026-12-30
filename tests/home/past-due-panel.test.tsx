@@ -108,6 +108,42 @@ describe("Done", () => {
   });
 });
 
+describe("the focus after Undo", () => {
+  /** Presses Undo, and the message closes before the server has answered. */
+  async function undoSlowly() {
+    mocked.moveTaskAction.mockResolvedValueOnce(ok).mockReturnValueOnce(answer.promise);
+    const success = vi.spyOn(toast, "success");
+    const panel = (tasks: PastDueTask[]) => <PastDuePanel tasks={tasks} max={5} timeZone="America/New_York" />;
+    const { rerender } = render(panel([late("Books"), late("Quiz")]));
+    await press("Done: Books");
+    const { undo } = await undoOf(success);
+    rerender(panel([late("Quiz")]));
+    await undo();
+    // Sonner gives the focus to what had it before the message.
+    act(() => screen.getByRole("button", { name: "Done: Quiz" }).focus());
+    return async () => {
+      await act(async () => answer.resolve(ok));
+      rerender(panel([late("Books"), late("Quiz")]));
+      return screen.getByRole("button", { name: "Done: Books" });
+    };
+  }
+
+  it("goes to the task that came back, also when the message closed first", async () => {
+    const comeBack = await undoSlowly();
+    const button = await comeBack();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("stays where the student has gone meanwhile", async () => {
+    const comeBack = await undoSlowly();
+    await userEvent.tab();
+    const chosen = document.activeElement;
+    await comeBack();
+    expect(chosen).not.toBe(document.body);
+    expect(document.activeElement).toBe(chosen);
+  });
+});
+
 describe("New date", () => {
   it("offers the student's own days, and Undo gives the old deadline back", async () => {
     mocked.changeDueAction.mockResolvedValue(ok);

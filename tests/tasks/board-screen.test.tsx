@@ -48,6 +48,8 @@ beforeAll(() => {
   // Radix measures elements, which jsdom does not support.
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = () => {};
+  // jsdom has no layout, and focusFirst skips what has no offsetParent.
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", { get: () => document.body });
 });
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
@@ -235,6 +237,30 @@ describe("removing", () => {
     const announcement = await screen.findByText("B is back on the board");
     expect(announcement.closest("[aria-live], [role=status]")).not.toBeNull();
   });
+});
+
+it.each([
+  ["goes to the card that came back, also when the message closed first", false],
+  ["stays where the student has gone meanwhile", true],
+])("the focus after Undo %s", async (_, hasGoneOn) => {
+  const answer = Promise.withResolvers<typeof ok>();
+  mocked.archiveTaskAction.mockResolvedValue(ok);
+  mocked.unarchiveTaskAction.mockReturnValue(answer.promise);
+  const success = vi.spyOn(toast, "success");
+  render(<Board tasks={tasks} tags={[]} timeZone="Asia/Tokyo" />);
+  await choose("B", "Archive");
+  await waitFor(() => expect(success).toHaveBeenCalled());
+  const { onClick } = success.mock.calls[0][1]!.action as unknown as { onClick: () => void };
+  act(onClick);
+  // Sonner gives the focus to what had it before the message.
+  act(() => screen.getByRole("button", { name: "Actions for A" }).focus());
+  if (hasGoneOn) await userEvent.tab();
+  const before = document.activeElement;
+  await act(async () => answer.resolve(ok));
+  await screen.findByText("B is back on the board");
+  const card = screen.getByRole("button", { name: "Actions for B" });
+  if (hasGoneOn) expect(before).not.toBe(screen.getByRole("button", { name: "Actions for A" }));
+  expect(document.activeElement).toBe(hasGoneOn ? before : card);
 });
 
 describe("a new date for a late task", () => {

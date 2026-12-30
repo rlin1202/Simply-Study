@@ -56,7 +56,7 @@ test("a phase that ended while away waits for an answer", async ({ userPage: pag
   await page.getByRole("button", { name: "Resume" }).click();
   await expect(page.getByRole("heading", { name: "Break" })).toBeVisible();
   // The planned 25 minutes, not the 26 that passed.
-  await expect(page.getByText("Completed: 25 min work")).toBeVisible();
+  await expect(page.getByText("25 min work, 0 min break done")).toBeVisible();
 });
 
 test("coming back from another page asks before the timer moves on", async ({ userPage: page, user, pool }) => {
