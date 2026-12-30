@@ -55,7 +55,9 @@ test("the buttons of an own event and a long planned task fit at 320px", async (
 
 test("the page itself has no focus ring", async ({ userPage: page }) => {
   await page.goto("/tasks");
-  const main = page.locator("#main-content");
+  // The loading page has one of its own.
+  await expect(page.getByRole("button", { name: "New task" }).first()).toBeVisible();
+  const main = page.locator("#main-content").filter({ visible: true });
   await page.keyboard.press("Tab");
   await main.focus();
   await expect(main).toHaveCSS("outline-style", "none");
