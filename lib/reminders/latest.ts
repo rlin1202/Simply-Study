@@ -35,11 +35,13 @@ export const useDueCount = (): number =>
 /** After signing out, nothing may be left for the next student. */
 export const forgetReminders = () => change(NOTHING);
 
-/** Hands the reminders of a page to the layout, unless it already has newer ones. */
+/** Hands reminders that were loaded again to the layout, unless it already has newer ones. */
+export function shareReminders(loaded: LoadedReminders) {
+  if (!shared.loaded || shared.loaded.loadedAt < loaded.loadedAt) change({ loaded });
+}
+
 export function useShareReminders(loaded: LoadedReminders) {
-  useEffect(() => {
-    if (!shared.loaded || shared.loaded.loadedAt < loaded.loadedAt) change({ loaded });
-  }, [loaded]);
+  useEffect(() => shareReminders(loaded), [loaded]);
 }
 
 /** The newer ones of `own` and what a page has handed on. */
