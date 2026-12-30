@@ -280,12 +280,12 @@ A list for one patch release, separate from v3. **Nothing on it is built.** Ryan
   | B. Journal instead of Focus | Keeps five links and their size. Home has "Start focus". | Focus is then only in the menu and on Home, so a running timer takes one more tap to get back to from other pages. |
   | C. A "More" link for Journal and Focus | Room for later sections. | Two taps for both, and "More" says nothing about what is in it. |
 
-- **In Focus the timer stays in place while everything else scrolls, which feels cramped on a phone.** Seen by Ryan on a real S23. The measurements agree. With a note open, the top bar, the timer and the "Saved" row take 307 of the 660px, almost half. While writing, the formatting buttons take 56px more. The keyboard was only assumed to be 280px high, and then 17px are left for the text, less than one line. **To decide:**
+- **In Focus the timer stays in place while everything else scrolls, which feels cramped on a phone.** Seen by Ryan on a real S23. The measurements agree. With a note open, the top bar, the timer and the "Saved" row take 307 of the 660px, almost half. While writing, the formatting buttons take 56px more. The keyboard was only assumed to be 280px high, and then 17px are left for the text, less than one line. **Decided by Ryan on 2026-12-29: option B.** Not built yet.
 
   | Option | Room for text, without and with a keyboard | Good | Trade-off |
   | :--- | :--- | :--- | :--- |
   | A. As it is | 353px, 17px | The time, the task and every button are always there. | Hardly any room to write, on the page that is made for working. |
-  | **B. The timer scrolls away, and the top bar then shows the time and "Pause" (recommended)** | 564px, 228px (9 lines) | As much room as C, and the time never disappears. | More to build. "Leave focus" and "This week" become icons while it shows, and the task and "End session" need a scroll to the top. |
+  | **B. The timer scrolls away, and the top bar then shows the time and "Pause" (chosen)** | 564px, 228px (9 lines) | As much room as C, and the time never disappears. | More to build. "Leave focus" and "This week" become icons while it shows, and the task and "End session" need a scroll to the top. |
   | C. The timer scrolls away | 564px, 228px (9 lines) | The smallest change. | No time and no "Pause" while writing. |
 
   B and C also solve the gap above the timer and the foldable on its side, both listed under "Focus" below.
