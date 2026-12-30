@@ -348,22 +348,71 @@ Ryan chose **a view to read, with an Edit button**, over opening the form at onc
 ---
 
 ## v3 — Refined Core (Future)
-- **v1 Polish:** Fix UX/autosave friction from v1 dogfooding. Color accent on the current section.
-- **Taskboard:** Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard). Filters, priority on the card, and checking off steps on the card. (Attachments moved to "Later" on 2026-12-30.)
-- **Calendar:**
-  - Adding, editing and deleting your own events by hand: one-time first, then repeating with the same form. They go into the user's `native` calendar and need a storage limit too.
-  - Week and day views next to the month view.
-  - Visual split of Due Dates vs. Do Blocks, moving all late tasks at once (one at a time is built).
-  - **Reminders (chosen 2026-12-29):** first one optional morning email, off by default, with what is due soon. It names each late task once, the morning after it became late.
-    - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
-    - *Needs:* something that runs every hour, so that it is morning in each student's timezone, a setting, a link to turn it off, and a record of what was sent with a unique key on student and day, so that a repeated run can't send twice.
-  - Offer to add Canvas assignments as tasks during an import, so that none passes quietly.
-  - Tasks from repeating events, deleting one date of a series, renaming or recoloring a calendar, full and readable event descriptions.
-- **Focus:** Flowtime mode toggle. Alert when a phase ends, time left in the tab's title, finishing a phase early and counting partial work, long breaks, default lengths under Preferences, session history, and a scratchpad backup.
-- **Notes:** Flat folders (no nesting), pinning, archiving, rich-text formatting in task descriptions (Notes and Journal have it), search, and undo after deleting.
-- **Journal:** Link an entry to a task or focus session; search and undo as in Notes.
-- **Flashcards & Quizzes:** Basic CRUD, generate quizzes from flashcards, multiple-answer support, attempt history.
-- **Extension:** Companion browser extension site blocker synced to active Focus Session.
+
+Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one, so their place is a suggestion.
+
+*Trade-off:* something useful arrives sooner and each release is easier to test, but every release costs its own tester round and migration, and flashcards come later.
+
+### v3.0 — Planning Your Day
+
+- **Your own events:** add, edit and delete them by hand. One-time events first, then repeating ones with the same form. They go into the user's `native` calendar and need a storage limit too.
+  - *Why first:* without them the calendar only shows what an .ics file brought in, so a day can't really be planned.
+  - *Trade-off:* repeating events need a choice between "this date" and "the whole series", so they come second.
+  - *With them (placed by Claude):* deleting one date of a series, and showing a description in full, because the same form must be able to edit it.
+- **Week and day views** next to the month.
+  - *Why here:* a month shows which day something is on, but not which hours are free.
+  - *Trade-off:* a grid of hours is a new layout that also has to work on a phone, with the keyboard, and with events that overlap.
+- **Filters on the Taskboard:** by tag, priority or due date.
+  - *Trade-off:* cards that are filtered out are easy to forget, so the board must say that a filter is on. Moving a card must also keep its place among the hidden ones.
+- **Priority on the card.**
+  - *Trade-off:* the design spec allows four things on a card, and this is a fifth. The spec has to change, and "none" should show nothing.
+- **Reminders: one optional morning email** (chosen on 2026-12-29, moved into 3.0 by Ryan on 2026-12-30). Off by default. It lists the tasks that are due soon and names each late task once, the morning after it became late.
+  - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
+  - *Needs a job that runs every hour,* so that it is morning in each student's timezone. Vercel's [Schedules](https://vercel.com/docs/schedules) can do that on the free plan, at most every 15 minutes (checked on 2026-12-30). *Trade-off:* they are still in beta. The older [Cron Jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing) are stable, but run only once a day on the free plan, so everyone would get the email at the same moment, which is the middle of the night for some.
+  - *Needs a record of what was sent,* with a unique key on student and day, so that a repeated run can't send twice. *Trade-off:* the record is saved before the email goes out. If sending then fails, that student misses a morning instead of getting two emails.
+  - *Needs a setting* under Preferences, and a link in the email that turns it off without signing in.
+  - *Needs a cap below the daily email limit* (500 with Gmail, 100 with Resend), so that sign-up and password emails still go out. *Trade-off:* on a day over the cap some students get no reminder.
+- **Offer to add Canvas assignments as tasks** during an import *(placed by Claude)*.
+  - *Why here:* the morning email lists tasks, so a deadline that stays only an event would be missing from it.
+  - *Trade-off:* one more step in the import, and the assignments are recognized by how Canvas names its events, which can change.
+- **Planned work apart from deadlines** ("Do Blocks" and due dates) *(placed by Claude, built last)*.
+  - *Why here:* it belongs to planning a day and needs the week view first.
+  - *Trade-off:* it is the largest item after the views and needs a table. If 3.0 gets too big, this one moves to 3.1.
+- **Small ones** *(placed by Claude)*: moving all late tasks at once (one at a time is built), renaming or recoloring a calendar, and a color accent on the current section. *Trade-off:* none of them is needed for planning, so they are the first to wait.
+
+### v3.1 — Focus, Notes and Journal
+
+- **Alert when a phase ends,** and the time left in the tab's title. *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
+- **Session history** with notes and total study time. *Trade-off:* the data is already saved, but a session that was ended early shows less time than was really worked until partial work counts.
+- **Flowtime mode.** *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact.
+- **Finishing a phase early and counting partial work.** *Trade-off:* the history becomes more honest, but it changes the rule that only completed phases count, so old and new sessions can't be compared exactly.
+- **Long breaks,** default lengths under Preferences, and a local backup of the scratchpad as in Notes. *Trade-off:* more settings for a timer that is simple today.
+- **Notes** *(placed by Claude)*: flat folders (no nesting), pinning, archiving, search by words, and undo after deleting. *Trade-off:* 3.0 is already full, so search comes later than it could.
+- **Journal: find an entry by date** (Ryan, 2026-12-30). The Journal is one book, so it gets no folders. Those are for Notes only.
+  - *Already built:* the open book has a month with every day that has an entry marked, and a click opens it. The arrows skip months without entries.
+  - *Missing:* a quick way to a date far back, because the arrows go one month at a time. Choosing a month and year above the days, or typing a date, would do it. The month could also be opened from an entry, not only from the list.
+  - *Why in 3.1 (placed by Claude):* a focus session can link to an entry in the same release, and with the month already there it isn't urgent. It needs no new table: the list already loads every entry's date.
+  - *To settle, a day with several entries:* today a click opens the newest. *Suggested:* show that day's entries to choose from. *Trade-off:* one more click on those days, but no entry stays hidden behind another.
+  - *To settle, a day without one:* today it can't be clicked. *Suggested:* a typed date without an entry says so and offers the nearest one before and after. *Trade-off:* it can't offer to write one for that day, because entries get today's date by themselves.
+- **Journal: link an entry to a task or focus session, and undo after deleting** *(placed by Claude)*. *Trade-off:* the columns for the link exist, but the page of an entry gets one more thing to fill in.
+- **Optional extra: search the Journal by words,** with the search from Notes. Ryan only asked for dates. *Trade-off:* little extra work once Notes has it, but one more control in a book that is meant to be calm.
+- **Formatting buttons for task descriptions** *(placed by Claude)*. The view of a task already shows the formatting, and the editor from Notes can be reused. *Trade-off:* the task form gets heavier to load.
+- **Tasks from repeating events** *(placed by Claude)*. *Trade-off:* it lifts a rule from v1 and must decide which date the task belongs to, so it waits until repeating events can be edited.
+
+### v3.2 — Flashcards & Quizzes (Place Open)
+
+- Create, edit and delete cards, generate quizzes from them, questions with several right answers, and past attempts.
+- *Why last:* they are almost an app of their own, with six of version 3's nine new tables, and nothing else in version 3 needs them.
+- *Trade-off:* the app stays a planner without a way to practice for longer. **Ryan hasn't decided on this place.** They can move earlier, because they depend on nothing in 3.0 or 3.1. The scheduling of cards in v4 needs them first.
+
+### Taken Out of v3 on 2026-12-30
+
+| What | Where it went | Why, and the trade-off |
+| :--- | :--- | :--- |
+| Browser extension that blocks sites | "Later" below | Ryan: "Browser extension can really wait honestly". It is a second codebase with its own store review. Until then nothing stops a student from opening other sites during a session. |
+| "Blocked by" links between tasks | Cut | They suit a team, and need a table, a lock and a check for circles. A checklist covers most of it for one student, but it can't show that one task waits for another. |
+| Checking off steps on the card | Cut | The view of a task does it, and the cards stay simple. It takes one more click. |
+| Files on tasks | "Later" below | There is nowhere to store them. Links work until then. |
 
 ---
 
@@ -375,6 +424,7 @@ Ryan chose **a view to read, with an Edit button**, over opening the form at onc
 
 ## Later (No Version Yet)
 - **Focus:** Caterpillar-to-butterfly progress animation.
+- **Focus: browser extension that blocks distracting sites** while a session runs (moved here from v3 on 2026-12-30). *Trade-off:* a website can't block other sites by itself, so this needs a separate extension to build, publish and keep working in each browser.
 - **Taskboard: files attached to a task (moved here from v3 on 2026-12-30).** Ryan took it out because the app has nowhere to store files.
   - *Until then:* links. A web address in a description or a step can be clicked in the view of the task, so a file can stay in Google Drive or Canvas. *Trade-off:* the file can be moved or deleted there without the app knowing, and it needs that service's sign-in.
   - *Option for later:* the Supabase project that holds the database includes file storage, so no separate CDN is needed. Free, checked on 2026-12-30 on [Supabase's pricing page](https://supabase.com/pricing): 1 GB in total, 50 MB per file, 5 GB of egress a month. All students share that. *Trade-off:* it needs private access per user (the server hands out links that expire), a limit per student and per file, a check of the file type, and a cleanup, because deleting a row in the database doesn't delete its file.

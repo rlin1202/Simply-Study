@@ -449,3 +449,9 @@
 - **A small save needs the big save's lock.** The form compares the version and then writes the whole checklist again. A tick between those two steps would be lost without a word, so it waits for the same row.
 - **Ids don't belong in a version.** Each save of the form gives the steps new ids. With them in the hash, a save that changed nothing would make every other tab out of date.
 - **React's events follow components, not the page.** A click in a card's menu, which is drawn elsewhere, still reaches the card's `onClick`.
+
+## 2026-12-30: Version 3 is split into three releases
+
+- **A feature can belong to a release because of another one.** The morning email lists tasks, so Canvas deadlines have to become tasks in the same release, or it would leave them out.
+- **Ask what the free plan can schedule before planning a reminder.** Vercel's Cron Jobs run once a day there, which can't be morning in every timezone. Its newer Schedules can run every hour, but are in beta.
+- **Write down what was cut, and why.** Otherwise the next reader finds an idea missing and adds it again.
