@@ -71,8 +71,8 @@ export async function getOwnEvent(
     const found = await findOpenOccurrence(db, userId, row, occurrence);
     return found && { ...formOf(row), timing: found.timing, repeat: null };
   }
-  const changedDates = row.rrule === null ? 0 : await db.$count(calendarEvents, datesOf(userId, eventId));
-  return { ...formOf(row), changedDates };
+  const dates = await changedDatesOf(db, userId, row);
+  return { ...formOf(row, dates), changedDates: dates.length };
 }
 
 /**
@@ -97,7 +97,7 @@ export async function updateOwnEvent(
     await lockForUser(tx, "calendar", userId);
     const row = await readEvent(tx, userId, eventId);
     if (!row) return "missing";
-    if (formOf(row).version !== version) return "changed";
+    if (formOf(row, await changedDatesOf(tx, userId, row)).version !== version) return "changed";
     const result = toTiming(when, timeZone, timingOf(row));
     if (!result.ok) return result;
     // A changed date belongs to a series and can't start one of its own.
@@ -173,16 +173,31 @@ async function readEvent(
   return row ?? null;
 }
 
-function formOf(row: Row): OwnEvent {
+/**
+ * With `dates`, the version also changes when another date of the series is changed on its own. New
+ * times for the whole series can remove those dates, so the student has to know about all of them.
+ */
+function formOf(row: Row, dates: string[] = []): OwnEvent {
   const { id, title, description, url, rrule } = row;
   const form = { title, description, url, timing: timingOf(row) };
   const repeat = row.masterEventId === null ? toRepeat(rrule) : null;
-  return { id, ...form, repeat, changedDates: 0, version: versionOf({ ...form, rrule }) };
+  return { id, ...form, repeat, changedDates: 0, version: versionOf({ ...form, rrule, dates }) };
 }
 
 /** The dates of a series that were changed or deleted on their own. */
 const datesOf = (userId: string, seriesId: string) =>
   and(eq(calendarEvents.userId, userId), eq(calendarEvents.masterEventId, seriesId));
+
+/** Which dates of the series were changed or deleted on their own. Empty for a one-time event. */
+async function changedDatesOf(on: Transaction | typeof db, userId: string, row: Row): Promise<string[]> {
+  if (row.rrule === null) return [];
+  const dates = await on
+    .select({ key: calendarEvents.recurrenceId })
+    .from(calendarEvents)
+    .where(datesOf(userId, row.id))
+    .orderBy(calendarEvents.recurrenceId);
+  return dates.map(({ key }) => key);
+}
 
 /** One date of a series, unless it was already changed or deleted on its own. */
 async function findOpenOccurrence(
@@ -193,7 +208,7 @@ async function findOpenOccurrence(
 ): Promise<Occurrence | null> {
   if (row.rrule === null) return null;
   const { rrule, rruleUntilAt, exdates } = row;
-  const found = findOccurrence({ ...timingOf(row), rrule, rruleUntilAt, exdates }, occurrence);
+  const found = findOccurrence({ ...timingOf(row), rrule, rruleUntilAt, exdates, endsOnClock: true }, occurrence);
   if (!found) return null;
   const replaced = await on.$count(
     calendarEvents,

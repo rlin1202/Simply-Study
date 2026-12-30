@@ -11,7 +11,7 @@ import { db } from "@/db";
 import { listMonthEvents } from "@/db/queries/calendar";
 import { getImportedEvents, updateCalendar } from "@/db/queries/calendar-import";
 import { getOwnEvent } from "@/db/queries/own-events";
-import { calendarEvents, calendarSources } from "@/db/schema";
+import { calendarEvents, calendarSources, tasks } from "@/db/schema";
 import { monthGrid, placeEvents } from "@/lib/calendar/month";
 import { MAX_PER_USER } from "@/lib/storage-limits";
 
@@ -96,7 +96,8 @@ describe("one date of a series", () => {
     ]);
     expect(both.map(({ ok }) => ok).sort()).toEqual([false, true]);
 
-    expect(await updateEventAction(id, { ...values, title: "Seminar" }, version)).toMatchObject({ ok: true });
+    const { version: next } = (await getOwnEvent(userA, id))!;
+    expect(await updateEventAction(id, { ...values, title: "Seminar" }, next)).toMatchObject({ ok: true });
     expect(await updateEventAction(id, moved, version, THE_17TH)).toMatchObject({ ok: false });
   });
 
@@ -140,8 +141,9 @@ describe("one date of a series", () => {
 
 describe("the whole series", () => {
   it("keeps changed dates it still has, and drops the others", async () => {
-    const { id, version } = await addSeries();
+    const { id } = await addSeries();
     await deleteEventAction(id, THE_10TH);
+    const { version } = (await getOwnEvent(userA, id))!;
     const longer = { ...values, repeat: { ...values.repeat, until: "2027-04-30" } };
     expect(await updateEventAction(id, longer, version)).toMatchObject({ ok: true });
     expect(await march()).toEqual([...without("2027-03-10"), "2027-04-07 Lab"].filter((text) => text <= "2027-04-10"));
@@ -154,8 +156,9 @@ describe("the whole series", () => {
   });
 
   it("can stop repeating", async () => {
-    const { id, version } = await addSeries();
+    const { id } = await addSeries();
     await deleteEventAction(id, THE_10TH);
+    const { version } = (await getOwnEvent(userA, id))!;
     await updateEventAction(id, { ...values, repeat: { kind: "none", days: [], until: "" } }, version);
     expect(await march()).toEqual(["2027-03-03 Lab"]);
     expect(await db.$count(calendarEvents, eq(calendarEvents.userId, userA))).toBe(1);
@@ -191,11 +194,37 @@ describe("a date of an imported series", () => {
     expect(await getImportedEvents(userA, calendarId)).toHaveLength(2);
   });
 
+  it("stays deleted when a newer file moves the class to another hour", async () => {
+    const { calendarId, idOf } = await insertCalendar(userA, file);
+    await deleteEventAction(idOf("lecture"), THE_10TH);
+    const later = file.map((event) => event.replace("T190000Z", "T200000Z").replace("DTEND:20270303T200000Z", "DTEND:20270303T210000Z"));
+    const selection = { update: new Set(["lecture"]), restore: new Set<string>() };
+    expect(await updateCalendar(userA, calendarId, parseOk(vcalendar(...later)), selection)).toBe(true);
+    expect(await march()).toEqual(["2027-03-03 Lab", "2027-03-17 Lab"]);
+  });
+
   it("can't be edited", async () => {
     const { idOf } = await insertCalendar(userA, file);
     expect(await loadEventAction(idOf("lecture"), THE_10TH)).toMatchObject({ ok: false });
     expect(await updateEventAction(idOf("lecture"), values, "", THE_10TH)).toMatchObject({ ok: false });
   });
+});
+
+it("refuses new times for the whole series when another tab changed a date meanwhile", async () => {
+  const { id, version } = await addSeries();
+  await deleteEventAction(id, THE_10TH);
+  const renamed = { ...values, title: "Lab B" };
+  expect(await updateEventAction(id, renamed, version)).toMatchObject({ ok: false });
+  expect(await march()).toEqual(without("2027-03-10"));
+  const fresh = (await getOwnEvent(userA, id))!.version;
+  expect(await updateEventAction(id, renamed, fresh)).toMatchObject({ ok: true });
+});
+
+it("doesn't show the task of its first date on every date", async () => {
+  const { id } = await addSeries();
+  await db.insert(tasks).values({ userId: userA, title: "Lab", sourceEventId: id, position: "V" });
+  const [event] = await listMonthEvents(userA, MARCH, NEW_YORK);
+  expect(event).toMatchObject({ id, linkedTask: null });
 });
 
 it("keeps User B away from User A's dates", async () => {

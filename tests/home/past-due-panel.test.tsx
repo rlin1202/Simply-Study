@@ -9,7 +9,11 @@ import * as actions from "@/app/(app)/tasks/actions";
 import type { PastDueTask } from "@/lib/home/agenda";
 
 // The actions have their own tests against the database. Here only the panel is under test.
-vi.mock("@/app/(app)/tasks/actions", () => ({ changeDueAction: vi.fn(), moveTaskAction: vi.fn() }));
+vi.mock("@/app/(app)/tasks/actions", () => ({
+  changeDueAction: vi.fn(),
+  changeDuesAction: vi.fn(),
+  moveTaskAction: vi.fn(),
+}));
 
 const mocked = vi.mocked(actions);
 const ok = { ok: true, data: undefined } as const;
@@ -200,6 +204,15 @@ describe("when a change can't be saved", () => {
     expect(await screen.findByText("Books")).toBeTruthy();
   });
 
+  it("gives the focus back to the button that was used", async () => {
+    mocked.moveTaskAction.mockResolvedValue({ ok: false, error: "The board changed." });
+    show([late("Books"), late("Quiz")]);
+    screen.getByRole("button", { name: "Done: Books" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("alert");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Done: Books" })));
+  });
+
   it("does the same when the server can't be reached", async () => {
     mocked.changeDueAction.mockRejectedValue(new Error("offline"));
     show([late("Books")]);
@@ -218,5 +231,50 @@ describe("when a change can't be saved", () => {
     await undo();
     await waitFor(() => expect(error).toHaveBeenCalled());
     expect(error.mock.calls[0][0]).toContain("Check your connection");
+  });
+});
+
+describe("New date for all", () => {
+  const old = { dueDate: "2025-12-23", dueAt: null };
+  const next = { dueDate: "2026-01-02", dueAt: null };
+
+  it("moves the ones without a row too, and one Undo takes everything back", async () => {
+    mocked.changeDuesAction.mockResolvedValue(ok);
+    const success = vi.spyOn(toast, "success");
+    show([late("Books"), late("Quiz"), late("Lab")], 2);
+    await press("New date for all 3");
+    await userEvent.click(screen.getByRole("menuitem", { name: /Tomorrow/ }));
+
+    const ids = ["Books", "Quiz", "Lab"];
+    expect(mocked.changeDuesAction).toHaveBeenCalledExactlyOnceWith(
+      ids.map((taskId) => ({ taskId, from: old, to: next })),
+    );
+    const { message, undo } = await undoOf(success);
+    expect(message).toBe("3 tasks due Friday, Jan 2");
+    await undo();
+    expect(mocked.changeDuesAction).toHaveBeenLastCalledWith(
+      ids.map((taskId) => ({ taskId, from: next, to: old })),
+    );
+    await waitFor(() => expect(success).toHaveBeenLastCalledWith("Undone: 3 tasks"));
+  });
+
+  it("puts them all back when the server can't be reached", async () => {
+    mocked.changeDuesAction.mockRejectedValue(new TypeError("Failed to fetch"));
+    show([late("Books"), late("Quiz")]);
+    await press("New date for all 2");
+    await userEvent.click(screen.getByRole("menuitem", { name: /Today/ }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/connection/);
+    expect(screen.getByRole("button", { name: "Done: Books" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Done: Quiz" })).toBeDefined();
+  });
+
+  it("isn't there for one task", () => {
+    show([late("Books")]);
+    expect(screen.queryByRole("button", { name: /for all/ })).toBeNull();
+  });
+
+  it("says so when there are more than it can move", () => {
+    show(Array.from({ length: 101 }, (_, i) => late(`Task ${i}`)));
+    expect(screen.getByRole("button", { name: "New date for the first 100" })).toBeDefined();
   });
 });

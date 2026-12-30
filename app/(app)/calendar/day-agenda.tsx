@@ -2,10 +2,12 @@
 
 import { cn } from "cn";
 import {
+  CircleAlertIcon,
   CircleCheckIcon,
   CircleIcon,
   ClockIcon,
   ExternalLinkIcon,
+  HourglassIcon,
   ListPlusIcon,
   LoaderCircleIcon,
   PencilIcon,
@@ -16,6 +18,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { insetFocusRing } from "@/components/ui/styles";
@@ -28,6 +31,7 @@ import { isOverdue } from "@/lib/tasks/deadline";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import { unarchiveTaskAction, type ActionResult } from "../tasks/actions";
+import type { PlanTarget } from "../tasks/plan-dialog";
 import { taskHref } from "../tasks/use-task-in-address";
 import { createTaskFromEventAction, deleteEventAction } from "./actions";
 import { hasPassed } from "./item-state";
@@ -37,6 +41,9 @@ export const UNREACHABLE = "That didn't save. Check your connection and try agai
 
 /** The button that opens the form, to return the focus to. */
 export const editEventId = (itemKey: string) => `edit-event-${itemKey}`;
+
+/** The button that opens the form for planned time. */
+export const planId = (itemKey: string) => `plan-${itemKey}`;
 
 /** The week and day views move the focus here, so that what can be done about the item is next. */
 export const agendaItem = (itemKey: string) => `[data-item=${JSON.stringify(itemKey)}]`;
@@ -55,7 +62,11 @@ export type CalendarEvent = Pick<
   | "seriesId"
   | "isOwn"
   | "linkedTask"
-> & { repeats: boolean };
+> & {
+  repeats: boolean;
+  /** Set if this is time that was planned for a task, which looks like an event on the grid. */
+  planned?: { taskId: string; status: CalendarTask["status"] };
+};
 
 /** Everything on one day, in full, with what can be done about it. */
 export function DayAgenda({
@@ -65,7 +76,7 @@ export function DayAgenda({
   items,
   eventsById,
   onEdit,
-  onError,
+  onPlan,
 }: {
   day: string;
   /** Null until the browser has told the time. Nothing is past due or over before that. */
@@ -75,12 +86,20 @@ export function DayAgenda({
   eventsById: Map<string, CalendarEvent>;
   /** Only for events made in the app. */
   onEdit: (entry: EventEntry, event: CalendarEvent) => void;
-  onError: (message: string | null) => void;
+  /** Plans time for a task, or changes the time that was chosen. */
+  onPlan: (target: PlanTarget, itemKey: string) => void;
 }) {
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const shouldKeepFocus = useRef(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Shown here and not at the top of the page, which can be out of sight above a long week.
+  const [error, setError] = useState<string | null>(null);
+  const alert = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Keep the braces: newer browsers return a promise, which React would take for a cleanup.
+    if (error) alert.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
   const [, startTransition] = useTransition();
 
   // The button that was pressed can be gone once the change is in, and its focus with it.
@@ -91,15 +110,16 @@ export function DayAgenda({
   }, [items, busyId]);
 
   function run(event: CalendarEvent, action: () => Promise<ActionResult>, success: string) {
-    onError(null);
+    if (busyId !== null) return;
+    setError(null);
     setBusyId(event.id);
     startTransition(async () => {
       try {
         const result = await action();
         if (result.ok) toast.success(success);
-        else onError(result.error);
+        else setError(result.error);
       } catch (reason) {
-        onError(actionError(reason, UNREACHABLE));
+        setError(actionError(reason, UNREACHABLE));
       }
       shouldKeepFocus.current = true;
       startTransition(() => setBusyId(null));
@@ -111,6 +131,12 @@ export function DayAgenda({
       <h2 id={headingId} ref={heading} tabIndex={-1} className="px-2 pt-1 text-lg font-extrabold">
         {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
       </h2>
+      {error && (
+        <Alert ref={alert} variant="destructive" className="scroll-m-28">
+          <CircleAlertIcon aria-hidden />
+          {error}
+        </Alert>
+      )}
       {items.length === 0 ? (
         <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
           Nothing on this day
@@ -126,11 +152,35 @@ export function DayAgenda({
                   task={item.task}
                   now={now}
                   timeZone={timeZone}
+                  onPlan={() =>
+                    onPlan({ taskId: item.task.id, title: item.task.title, planned: null }, item.key)
+                  }
                 />
               );
             }
             const event = eventsById.get(item.entry.eventId);
             if (!event) return null;
+            const { startsAt, endsAt } = item.entry;
+            if (event.planned && startsAt && endsAt) {
+              const { taskId, status } = event.planned;
+              return (
+                <PlannedRow
+                  key={item.key}
+                  itemKey={item.key}
+                  title={event.title}
+                  taskId={taskId}
+                  status={status}
+                  time={timeLabel(item.entry, day, timeZone)}
+                  hasPassed={hasPassed(item, now, timeZone)}
+                  onChange={() =>
+                    onPlan(
+                      { taskId, title: event.title, planned: { id: event.id, startsAt, endsAt } },
+                      item.key,
+                    )
+                  }
+                />
+              );
+            }
             return (
               <EventRow
                 key={item.key}
@@ -165,20 +215,81 @@ export function DayAgenda({
 
 const rowClasses = "flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-card-foreground";
 
+const statusLabel = (status: CalendarTask["status"]) =>
+  COLUMNS.find((column) => column.status === status)?.label;
+
+const OpenTask = ({ id, title }: { id: string; title: string }) => (
+  <Button asChild variant="ghost">
+    <Link href={taskHref(id)} aria-label={`Open task: ${title}`}>
+      Open task
+    </Link>
+  </Button>
+);
+
+function PlannedRow({
+  itemKey,
+  title,
+  taskId,
+  status,
+  time,
+  hasPassed,
+  onChange,
+}: {
+  itemKey: string;
+  title: string;
+  taskId: string;
+  status: CalendarTask["status"];
+  time: string;
+  hasPassed: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <li className={rowClasses}>
+      <h3
+        {...rowTitle(itemKey)}
+        className={cn("text-base font-bold break-words", hasPassed && "text-muted-foreground")}
+      >
+        {title}
+      </h3>
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {hasPassed ? `${time} · Over` : time}
+      </p>
+      <Badge>
+        <HourglassIcon aria-hidden />
+        Planned time · {statusLabel(status)}
+      </Badge>
+      <div className="-mx-4 -mb-2 flex items-center justify-between">
+        <OpenTask id={taskId} title={title} />
+        <Button
+          id={planId(itemKey)}
+          variant="ghost"
+          size="icon"
+          aria-label={`Change planned time: ${title}`}
+          className="mr-2"
+          onClick={onChange}
+        >
+          <PencilIcon aria-hidden />
+        </Button>
+      </div>
+    </li>
+  );
+}
+
 function TaskRow({
   itemKey,
   task,
   now,
   timeZone,
+  onPlan,
 }: {
   itemKey: string;
   task: CalendarTask;
   now: number | null;
   timeZone: string;
+  onPlan: () => void;
 }) {
   const time = task.dueAt && formatTime(task.dueAt, timeZone);
   const Icon = task.status === "done" ? CircleCheckIcon : CircleIcon;
-  const status = COLUMNS.find((column) => column.status === task.status)?.label;
   return (
     <li className={rowClasses}>
       <h3 {...rowTitle(itemKey)} className="text-base font-bold break-words">
@@ -195,16 +306,22 @@ function TaskRow({
           {time ? `Due ${time}` : "Due this day"}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge>
-          <Icon aria-hidden />
-          Task · {status}
-        </Badge>
-        <Button asChild variant="ghost" className="-my-2 -mr-2 ml-auto">
-          <Link href={taskHref(task.id)} aria-label={`Open task: ${task.title}`}>
-            Open task
-          </Link>
-        </Button>
+      <Badge>
+        <Icon aria-hidden />
+        Task · {statusLabel(task.status)}
+      </Badge>
+      <div className="-mx-4 -mb-2 flex flex-wrap items-center">
+        <OpenTask id={task.id} title={task.title} />
+        {task.status !== "done" && (
+          <Button
+            id={planId(itemKey)}
+            variant="ghost"
+            aria-label={`Plan time: ${task.title}`}
+            onClick={onPlan}
+          >
+            Plan time
+          </Button>
+        )}
       </div>
     </li>
   );
@@ -234,7 +351,8 @@ function EventRow({
   onDeleteSeries: (seriesId: string) => void;
 }) {
   const { linkedTask, seriesId } = event;
-  const busy = { disabled: isBusy, "aria-busy": isBusy };
+  // Not disabled, because that would take the focus from the button.
+  const busy = { "aria-busy": isBusy };
   return (
     <li className={rowClasses}>
       <h3
@@ -301,40 +419,42 @@ function EventRow({
             </Link>
           </Button>
         )}
-        {event.isOwn && (
-          <Button
-            id={editEventId(itemKey)}
-            variant="ghost"
-            size="icon"
-            aria-label={`Edit ${event.title}`}
-            className="ml-auto"
-            onClick={onEdit}
+        {/* Together, also where the row is too narrow for the button before them. */}
+        <div className="ml-auto flex gap-2">
+          {event.isOwn && (
+            <Button
+              id={editEventId(itemKey)}
+              variant="ghost"
+              size="icon"
+              aria-label={`Edit ${event.title}`}
+              onClick={onEdit}
+              disabled={isBusy}
+            >
+              <PencilIcon aria-hidden />
+            </Button>
+          )}
+          <DeleteButton
+            className=""
+            name={event.title}
             disabled={isBusy}
-          >
-            <PencilIcon aria-hidden />
-          </Button>
-        )}
-        <DeleteButton
-          className={event.isOwn ? "" : undefined}
-          name={event.title}
-          disabled={isBusy}
-          onConfirm={onDelete}
-          {...(seriesId
-            ? {
-                question: "Delete a repeating event?",
-                explanation: `“${event.title}” can be removed from this date only, or from every date it repeats on.${
-                  event.isOwn ? " This can't be undone." : ""
-                }`,
-                confirmLabel: "Delete this date",
-                alternative: { label: "Delete all dates", onConfirm: () => onDeleteSeries(seriesId) },
-              }
-            : {
-                question: "Delete this event?",
-                explanation: `“${event.title}” will be removed from your calendar. A task you made from it stays.${
-                  event.isOwn ? " This can't be undone." : ""
-                }`,
-              })}
-        />
+            onConfirm={onDelete}
+            {...(seriesId
+              ? {
+                  question: "Delete a repeating event?",
+                  explanation: `“${event.title}” can be removed from this date only, or from every date it repeats on.${
+                    event.isOwn ? " This can't be undone." : ""
+                  }`,
+                  confirmLabel: "Delete this date",
+                  alternative: { label: "Delete all dates", onConfirm: () => onDeleteSeries(seriesId) },
+                }
+              : {
+                  question: "Delete this event?",
+                  explanation: `“${event.title}” will be removed from your calendar. A task you made from it stays.${
+                    event.isOwn ? " This can't be undone." : ""
+                  }`,
+                })}
+          />
+        </div>
       </div>
     </li>
   );

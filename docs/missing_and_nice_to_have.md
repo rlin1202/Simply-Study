@@ -19,19 +19,19 @@ What the app can't do yet, as of the first part of version 3.0, and ideas for la
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
-- **Calendar: week and day views.** There is only the month with a list for one day. Planned for v3.0.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.
 - **Calendar: full descriptions:** the agenda shows the first 1,000 characters. The form for an own event has all of it, but an imported event can't be opened.
+- **Saving on a bad connection (found by a tester):** if the answer gets lost after the server has saved, trying again adds a new event or planned time twice. A key that the form sends with each attempt would prevent it, at the cost of one more column. "Discard" while something is being saved closes the form, but doesn't take the save back.
+- **A message over an open form on phones:** the short messages at the bottom can cover the last button of a dialog until they close.
 
 ## Nice to have
 
 - **Account controls:** downloading your data and deleting your own account.
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
-- **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.
 - **Focus: finish early:** skip a break or end a work phase early. It is refused today. Planned for v3.1.
 - **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only". Planned for v3.1.
 - **Focus: long break:** a longer break after every fourth work phase.
@@ -51,7 +51,6 @@ What the app can't do yet, as of the first part of version 3.0, and ideas for la
 - **Undo** after deleting a note or entry.
 - **Merge two versions** of a note after a conflict, instead of choosing one.
 - **Paging** for very long lists of notes or entries.
-- **Calendar: rename or recolor** an imported calendar.
 - **Calendar: jump to the first imported event** after an import.
 - **Storage limits by size.** Each user has a limit on how many tasks, notes, entries, tags and calendars they have, but not on their total size. Many very long notes, or many different files uploaded into one calendar, still take a lot of space.
 - **Notes and Journal: unsaved text of something deleted elsewhere.** It can be copied until the page is reloaded. After that the copy in the browser can't be opened.

@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Tag, TaskDetails } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { dueToForm, formToDue } from "@/lib/tasks/deadline";
+import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import type { TaskFormValues } from "@/lib/tasks/input";
 import { readTime } from "@/lib/tasks/time-text";
 
@@ -64,6 +65,7 @@ export function TaskForm({
   );
   const [error, setError] = useState<ActionError | null>(null);
   const [isSaving, startSaving] = useTransition();
+  useLeaveWarning(isSaving);
   const timeField = useRef<HTMLInputElement>(null);
   const submittedFrom = useRef<HTMLElement>(null);
   const [isAddingTag, startAddingTag] = useTransition();

@@ -129,9 +129,11 @@ export async function listMonthEvents(
   return rows.map(({ taskId, taskArchivedAt, description, masterEventId, ...row }) => ({
     ...asTimed(row),
     description: description && truncate(description, DESCRIPTION_PREVIEW_LENGTH),
+    endsOnClock: row.isOwn,
     seriesId: row.rrule === null ? masterEventId : row.id,
     replacedKeys: replacedBySeries.get(row.id) ?? [],
-    linkedTask: taskId === null ? null : { id: taskId, isArchived: taskArchivedAt !== null },
+    // A series can have a task from when it happened once. That task is for the first date only.
+    linkedTask: taskId === null || row.rrule !== null ? null : { id: taskId, isArchived: taskArchivedAt !== null },
   }));
 }
 
@@ -343,7 +345,7 @@ export const asTimed = <T extends Pick<EventRow, keyof typeof timingColumns>>(
 ): Omit<T, keyof EventTiming> & EventTiming => row as Omit<T, keyof EventTiming> & EventTiming;
 
 /** The first moment of the range, and the first moment after it. */
-function instantsOf(range: DayRange, timeZone: string): { start: Date; end: Date } {
+export function instantsOf(range: DayRange, timeZone: string): { start: Date; end: Date } {
   const zones = new TimeZones();
   return {
     start: zones.toInstant(toWallTime(toDayNumber(range.from)), timeZone),

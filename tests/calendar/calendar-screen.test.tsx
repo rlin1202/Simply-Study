@@ -15,6 +15,7 @@ vi.mock("@/app/(app)/calendar/actions", () => ({
   deleteEventAction: vi.fn(),
   setCalendarVisibleAction: vi.fn(),
   deleteCalendarAction: vi.fn(),
+  editCalendarAction: vi.fn(),
 }));
 vi.mock("@/app/(app)/tasks/actions", () => ({ unarchiveTaskAction: vi.fn() }));
 // The page frame has the navigation, which needs a running Next.js router.
@@ -167,7 +168,9 @@ describe("the agenda", () => {
     const user = show([event("Essay")]);
     await user.click(agenda().getByRole("button", { name: "Add to tasks: Essay" }));
     expect(actions.createTaskFromEventAction).toHaveBeenCalledExactlyOnceWith("Essay");
-    expect((await screen.findByRole("alert")).textContent).toContain("It is gone.");
+    // In the list, because the top of the page can be out of sight.
+    expect((await agenda().findByRole("alert")).textContent).toContain("It is gone.");
+    expect(document.activeElement).toBe(agenda().getByRole("button", { name: "Add to tasks: Essay" }));
   });
 
   it("offers what fits the linked task", async () => {
@@ -394,6 +397,24 @@ describe("the imported calendars", () => {
     expect(actions.setCalendarVisibleAction).toHaveBeenCalledExactlyOnceWith("1", false);
     expect((await screen.findByRole("alert")).textContent).toContain("It is gone.");
     await waitFor(() => expect(biology.getAttribute("aria-checked")).toBe("true"));
+  });
+
+  it("changes the name, and keeps it when that fails", async () => {
+    vi.mocked(actions.editCalendarAction).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const user = show([], { calendars });
+    await user.click(screen.getByRole("button", { name: "Edit Sports" }));
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Swimming");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/connection/);
+    expect(name.value).toBe("Swimming");
+
+    vi.mocked(actions.editCalendarAction).mockResolvedValue(ok);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(actions.editCalendarAction).toHaveBeenLastCalledWith("2", { name: "Swimming", colorToken: "success" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Sports" }));
   });
 
   it("asks before it deletes one", async () => {

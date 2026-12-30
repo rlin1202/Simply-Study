@@ -3,11 +3,13 @@
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
+import { listPlannedFor } from "@/db/queries/planned-work";
 import { isFull } from "@/db/queries/storage";
 import { createTag } from "@/db/queries/tags";
 import {
   archiveTask,
   changeTaskDue,
+  changeTaskDues,
   createTask,
   deleteTask,
   getTaskDetails,
@@ -19,9 +21,11 @@ import {
   type TaskDetails,
 } from "@/db/queries/tasks";
 import { getUserId, requireUserId } from "@/lib/auth/session";
+import type { PlannedWork } from "@/lib/calendar/planned";
 import { fullMessage } from "@/lib/storage-limits";
 import {
   changeDueSchema,
+  changeDuesSchema,
   moveSchema,
   tagInputSchema,
   taskIdSchema,
@@ -40,6 +44,8 @@ export type ActionError = {
   /** The name of the form field at fault, so the form can point at it. */
   field?: string;
 };
+/** Planned time isn't part of the form, so it is not in the version either. */
+export type LoadedTask = TaskDetails & { planned: PlannedWork[] };
 export type ActionResult<T = undefined> = { ok: true; data: T } | ActionError;
 
 const fail = (error: string): ActionError => ({ ok: false, error });
@@ -112,6 +118,21 @@ export async function changeDueAction(taskId: unknown, change: unknown): Promise
     : fail("This task was changed in another tab or on another device. Look at it again, then try once more.");
 }
 
+/** The same for several tasks: `changes` is a list of `{ taskId, from, to }`. All change, or none. */
+export async function changeDuesAction(changes: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const dues = changeDuesSchema.safeParse(changes);
+  if (!dues.success) return fail(NOT_FOUND);
+
+  const changed = await changeTaskDues(userId, dues.data);
+  refresh();
+  return changed
+    ? done
+    : fail(
+        "One of these tasks was changed in another tab or on another device, so none was moved. Look at them again, then try once more.",
+      );
+}
+
 export async function archiveTaskAction(taskId: unknown): Promise<ActionResult> {
   return changeTask(taskId, archiveTask);
 }
@@ -140,11 +161,15 @@ export async function tickStepAction(taskId: unknown, tick: unknown): Promise<Ac
 }
 
 /** Loads what the board leaves out, when a task or its edit form opens. */
-export async function loadTaskAction(taskId: unknown): Promise<ActionResult<TaskDetails>> {
+export async function loadTaskAction(taskId: unknown): Promise<ActionResult<LoadedTask>> {
   const userId = await requireUserId();
   const id = taskIdSchema.safeParse(taskId);
-  const task = id.success ? await getTaskDetails(userId, id.data) : null;
-  return task ? { ok: true, data: task } : fail(NOT_FOUND);
+  if (!id.success) return fail(NOT_FOUND);
+  const [task, planned] = await Promise.all([
+    getTaskDetails(userId, id.data),
+    listPlannedFor(userId, id.data),
+  ]);
+  return task ? { ok: true, data: { ...task, planned } } : fail(NOT_FOUND);
 }
 
 export async function createTagAction(values: unknown): Promise<ActionResult<Tag>> {

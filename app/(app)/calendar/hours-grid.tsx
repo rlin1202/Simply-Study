@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { CircleCheckIcon, CircleIcon, ClockIcon } from "lucide-react";
+import { CircleCheckIcon, CircleIcon, ClockIcon, HourglassIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { badgeVariants } from "@/components/ui/badge";
@@ -97,14 +97,14 @@ export function HoursGrid({
       </ul>
       <div
         className={cn(
-          "grid grid-cols-[auto_minmax(0,1fr)] overflow-hidden rounded-md border border-input",
-          isWeek ? "grid-rows-[auto_auto_auto] md:grid-cols-[auto_repeat(7,minmax(0,1fr))]" : "grid-rows-[auto_auto]",
+          // Clipped and not hidden: the names of the days stick to the window while the hours scroll.
+          "grid grid-cols-[auto_minmax(0,1fr)] overflow-clip rounded-md border border-input",
+          isWeek ? "grid-rows-[auto_auto_auto] md:grid-rows-[3.75rem_auto_auto] md:grid-cols-[auto_repeat(7,minmax(0,1fr))]" : "grid-rows-[auto_auto]",
         )}
       >
         <div aria-hidden className={cn("grid grid-rows-subgrid text-xs text-muted-foreground tabular-nums", isWeek ? "row-span-3" : "row-span-2")}>
-          {isWeek && <span className="bg-secondary max-md:h-0" />}
-          <span />
-          <div className="pt-2">
+          {isWeek && <span className={cn(stickyRow, "max-md:hidden")} />}
+          <div className="col-start-1 row-start-[-2] pt-2">
             {hours.map((hour) => (
               <div key={hour} className="h-(--hour) pr-1.5 pl-1.5 text-right">
                 <span className="relative -top-2">{hourName(hour)}</span>
@@ -134,6 +134,13 @@ export function HoursGrid({
     </div>
   );
 }
+
+/**
+ * The names of the days, under the top bar if there is one. The row spans the whole grid, because
+ * something sticky can't leave its own area.
+ */
+const stickyRow =
+  "top-12 z-10 col-start-1 row-span-full self-start bg-secondary very-low:top-0 md:sticky md:h-15 lg:top-0";
 
 const longName = (day: string) => formatDate(day, { weekday: "long", month: "long", day: "numeric" });
 
@@ -182,7 +189,7 @@ function DayButton({
         {` ${formatDate(day, { month: "long" })}`}
         {count > 0 && `, ${count} ${count === 1 ? "item" : "items"}`}
       </span>
-      <span className={cn("size-1.5 rounded-full", count > 0 && "bg-muted-foreground")} />
+      <span className={cn("size-1.5 rounded-full", count > 0 && "bg-muted-foreground forced-colors:bg-[CanvasText]")} />
     </button>
   );
 }
@@ -230,14 +237,14 @@ function DayColumn({
   const topOf = (minute: number) => `calc(var(--hour) * ${(minute - firstMinute) / 60})`;
   return (
     <section
-      aria-label={longName(day)}
+      aria-label={`${longName(day)}, by the hour`}
       className={cn(
         "grid min-w-0 grid-rows-subgrid border-l border-input",
         isWeek ? "row-span-3" : "row-span-2",
         isWeek && !isSelected && "max-md:hidden",
       )}
     >
-      <h3 className={cn(isWeek ? "row-start-1 bg-secondary" : "sr-only")}>
+      <h3 className={cn(isWeek ? stickyRow : "sr-only")}>
         {isWeek ? (
           <>
             <span className="sr-only md:hidden">{longName(day)}</span>
@@ -247,25 +254,25 @@ function DayColumn({
               isSelected={isSelected}
               count={wholeDay.length + blocks.length}
               onSelect={onSelect}
-              className={cn(insetFocusRing, "rounded-none max-md:hidden")}
+              className={cn(insetFocusRing, "h-full rounded-none max-md:hidden")}
             />
           </>
         ) : (
           longName(day)
         )}
       </h3>
-      <div className="row-start-[-3] min-h-2 min-w-0 border-b border-input p-1">
+      <div className="col-start-1 row-start-[-3] min-h-2 min-w-0 border-b border-input p-1">
         {wholeDay.length > 0 && (
           <ul aria-label="Whole day" className="flex flex-col gap-1">
             {wholeDay.map((item) => (
               <li key={item.key} className="min-w-0">
-                <ItemButton {...itemProps(item)} className="min-h-6 touch:min-h-11" />
+                <ItemButton {...itemProps(item)} className="min-h-6 justify-center touch:min-h-11" />
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div className="relative row-start-[-2] mt-2">
+      <div className="relative col-start-1 row-start-[-2] mt-2">
         {hours.map((hour) => (
           <div key={hour} className="h-(--hour) border-t border-border" />
         ))}
@@ -274,7 +281,7 @@ function DayColumn({
           {blocks.map(({ item, start, end, column, columns }) => (
             <li
               key={item.key}
-              className="absolute p-px"
+              className="@container absolute p-px"
               style={{
                 top: topOf(start),
                 height: `calc(var(--hour) * ${(end - start) / 60})`,
@@ -329,25 +336,34 @@ function ItemButton({
       : item.task.dueAt
         ? `Due ${formatTime(item.task.dueAt, timeZone)}`
         : "Due this day";
+  const [start, end] = time.split(" to ");
   const state = isLate ? ", past due" : hasPassed ? ", over" : "";
   return (
     <button
       type="button"
-      aria-label={`${title}, ${task ? "task, " : ""}${time}${state}`}
+      aria-label={`${title}, ${task ? "task, " : event?.planned ? "planned time, " : ""}${time}${state}`}
       onClick={onOpen}
       className={cn(
         badgeVariants({ variant: event ? toTagColor(event.colorToken) : "neutral" }),
         insetFocusRing,
-        "flex w-full min-w-0 flex-col items-stretch justify-start gap-0 overflow-hidden rounded-sm px-1.5 text-left hover:border-current",
-        hasPassed && "border-border bg-card text-muted-foreground",
+        // Clear of the bars at the top when the keyboard goes back up.
+        "scroll-mt-28 flex w-full min-w-0 flex-col items-stretch justify-start gap-0 overflow-hidden rounded-sm border-input px-1.5 text-left hover:border-current",
+        hasPassed && "bg-card text-muted-foreground",
         className,
       )}
     >
       <span className="flex min-w-0 items-center gap-1">
+        {event?.planned && <HourglassIcon aria-hidden className="size-3.5 shrink-0" />}
         {task && <TaskIcon aria-hidden className={cn("size-3.5 shrink-0", isLate && "text-status-danger")} />}
         <span className="truncate">{title}</span>
       </span>{" "}
-      {showsTime && <span className="truncate font-medium tabular-nums">{time}</span>}
+      {showsTime && (
+        // Half a time would be wrong to read, so a narrow block only shows where it stands.
+        <span className="hidden font-medium whitespace-nowrap tabular-nums @min-[6rem]:block">
+          {start}
+          {end && <span className="hidden @min-[9.5rem]:inline"> to {end}</span>}
+        </span>
+      )}
     </button>
   );
 }

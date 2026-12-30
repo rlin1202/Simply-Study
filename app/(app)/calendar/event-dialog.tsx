@@ -21,6 +21,8 @@ export type EditedEvent = {
   eventId: string;
   /** Which date of the series was chosen. Empty for a one-time event and for a changed date. */
   occurrence: string;
+  /** On which it starts. With an event over midnight, the calendar can be on the day after. */
+  firstDay: string;
   seriesId: string | null;
 };
 
@@ -72,7 +74,7 @@ export function EventDialog({
               setTarget({ eventId: edited.eventId, occurrence: edited.occurrence || null })
             }
           >
-            Only {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
+            Only {formatDate(edited.firstDay, { weekday: "long", month: "long", day: "numeric" })}
           </Button>
           <Button
             variant="outline"

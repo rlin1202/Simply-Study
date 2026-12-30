@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import { RefreshOnNewDay } from "@/components/shell/refresh-on-new-day";
 import { listMonthEvents, listMonthTasks, listOpenTasksDueBy } from "@/db/queries/calendar";
 import { listUploadedCalendars } from "@/db/queries/calendar-import";
+import { listPlannedWork, type CalendarPlannedWork } from "@/db/queries/planned-work";
 import { requireProfile, requireUserId } from "@/lib/auth/session";
 import { daySchema } from "@/lib/calendar/input";
-import { monthGrid, placeEvents } from "@/lib/calendar/month";
+import { monthGrid, placeEvents, type MonthEvent } from "@/lib/calendar/month";
 import { buildUpcoming, isPastDue, upcomingRange } from "@/lib/calendar/upcoming";
 import { dayIn } from "@/lib/journal/day";
 
@@ -24,8 +25,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   // Always counted from today, whatever month is open.
   const ahead = upcomingRange(today);
 
-  const [events, tasks, calendars, comingEvents, openTasks] = await Promise.all([
+  const [events, planned, tasks, calendars, comingEvents, openTasks] = await Promise.all([
     listMonthEvents(userId, month, timezone),
+    listPlannedWork(userId, month, timezone),
     listMonthTasks(userId, month, timezone),
     listUploadedCalendars(userId),
     listMonthEvents(userId, ahead, timezone),
@@ -39,9 +41,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
         days={month.days}
         today={today}
         timeZone={timezone}
-        events={events.map(toCalendarEvent)}
+        events={[...events.map(toCalendarEvent), ...planned.map(toPlannedEvent)]}
         // An event that repeats is sent once, and its dates only refer to it.
-        entries={placeEvents(events, month, timezone)}
+        entries={placeEvents([...events, ...planned.map(toMonthEvent)], month, timezone)}
         tasks={tasks}
         calendars={calendars}
         pastDueCount={openTasks.filter((task) => isPastDue(task, now, today)).length}
@@ -56,6 +58,36 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
     </>
   );
 }
+
+/** Planned time goes on the grid like a one-time event, so it needs no layout of its own. */
+const toMonthEvent = ({ id, startsAt, endsAt }: CalendarPlannedWork): MonthEvent => ({
+  id,
+  isAllDay: false,
+  startDate: null,
+  endDate: null,
+  startsAt,
+  endsAt,
+  timezone: "UTC",
+  rrule: null,
+  rruleUntilAt: null,
+  exdates: [],
+  replacedKeys: [],
+});
+
+const toPlannedEvent = ({ id, title, taskId, status }: CalendarPlannedWork): CalendarEvent => ({
+  id,
+  title,
+  description: null,
+  url: null,
+  repeats: false,
+  calendarName: "Planned time",
+  colorToken: "neutral",
+  canBecomeTask: false,
+  seriesId: null,
+  isOwn: false,
+  linkedTask: null,
+  planned: { taskId, status },
+});
 
 /** Leaves out what only the server needs, such as the repeat rule. */
 const toCalendarEvent = ({

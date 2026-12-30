@@ -20,8 +20,9 @@ import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
 import { focusFirst } from "@/lib/focus-first";
 import { useNow } from "@/lib/hooks/use-now";
 
+import { PlanDialog, type PlanTarget } from "../tasks/plan-dialog";
 import { CalendarList } from "./calendar-list";
-import { agendaItem, DayAgenda, editEventId, type CalendarEvent } from "./day-agenda";
+import { agendaItem, DayAgenda, editEventId, planId, type CalendarEvent } from "./day-agenda";
 import { EventDialog, type EditedEvent } from "./event-dialog";
 import { HoursGrid } from "./hours-grid";
 import { MonthGrid } from "./month-grid";
@@ -111,10 +112,18 @@ export function CalendarScreen({
   const headingId = useId();
   /** The open form. `edited` is null for a new event. */
   const [form, setForm] = useState<{ edited: EditedEvent | null } | null>(null);
+  /** The open form for planned time, and the row it was opened from. */
+  const [planning, setPlanning] = useState<{ target: PlanTarget; itemKey: string } | null>(null);
   /** The day of the event that was just saved, to focus once the form has closed. */
   const savedDay = useRef<string | null>(null);
   // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
-  useLayoutEffect(() => () => setForm(null), []);
+  useLayoutEffect(
+    () => () => {
+      setForm(null);
+      setPlanning(null);
+    },
+    [],
+  );
   const now = useNow();
 
   // The second week always lies in the month, whatever weekday the month starts on.
@@ -141,8 +150,9 @@ export function CalendarScreen({
       // Everything about this month is already here, so don't ask the server again. The month's
       // six weeks also have every day of the weeks that its days are in.
       window.history.replaceState(null, "", address);
-      // What belongs to another day is only there once that day shows.
-      if (focus && !focusOn(root.current, focus)) requestFocus(focus);
+      // The list of another day is drawn anew, so what has the focus in this one goes away. An event
+      // over midnight is in both.
+      if (focus && (!focusOn(root.current, focus) || day !== selected)) requestFocus(focus);
       return;
     }
     requestFocus(focus);
@@ -157,6 +167,10 @@ export function CalendarScreen({
     // An event that stayed on its day keeps its button, and that is where the focus returns to. A
     // series can have moved away from this day, and a changed date gets another button.
     if (edited && !edited.seriesId && days.includes(day) && day === selected) return;
+    showSaved(day);
+  }
+
+  function showSaved(day: string) {
     savedDay.current = day;
     select(day, monthOf(day) === month ? null : `[data-day="${day}"]`);
   }
@@ -165,8 +179,8 @@ export function CalendarScreen({
     event.preventDefault();
     const day = savedDay.current;
     savedDay.current = null;
-    const cell = day && root.current?.querySelector<HTMLElement>(`[data-day="${day}"]`);
-    if (cell) cell.focus();
+    if (day && focusOn(root.current, `[data-day="${day}"]`)) return;
+    if (planning) focusFirst(planId(planning.itemKey), NEW_EVENT_ID);
     else focusFirst(...(form?.edited ? [editEventId(form.edited.itemKey)] : []), NEW_EVENT_ID);
   }
 
@@ -280,10 +294,10 @@ export function CalendarScreen({
             timeZone={timeZone}
             items={itemsByDay.get(selected) ?? []}
             eventsById={eventsById}
-            onEdit={({ key, eventId, occurrence }, { seriesId }) =>
-              setForm({ edited: { itemKey: key, eventId, occurrence, seriesId } })
+            onEdit={({ key, eventId, occurrence, firstDay }, { seriesId }) =>
+              setForm({ edited: { itemKey: key, eventId, occurrence, firstDay, seriesId } })
             }
-            onError={setError}
+            onPlan={(target, itemKey) => setPlanning({ target, itemKey })}
           />
           <UpcomingList
             days={upcoming}
@@ -295,6 +309,20 @@ export function CalendarScreen({
         </div>
         <CalendarList calendars={calendars} onError={setError} />
       </div>
+      {planning && (
+        <PlanDialog
+          target={planning.target}
+          // Work comes before the deadline, so not on the day that is open.
+          day={today}
+          timeZone={timeZone}
+          onClose={() => setPlanning(null)}
+          onSaved={(day) => {
+            setPlanning(null);
+            showSaved(day ?? selected);
+          }}
+          returnFocus={returnFocus}
+        />
+      )}
       {form && (
         <EventDialog
           edited={form.edited}

@@ -175,6 +175,25 @@ test("a task that is added shows up when coming back to home", async ({ userPage
   await expect(card(page, "Past due").getByRole("link", { name: /Essay/ })).toBeVisible();
 });
 
+test("move all past due tasks at once, and take it back", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, due_date)
+     SELECT $1, 'Task ' || n, 'a' || n, '2020-01-15' FROM generate_series(1, 7) n`,
+    [user.id],
+  );
+  await page.goto("/");
+  const pastDue = card(page, "Past due").filter({ visible: true });
+  await pastDue.getByRole("button", { name: "New date for all 7" }).click();
+  await expectAccessible(page, '[role="menu"]');
+  await page.getByRole("menuitem", { name: /Tomorrow/ }).click();
+  await expect(page.getByText(/^7 tasks due /)).toBeVisible();
+  await expect(card(page, "Past due")).toHaveCount(0);
+  await expect(card(page, UPCOMING).getByText("Task 1")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(pastDue.getByRole("button", { name: "New date for all 7" })).toBeVisible();
+  await expect(pastDue.getByRole("button", { name: "Done: Task 1" })).toBeFocused();
+});
+
 test("a tab that stayed open overnight loads the new day once", async ({ userPage: page }) => {
   await page.clock.install();
   for (const path of ["/", "/calendar", "/focus"]) {

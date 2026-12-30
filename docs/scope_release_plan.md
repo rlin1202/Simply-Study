@@ -445,11 +445,19 @@ The tables of all three releases, why they look like that and what each choice c
   - *Why here:* the morning email lists tasks, so a deadline that stays only an event would be missing from it.
   - *Why three:* Ryan's schools used Brightspace and Blackboard, not Canvas (2026-12-30).
   - *Waits for a real export* from one of them, because each names its events in its own way. Only made-up copies of it go into this repository. *Trade-off:* the names can change. When none is recognized, the student chooses the events by hand.
-- **Planned work apart from deadlines** ("Do Blocks" and due dates) *(placed by Claude, built last)*.
+- **Planned work apart from deadlines (built)** ("Do Blocks" and due dates, "Planned time" in the app) *(placed by Claude)*.
   - *Why here:* it belongs to planning a day and needs the week view first.
   - *Trade-off:* it is the largest item after the views and needs a table. If 3.0 gets too big, this one moves to 3.1.
   - *Chosen by Claude:* a task can have several blocks, blocks may overlap, and one lasts at most 24 hours. Deleting the task deletes them. *Trade-off:* longer work has to be split.
-- **Small ones** *(placed by Claude)*: moving all late tasks at once (one at a time is built), renaming or recoloring a calendar, and a color accent on the current section. *Trade-off:* none of them is needed for planning, so they are the first to wait.
+  - *The form asks for a length, from 15 minutes to 4 hours,* instead of an end. *Trade-off:* other lengths can't be chosen, but no end can be before its start.
+  - *It is planned from the task or from the deadline on the calendar,* and starts on today. *Trade-off:* nothing can be dragged on the week, which would need its own way for the keyboard.
+  - *Only the calendar and the task show it.* Upcoming, Home and the morning email still list deadlines and events. *Trade-off:* a student who never opens the calendar doesn't see the plan.
+  - *An archived task takes its planned time off the calendar,* and restoring it brings it back. A finished one stays, as a record of the work.
+  - *With two tabs, the last change wins.* *Trade-off:* the other one is lost without a message, which is only a day, a time and a length.
+- **Small ones (built)** *(placed by Claude)*.
+  - *Moving all late tasks at once,* from the Past due panel on Home. All of them move or none does, and one Undo takes everything back. *Trade-off:* if one was changed in another tab, none moves and the student has to look again. It moves at most 100 at a time.
+  - *Renaming and recoloring an imported calendar.* A newer file keeps both. *Trade-off:* only four colors, not any color as for tags. Red is left out, because the whole calendar would look overdue. "My events" can't be changed yet.
+  - *A colored bar at the current section* in the navigation, next to the bold text and grey fill. *Trade-off:* none.
 
 ### v3.1 — Focus, Notes and Journal
 

@@ -92,10 +92,13 @@ async function choose(card: string, item: string) {
 
 it("filters by what is ticked, says how many are left, and clears", async () => {
   show("/tasks");
+  // It has to be there before it says something, and while the open list hides the page.
+  const regions = screen.getAllByRole("status");
   await userEvent.click(await screen.findByRole("button", { name: "Filter" }));
   await userEvent.click(screen.getByRole("checkbox", { name: "High" }));
   expect(cards()).toEqual(["A", "C", "E"]);
-  expect(screen.getByText("Showing 3 of 6").getAttribute("role")).toBe("status");
+  const status = regions.find((region) => region.textContent === "Showing 3 of 6");
+  expect(status?.getAttribute("aria-live")).toBe("polite");
   await userEvent.click(screen.getByRole("checkbox", { name: "Math" }));
   expect(cards()).toEqual(["A"]);
   expect(location.search).toBe("?tag=math&priority=high");
@@ -131,6 +134,8 @@ it("says so when the filter hides a new task, and can show it", async () => {
   expect(message).toBe("Task added. The filter hides it.");
   act((options!.action as unknown as { onClick: () => void }).onClick);
   expect(cards()).toHaveLength(6);
+  // Sonner gives the focus to what had it before the message, but only once.
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Filter" }));
 });
 
 it("shows the priority on a card, and nothing for none", () => {

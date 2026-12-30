@@ -10,6 +10,7 @@ export const MAX_PER_USER = {
   calendars: 20,
   /** Those made in the app, and dates that were deleted from an imported series. A file has its own limit. */
   events: 5_000,
+  "planned times": 5_000,
 };
 
 export type Limited = keyof typeof MAX_PER_USER;
