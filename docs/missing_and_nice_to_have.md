@@ -1,11 +1,11 @@
-# After version 1: missing features and nice-to-haves
+# Missing features and nice-to-haves
 
-What version 1 leaves out, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
+What the app can't do yet, as of version 2.1, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings (Better Auth's `/change-password` is switched off until then, and must send the "Your password was changed" email), the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, "blocked by" links between tasks, checking off steps on the card (the view of a task does it), events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
 
-## Missing from v1
+## Missing today
 
 - **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
 - **Markdown in task descriptions:** the view of a task shows it formatted, but the form has no buttons for it and shows the signs.
@@ -34,8 +34,8 @@ What version 1 leaves out, and ideas for later. `scope_release_plan.md` says wha
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
 - **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.
-- **Focus: finish early:** skip a break or end a work phase early. The docs don't mention it, so it is refused.
-- **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only".
+- **Focus: finish early:** skip a break or end a work phase early. It is refused today. Planned for v3.1.
+- **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only". Planned for v3.1.
 - **Focus: long break:** a longer break after every fourth work phase.
 - **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.1.
 - **Focus: alert when a phase ends:** a sound or a browser notification.

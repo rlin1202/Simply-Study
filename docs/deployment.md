@@ -59,7 +59,8 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    | `ENABLE_EXPERIMENTAL_COREPACK` | `1`, so that Vercel uses the pnpm version from `package.json` |
    | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Optional. A new secret, made like `BETTER_AUTH_SECRET`. It keeps the ids of the app's actions the same between builds, so a tab that is open during a release can usually go on saving |
 
-3. Deploy.
+3. In the project's settings, under Environment Variables, keep **Automatically expose System Environment Variables** on. The check of the settings during the build and the live check both need it. If it is off, the first is skipped without a message, and the second fails and says so.
+4. Deploy.
 
 ### 4. Connect the real address
 
@@ -87,6 +88,8 @@ Run the tester round in `testing.md` first. Merging `dev` into `main` deploys wi
 2. Merge.
 3. Remove old columns in a later release.
 
+After each release, mark the version as released in `scope_release_plan.md` and update what the docs still call planned, in the next pull request into `dev`.
+
 After every push to `main`, the **Live check** workflow waits until the new version is live. Then it asks `/api/health` for a real database query and `/api/auth/ok` for the sign-in settings. If it fails, GitHub emails you, and Vercel's log has the reason. After changing a variable on Vercel and redeploying, start it by hand: GitHub, Actions, Live check, Run workflow.
 
 To undo a bad release, use Instant Rollback on Vercel. It brings back the old code, not the old database.
@@ -105,7 +108,7 @@ To undo a bad release, use Instant Rollback on Vercel. It brings back the old co
 | `DATABASE_CA_CERT is not set` | Add the certificate for Production and redeploy. |
 | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `self-signed certificate in certificate chain` | The certificate is cut off or from another project. Paste the whole file again. |
 | `getaddrinfo ENOTFOUND db.<project>.supabase.co` | `DATABASE_URL` is the direct address. Use the Transaction pooler and redeploy. |
-| `Connection terminated due to connection timeout` or `timeout exceeded when trying to connect` | If every page fails, check whether Supabase is paused. If it happens now and then, it is the known problem under "Live database timeouts" in `scope_release_plan.md`. |
+| `Connection terminated due to connection timeout` or `timeout exceeded when trying to connect` | If every page fails, check whether Supabase is paused. If it happens now and then, the problem that version 2 fixed is back. See "Live database timeouts" in `scope_release_plan.md`, option B. |
 | `password authentication failed` | Use the pooler's user, `postgres.<project>`, and percent-encode special characters. |
 | `Invalid origin` (403) | The app was opened at an address other than `BETTER_AUTH_URL`. |
 | `redirect_uri_mismatch` | The address at Google or GitHub must match `BETTER_AUTH_URL` exactly. |

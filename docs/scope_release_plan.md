@@ -68,14 +68,14 @@
 ---
 
 ## v2 — Reliability & First Impression (Released)
-*Released on 2026-12-29. Items marked "suggested" still need a yes.*
+*Released on 2026-12-29. Items marked "suggested" still need a yes. A second release that day added the typed and scrolling time of a deadline, notes as documents with formatting buttons, the Journal as an open book, Upcoming, and Done and New date for late tasks. They are described under v1, in the findings below and in `design_system_specification.md`.*
 
 - **Production checks:** some bugs only appear on the live app. With wrong database settings the build passed and `/login` returned 200, but nobody could sign up.
   - **Live check after every deploy (built):** `.github/workflows/live-check.yml` and `/api/health` ask the live app to run a real database query, and report a failure. A page that loads proves nothing, because some pages never touch the database. The answer says only whether it worked, never the host or the error.
     - *Trade-off:* it finds a bad release only once it is live, but it is the only check that uses the real settings. Instant Rollback on Vercel undoes the release. Anyone can open its address, so the query must stay tiny.
   - **A test for every production-only bug (first cases built, in `tests/db/live-settings.test.ts`):** reproduce it in a test that fails without the fix. The first cases are a wrong database host, a malformed or wrong database certificate, and a database connection that times out.
     - *Trade-off:* a local stand-in never behaves exactly like Vercel and Supabase, so these tests stop known bugs from coming back and the live check catches new ones.
-  - **Fix the live database timeouts:** the cause is found and a fix is recommended. See "Live database timeouts" below.
+  - **Fix the live database timeouts (built):** a prefetch no longer opens the database. See "Live database timeouts" below.
 - **Landing page:** shows signed-out visitors the app's goal and its features. Design chosen: "The desk", where each tool is an object on a desk and then gets its own color block.
   - *Trade-off:* it explains the features most clearly of the three mockups, but it is the loudest and needs new drawings. "A study day" would have reused the art from Home.
 - **New browser tab icon:** replaces the Next.js default. Chosen: the book roof, a house with an open book as its roof.
@@ -129,7 +129,7 @@
 
 **Test that guards it:** a browser test sends each section's prefetch request with an *expired* session and checks that the session's row still exists. Better Auth deletes an expired session as soon as it looks it up, so a deleted row proves that the prefetch reached the database. A normal page load must delete it, which proves that the test can fail. Tried locally: today 10 of 11 prefetches reach the database, and none do with A.
 
-**Status:** option A is built, and `tests/e2e/prefetch.e2e.ts` guards it. After the next release, look for these messages in Vercel's log.
+**Status:** option A is live since version 2 (2026-12-29, 16:24 UTC), and `tests/e2e/prefetch.e2e.ts` guards it. Vercel recorded none of these messages from then until 2026-12-30, 05:00 UTC. The app had few visitors in that time, so this isn't proof yet. If they come back, add option B.
 
 ### Findings from the test of 2026-12-29
 
@@ -221,12 +221,13 @@ Three testers tried what was new since version 2 on a local copy of `dev`: the t
 
 **Reported by Ryan on 2026-12-29:** the time of a task's deadline can only be set to PM. Ryan's idea was to type the time as text, and then also to scroll to it like on an alarm clock. Ryan chose both.
 
-**Status: ✅ built** as options A and E together. The analysis below describes the old field.
+**Status: ✅ built and live** as options A and E together. Ryan confirmed on 2026-12-30 that a task can be saved with an AM time. The analysis below describes the old field.
+
+**A crash after that release, fixed on 2026-12-30:** closing the time columns showed the error page, because newer versions of Chrome return a promise from `scrollIntoView()` and React took it for a cleanup function. Saved data was not affected. The fix was released on its own, before v2.1.
 
 **Cause: not proven.** The field in `app/(app)/tasks/due-field.tsx` is the browser's own `<input type="time">`. The app sets no limits on it and saves the time that the field reports, so nothing in our code prefers PM.
 - **Tried in Chromium at computer size, on a local production build:** typing, the arrow keys, and clicking AM in the browser's list all gave AM.
 - **At phone size:** typing and the arrow keys gave AM too. This only imitates a phone. A real Android phone shows its own time picker instead, which wasn't tested and which the app can't change. That is the most likely place for the problem.
-- **To confirm it:** the device and browser it happened on, and whether AM can't be tapped or jumps back to PM.
 
 **A second problem, reproduced:** typing `9:30` and leaving out AM or PM saves the task with the day only. The browser reports a half-filled time as empty, and the form doesn't check for that, so the time is lost without a message.
 
@@ -247,11 +248,13 @@ Three testers tried what was new since version 2 on a local copy of `dev`: the t
 - `9:30 am`, `9am`, `930p` and `21:30` are read. The field then shows the time as the rest of the app writes it, such as 9:30 PM.
 - An hour from 1 to 12 without AM or PM isn't saved, and a message asks for it. *Trade-off:* one more step, also for someone who means 09:30 on the 24-hour clock, but never a deadline that is 12 hours off.
 - The columns open with the clock button. *Trade-off:* one more tap, but the form stays short for everyone who types or sets no time. Opening them chooses nothing, so looking at them can't add a time.
-- Not tested: a real phone and a screen reader. A swipe in Chromium's touch mode works.
+- Not tested: a screen reader.
 
 ---
 
-## v2.1 — Patch (Planned)
+## v2.1 — Patch (Released)
+
+*Released on 2026-12-30, together with the view of a task and custom tag colors below.*
 
 A list for one patch release, separate from v3. Ryan asked for the list first on 2026-12-29, and for building it later that evening. What Ryan still finds goes to the next patch. **Everything on it is built,** except where an item says so. "Fix" and "Trade-off" below say what was done.
 
@@ -339,8 +342,6 @@ On 2026-12-29 three testers opened every screen of the same version at about 25 
 
 No page scrolls sideways at any size with normal text. At the S23's size the bottom bar, the menu, sign-in, sign-up, the landing page, the month in the calendar, the import dialog, the time columns, and the dialogs for editing and deleting a task showed no problem. On the other devices every dialog that was opened scrolls to its last button, every link in the sidebar and the menu can be reached in low windows, and dark mode and an empty account showed nothing new. Not covered: Safari, Firefox and real devices.
 
----
-
 ### Found by testers before the release
 
 Three testers tried what is new on 2026-12-30, on a local copy: layout and touch, keyboard, and outages. No crash and nothing high. All seven findings are fixed.
@@ -353,7 +354,9 @@ Three testers tried what is new on 2026-12-30, on a local copy: layout and touch
 - **Links took a closing bracket or curly quote of the sentence along (low),** in tasks and in notes.
 - **In Focus, time and "Pause" could both be out of view (low),** when the time only just touched the top bar.
 
-## View of a Task (Built 2026-12-30, goes out with v2.1)
+---
+
+## View of a Task (Released with v2.1)
 
 Ryan: "Task doesn't seem like it can be opened to see a view of the title, description, and checklist, and deadline". A click on a card did nothing. The description and the steps were only in the form behind `…` and `Edit`.
 
@@ -367,7 +370,7 @@ Ryan chose **a view to read, with an Edit button**, over opening the form at onc
 
 ---
 
-## Custom Tag Colors (Built 2026-12-30, goes out with v2.1)
+## Custom Tag Colors (Released with v2.1)
 Ryan: "color for tags should be custom colors", with "a color graph that we commonly see" to click on, and hex codes.
 
 - **Any color for a tag:** a color square, a hue slider and a hex field, on the Tags tab and beside "New tag" in a task. The five named colors stay as quick picks, and existing tags don't change.

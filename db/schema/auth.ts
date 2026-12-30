@@ -64,7 +64,7 @@ export const account = pgTable(
     accessTokenExpiresAt: instant("access_token_expires_at"),
     refreshTokenExpiresAt: instant("refresh_token_expires_at"),
     scope: text("scope"),
-    // Better Auth's model includes this column. It stays NULL while sign-in is OAuth only.
+    // A scrypt hash for `credential` accounts. NULL for Google and GitHub.
     password: text("password"),
     ...timestamps(),
   },
