@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   deleteCalendarAction,
+  editCalendarAction,
   importUploadAction,
   previewUploadAction,
   setCalendarVisibleAction,
@@ -26,6 +27,7 @@ vi.mock("@/lib/auth/session", () => {
   };
   return {
     requireUserId,
+    getUserId: async () => session.userId,
     requireProfile: async () => ({ userId: await requireUserId(), timezone: "America/New_York" }),
   };
 });
@@ -141,6 +143,30 @@ describe("managing a calendar", () => {
     expect(await deleteCalendarAction(calendarId)).toMatchObject({ ok: false });
   });
 
+  it("gives it another name and color, which a newer file keeps", async () => {
+    const calendarId = await importAsA();
+    const values = { name: "  Biology  ", colorToken: "warning" };
+    expect(await editCalendarAction(calendarId, values)).toMatchObject({ ok: true });
+    const upload = file(event("other", "20250314"));
+    await importUploadAction(form({ file: upload, calendarId, name: "Canvas", update: ["other"] }));
+    expect(await listUploadedCalendars(userA)).toEqual([
+      { id: calendarId, name: "Biology", colorToken: "warning", isVisible: true },
+    ]);
+  });
+
+  it.each([
+    ["no name", { name: " ", colorToken: "info" }],
+    ["a name that is too long", { name: "a".repeat(101), colorToken: "info" }],
+    ["the color of late tasks", { name: "Biology", colorToken: "danger" }],
+    ["a made-up color", { name: "Biology", colorToken: "#ff0000" }],
+    ["nothing", null],
+  ])("refuses %s", async (_, values) => {
+    const calendarId = await importAsA();
+    const before = await listUploadedCalendars(userA);
+    expect(await editCalendarAction(calendarId, values)).toMatchObject({ ok: false });
+    expect(await listUploadedCalendars(userA)).toEqual(before);
+  });
+
   it("refuses arguments of the wrong type", async () => {
     const calendarId = await importAsA();
     expect(await setCalendarVisibleAction(calendarId, "no")).toMatchObject({ ok: false });
@@ -161,6 +187,7 @@ describe("tenant isolation", () => {
       await importUploadAction(form({ file: upload, calendarId, update: ["other", "essay", "quiz"] })),
     ).toEqual(refused);
     expect(await setCalendarVisibleAction(calendarId, false)).toEqual(refused);
+    expect(await editCalendarAction(calendarId, { name: "Mine", colorToken: "info" })).toEqual(refused);
     expect(await deleteCalendarAction(calendarId)).toEqual(refused);
 
     expect(await titles(userA)).toEqual(["essay", "quiz"]);
@@ -174,6 +201,7 @@ describe("tenant isolation", () => {
     await expect(importUploadAction(upload)).rejects.toThrow("/login");
     await expect(setCalendarVisibleAction("x", false)).rejects.toThrow("/login");
     await expect(deleteCalendarAction("x")).rejects.toThrow("/login");
+    expect(await editCalendarAction("x", { name: "Biology", colorToken: "info" })).toMatchObject({ ok: false });
   });
 });
 

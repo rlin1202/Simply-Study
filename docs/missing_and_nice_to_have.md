@@ -31,7 +31,6 @@ What the app can't do yet, as of the first part of version 3.0, and ideas for la
 - **Account controls:** downloading your data and deleting your own account.
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
-- **Accent for the current section:** the navigation marks it with bold text and a grey fill. A color accent would stand out more.
 - **Focus: finish early:** skip a break or end a work phase early. It is refused today. Planned for v3.1.
 - **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only". Planned for v3.1.
 - **Focus: long break:** a longer break after every fourth work phase.
@@ -51,7 +50,6 @@ What the app can't do yet, as of the first part of version 3.0, and ideas for la
 - **Undo** after deleting a note or entry.
 - **Merge two versions** of a note after a conflict, instead of choosing one.
 - **Paging** for very long lists of notes or entries.
-- **Calendar: rename or recolor** an imported calendar.
 - **Calendar: jump to the first imported event** after an import.
 - **Storage limits by size.** Each user has a limit on how many tasks, notes, entries, tags and calendars they have, but not on their total size. Many very long notes, or many different files uploaded into one calendar, still take a lot of space.
 - **Notes and Journal: unsaved text of something deleted elsewhere.** It can be copied until the page is reloaded. After that the copy in the browser can't be opened.

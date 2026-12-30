@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { createTaskFromEvent, deleteEvent, deleteOccurrence } from "@/db/queries/calendar";
 import {
   deleteCalendar,
+  editCalendar,
   getImportedEvents,
   importNewCalendar,
   listUploadedCalendars,
@@ -23,7 +24,15 @@ import { getUserId, requireProfile, requireUserId } from "@/lib/auth/session";
 import { eventInputSchema, type EventInput } from "@/lib/calendar/event-input";
 import { toTiming } from "@/lib/calendar/event-time";
 import { toRule } from "@/lib/calendar/repeat";
-import { calendarIdSchema, eventIdSchema, importSchema, occurrenceSchema, previewSchema, visibleSchema } from "@/lib/calendar/input";
+import {
+  calendarIdSchema,
+  editCalendarSchema,
+  eventIdSchema,
+  importSchema,
+  occurrenceSchema,
+  previewSchema,
+  visibleSchema,
+} from "@/lib/calendar/input";
 import {
   describeProblems,
   FILE_ERRORS,
@@ -37,6 +46,7 @@ import { parseIcsFile } from "@/lib/ics/parse";
 import { truncate } from "@/lib/ics/text";
 import type { ParsedIcsFile } from "@/lib/ics/types";
 import { fullMessage } from "@/lib/storage-limits";
+import { CALENDAR_COLORS } from "@/lib/tasks/tag-colors";
 
 import type { ActionError, ActionResult } from "../tasks/actions";
 
@@ -259,6 +269,23 @@ export async function setCalendarVisibleAction(
   return isSaved ? DONE : CALENDAR_GONE;
 }
 
+/** Changes the name and the color. */
+export async function editCalendarAction(
+  calendarId: unknown,
+  values: unknown,
+): Promise<ActionResult> {
+  const userId = await getUserId();
+  if (!userId) return SIGNED_OUT;
+  const id = calendarIdSchema.safeParse(calendarId);
+  if (!id.success) return CALENDAR_GONE;
+  const input = editCalendarSchema.safeParse(values);
+  if (!input.success) return fail(input.error.issues[0].message);
+
+  const isSaved = await editCalendar(userId, id.data, input.data);
+  refresh();
+  return isSaved ? DONE : CALENDAR_GONE;
+}
+
 export async function deleteCalendarAction(calendarId: unknown): Promise<ActionResult> {
   const userId = await requireUserId();
   const id = calendarIdSchema.safeParse(calendarId);
@@ -268,9 +295,6 @@ export async function deleteCalendarAction(calendarId: unknown): Promise<ActionR
   refresh();
   return isDeleted ? DONE : CALENDAR_GONE;
 }
-
-/** Without "danger", which would make a whole calendar look overdue. */
-const CALENDAR_COLORS = ["info", "success", "warning", "neutral"];
 
 const fieldsOf = (form: unknown) => (form instanceof FormData ? readForm(form) : null);
 

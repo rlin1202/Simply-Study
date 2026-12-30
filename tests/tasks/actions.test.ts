@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   archiveTaskAction,
   changeDueAction,
+  changeDuesAction,
   createTagAction,
   createTaskAction,
   deleteTaskAction,
@@ -342,5 +343,63 @@ describe("checking arguments", () => {
       ok: false,
       error: "You already have a tag with this name.",
     });
+  });
+});
+
+describe("moving several late tasks at once", () => {
+  const next = { dueDate: "2027-01-20", dueAt: null };
+  const moving = { dueDate: "2027-01-10", dueAt: null };
+  const dates = async (userId = userA) =>
+    Object.fromEntries((await listBoardTasks(userId)).map(({ title, dueDate }) => [title, dueDate]));
+  async function twoLate() {
+    const first = await createForA({ title: "Essay", ...moving });
+    const second = await createForA({ title: "Quiz", ...moving });
+    return [first, second].map((taskId) => ({ taskId, from: moving, to: next }));
+  }
+
+  it("moves all of them, and back again", async () => {
+    const changes = await twoLate();
+    expect(await changeDuesAction(changes)).toMatchObject({ ok: true });
+    expect(await dates()).toEqual({ Essay: "2027-01-20", Quiz: "2027-01-20" });
+    const back = changes.map(({ taskId, from, to }) => ({ taskId, from: to, to: from }));
+    expect(await changeDuesAction(back)).toMatchObject({ ok: true });
+    expect(await dates()).toEqual({ Essay: "2027-01-10", Quiz: "2027-01-10" });
+  });
+
+  it("moves none when one was finished in another tab", async () => {
+    const changes = await twoLate();
+    await moveTaskAction(changes[1].taskId, { status: "done", afterId: null });
+    expect(await changeDuesAction(changes)).toMatchObject({ ok: false });
+    expect(await dates()).toEqual({ Essay: "2027-01-10", Quiz: "2027-01-10" });
+  });
+
+  it("gives User B no way to move User A's tasks, also not among their own", async () => {
+    const changes = await twoLate();
+    session.userId = userB;
+    await createTaskAction(form({ title: "Mine", ...moving }));
+    const [mine] = await listBoardTasks(userB);
+    const all = [{ taskId: mine.id, from: moving, to: next }, ...changes];
+    expect(await changeDuesAction(all)).toMatchObject({ ok: false });
+    expect(await dates()).toEqual({ Essay: "2027-01-10", Quiz: "2027-01-10" });
+    expect(await dates(userB)).toEqual({ Mine: "2027-01-10" });
+  });
+
+  it("doesn't get stuck when two tabs move them in another order", async () => {
+    const changes = await twoLate();
+    const results = await Promise.all([
+      changeDuesAction(changes),
+      changeDuesAction(changes.toReversed()),
+    ]);
+    expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+    expect(await dates()).toEqual({ Essay: "2027-01-20", Quiz: "2027-01-20" });
+  });
+
+  it.each([[null], [[]], [[{ taskId: "x", from: moving, to: next }]]])("refuses %j", async (changes) => {
+    expect(await changeDuesAction(changes)).toMatchObject({ ok: false });
+  });
+
+  it("refuses a visitor who is signed out", async () => {
+    session.userId = null;
+    await expect(changeDuesAction([])).rejects.toThrow("/login");
   });
 });

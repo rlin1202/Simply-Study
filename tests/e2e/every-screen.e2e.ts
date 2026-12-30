@@ -137,6 +137,15 @@ const SCREENS: Screen[] = [
   },
   {
     route: "/calendar",
+    name: "imported calendar form",
+    path: () => "/calendar?date=2030-01-15",
+    async open(page) {
+      await page.getByRole("button", { name: "Edit Canvas" }).click();
+      await page.getByRole("combobox", { name: "Color" }).waitFor();
+    },
+  },
+  {
+    route: "/calendar",
     name: "planned time form",
     path: () => "/calendar?date=2030-01-15",
     async open(page) {
