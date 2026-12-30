@@ -11,8 +11,16 @@ import {
   setCalendarVisible,
   updateCalendar,
 } from "@/db/queries/calendar-import";
+import {
+  createOwnEvent,
+  getOwnEvent,
+  updateOwnEvent,
+  type OwnEvent,
+} from "@/db/queries/own-events";
 import { isFull } from "@/db/queries/storage";
-import { requireProfile, requireUserId } from "@/lib/auth/session";
+import { getUserId, requireProfile, requireUserId } from "@/lib/auth/session";
+import { eventInputSchema, type EventInput } from "@/lib/calendar/event-input";
+import { toTiming } from "@/lib/calendar/event-time";
 import { calendarIdSchema, eventIdSchema, importSchema, previewSchema, visibleSchema } from "@/lib/calendar/input";
 import {
   describeProblems,
@@ -51,6 +59,92 @@ export async function createTaskFromEventAction(eventId: unknown): Promise<Actio
   refresh();
   if (outcome === "full") return fail(fullMessage("tasks"));
   return outcome === "unavailable" ? NOT_FOUND : DONE;
+}
+
+// A form with text in it must stay open, so saving doesn't send the student to the login page.
+const SIGNED_OUT: ActionError = {
+  ok: false,
+  error: "You're signed out. Sign in again in another tab, then come back and save.",
+};
+const CHANGED: ActionError = {
+  ok: false,
+  error:
+    "This event was changed in another tab or on another device. Copy what you need, then close this and open the event again.",
+};
+
+export async function createEventAction(values: unknown): Promise<ActionResult> {
+  const userId = await getUserId();
+  if (!userId) return SIGNED_OUT;
+  const input = readEvent(values);
+  if (!input.ok) return input;
+  const { data } = input;
+  const result = toTiming(data, data.timeZone);
+  if (!result.ok) return result;
+
+  if (await isFull(userId, "events")) return fail(fullMessage("events"));
+  await createOwnEvent(userId, textsOf(data), result.timing);
+  refresh();
+  return DONE;
+}
+
+/** Everything the edit form needs, such as the whole description. The calendar has its start. */
+export async function loadEventAction(eventId: unknown): Promise<ActionResult<OwnEvent>> {
+  const userId = await requireUserId();
+  const id = eventIdSchema.safeParse(eventId);
+  const event = id.success && (await getOwnEvent(userId, id.data));
+  return event ? { ok: true, data: event } : NOT_FOUND;
+}
+
+/** `version` comes from `loadEventAction`. */
+export async function updateEventAction(
+  eventId: unknown,
+  values: unknown,
+  version: unknown,
+): Promise<ActionResult> {
+  const userId = await getUserId();
+  if (!userId) return SIGNED_OUT;
+  const id = eventIdSchema.safeParse(eventId);
+  if (!id.success) return NOT_FOUND;
+  const input = readEvent(values);
+  if (!input.ok) return input;
+  const { data } = input;
+
+  // Anything that is not a version matches none, so it can't be used to skip the check.
+  const outcome = await updateOwnEvent(
+    userId,
+    id.data,
+    String(version),
+    textsOf(data),
+    data,
+    data.timeZone,
+  );
+  if (typeof outcome === "object") return outcome;
+  if (outcome === "changed") return CHANGED;
+  refresh();
+  return outcome === "saved" ? DONE : NOT_FOUND;
+}
+
+const textsOf = ({ title, description, url }: EventInput) => ({
+  title,
+  description: description.trim() === "" ? null : description,
+  url: url || null,
+});
+
+/** Which part of the form a value belongs to. */
+const FIELDS: Record<string, string | undefined> = {
+  title: "title",
+  url: "url",
+  startDay: "start",
+  startTime: "start",
+  endDay: "end",
+  endTime: "end",
+};
+
+function readEvent(values: unknown): ActionResult<EventInput> {
+  const input = eventInputSchema.safeParse(values);
+  if (input.success) return { ok: true, data: input.data };
+  const [issue] = input.error.issues;
+  return { ok: false, error: issue.message, field: FIELDS[issue.path[0]?.toString() ?? ""] };
 }
 
 export async function deleteEventAction(eventId: unknown): Promise<ActionResult> {

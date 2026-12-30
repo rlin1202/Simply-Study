@@ -102,6 +102,16 @@ const SCREENS: Screen[] = [
   },
   { route: "/tasks/archived" },
   { route: "/calendar", path: () => "/calendar?date=2030-01-15" },
+  {
+    route: "/calendar",
+    name: "event form",
+    path: () => "/calendar?date=2030-01-15",
+    async open(page) {
+      await page.getByRole("button", { name: "New event" }).click();
+      await page.getByRole("button", { name: "Choose the start time" }).click();
+      await page.getByRole("listbox", { name: "Hour" }).waitFor();
+    },
+  },
   { route: "/notes" },
   { route: "/notes/[noteId]", path: ({ note }) => `/notes/${note}` },
   { route: "/journal" },

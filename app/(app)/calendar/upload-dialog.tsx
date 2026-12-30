@@ -58,9 +58,9 @@ export function UploadDialog({ calendars }: { calendars: UploadedCalendar[] }) {
         }}
       >
         <DialogTrigger asChild>
-          <Button>
+          <Button variant="outline" aria-label="Import" className="max-sm:px-2.5">
             <UploadIcon aria-hidden />
-            Import
+            <span className="max-sm:hidden">Import</span>
           </Button>
         </DialogTrigger>
         <DialogContent>

@@ -13,7 +13,7 @@
 
 ## v1 Tables (15 Tables)
 
-Still every table of the app: v1.1, v2 and v2.1 added none. The migrations are in `drizzle/`.
+Still every table of the app: v1.1, v2, v2.1 and the first part of v3.0 added none. The migrations are in `drizzle/`.
 
 ### Auth & Identity (6)
 | Table | Key Columns & Constraints | Notes |
@@ -36,7 +36,7 @@ Still every table of the app: v1.1, v2 and v2.1 added none. The migrations are i
 ### Calendar & `.ics` Upload (2)
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `calendar_sources` | `id` uuid PK, `user_id` FK (cascade), `name`, `kind` (`native`\|`ics_upload`\|`ics_subscription`), `color_token`, `is_visible`, `is_default` · `UNIQUE(user_id, id)` | Groups event sources |
+| `calendar_sources` | `id` uuid PK, `user_id` FK (cascade), `name`, `kind` (`native`\|`ics_upload`\|`ics_subscription`), `color_token`, `is_visible`, `is_default` · `UNIQUE(user_id, id)` · partial unique `(user_id) WHERE kind = 'native'` | Groups event sources. The one `native` calendar holds the events made in the app, which have no `ics_uid` |
 | `calendar_events` | `id` uuid PK, `user_id` FK (cascade), `calendar_source_id` (composite FK cascade), `ics_uid`, `recurrence_id` text NOT NULL DEFAULT `''`, `master_event_id` (composite FK cascade), `title`, `description`, `url` (`CHECK (url IS NULL OR url ~* '^https?://')`), `is_all_day` boolean NOT NULL, `starts_at`/`ends_at` timestamptz, `start_date`/`end_date` date (`CHECK ((is_all_day AND start_date IS NOT NULL AND end_date IS NOT NULL AND starts_at IS NULL AND ends_at IS NULL) OR (NOT is_all_day AND starts_at IS NOT NULL AND ends_at IS NOT NULL AND start_date IS NULL AND end_date IS NULL))`), `timezone`, `rrule`, `rrule_until_at`, `exdates[]`, `deleted_at` · `UNIQUE(user_id, id)` | Partial unique `(user_id, calendar_source_id, ics_uid, recurrence_id) WHERE ics_uid IS NOT NULL`. `end_date` is exclusive (RFC 5545). Missing `DTEND` falls back to `DURATION`, else `ends_at = starts_at` or `end_date = start_date + 1`. Strip non-http(s) URLs to `NULL`. |
 
 ### Notes & Journaling (2)

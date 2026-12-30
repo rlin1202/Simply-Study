@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "calendar_sources_one_native_per_user_unique" ON "calendar_sources" USING btree ("user_id") WHERE "calendar_sources"."kind" = 'native';

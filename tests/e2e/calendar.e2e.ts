@@ -12,8 +12,8 @@ async function addEvents(pool: Pool, userId: string) {
   );
   const add = (title: string, day: string, rrule: string | null = null) =>
     pool.query(
-      `INSERT INTO calendar_events (user_id, calendar_source_id, title, is_all_day, start_date, end_date, rrule)
-       VALUES ($1, $2, $3, true, $4::date, $4::date + 1, $5)`,
+      `INSERT INTO calendar_events (user_id, calendar_source_id, ics_uid, title, is_all_day, start_date, end_date, rrule)
+       VALUES ($1, $2, $3, $3, true, $4::date, $4::date + 1, $5)`,
       [userId, rows[0].id, title, day, rrule],
     );
   await add("Essay due", "2030-01-15");
@@ -220,4 +220,41 @@ test("a newer file moves the task made from its event", async ({ userPage: page 
   await expect(
     agenda(page, "Friday, January 18").getByRole("link", { name: "Open task: Essay" }),
   ).toBeVisible();
+});
+
+test("add, edit and delete an event of your own", { tag: "@phone" }, async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15");
+  const add = page.getByRole("button", { name: "New event" });
+  await add.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Title")).toBeFocused();
+  await dialog.getByLabel("Title").fill("Study group");
+  await dialog.getByLabel("Start time", { exact: true }).fill("2 pm");
+  await expect(dialog.getByLabel("End time", { exact: true })).toHaveValue("3:00 PM");
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Add event" }).click();
+
+  const january = agenda(page, "Tuesday, January 15");
+  await expect(january.getByText("2:00 PM to 3:00 PM")).toBeVisible();
+  await expect(day(page, /January 15, 1 item/)).toBeFocused();
+
+  // To another month, which the calendar opens.
+  await january.getByRole("button", { name: "Edit Study group" }).click();
+  await dialog.getByRole("button", { name: /^Starts/ }).click();
+  await page.getByRole("button", { name: /next month/i }).last().click();
+  await page.getByRole("button", { name: /February 5, 2030/ }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const february = agenda(page, "Tuesday, February 5");
+  await expect(february.getByText("2:00 PM to 3:00 PM")).toBeVisible();
+  await expect(day(page, /February 5, 1 item/)).toBeFocused();
+  await expectNoSidewaysScroll(page);
+
+  await february.getByRole("button", { name: "Edit Study group" }).click();
+  await expect(dialog.getByLabel("Title")).toHaveValue("Study group");
+  await page.keyboard.press("Escape");
+  await expect(february.getByRole("button", { name: "Edit Study group" })).toBeFocused();
+
+  await february.getByRole("button", { name: "Delete Study group" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(february.getByText("Nothing on this day")).toBeVisible();
 });

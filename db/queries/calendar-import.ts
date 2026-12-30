@@ -7,7 +7,7 @@ import { calendarEvents, calendarSources, tasks } from "@/db/schema";
 import { groupChanges, isSelected, type IcsSelection } from "@/lib/ics/changes";
 import { compareIcsEvents, type ExistingIcsEvent } from "@/lib/ics/compare";
 import { movedTaskDue } from "@/lib/ics/linked-task";
-import type { IcsEvent, ParsedIcsFile } from "@/lib/ics/types";
+import type { EventTiming, IcsEvent, ParsedIcsFile } from "@/lib/ics/types";
 
 export type UploadedCalendar = Pick<
   typeof calendarSources.$inferSelect,
@@ -101,7 +101,11 @@ export async function updateCalendar(
       calendarId,
       saved.map(({ after }) => after),
     );
-    await moveLinkedTasks(tx, userId, saved);
+    await moveLinkedTasks(
+      tx,
+      userId,
+      saved.flatMap(({ before, after }) => (before ? [{ id: before.id, before, after }] : [])),
+    );
     return true;
   });
 }
@@ -252,15 +256,14 @@ async function upsertEvents(tx: Transaction, rows: NewEvent[]) {
   }
 }
 
-async function moveLinkedTasks(
+/** Moves the tasks made from these events along with them, unless the user gave a task another date. */
+export async function moveLinkedTasks(
   tx: Transaction,
   userId: string,
-  saved: { before: ExistingIcsEvent | null; after: IcsEvent }[],
+  moves: { id: string; before: EventTiming; after: EventTiming }[],
 ) {
-  const pairs = new Map(
-    saved.flatMap(({ before, after }) => (before ? [[before.id, { before, after }]] : [])),
-  );
-  if (pairs.size === 0) return;
+  if (moves.length === 0) return;
+  const byEvent = new Map(moves.map((move) => [move.id, move]));
 
   // The row lock keeps an edit in another tab from being overwritten.
   const linked = await tx
@@ -271,11 +274,11 @@ async function moveLinkedTasks(
       dueAt: tasks.dueAt,
     })
     .from(tasks)
-    .where(and(eq(tasks.userId, userId), inArray(tasks.sourceEventId, [...pairs.keys()])))
+    .where(and(eq(tasks.userId, userId), inArray(tasks.sourceEventId, [...byEvent.keys()])))
     .for("update");
   for (const { id, sourceEventId, ...due } of linked) {
-    const pair = sourceEventId && pairs.get(sourceEventId);
-    const moved = pair && movedTaskDue(due, pair.before, pair.after);
+    const move = sourceEventId && byEvent.get(sourceEventId);
+    const moved = move && movedTaskDue(due, move.before, move.after);
     if (!moved) continue;
     await tx
       .update(tasks)

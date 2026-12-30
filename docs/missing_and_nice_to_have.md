@@ -1,6 +1,6 @@
 # Missing features and nice-to-haves
 
-What the app can't do yet, as of version 2.1, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
+What the app can't do yet, as of the first part of version 3.0, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings (Better Auth's `/change-password` is switched off until then, and must send the "Your password was changed" email), the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, "blocked by" links between tasks, checking off steps on the card (the view of a task does it), events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
@@ -19,14 +19,14 @@ What the app can't do yet, as of version 2.1, and ideas for later. `scope_releas
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
-- **Calendar: adding events by hand.** Events only come from .ics files. Planned for v3.0, one-time events first.
+- **Calendar: repeating events by hand.** Own events happen once. Planned for v3.0.
 - **Calendar: week and day views.** There is only the month with a list for one day. Planned for v3.0.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.
 - **Calendar: deleting one date** of a repeating event. Only the whole series can be deleted.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.
-- **Calendar: full descriptions:** the agenda shows the first 1,000 characters.
+- **Calendar: full descriptions:** the agenda shows the first 1,000 characters. The form for an own event has all of it, but an imported event can't be opened.
 
 ## Nice to have
 

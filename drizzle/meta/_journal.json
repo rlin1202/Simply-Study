@@ -43,6 +43,13 @@
       "when": 1798507879351,
       "tag": "0005_drop_allowed_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798610926880,
+      "tag": "0006_one_native_calendar",
+      "breakpoints": true
     }
   ]
 }

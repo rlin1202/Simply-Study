@@ -8,6 +8,7 @@ import {
   ExternalLinkIcon,
   ListPlusIcon,
   LoaderCircleIcon,
+  PencilIcon,
   RepeatIcon,
   RotateCcwIcon,
 } from "lucide-react";
@@ -34,6 +35,9 @@ import { DeleteButton } from "@/components/delete-button";
 
 export const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
+/** The button that opens the form, to return the focus to. */
+export const editEventId = (eventId: string) => `edit-event-${eventId}`;
+
 export type CalendarEvent = Pick<
   CalendarMonthEvent,
   | "id"
@@ -43,6 +47,7 @@ export type CalendarEvent = Pick<
   | "calendarName"
   | "colorToken"
   | "canBecomeTask"
+  | "isOwn"
   | "linkedTask"
 > & { repeats: boolean };
 
@@ -53,6 +58,7 @@ export function DayAgenda({
   timeZone,
   items,
   eventsById,
+  onEdit,
   onError,
 }: {
   day: string;
@@ -61,6 +67,8 @@ export function DayAgenda({
   timeZone: string;
   items: DayItem<CalendarTask>[];
   eventsById: Map<string, CalendarEvent>;
+  /** Only for events made in the app. */
+  onEdit: (eventId: string) => void;
   onError: (message: string | null) => void;
 }) {
   const headingId = useId();
@@ -123,6 +131,7 @@ export function DayAgenda({
                 onRestore={(taskId) =>
                   run(event, () => unarchiveTaskAction(taskId), "Task restored")
                 }
+                onEdit={() => onEdit(event.id)}
                 onDelete={() => run(event, () => deleteEventAction(event.id), "Event deleted")}
               />
             );
@@ -183,6 +192,7 @@ function EventRow({
   isBusy,
   onAdd,
   onRestore,
+  onEdit,
   onDelete,
 }: {
   event: CalendarEvent;
@@ -191,6 +201,7 @@ function EventRow({
   isBusy: boolean;
   onAdd: () => void;
   onRestore: (taskId: string) => void;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   const { linkedTask } = event;
@@ -258,12 +269,26 @@ function EventRow({
             </Link>
           </Button>
         )}
+        {event.isOwn && (
+          <Button
+            id={editEventId(event.id)}
+            variant="ghost"
+            size="icon"
+            aria-label={`Edit ${event.title}`}
+            className="ml-auto"
+            onClick={onEdit}
+            disabled={isBusy}
+          >
+            <PencilIcon aria-hidden />
+          </Button>
+        )}
         <DeleteButton
+          className={event.isOwn ? "" : undefined}
           name={event.title}
           question="Delete this event?"
           explanation={`“${event.title}” will be removed from your calendar${
             event.repeats ? ", on every date it repeats" : ""
-          }. A task you made from it stays.`}
+          }. A task you made from it stays.${event.isOwn ? " This can't be undone." : ""}`}
           disabled={isBusy}
           onConfirm={onDelete}
         />

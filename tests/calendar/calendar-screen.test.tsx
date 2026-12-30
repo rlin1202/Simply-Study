@@ -38,6 +38,7 @@ const event = (id: string, extra: Partial<CalendarEvent> = {}): CalendarEvent =>
   calendarName: "Canvas",
   colorToken: "info",
   canBecomeTask: true,
+  isOwn: false,
   linkedTask: null,
   ...extra,
 });

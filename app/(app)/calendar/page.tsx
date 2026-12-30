@@ -67,6 +67,7 @@ const toCalendarEvent = ({
   calendarName,
   colorToken,
   canBecomeTask,
+  isOwn,
   linkedTask,
 }: Awaited<ReturnType<typeof listMonthEvents>>[number]): CalendarEvent => ({
   id,
@@ -77,5 +78,6 @@ const toCalendarEvent = ({
   calendarName,
   colorToken,
   canBecomeTask,
+  isOwn,
   linkedTask,
 });

@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, PlusIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { UpcomingList } from "@/components/calendar/upcoming-list";
 import { AppPage } from "@/components/shell/app-page";
@@ -13,12 +13,16 @@ import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import { formatDate, groupByDay } from "@/lib/calendar/agenda";
 import { addMonths, type EventEntry } from "@/lib/calendar/month";
 import { UPCOMING_DAYS, type UpcomingDay } from "@/lib/calendar/upcoming";
+import { focusFirst } from "@/lib/focus-first";
 import { useNow } from "@/lib/hooks/use-now";
 
 import { CalendarList } from "./calendar-list";
-import { DayAgenda, type CalendarEvent } from "./day-agenda";
+import { DayAgenda, editEventId, type CalendarEvent } from "./day-agenda";
+import { EventDialog } from "./event-dialog";
 import { MonthGrid } from "./month-grid";
 import { UploadDialog } from "./upload-dialog";
+
+const NEW_EVENT_ID = "new-event";
 
 const monthOf = (day: string) => day.slice(0, 7);
 
@@ -60,6 +64,12 @@ export function CalendarScreen({
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const headingId = useId();
+  /** The open form. `eventId` is null for a new event. */
+  const [form, setForm] = useState<{ eventId: string | null } | null>(null);
+  /** The day of the event that was just saved, to focus once the form has closed. */
+  const savedDay = useRef<string | null>(null);
+  // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
+  useLayoutEffect(() => () => setForm(null), []);
   const now = useNow();
 
   // The second week always lies in the month, whatever weekday the month starts on.
@@ -94,6 +104,24 @@ export function CalendarScreen({
 
   const selectAndFocus = (day: string) => select(day, `[data-day="${day}"]`);
 
+  function onEventSaved(day: string) {
+    const eventId = form?.eventId;
+    setForm(null);
+    // An event that stayed on its day keeps its button, and that is where the focus returns to.
+    if (eventId && days.includes(day) && day === selected) return;
+    savedDay.current = day;
+    select(day, monthOf(day) === month ? null : `[data-day="${day}"]`);
+  }
+
+  function returnFocus(event: Event) {
+    event.preventDefault();
+    const day = savedDay.current;
+    savedDay.current = null;
+    const cell = day && root.current?.querySelector<HTMLElement>(`[data-day="${day}"]`);
+    if (cell) cell.focus();
+    else focusFirst(...(form?.eventId ? [editEventId(form.eventId)] : []), NEW_EVENT_ID);
+  }
+
   const monthButton = (label: string, count: number, icon: React.ReactNode) => (
     <Button
       variant="outline"
@@ -107,7 +135,21 @@ export function CalendarScreen({
   );
 
   return (
-    <AppPage title="Calendar" action={<UploadDialog calendars={calendars} />}>
+    <AppPage
+      title="Calendar"
+      action={
+        <div className="flex gap-2">
+          <UploadDialog calendars={calendars} />
+          <Button id={NEW_EVENT_ID} aria-label="New event" onClick={() => setForm({ eventId: null })}>
+            <PlusIcon aria-hidden />
+            {/* One child, or the gap of the button would come between the two words. */}
+            <span>
+              New<span className="max-[359px]:hidden"> event</span>
+            </span>
+          </Button>
+        </div>
+      }
+    >
       {error && (
         <Alert variant="destructive" className="mb-3">
           <CircleAlertIcon aria-hidden />
@@ -154,6 +196,7 @@ export function CalendarScreen({
             timeZone={timeZone}
             items={itemsByDay.get(selected) ?? []}
             eventsById={eventsById}
+            onEdit={(eventId) => setForm({ eventId })}
             onError={setError}
           />
           <UpcomingList
@@ -166,6 +209,16 @@ export function CalendarScreen({
         </div>
         <CalendarList calendars={calendars} onError={setError} />
       </div>
+      {form && (
+        <EventDialog
+          eventId={form.eventId}
+          day={selected}
+          timeZone={timeZone}
+          onClose={() => setForm(null)}
+          onSaved={onEventSaved}
+          returnFocus={returnFocus}
+        />
+      )}
     </AppPage>
   );
 }

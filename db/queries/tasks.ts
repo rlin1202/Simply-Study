@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
 import { tags, tasks, taskSubtasks, taskTags } from "@/db/schema";
+import { versionOf } from "@/db/version";
 import { keyBetween } from "@/lib/tasks/position";
 
 export type Task = typeof tasks.$inferSelect;
@@ -130,13 +130,11 @@ export async function getTaskDetails(
     .orderBy(checklistPosition, asc(taskSubtasks.id));
   const { status, ...fields } = task;
   const form = { ...fields, tagIds: links.map((link) => link.tagId) };
-  // Without the ids, because a save that changes nothing still replaces them.
+  // Moving a card doesn't count as a change, because the form can't undo a move. The steps have no
+  // ids in it, because a save that changes nothing still replaces them.
   const steps = checklist.map(({ title, isCompleted }) => ({ title, isCompleted }));
-  return { ...form, checklist, status, version: hash({ ...form, checklist: steps }) };
+  return { ...form, checklist, status, version: versionOf({ ...form, checklist: steps }) };
 }
-
-/** Moving a card doesn't count as a change, because the form can't undo a move. */
-const hash = (form: object) => createHash("sha256").update(JSON.stringify(form)).digest("hex");
 
 /** Adds a task at the top of To-Do and returns its id. */
 export async function createTask(userId: string, input: TaskInput): Promise<string> {
