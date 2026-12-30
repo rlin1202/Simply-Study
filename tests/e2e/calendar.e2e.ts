@@ -258,3 +258,93 @@ test("add, edit and delete an event of your own", { tag: "@phone" }, async ({ us
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(february.getByText("Nothing on this day")).toBeVisible();
 });
+
+/** On January 15, 2030, in UTC as the test account: two events at once, one after them, and one over midnight. */
+async function addTimedEvents(pool: Pool, userId: string) {
+  await addEvents(pool, userId);
+  const { rows } = await pool.query("SELECT id FROM calendar_sources WHERE user_id = $1", [userId]);
+  const add = (title: string, start: string, end: string) =>
+    pool.query(
+      `INSERT INTO calendar_events
+         (user_id, calendar_source_id, ics_uid, title, is_all_day, starts_at, ends_at, timezone)
+       VALUES ($1, $2, $3, $3, false, $4::timestamptz, $5::timestamptz, 'UTC')`,
+      [userId, rows[0].id, title, start, end],
+    );
+  await add("Physics lab", "2030-01-15 09:00Z", "2030-01-15 11:00Z");
+  await add("Study group", "2030-01-15 10:00Z", "2030-01-15 11:00Z");
+  await add("Lunch", "2030-01-15 12:00Z", "2030-01-15 12:30Z");
+  await add("Night shift", "2030-01-15 22:00Z", "2030-01-16 02:00Z");
+}
+
+test("plan a week and a day by their hours", async ({ userPage: page, user, pool }) => {
+  await addTimedEvents(pool, user.id);
+  await page.goto("/calendar?date=2030-01-15");
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await expect(page).toHaveURL(/date=2030-01-15&view=week/);
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+
+  const item = (name: RegExp) => page.getByRole("button", { name });
+  const boxOf = async (name: RegExp) => (await item(name).first().boundingBox())!;
+  const lab = await boxOf(/^Physics lab, /);
+  const group = await boxOf(/^Study group, /);
+  const lunch = await boxOf(/^Lunch, /);
+  expect(group.x).toBeGreaterThanOrEqual(lab.x + lab.width);
+  expect(group.y).toBeGreaterThan(lab.y);
+  expect(lunch.y).toBeGreaterThanOrEqual(lab.y + lab.height);
+  expect(lunch.width).toBeGreaterThan(lab.width * 1.8);
+  await expect(item(/^Night shift, /)).toHaveCount(2);
+
+  await item(/^Physics lab, /).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Physics lab" })).toBeFocused();
+
+  // An event over midnight is in the list of both days, and the focus goes to the one that opens.
+  await item(/^Night shift, /).last().focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/date=2030-01-16/);
+  await expect(page.getByRole("heading", { name: "Wednesday, January 16" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Night shift" })).toBeFocused();
+  await page.getByRole("button", { name: "Tue 15" }).click();
+
+  await page.getByRole("button", { name: "Day", exact: true }).click();
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(page).toHaveURL(/date=2030-01-16&view=day/);
+  await expect(item(/^Night shift, /)).toHaveCount(1);
+  await expect(item(/^Lunch, /)).toHaveCount(0);
+  await expectAccessible(page);
+  await page.reload();
+  await expect(item(/^Night shift, /)).toHaveCount(1);
+});
+
+test("add an event in the week view and stay oriented", { tag: "@phone" }, async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15&view=week");
+  await page.getByRole("button", { name: "New event" }).click();
+  await page.getByRole("textbox", { name: "Title" }).fill("Office hours");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  // The strip of the week and the columns both have a button for the day. Only one is visible.
+  const day = page.getByRole("button", { name: /^Tue 15 January/ });
+  await expect(day).toBeFocused();
+  await expectAccessible(page);
+
+  if (page.viewportSize()!.width < 768) return;
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.evaluate(() => scrollTo(0, 500));
+  await expect(day).toBeInViewport({ ratio: 1 });
+});
+
+test("see a week on a phone, one day at a time", async ({ userPage: page, user, pool }) => {
+  await addTimedEvents(pool, user.id);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/calendar?date=2030-01-15&view=week");
+  await expect(page.getByRole("button", { name: /^Lunch, / })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+
+  const wednesday = page.getByRole("button", { name: /^Wed 16 January/ });
+  await wednesday.click();
+  await expect(wednesday).toBeFocused();
+  await expect(page.getByRole("button", { name: /^Lunch, / })).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Night shift, / })).toBeVisible();
+});

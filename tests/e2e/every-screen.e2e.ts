@@ -112,6 +112,8 @@ const SCREENS: Screen[] = [
   },
   { route: "/tasks/archived" },
   { route: "/calendar", path: () => "/calendar?date=2030-01-15" },
+  { route: "/calendar", name: "week", path: () => "/calendar?date=2030-01-15&view=week" },
+  { route: "/calendar", name: "day", path: () => "/calendar?date=2030-01-15&view=day" },
   {
     route: "/calendar",
     name: "event form",

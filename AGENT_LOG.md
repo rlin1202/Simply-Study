@@ -522,3 +522,9 @@
 - **A filter changes more than the list.** Counting ("2 of 5"), the check for a drop in the same place, and the message after saving all have to use the cards that show. Only the place in the database uses all of them.
 - **Read an address as if anyone wrote it.** A deleted tag in a bookmark would match nothing and leave the board empty without a reason, so unknown values are dropped.
 - **Two things in one address must not overwrite each other.** Opening a task used to replace the whole query. Now each part changes only its own parameters.
+
+## 2026-12-30: Week and day views
+
+- **Overlapping events are interval partitioning.** Sorted by start, each event takes the first column that is free. A new column only opens when all others are busy, so the number of columns is never more than the most events at one moment. O(n log n + n·c).
+- **An empty heading still shifts a grid.** On phones the heading leaves the layout, and the next child took its row. Children of a subgrid that can be hidden need fixed rows.
+- **An `aria-label` must repeat what is visible.** The button said "Tue 15" and its label "Tuesday, January 15", so voice control couldn't find it by what it shows. Hidden text after the visible text is safer than a label.

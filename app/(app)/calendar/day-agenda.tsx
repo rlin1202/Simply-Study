@@ -22,8 +22,6 @@ import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarMonthEvent, CalendarTask } from "@/db/queries/calendar";
 import { actionError } from "@/lib/action-error";
 import { formatDate, formatTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
-import { isOver } from "@/lib/calendar/upcoming";
-import { dayIn } from "@/lib/journal/day";
 import { COLUMNS } from "@/lib/tasks/board";
 import { isOverdue } from "@/lib/tasks/deadline";
 import { toTagColor } from "@/lib/tasks/tag-colors";
@@ -31,12 +29,18 @@ import { toTagColor } from "@/lib/tasks/tag-colors";
 import { unarchiveTaskAction, type ActionResult } from "../tasks/actions";
 import { taskHref } from "../tasks/use-task-in-address";
 import { createTaskFromEventAction, deleteEventAction } from "./actions";
+import { hasPassed } from "./item-state";
 import { DeleteButton } from "@/components/delete-button";
 
 export const UNREACHABLE = "That didn't save. Check your connection and try again.";
 
 /** The button that opens the form, to return the focus to. */
 export const editEventId = (eventId: string) => `edit-event-${eventId}`;
+
+/** The week and day views move the focus here, so that what can be done about the item is next. */
+export const agendaItem = (itemKey: string) => `[data-item=${JSON.stringify(itemKey)}]`;
+
+const rowTitle = (itemKey: string) => ({ "data-item": itemKey, tabIndex: -1 });
 
 export type CalendarEvent = Pick<
   CalendarMonthEvent,
@@ -113,7 +117,15 @@ export function DayAgenda({
         <ul className="flex flex-col gap-2">
           {items.map((item) => {
             if (item.kind === "task") {
-              return <TaskRow key={item.key} task={item.task} now={now} timeZone={timeZone} />;
+              return (
+                <TaskRow
+                  key={item.key}
+                  itemKey={item.key}
+                  task={item.task}
+                  now={now}
+                  timeZone={timeZone}
+                />
+              );
             }
             const event = eventsById.get(item.entry.eventId);
             if (!event) return null;
@@ -122,10 +134,8 @@ export function DayAgenda({
                 key={item.key}
                 event={event}
                 time={timeLabel(item.entry, day, timeZone)}
-                hasPassed={
-                  now !== null &&
-                  isOver(item.entry, new Date(now), dayIn(timeZone, new Date(now)))
-                }
+                itemKey={item.key}
+                hasPassed={hasPassed(item, now, timeZone)}
                 isBusy={busyId === event.id}
                 onAdd={() => run(event, () => createTaskFromEventAction(event.id), "Added to your tasks")}
                 onRestore={(taskId) =>
@@ -145,10 +155,12 @@ export function DayAgenda({
 const rowClasses = "flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-card-foreground";
 
 function TaskRow({
+  itemKey,
   task,
   now,
   timeZone,
 }: {
+  itemKey: string;
   task: CalendarTask;
   now: number | null;
   timeZone: string;
@@ -158,7 +170,9 @@ function TaskRow({
   const status = COLUMNS.find((column) => column.status === task.status)?.label;
   return (
     <li className={rowClasses}>
-      <h3 className="text-base font-bold break-words">{task.title}</h3>
+      <h3 {...rowTitle(itemKey)} className="text-base font-bold break-words">
+        {task.title}
+      </h3>
       {now !== null && isOverdue(task, now, timeZone) ? (
         <Badge variant="danger" className="tabular-nums">
           <ClockIcon aria-hidden />
@@ -186,6 +200,7 @@ function TaskRow({
 }
 
 function EventRow({
+  itemKey,
   event,
   time,
   hasPassed,
@@ -195,6 +210,7 @@ function EventRow({
   onEdit,
   onDelete,
 }: {
+  itemKey: string;
   event: CalendarEvent;
   time: string;
   hasPassed: boolean;
@@ -208,7 +224,10 @@ function EventRow({
   const busy = { disabled: isBusy, "aria-busy": isBusy };
   return (
     <li className={rowClasses}>
-      <h3 className={cn("text-base font-bold break-words", hasPassed && "text-muted-foreground")}>
+      <h3
+        {...rowTitle(itemKey)}
+        className={cn("text-base font-bold break-words", hasPassed && "text-muted-foreground")}
+      >
         {event.title}
       </h3>
       <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">

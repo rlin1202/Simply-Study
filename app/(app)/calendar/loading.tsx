@@ -14,6 +14,7 @@ export default function CalendarLoading() {
       </p>
       <div className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-3">
+          <Skeleton className="h-9 md:hidden touch:h-13" />
           <Skeleton className="h-9 touch:h-11" />
           <Skeleton className="h-80 md:h-[540px]" />
         </div>
