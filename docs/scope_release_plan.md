@@ -420,15 +420,6 @@ The tables of all three releases, why they look like that and what each choice c
   - *Choosing an event leads to the list below,* which has its buttons. *Trade-off:* the page moves, but editing and deleting stay in one place for all three views.
   - *Deadlines and events under half an hour are drawn as half an hour,* so that they can be read and pressed. *Trade-off:* two short ones right after each other stand side by side as if they overlapped.
   - *Nothing can be dragged yet.* *Trade-off:* a new time means opening the form. Dragging would need a second way for the keyboard.
-- **Filters on the Taskboard (built):** by tag, priority or due date.
-  - *Trade-off:* cards that are filtered out are easy to forget, so the board must say that a filter is on. Moving a card must also keep its place among the hidden ones.
-  - *Any of the chosen tags and any of the chosen priorities, but both kinds together (chosen by Claude).* *Trade-off:* "Math and exam" at once can't be asked for.
-  - *The browser filters,* because the board already has every task. *Trade-off:* filtering on the server would send less, but every tick would wait for a round trip.
-  - *The filter is in the address,* so a reload and Back from another page keep it. *Trade-off:* the Tasks link in the navigation opens the whole board again, and changing the filter can't be undone with Back.
-  - *Moves go by the cards that show.* "Move up" and dropping at the top put a card above the hidden ones too when nothing visible is above it. *Trade-off:* without the filter, it can stand higher than expected.
-  - *A saved task that the filter hides* gets a message that says so, with a button that clears the filter.
-- **Priority on the card (built).**
-  - *Trade-off:* the design spec allows four things on a card, and this is a fifth. The spec has to change, and "none" should show nothing.
 - **Your own reminders (built)** (asked for by Ryan on 2026-12-30): a title, a day and a time, once or repeating like an own event. They have a page of their own, and Home lists what is due and what comes later today.
   - *A reminder is not an event.* It has no end, and it stays "due" until the student presses Done. *Trade-off:* one more kind of thing next to tasks and events, and it doesn't show in the calendar.
   - *At its time a message comes up on every page, for a minute.* After that, a number in the menu and the list on Home stay. *Trade-off:* the app has to be open. A message that stays for good would cover what is under it, also for someone who uses the keyboard.
@@ -439,6 +430,15 @@ The tables of all three releases, why they look like that and what each choice c
   - *It keeps the timezone it was added in,* like an event. *Trade-off:* after a move, 9 AM is still 9 AM at the old place until the student edits it.
   - *At most 200 per student,* because every page looks through all of them. *Trade-off:* finished ones count too, until they are deleted.
   - *No notifications on the device yet.* They would need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
+- **Filters on the Taskboard (built):** by tag, priority or due date.
+  - *Trade-off:* cards that are filtered out are easy to forget, so the board must say that a filter is on. Moving a card must also keep its place among the hidden ones.
+  - *Any of the chosen tags and any of the chosen priorities, but both kinds together (chosen by Claude).* *Trade-off:* "Math and exam" at once can't be asked for.
+  - *The browser filters,* because the board already has every task. *Trade-off:* filtering on the server would send less, but every tick would wait for a round trip.
+  - *The filter is in the address,* so a reload and Back from another page keep it. *Trade-off:* the Tasks link in the navigation opens the whole board again, and changing the filter can't be undone with Back.
+  - *Moves go by the cards that show.* "Move up" and dropping at the top put a card above the hidden ones too when nothing visible is above it. *Trade-off:* without the filter, it can stand higher than expected.
+  - *A saved task that the filter hides* gets a message that says so, with a button that clears the filter.
+- **Priority on the card (built).**
+  - *Trade-off:* the design spec allows four things on a card, and this is a fifth. The spec has to change, and "none" should show nothing.
 - **Reminders: one optional morning email** (chosen on 2026-12-29, moved into 3.0 by Ryan on 2026-12-30). Off by default. It lists the tasks that are due soon and names each late task once, the morning after it became late.
   - *Trade-off:* it reuses the app's email and works on every device, but it can miss a deadline early in the day, and it shares the daily email limit with sign-up. Notifications on the device could arrive an hour before, but need a service worker, a permission and a table of devices, and on an iPhone the app must be on the Home Screen.
   - *Needs a job that runs every hour,* so that it is morning in each student's timezone. Vercel's [Schedules](https://vercel.com/docs/schedules) can do that on the free plan, at most every 15 minutes (checked on 2026-12-30). *Trade-off:* they are still in beta. The older [Cron Jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing) are stable, but run only once a day on the free plan, so everyone would get the email at the same moment, which is the middle of the night for some.
