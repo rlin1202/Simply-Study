@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/jobs/morning-email/route";
 import { turnOffMorningEmailAction } from "@/app/turn-off-email/actions";
 import { db } from "@/db";
+import { lockForJob } from "@/db/locks";
 import { isEmailDown, markEmailWorking } from "@/db/queries/email-status";
 import { claimMornings, listMorningTasks, releaseMornings } from "@/db/queries/reminders";
 import { reminderEmails, tasks, user, userProfiles } from "@/db/schema";
@@ -127,12 +128,22 @@ describe("limits and failures", () => {
     return all;
   }
 
-  it("never claims a student twice, even in two runs at once", async () => {
-    await students(5);
-    const runs = await Promise.all([1, 2].map(() => claimMornings(NOW, { perRun: 3, perDay: 100 })));
-    const ids = runs.flat().map(({ userId }) => userId);
-    expect(ids).toHaveLength(5);
-    expect(new Set(ids).size).toBe(5);
+  it("never claims a student twice, even in runs at the same time", async () => {
+    const [first] = await students(5);
+    let isDone = false;
+    let runs!: Promise<Awaited<ReturnType<typeof claimMornings>>[]>;
+    await db.transaction(async (tx) => {
+      // Stands in for a run that has claimed one student and isn't finished yet.
+      await lockForJob(tx, "morning-email");
+      await tx.insert(reminderEmails).values({ userId: first.userId, localDate: "2027-03-10", createdAt: NOW });
+      runs = Promise.all([1, 2].map(() => claimMornings(NOW, { perRun: 3, perDay: 100 }))).finally(() => (isDone = true));
+      // Long enough for the others to pick students, if they didn't wait.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(isDone).toBe(false);
+    });
+    const ids = (await runs).flat().map(({ userId }) => userId);
+    expect(ids).toHaveLength(4);
+    expect(new Set([...ids, first.userId]).size).toBe(5);
   });
 
   it("stays under the limit of the last 24 hours, for all students together", async () => {
