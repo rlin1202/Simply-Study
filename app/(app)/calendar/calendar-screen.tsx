@@ -294,11 +294,10 @@ export function CalendarScreen({
             timeZone={timeZone}
             items={itemsByDay.get(selected) ?? []}
             eventsById={eventsById}
-            onEdit={({ key, eventId, occurrence }, { seriesId }) =>
-              setForm({ edited: { itemKey: key, eventId, occurrence, seriesId } })
+            onEdit={({ key, eventId, occurrence, firstDay }, { seriesId }) =>
+              setForm({ edited: { itemKey: key, eventId, occurrence, firstDay, seriesId } })
             }
             onPlan={(target, itemKey) => setPlanning({ target, itemKey })}
-            onError={setError}
           />
           <UpcomingList
             days={upcoming}

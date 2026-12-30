@@ -24,6 +24,8 @@ What the app can't do yet, as of the first part of version 3.0, and ideas for la
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.
 - **Calendar: full descriptions:** the agenda shows the first 1,000 characters. The form for an own event has all of it, but an imported event can't be opened.
+- **Saving on a bad connection (found by a tester):** if the answer gets lost after the server has saved, trying again adds a new event or planned time twice. A key that the form sends with each attempt would prevent it, at the cost of one more column. "Discard" while something is being saved closes the form, but doesn't take the save back.
+- **A message over an open form on phones:** the short messages at the bottom can cover the last button of a dialog until they close.
 
 ## Nice to have
 

@@ -2,6 +2,7 @@
 
 import { cn } from "cn";
 import {
+  CircleAlertIcon,
   CircleCheckIcon,
   CircleIcon,
   ClockIcon,
@@ -17,6 +18,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { insetFocusRing } from "@/components/ui/styles";
@@ -75,7 +77,6 @@ export function DayAgenda({
   eventsById,
   onEdit,
   onPlan,
-  onError,
 }: {
   day: string;
   /** Null until the browser has told the time. Nothing is past due or over before that. */
@@ -87,12 +88,18 @@ export function DayAgenda({
   onEdit: (entry: EventEntry, event: CalendarEvent) => void;
   /** Plans time for a task, or changes the time that was chosen. */
   onPlan: (target: PlanTarget, itemKey: string) => void;
-  onError: (message: string | null) => void;
 }) {
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const shouldKeepFocus = useRef(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Shown here and not at the top of the page, which can be out of sight above a long week.
+  const [error, setError] = useState<string | null>(null);
+  const alert = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Keep the braces: newer browsers return a promise, which React would take for a cleanup.
+    if (error) alert.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
   const [, startTransition] = useTransition();
 
   // The button that was pressed can be gone once the change is in, and its focus with it.
@@ -103,15 +110,16 @@ export function DayAgenda({
   }, [items, busyId]);
 
   function run(event: CalendarEvent, action: () => Promise<ActionResult>, success: string) {
-    onError(null);
+    if (busyId !== null) return;
+    setError(null);
     setBusyId(event.id);
     startTransition(async () => {
       try {
         const result = await action();
         if (result.ok) toast.success(success);
-        else onError(result.error);
+        else setError(result.error);
       } catch (reason) {
-        onError(actionError(reason, UNREACHABLE));
+        setError(actionError(reason, UNREACHABLE));
       }
       shouldKeepFocus.current = true;
       startTransition(() => setBusyId(null));
@@ -123,6 +131,12 @@ export function DayAgenda({
       <h2 id={headingId} ref={heading} tabIndex={-1} className="px-2 pt-1 text-lg font-extrabold">
         {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
       </h2>
+      {error && (
+        <Alert ref={alert} variant="destructive" className="scroll-m-28">
+          <CircleAlertIcon aria-hidden />
+          {error}
+        </Alert>
+      )}
       {items.length === 0 ? (
         <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
           Nothing on this day
@@ -337,7 +351,8 @@ function EventRow({
   onDeleteSeries: (seriesId: string) => void;
 }) {
   const { linkedTask, seriesId } = event;
-  const busy = { disabled: isBusy, "aria-busy": isBusy };
+  // Not disabled, because that would take the focus from the button.
+  const busy = { "aria-busy": isBusy };
   return (
     <li className={rowClasses}>
       <h3
@@ -404,40 +419,42 @@ function EventRow({
             </Link>
           </Button>
         )}
-        {event.isOwn && (
-          <Button
-            id={editEventId(itemKey)}
-            variant="ghost"
-            size="icon"
-            aria-label={`Edit ${event.title}`}
-            className="ml-auto"
-            onClick={onEdit}
+        {/* Together, also where the row is too narrow for the button before them. */}
+        <div className="ml-auto flex gap-2">
+          {event.isOwn && (
+            <Button
+              id={editEventId(itemKey)}
+              variant="ghost"
+              size="icon"
+              aria-label={`Edit ${event.title}`}
+              onClick={onEdit}
+              disabled={isBusy}
+            >
+              <PencilIcon aria-hidden />
+            </Button>
+          )}
+          <DeleteButton
+            className=""
+            name={event.title}
             disabled={isBusy}
-          >
-            <PencilIcon aria-hidden />
-          </Button>
-        )}
-        <DeleteButton
-          className={event.isOwn ? "" : undefined}
-          name={event.title}
-          disabled={isBusy}
-          onConfirm={onDelete}
-          {...(seriesId
-            ? {
-                question: "Delete a repeating event?",
-                explanation: `“${event.title}” can be removed from this date only, or from every date it repeats on.${
-                  event.isOwn ? " This can't be undone." : ""
-                }`,
-                confirmLabel: "Delete this date",
-                alternative: { label: "Delete all dates", onConfirm: () => onDeleteSeries(seriesId) },
-              }
-            : {
-                question: "Delete this event?",
-                explanation: `“${event.title}” will be removed from your calendar. A task you made from it stays.${
-                  event.isOwn ? " This can't be undone." : ""
-                }`,
-              })}
-        />
+            onConfirm={onDelete}
+            {...(seriesId
+              ? {
+                  question: "Delete a repeating event?",
+                  explanation: `“${event.title}” can be removed from this date only, or from every date it repeats on.${
+                    event.isOwn ? " This can't be undone." : ""
+                  }`,
+                  confirmLabel: "Delete this date",
+                  alternative: { label: "Delete all dates", onConfirm: () => onDeleteSeries(seriesId) },
+                }
+              : {
+                  question: "Delete this event?",
+                  explanation: `“${event.title}” will be removed from your calendar. A task you made from it stays.${
+                    event.isOwn ? " This can't be undone." : ""
+                  }`,
+                })}
+          />
+        </div>
       </div>
     </li>
   );

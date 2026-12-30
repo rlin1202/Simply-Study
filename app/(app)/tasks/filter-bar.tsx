@@ -67,8 +67,13 @@ export function FilterBar({
         </PopoverTrigger>
         <FilterPanel side={side} filter={filter} onChange={onChange} tags={tags} />
       </Popover>
-      {/* Always there, because a screen reader only reads changes of a region that it knows. */}
-      <p role="status" className="text-sm text-muted-foreground tabular-nums empty:hidden">
+      {/* Always there, because a screen reader only reads changes of a region that it knows. An open
+          list hides the rest of the page from it, but not what has aria-live itself. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className="text-sm text-muted-foreground tabular-nums empty:sr-only"
+      >
         {choices > 0 && `Showing ${shown} of ${total}`}
       </p>
       {choices > 0 && (

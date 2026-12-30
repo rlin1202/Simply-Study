@@ -102,6 +102,19 @@ export function findOccurrence(series: Series, key: string): Occurrence | null {
 }
 
 /**
+ * The key of the date that stands on the same day after the series got other times, or null if it has
+ * no date on that day anymore. Both days are on the clock of the series.
+ */
+export function movedKey(before: Series, after: Series, key: string): string | null {
+  const zones = new TimeZones();
+  const old = findOccurrence(before, key);
+  if (!old) return null;
+  const day = startDayOf(old.timing, zones);
+  const found = listOccurrences(after, new Set(), { from: day, to: day }, zones);
+  return found.find(({ timing }) => startDayOf(timing, zones) === day)?.key ?? null;
+}
+
+/**
  * The chosen weekdays after the start moved to another day. The old weekday makes room for the new
  * one, unless that one was already chosen: then the series only begins later in the week.
  */

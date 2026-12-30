@@ -80,10 +80,11 @@ export function PastDuePanel({
   const [choosingFor, setChoosingFor] = useState<PastDueTask | null>(null);
   const [isChoosing, setIsChoosing] = useState(false);
   const hasActed = useRef(false);
-  /** The task that Undo is bringing back. */
-  const restored = useRef<{ id: string; focus: (id: string) => void } | null>(null);
+  /** The task that Undo or a failed change is bringing back, and which button gets the focus. */
+  const restored = useRef<{ id: string; button: string; focus: (id: string) => void } | null>(null);
   const shown = tasks.slice(0, max);
   const dateButton = (taskId: string) => `${id}-date-${taskId}`;
+  const allButton = `${id}-date-all`;
   const doneButton = (taskId: string) => `${id}-done-${taskId}`;
 
   // The button that was pressed goes away with its row, and the keyboard focus with it. Home has
@@ -97,7 +98,7 @@ export function PastDuePanel({
     const back = restored.current;
     if (back === null || !tasks.some((task) => task.id === back.id)) return;
     restored.current = null;
-    back.focus(doneButton(back.id));
+    back.focus(back.button);
   });
 
   function run(
@@ -121,6 +122,7 @@ export function PastDuePanel({
 
   function change(
     changed: PastDueTask[],
+    pressed: string,
     message: string,
     act: () => Promise<ActionResult>,
     undo: () => Promise<ActionResult>,
@@ -129,7 +131,10 @@ export function PastDuePanel({
     const page = location.pathname;
     const onUndo = () => {
       // The message stays when the student goes to another page. The focus is not taken from there.
-      if (location.pathname === page) restored.current = { id: changed[0].id, focus: followUndo() };
+      if (location.pathname === page) {
+        const { id } = changed[0];
+        restored.current = { id, button: doneButton(id), focus: followUndo() };
+      }
       run(
         undo,
         () => toast.success(`Undone: ${changed.length === 1 ? changed[0].title : `${changed.length} tasks`}`),
@@ -140,6 +145,7 @@ export function PastDuePanel({
         },
       );
     };
+    const focus = followUndo();
     run(
       act,
       () => {
@@ -149,7 +155,11 @@ export function PastDuePanel({
           document.activeElement.scrollIntoView({ block: "center" });
         }
       },
-      setError,
+      (problem) => {
+        // The focus is on the next row by now, where the same key would change another task.
+        restored.current = { id: changed[0].id, button: pressed, focus };
+        setError(problem);
+      },
       changed.map((task) => task.id),
     );
   }
@@ -157,6 +167,7 @@ export function PastDuePanel({
   const finish = (task: PastDueTask) =>
     change(
       [task],
+      doneButton(task.id),
       "Task done",
       () => moveTaskAction(task.id, { status: "done", afterId: null }),
       () => moveTaskAction(task.id, { status: task.status, afterId: null }),
@@ -166,6 +177,7 @@ export function PastDuePanel({
     const next: Due = dueOn(day);
     change(
       [task],
+      dateButton(task.id),
       `Due ${dayName(day)}`,
       () => changeDueAction(task.id, dueChange(task, next)),
       () => changeDueAction(task.id, dueChange(next, task)),
@@ -178,6 +190,7 @@ export function PastDuePanel({
     const changes = movable.map((task) => ({ taskId: task.id, ...dueChange(task, next) }));
     change(
       movable,
+      allButton,
       `${movable.length} tasks due ${dayName(day)}`,
       () => changeDuesAction(changes),
       () => changeDuesAction(changes.map(({ taskId, from, to }) => ({ taskId, from: to, to: from }))),
@@ -259,7 +272,7 @@ export function PastDuePanel({
           <li className="flex justify-end px-3 py-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="-mr-3 tabular-nums">
+                <Button id={allButton} variant="ghost" className="-mr-3 tabular-nums">
                   <CalendarIcon aria-hidden />
                   {/* Counts the ones that the list has no room for too. */}
                   New date for {tasks.length === movable.length ? "all" : "the first"} {movable.length}

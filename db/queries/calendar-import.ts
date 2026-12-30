@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
 import { calendarEvents, calendarSources, tasks } from "@/db/schema";
 import { groupChanges, isSelected, type IcsSelection } from "@/lib/ics/changes";
+import { movedKey } from "@/lib/calendar/repeat";
 import { compareIcsEvents, type ExistingIcsEvent } from "@/lib/ics/compare";
 import { movedTaskDue } from "@/lib/ics/linked-task";
 import type { EventTiming, IcsEvent, ParsedIcsFile } from "@/lib/ics/types";
@@ -101,6 +102,9 @@ export async function updateCalendar(
       calendarId,
       saved.map(({ after }) => after),
     );
+    for (const { before, after } of saved) {
+      if (before) await moveDeletedDates(tx, userId, before, after, existing, file.events);
+    }
     await moveLinkedTasks(
       tx,
       userId,
@@ -108,6 +112,38 @@ export async function updateCalendar(
     );
     return true;
   });
+}
+
+/**
+ * A date that the student deleted is remembered by its time. When the file moves the whole series to
+ * another hour, the date has to move along, or the class would be back on that day.
+ */
+async function moveDeletedDates(
+  tx: Transaction,
+  userId: string,
+  before: ExistingIcsEvent,
+  after: IcsEvent,
+  existing: ExistingIcsEvent[],
+  inFile: IcsEvent[],
+) {
+  if (before.rrule === null || after.rrule === null) return;
+  const [old, next] = [
+    { ...before, rrule: before.rrule },
+    { ...after, rrule: after.rrule },
+  ];
+  const datesOf = <T extends IcsEvent>(events: T[]) =>
+    events.filter(({ icsUid, recurrenceId }) => icsUid === before.icsUid && recurrenceId !== "");
+  const taken = new Set([...datesOf(existing), ...datesOf(inFile)].map((date) => date.recurrenceId));
+  for (const { id, deletedAt, recurrenceId } of datesOf(existing)) {
+    if (!deletedAt) continue;
+    const key = movedKey(old, next, recurrenceId);
+    if (key === null || taken.has(key)) continue;
+    taken.add(key);
+    await tx
+      .update(calendarEvents)
+      .set({ recurrenceId: key })
+      .where(and(eq(calendarEvents.userId, userId), eq(calendarEvents.id, id)));
+  }
 }
 
 /** Shows or hides a calendar. Returns false if the user has no such uploaded calendar. */

@@ -13,8 +13,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { OwnEvent } from "@/db/queries/own-events";
 import { actionError } from "@/lib/action-error";
-import { endDayFor, movedEnd, newEventWhen, toWhen } from "@/lib/calendar/event-time";
+import { endDayFor, movedEnd, newEventWhen, toTiming, toWhen, type EventWhen } from "@/lib/calendar/event-time";
 import { movedDays, NO_REPEAT } from "@/lib/calendar/repeat";
+import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
+import { dayIn } from "@/lib/journal/day";
 import { partsToText, readTime, toParts } from "@/lib/tasks/time-text";
 
 import type { ActionError } from "../tasks/actions";
@@ -36,6 +38,13 @@ function readTimeOrNull(text: string): string | null {
 function timeProblem(text: string): string | null {
   const typed = readTime(text);
   return "time" in typed ? null : (typed.error ?? "Enter a time, or choose “All day”.");
+}
+
+/** The day on which the calendar shows the event. The form can be in the zone of a series instead. */
+function startDayIn(profileZone: string, when: EventWhen, timeZone: string): string {
+  const result = toTiming(when, timeZone);
+  const startsAt = result.ok ? result.timing.startsAt : null;
+  return startsAt ? dayIn(profileZone, startsAt) : when.startDay;
 }
 
 export function EventForm({
@@ -84,6 +93,7 @@ export function EventForm({
   const [isSaving, startSaving] = useTransition();
   const submittedFrom = useRef<HTMLElement>(null);
   const fields = useRef<HTMLFieldSetElement>(null);
+  useLeaveWarning(isSaving);
 
   /** Wraps a state setter so that using it also marks the form as changed. */
   function edit<T>(set: (value: T) => void) {
@@ -137,6 +147,11 @@ export function EventForm({
       endTime: readTimeOrNull(when.endTime) ?? "",
       ...(repeat && { repeat }),
     };
+    const refuse = (problem: ActionError) => {
+      if (fields.current) setError(problem);
+      // The student left the page, so the message goes where it can be seen.
+      else toast.error(`Not saved: ${title || "your event"}. ${problem.error}`);
+    };
     setError(null);
     submittedFrom.current = document.activeElement as HTMLElement | null;
     startSaving(async () => {
@@ -147,12 +162,12 @@ export function EventForm({
         if (result.ok) {
           toast.success(event ? "Event saved" : "Event added");
           // The first date of a series can be months away from the day the student looks at.
-          onSaved(event?.repeat && isPartOfSeries ? day : when.startDay);
+          onSaved(event?.repeat && isPartOfSeries ? day : startDayIn(profileZone, values, timeZone));
         } else {
-          setError(result);
+          refuse(result);
         }
       } catch (reason) {
-        setError({ ok: false, error: actionError(reason, UNREACHABLE) });
+        refuse({ ok: false, error: actionError(reason, UNREACHABLE) });
       }
     });
   }

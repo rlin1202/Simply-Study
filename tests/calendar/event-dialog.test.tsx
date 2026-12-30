@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/calendar/actions";
@@ -19,7 +20,7 @@ const onClose = vi.fn();
 function show(edited: Partial<EditedEvent> | null = null) {
   render(
     <EventDialog
-      edited={edited && { itemKey: "k", eventId: "an-id", occurrence: "", seriesId: null, ...edited }}
+      edited={edited && { itemKey: "k", eventId: "an-id", occurrence: "", firstDay: "2027-01-20", seriesId: null, ...edited }}
       day="2027-01-20" timeZone="America/New_York" onClose={onClose} onSaved={onSaved} returnFocus={() => {}} />,
   );
   return userEvent.setup();
@@ -168,4 +169,32 @@ it("edits the whole series on its own clock, and stays on the day that was open"
     null,
   );
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith("2027-01-20"));
+});
+
+it("goes to the day on which the student sees a date of a series in another timezone", async () => {
+  // 11 PM in Los Angeles is the next day in New York.
+  const late: OwnEvent["timing"] = { isAllDay: false, startDate: null, endDate: null, timezone: "America/Los_Angeles", startsAt: new Date("2027-01-05T07:00:00Z"), endsAt: new Date("2027-01-05T08:00:00Z") };
+  vi.mocked(actions.loadEventAction).mockResolvedValue({
+    ok: true,
+    data: { ...lecture, timing: late, repeat: null, changedDates: 0 },
+  });
+  vi.mocked(actions.updateEventAction).mockResolvedValue({ ok: true, data: undefined });
+  const user = show({ ...inSeries, firstDay: "2027-01-19" });
+  // Not the day that is open, which can be the one after midnight.
+  await user.click(screen.getByRole("button", { name: "Only Tuesday, January 19" }));
+  await screen.findByRole("textbox", { name: "Title" });
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith("2027-01-05"));
+});
+
+it("tells the student about a failure after they left the page", async () => {
+  const error = vi.spyOn(toast, "error");
+  const answer = Promise.withResolvers<{ ok: false; error: string }>();
+  vi.mocked(actions.createEventAction).mockReturnValue(answer.promise);
+  const user = show();
+  await user.type(field("Title"), "Lab");
+  await user.click(screen.getByRole("button", { name: "Add event" }));
+  cleanup();
+  answer.resolve({ ok: false, error: "Try again." });
+  await waitFor(() => expect(error).toHaveBeenCalledWith("Not saved: Lab. Try again."));
 });

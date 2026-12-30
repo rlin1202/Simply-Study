@@ -204,6 +204,15 @@ describe("when a change can't be saved", () => {
     expect(await screen.findByText("Books")).toBeTruthy();
   });
 
+  it("gives the focus back to the button that was used", async () => {
+    mocked.moveTaskAction.mockResolvedValue({ ok: false, error: "The board changed." });
+    show([late("Books"), late("Quiz")]);
+    screen.getByRole("button", { name: "Done: Books" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("alert");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Done: Books" })));
+  });
+
   it("does the same when the server can't be reached", async () => {
     mocked.changeDueAction.mockRejectedValue(new Error("offline"));
     show([late("Books")]);

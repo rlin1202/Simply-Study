@@ -4,6 +4,7 @@ import { listOccurrences, type Series } from "@/lib/calendar/occurrences";
 import {
   findOccurrence,
   movedDays,
+  movedKey,
   NO_REPEAT,
   toRepeat,
   toRule,
@@ -123,5 +124,34 @@ describe("movedDays", () => {
     expect(movedDays(["MO", "WE"], "2027-03-01", "2027-03-02")).toEqual(["WE", "TU"]);
     expect(movedDays(["MO", "WE"], "2027-03-01", "2027-03-03")).toEqual(["MO", "WE"]);
     expect(movedDays(["MO"], "2027-03-01", "2027-03-08")).toEqual(["MO"]);
+  });
+});
+
+describe("a night with a clock change", () => {
+  // 10 PM to 6 AM. The clocks go forward on March 14, 2027, so the first night has only 7 hours.
+  const night = timed("2027-03-14T03:00:00Z", "2027-03-14T10:00:00Z");
+  const ends = (endsOnClock: boolean) =>
+    listOccurrences({ ...seriesOf(repeat("daily"), night), endsOnClock }, new Set(), { from: "2027-03-13", to: "2027-03-15" }, new TimeZones())
+      .slice(0, 2)
+      .map(({ timing }) => timing.endsAt?.toISOString());
+
+  it("ends at the typed time on every date of an own event, and keeps the length of a file's", () => {
+    expect(ends(true)).toEqual(["2027-03-14T10:00:00.000Z", "2027-03-15T10:00:00.000Z"]);
+    expect(ends(false)).toEqual(["2027-03-14T10:00:00.000Z", "2027-03-15T09:00:00.000Z"]);
+  });
+});
+
+describe("the key of a date after the series moved", () => {
+  const before = seriesOf(repeat("weekly"), MONDAY);
+  const later = timed("2027-03-01T16:00:00Z", "2027-03-01T17:00:00Z");
+
+  it("is the one on the same day, also after the clocks changed", () => {
+    expect(movedKey(before, seriesOf(repeat("weekly"), later), "2027-03-15T13:00:00.000Z")).toBe("2027-03-15T15:00:00.000Z");
+  });
+
+  it("is nothing when that day has no date anymore, or never had one", () => {
+    const tuesday = timed("2027-03-02T14:00:00Z", "2027-03-02T15:00:00Z");
+    expect(movedKey(before, seriesOf(repeat("weekly"), tuesday), "2027-03-15T13:00:00.000Z")).toBeNull();
+    expect(movedKey(before, before, "2027-03-16T13:00:00.000Z")).toBeNull();
   });
 });

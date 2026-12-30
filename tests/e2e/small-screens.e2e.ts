@@ -31,6 +31,36 @@ for (const width of [320, 390]) {
   });
 }
 
+test("the buttons of an own event and a long planned task fit at 320px", async ({ userPage: page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/calendar?date=2030-01-15");
+  await page.getByRole("button", { name: "New event" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Title").fill("Study group");
+  await dialog.getByRole("button", { name: "Add event" }).click();
+  const edit = await box(page.getByRole("button", { name: "Edit Study group" }));
+  const remove = await box(page.getByRole("button", { name: "Delete Study group" }));
+  expect(remove.y).toBe(edit.y);
+
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).first().click();
+  await page.getByLabel("Title", { exact: true }).fill("W".repeat(120));
+  await page.getByRole("button", { name: "Add task" }).click();
+  await page.getByRole("link", { name: /^W+$/ }).click();
+  await dialog.getByRole("button", { name: /^Plan time/ }).click();
+  await expect(dialog.getByRole("textbox", { name: "Start time" })).toBeVisible();
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await expectNoSidewaysScroll(page);
+});
+
+test("the page itself has no focus ring", async ({ userPage: page }) => {
+  await page.goto("/tasks");
+  const main = page.locator("#main-content");
+  await page.keyboard.press("Tab");
+  await main.focus();
+  await expect(main).toHaveCSS("outline-style", "none");
+});
+
 test("the time columns follow the field and can be scrolled", { tag: "@phone" }, async ({
   userPage: page,
 }) => {
