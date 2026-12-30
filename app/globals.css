@@ -177,10 +177,11 @@ html:not(.dark) [data-scene="afternoon"] {
 
   /*
    * Keeps a focused element clear of whatever stays at the top of the window, and of the mobile
-   * bottom nav. --sticky-top covers the top bar and a gap of 1rem.
+   * bottom nav. --sticky-top covers the top bar and a gap of 1rem, and on the
+   * Focus page a problem that shows under the bar (--bar-alert).
    */
   :root {
-    --sticky-top: 4rem;
+    --sticky-top: calc(4rem + var(--bar-alert, 0px));
     --sticky-row: 0rem;
     --toast-bottom: 1.5rem;
   }
@@ -198,7 +199,7 @@ html:not(.dark) [data-scene="afternoon"] {
     :root {
       --toast-bottom: 1rem;
     }
-    :root:not(:has([data-document-bar])) {
+    :root:not(:has([data-document-bar], [data-focus-session])) {
       --sticky-top: 1rem;
     }
   }
@@ -227,13 +228,6 @@ html:not(.dark) [data-scene="afternoon"] {
   @media (width < 48rem) {
     :root:has([data-document-bar], [data-status-bar]) {
       scroll-padding-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom));
-    }
-  }
-
-  /* During a focus session the timer stays under the top bar, where there is room for it. */
-  @media (width < 64rem) and (min-height: 600px) {
-    :root:has([data-focus-page]):has([data-focus-session]) {
-      --sticky-top: calc(5rem + var(--timer-height, 0px));
     }
   }
 
