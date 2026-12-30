@@ -10,7 +10,7 @@ import {
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { StaticText } from "@/components/rich-text/static-text";
 import { TagBadge } from "@/components/tag-badge";
@@ -35,6 +35,7 @@ import { splitAtAddresses } from "@/lib/rich-text/inline";
 import { COLUMNS } from "@/lib/tasks/board";
 
 import { Deadline } from "./deadline";
+import type { PlanTarget } from "./plan-dialog";
 import { PriorityBadge } from "./priority-badge";
 import { useTaskDetails } from "./use-task-details";
 
@@ -70,6 +71,7 @@ export function TaskView({
   timeZone,
   error,
   actions,
+  plannedFrom,
   onClose,
   returnFocus,
 }: {
@@ -80,6 +82,8 @@ export function TaskView({
   /** What went wrong on the board, which is hidden behind this. */
   error: string | null;
   actions: ViewActions;
+  /** The form for planned time that was just closed, or null. */
+  plannedFrom: PlanTarget | null;
   onClose: () => void;
   /** Called after closing. */
   returnFocus: () => void;
@@ -162,6 +166,7 @@ export function TaskView({
             <PlannedTimes
               planned={details.planned}
               timeZone={timeZone}
+              cameFrom={plannedFrom}
               canAdd={task !== undefined && task.status !== "done"}
               onPlan={task && ((planned) => actions.onPlan(task, planned))}
             />
@@ -238,18 +243,30 @@ const Problem = ({ children }: { children: React.ReactNode }) => (
 function PlannedTimes({
   planned,
   timeZone,
+  cameFrom,
   canAdd,
   onPlan,
 }: {
   planned: PlannedWork[];
   timeZone: string;
+  cameFrom: PlanTarget | null;
   canAdd: boolean;
   /** Undefined for a task that can only be read. */
   onPlan: ((planned: PlannedWork | null) => void) | undefined;
 }) {
+  const section = useRef<HTMLElement>(null);
+  // Only when the view opens: the form was closed, and this is where it was opened from.
+  const cameFromId = useRef(cameFrom && (cameFrom.planned?.id ?? "new"));
+  useEffect(() => {
+    if (cameFromId.current === null) return;
+    const buttons = [...(section.current?.querySelectorAll<HTMLElement>("[data-plan]") ?? [])];
+    // One that was removed has no button anymore. The last button is the one for a new time.
+    const button = buttons.find(({ dataset }) => dataset.plan === cameFromId.current) ?? buttons.at(-1);
+    button?.focus();
+  }, []);
   if (planned.length === 0 && !canAdd) return null;
   return (
-    <section className="flex flex-col gap-1.5">
+    <section ref={section} className="flex flex-col gap-1.5">
       <SectionTitle>Planned time</SectionTitle>
       {planned.length > 0 && (
         <ul className="flex flex-col">
@@ -263,6 +280,7 @@ function PlannedTimes({
                   <Button
                     variant="ghost"
                     size="icon"
+                    data-plan={work.id}
                     aria-label={`Change planned time: ${text}`}
                     onClick={() => onPlan(work)}
                   >
@@ -275,7 +293,7 @@ function PlannedTimes({
         </ul>
       )}
       {canAdd && (
-        <Button variant="outline" className="self-start" onClick={() => onPlan?.(null)}>
+        <Button variant="outline" data-plan="new" className="self-start" onClick={() => onPlan?.(null)}>
           <HourglassIcon aria-hidden />
           Plan time
         </Button>
