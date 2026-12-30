@@ -71,7 +71,7 @@ test("turn an event into a task, and delete another", async ({ userPage: page, u
   await expectAccessible(page);
 
   await list.getByRole("link", { name: /Open task/ }).click();
-  await expect(page.getByRole("heading", { level: 3, name: "Essay due" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Essay due" })).toBeVisible();
 });
 
 test("open a day from the upcoming ones", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
