@@ -10,11 +10,13 @@ import {
   updateReminderAction,
 } from "@/app/(app)/reminders/actions";
 import { db } from "@/db";
+import { lockForUser } from "@/db/locks";
 import { listReminders } from "@/db/queries/own-reminders";
 import { reminders } from "@/db/schema";
 import { NO_REPEAT } from "@/lib/calendar/repeat";
 import { MAX_PER_USER } from "@/lib/storage-limits";
 
+import { collide } from "../db/race";
 import { testUserFactory } from "../users";
 
 // The session has its own tests. Here it only decides who is calling.
@@ -220,7 +222,11 @@ it("keeps to the limit when many are added at once", async () => {
   await db.insert(reminders).values(
     Array.from({ length: MAX_PER_USER.reminders - 1 }, () => ({ userId: userA, title: "Old", startsAt: at("09:00"), timezone: "UTC" })),
   );
-  const results = await Promise.all([1, 2, 3, 4].map(() => createReminderAction(values())));
+  const results = await collide(
+    (tx) => lockForUser(tx, "reminders", userA),
+    () => Promise.all([1, 2, 3, 4].map(() => createReminderAction(values()))),
+    4,
+  );
   expect(results.filter(({ ok }) => ok)).toHaveLength(1);
   expect(await list()).toHaveLength(MAX_PER_USER.reminders);
 });

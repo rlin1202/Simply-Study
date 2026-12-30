@@ -9,6 +9,7 @@ import { createJournalEntryAction } from "@/app/(app)/journal/actions";
 import { createNoteAction } from "@/app/(app)/notes/actions";
 import { createReminderAction } from "@/app/(app)/reminders/actions";
 import { createTagAction, createTaskAction } from "@/app/(app)/tasks/actions";
+import { deleteEvent } from "@/db/queries/calendar";
 import { isFull } from "@/db/queries/storage";
 import type { Limited } from "@/lib/storage-limits";
 
@@ -95,6 +96,20 @@ it.each<[Limited, () => Promise<unknown>]>([
   expect(await isFull(userB, kind)).toBe(false);
   expect(messageOf(await create())).not.toEqual(refusal);
   expect(await isFull(userB, kind)).toBe(true);
+});
+
+it("counts changed dates of an imported series only once the student deletes them", async () => {
+  const lecture = ["UID:lecture", "SUMMARY:Lecture"];
+  const { idOf } = await insertCalendar(userA, [
+    essay,
+    vevent(...lecture, "DTSTART:20250310T140000Z", "RRULE:FREQ=DAILY"),
+    vevent(...lecture, "DTSTART:20250311T160000Z", "RECURRENCE-ID:20250311T140000Z"),
+  ]);
+  // Only hides it. The student had no part in how many events the file has.
+  await deleteEvent(userA, idOf("essay"));
+  expect(await isFull(userA, "events")).toBe(false);
+  await deleteEvent(userA, idOf("lecture", "2025-03-11T14:00:00.000Z"));
+  expect(await isFull(userA, "events")).toBe(true);
 });
 
 it("counts a task made from an event", async () => {

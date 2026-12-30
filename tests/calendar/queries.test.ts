@@ -115,6 +115,7 @@ describe("events of a month", () => {
       at("timed into", "DTSTART:20250222T230000Z", "DTEND:20250223T010000Z"),
       at("last day", "DTSTART:20250405T235900Z"),
       at("after", "DTSTART:20250406T000000Z"),
+      at("all-day after", "DTSTART:20250406"),
       at("series before", "DTSTART:20240101", "RRULE:FREQ=DAILY;UNTIL=20240301"),
       at("series now", "DTSTART:20240101", "RRULE:FREQ=DAILY"),
       at("series later", "DTSTART:20250501", "RRULE:FREQ=DAILY"),
@@ -143,7 +144,29 @@ describe("events of a month", () => {
 
   it("leaves out calendars that are switched off", async () => {
     await insertCalendar(userA, [essay], { isVisible: false });
-    expect(await events(userA)).toEqual([]);
+    await insertCalendar(userA, [vevent("UID:quiz", "SUMMARY:Quiz", "DTSTART:20250310")]);
+    expect(await titles(userA)).toEqual(["Quiz"]);
+  });
+
+  it("gives each event its own calendar and its own task", async () => {
+    const other = vevent("UID:quiz", "SUMMARY:Quiz", "DTSTART:20250312");
+    const [first, second] = [
+      await insertCalendar(userA, [essay, vevent("UID:lab", "SUMMARY:Lab", "DTSTART:20250313")]),
+      await insertCalendar(userA, [other], { name: "Biology" }),
+    ];
+    // User B has the same, or the rows of both could get mixed up unnoticed.
+    await insertCalendar(userB, [essay, other], { name: "Private" });
+    const ids = [first.idOf("essay"), second.idOf("quiz")];
+    for (const id of ids) {
+      await createTaskFromEvent(userA, id);
+      await updateTask(userA, (await taskOf(id)).id, task({ dueDate: "2025-05-01" }));
+    }
+    const found = (await events(userA)).map(({ title, calendarName, linkedTask }) => [title, calendarName, linkedTask?.id]);
+    expect(found.sort()).toEqual([
+      ["Essay", "Canvas", (await taskOf(ids[0])).id],
+      ["Lab", "Canvas", undefined],
+      ["Quiz", "Biology", (await taskOf(ids[1])).id],
+    ]);
   });
 });
 
@@ -239,8 +262,10 @@ describe("tasks of a month", () => {
   it("returns tasks due on the visible days, those without a time first", async () => {
     await createTask(userA, task({ title: "noon", dueAt: new Date("2025-03-10T12:00:00Z") }));
     await createTask(userA, task({ title: "day", dueDate: "2025-04-05" }));
-    await createTask(userA, task({ title: "before", dueDate: "2025-02-22" }));
-    await createTask(userA, task({ title: "after", dueAt: new Date("2025-04-06T00:00:00Z") }));
+    await createTask(userA, task({ title: "day before", dueDate: "2025-02-22" }));
+    await createTask(userA, task({ title: "day after", dueDate: "2025-04-06" }));
+    await createTask(userA, task({ title: "time before", dueAt: new Date("2025-02-22T23:59:00Z") }));
+    await createTask(userA, task({ title: "time after", dueAt: new Date("2025-04-06T00:00:00Z") }));
     await createTask(userA, task({ title: "undated" }));
     const found = await listMonthTasks(userA, MARCH, "UTC");
     expect(found.map(({ title }) => title)).toEqual(["day", "noon"]);

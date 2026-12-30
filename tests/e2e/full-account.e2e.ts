@@ -1,0 +1,55 @@
+import { MAX_SERIES } from "@/lib/ics/limits";
+import { MAX_PER_USER, type Limited } from "@/lib/storage-limits";
+
+import { expect, test } from "./test";
+
+/**
+ * Opens every page that lists something as a student who has as much of everything as the limits
+ * allow. A page that works through all of it on the server holds up every other student meanwhile.
+ *
+ * `$2` is the limit. A new limit needs a line here, or the types don't match.
+ */
+const FILL: Record<Limited, string> = {
+  tasks: `INSERT INTO tasks (user_id, title, position, status, due_date)
+    SELECT $1, 'Task ' || n, 'V' || n || 'V', CASE n % 3 WHEN 0 THEN 'done' ELSE 'todo' END, current_date + n % 60 - 30
+    FROM generate_series(1, $2::int) n`,
+  tags: `INSERT INTO tags (user_id, name, color_token) SELECT $1, 'Tag ' || n, 'info' FROM generate_series(1, $2::int) n`,
+  notes: `INSERT INTO notes (user_id, title, excerpt) SELECT $1, 'Note ' || n, 'A line' FROM generate_series(1, $2::int) n`,
+  "journal entries": `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md)
+    SELECT $1, n, current_date - n, 'A line' FROM generate_series(1, $2::int) n`,
+  calendars: `INSERT INTO calendar_sources (user_id, name, kind, color_token)
+    SELECT $1, 'Calendar ' || n, CASE n WHEN 1 THEN 'native' ELSE 'ics_upload' END, 'info' FROM generate_series(1, $2::int) n`,
+  events: `INSERT INTO calendar_events (user_id, calendar_source_id, title, is_all_day, starts_at, ends_at, timezone, rrule)
+    SELECT $1, id, 'Event ' || n, false, '2025-01-01T14:00Z', '2025-01-01T15:00Z', 'America/New_York', 'FREQ=DAILY'
+    FROM calendar_sources, generate_series(1, $2::int) n WHERE user_id = $1 AND kind = 'native'`,
+  "planned times": `INSERT INTO task_do_blocks (user_id, task_id, starts_at, ends_at)
+    SELECT $1, (SELECT id FROM tasks WHERE user_id = $1 LIMIT 1), now() + n * interval '5 minutes', now() + (n + 3) * interval '5 minutes'
+    FROM generate_series(1, $2::int) n`,
+  reminders: `INSERT INTO reminders (user_id, title, starts_at, timezone, rrule)
+    SELECT $1, 'Reminder ' || n, '2025-01-01T14:00Z', 'America/New_York', 'FREQ=DAILY' FROM generate_series(1, $2::int) n`,
+};
+/** Every imported file has its own limit, and all of them count for the page. */
+const IMPORTED = `INSERT INTO calendar_events (user_id, calendar_source_id, ics_uid, title, is_all_day, starts_at, ends_at, timezone, rrule)
+  SELECT $1, id, 'uid-' || n, 'Class ' || n, false, '2025-01-01T14:00Z', '2025-01-01T15:00Z', 'America/New_York', 'FREQ=DAILY'
+  FROM calendar_sources, generate_series(1, $2::int) n WHERE user_id = $1 AND kind = 'ics_upload'`;
+
+const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/journal", "/focus", "/settings/tags"];
+/** Far above what a page needs, even on a busy test computer. The bugs this is for took 10 to 99 seconds. */
+const MAX_MS = 5_000;
+
+test("no page takes long for a student with a full account", async ({ userPage: page, user, pool }) => {
+  test.setTimeout(120_000);
+  for (const [kind, sql] of Object.entries(FILL)) await pool.query(sql, [user.id, MAX_PER_USER[kind as Limited]]);
+  await pool.query(IMPORTED, [user.id, MAX_SERIES]);
+
+  const slow: string[] = [];
+  for (const path of PAGES) {
+    const startedAt = performance.now();
+    // Without the browser, because only the server's work holds up other students.
+    const response = await page.request.get(path, { timeout: 60_000, maxRedirects: 0 });
+    const ms = Math.round(performance.now() - startedAt);
+    expect(response.status(), path).toBe(200);
+    if (ms > MAX_MS) slow.push(`${path} took ${ms} ms`);
+  }
+  expect(slow).toEqual([]);
+});

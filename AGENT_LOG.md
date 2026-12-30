@@ -574,3 +574,10 @@
 - **Limit the work, not only the rows.** A limit on events says little when each can have 42 dates on a page.
 - **A layout is not rendered again when its pages change.** What it knows gets old, so a page that loads something newer has to hand it on.
 - **`map(...).find(...)` does all the work first.** A loop that returns early looked the same and was four times faster.
+
+## 2026-12-30: Tests that notice real bugs
+
+- **One row hides a missing filter.** 103 of 259 filters and locks could be taken out of the queries without a red test. Two of everything, and a comparison of all rows, noticed most of them at once.
+- **A bug in one place is a question about all others.** Codex found one form that lost what was typed while saving. A check that goes through every form found four more.
+- **Ask Postgres who waits.** `pg_blocking_pids` says when two requests have really collided, so the test needs no pause and fails if they didn't.
+- **Limits need a test at the limit.** Every slow page was quick with ten rows. A full account takes one SQL statement per table.

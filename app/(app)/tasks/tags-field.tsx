@@ -109,6 +109,8 @@ export function TagsField({
             id={`${id}-name`}
             value={name}
             onChange={(event) => setName(event.target.value)}
+            // What is typed now would be lost when the field is emptied.
+            readOnly={isAdding}
             onKeyDown={(event) => {
               // Enter would submit the whole form.
               if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -121,7 +123,13 @@ export function TagsField({
             aria-describedby={error ? `${id}-error` : undefined}
           />
         </div>
-        <TagColorField id={`${id}-color`} value={color} onChange={setColor} tagName={name} />
+        <TagColorField
+          id={`${id}-color`}
+          value={color}
+          onChange={setColor}
+          tagName={name}
+          disabled={isAdding}
+        />
         <Button
           type="button"
           variant="outline"

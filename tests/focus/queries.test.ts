@@ -17,6 +17,7 @@ import {
 import { archiveTask, createTask, moveTask } from "@/db/queries/tasks";
 import { focusSessions, tasks } from "@/db/schema";
 
+import { collide } from "../db/race";
 import { testUserFactory } from "../users";
 import { at } from "./helpers";
 
@@ -115,15 +116,11 @@ describe("running a session", () => {
       phaseStartedAt: at(25),
       actualWorkSeconds: 25 * 60,
     };
-    let second!: ReturnType<typeof completeFocusPhase>;
-    await db.transaction(async (tx) => {
-      // The first tab has written its change, but not committed it.
-      await tx.update(focusSessions).set(afterWork).where(eq(focusSessions.id, id));
-      second = completeFocusPhase(userA, id, at(26));
-      // Long enough for the second to read the session as it was before, if it didn't wait.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-    expect(await second).toMatchObject(afterWork);
+    const second = await collide(
+      (tx) => tx.update(focusSessions).set(afterWork).where(eq(focusSessions.id, id)),
+      () => completeFocusPhase(userA, id, at(26)),
+    );
+    expect(second).toMatchObject(afterWork);
     expect(await row(id)).toMatchObject(afterWork);
   });
 
@@ -178,12 +175,16 @@ describe("ending", () => {
       actualWorkSeconds: 25 * 60,
     });
 
-    const { session } = await startFocusSession(userA, PLAN, at(60));
-    await endFocusSession(userA, session.id, { ...NO_NOTES, nextActionNote: "Revise" }, at(70));
-    expect(await getReadyToResumeNote(userA)).toEqual({
-      stoppingPointNote: null,
-      nextActionNote: "Revise",
-    });
+    const later = [
+      { ...NO_NOTES, nextActionNote: "Revise" },
+      { ...NO_NOTES, stoppingPointNote: "Page 9" },
+    ];
+    for (const [index, written] of later.entries()) {
+      const { session } = await startFocusSession(userA, PLAN, at(60 + index * 20));
+      await endFocusSession(userA, session.id, written, at(70 + index * 20));
+      const { stoppingPointNote, nextActionNote } = written;
+      expect(await getReadyToResumeNote(userA)).toEqual({ stoppingPointNote, nextActionNote });
+    }
   });
 
   it("does not end a session twice", async () => {
@@ -241,17 +242,8 @@ describe("linked tasks", () => {
 
 describe("a task that is being deleted", () => {
   /** Runs `write` while a delete of the task is still uncommitted, then lets the delete finish. */
-  async function duringDelete<T>(taskId: string, write: () => Promise<T>): Promise<T> {
-    let pending: Promise<T> | undefined;
-    await db.transaction(async (tx) => {
-      await tx.delete(tasks).where(eq(tasks.id, taskId));
-      pending = write();
-      pending.catch(() => {});
-      // Long enough for the write to reach the row that the delete has locked.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-    return pending!;
-  }
+  const duringDelete = <T>(taskId: string, write: () => Promise<T>) =>
+    collide((tx) => tx.delete(tasks).where(eq(tasks.id, taskId)), write);
 
   it("does not stop a session from starting", async () => {
     const taskId = await newTask(userA, "Essay");

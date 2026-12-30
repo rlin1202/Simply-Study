@@ -16,6 +16,7 @@ import { calendarEvents, calendarSources, tasks } from "@/db/schema";
 import { groupChanges } from "@/lib/ics/changes";
 import { compareIcsEvents } from "@/lib/ics/compare";
 
+import { collide } from "../db/race";
 import { parseOk, vcalendar, vevent } from "../ics/helpers";
 import { testUserFactory } from "../users";
 
@@ -128,34 +129,18 @@ describe("updating a calendar", () => {
     expect(await idOf(calendarId, "essay")).toBe(id);
   });
 
-  it("makes a deletion wait for an upload that is being saved", async () => {
-    const calendarId = await upload(userA, event("essay", "20250310"));
-    const id = await idOf(calendarId, "essay");
-    let deletion!: Promise<boolean>;
-    await db.transaction(async (tx) => {
-      // Stands in for `updateCalendar`, which holds this lock while it compares and saves.
-      await lockForUser(tx, "calendar", userA);
-      let isDone = false;
-      deletion = deleteEvent(userA, id).finally(() => (isDone = true));
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(isDone).toBe(false);
-    });
-    expect(await deletion).toBe(true);
-  });
-
   it("does not bring back an event that is deleted while the upload waits", async () => {
     const calendarId = await upload(userA, event("essay", "20250310"));
     const id = await idOf(calendarId, "essay");
-    let update!: Promise<boolean>;
-    await db.transaction(async (tx) => {
-      // Stands in for `deleteEvent`, which holds this lock until the event is gone.
-      await lockForUser(tx, "calendar", userA);
-      await tx.update(calendarEvents).set({ deletedAt: NOW }).where(eq(calendarEvents.id, id));
-      update = reupload(userA, calendarId, [event("essay", "20250312")]);
-      // Long enough for the upload to compare the event as it was before, if it didn't wait.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-    expect(await update).toBe(true);
+    const update = await collide(
+      async (tx) => {
+        // Stands in for `deleteEvent`, which holds this lock until the event is gone.
+        await lockForUser(tx, "calendar", userA);
+        await tx.update(calendarEvents).set({ deletedAt: NOW }).where(eq(calendarEvents.id, id));
+      },
+      () => reupload(userA, calendarId, [event("essay", "20250312")]),
+    );
+    expect(update).toBe(true);
     expect(await shown(calendarId)).toEqual([]);
   });
 
@@ -193,13 +178,6 @@ describe("updating a calendar", () => {
     await reupload(userA, calendarId, newer, { update: [], restore: ["essay"] });
     expect(await shown(calendarId)).toEqual(["essay 2025-03-11"]);
   });
-
-  it("gives the same result when two tabs upload at once", async () => {
-    const calendarId = await upload(userA, event("a", "20250310"));
-    const newer = [event("a", "20250311"), event("b", "20250312")];
-    await Promise.all([1, 2, 3].map(() => reupload(userA, calendarId, newer)));
-    expect(await shown(calendarId)).toEqual(["a 2025-03-11", "b 2025-03-12"]);
-  });
 });
 
 describe("linked tasks", () => {
@@ -216,6 +194,16 @@ describe("linked tasks", () => {
       dueDate: null,
       dueAt: new Date("2025-03-11T15:00:00Z"),
     });
+  });
+
+  it("leaves a task alone if another tab gives it another date at this moment", async () => {
+    const calendarId = await linkedTask();
+    const { id } = await taskOf(userA);
+    await collide(
+      (tx) => tx.update(tasks).set({ dueDate: "2025-04-01" }).where(eq(tasks.id, id)),
+      () => reupload(userA, calendarId, [event("essay", "20250311")]),
+    );
+    expect(await taskOf(userA)).toMatchObject({ dueDate: "2025-04-01" });
   });
 
   it("leaves a task alone if the user gave it another date", async () => {

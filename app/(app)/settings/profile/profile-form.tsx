@@ -33,7 +33,8 @@ export function ProfileForm({
   return (
     <form {...formProps} ref={form} className="flex flex-col gap-4">
       <FormError>{formError}</FormError>
-      <PersonFields errors={fieldErrors} initial={account} />
+      {/* What was saved replaces the text afterwards, so nothing may be typed until then. */}
+      <PersonFields errors={fieldErrors} initial={account} readOnly={pending} />
       <SubmitButton pending={pending} className="md:w-auto md:self-start">
         Save
       </SubmitButton>

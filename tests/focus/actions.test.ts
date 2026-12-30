@@ -110,6 +110,7 @@ describe("focus actions", () => {
 
   it.each([
     ["a work phase that is too long", () => startSession({ ...PLAN, plannedWorkMinutes: 91 })],
+    ["a work phase that is too short", () => startSession({ ...PLAN, plannedWorkMinutes: 4 })],
     ["a fraction of a minute", () => startSession({ ...PLAN, plannedBreakMinutes: 1.5 })],
     [
       "a length sent as text",

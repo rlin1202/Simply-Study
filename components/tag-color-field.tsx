@@ -42,12 +42,15 @@ export function TagColorField({
   value,
   onChange,
   tagName,
+  disabled = false,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   /** For the example, which shows how readable the name is. */
   tagName: string;
+  /** While saving, when a change would be lost. The fields keep the focus and ignore changes. */
+  disabled?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   // What the picker shows while a code is unfinished.
@@ -57,6 +60,7 @@ export function TagColorField({
   const color = isTagColor(value) ? value : lastColor;
 
   function change(next: string) {
+    if (disabled) return;
     if (isTagColor(next)) setLastColor(next);
     onChange(next);
   }
@@ -93,7 +97,14 @@ export function TagColorField({
         </Button>
       </div>
       {isOpen && (
-        <Picker id={id} value={value} color={color} onChange={change} tagName={tagName} />
+        <Picker
+          id={id}
+          value={value}
+          color={color}
+          onChange={change}
+          tagName={tagName}
+          disabled={disabled}
+        />
       )}
     </>
   );
@@ -105,12 +116,14 @@ function Picker({
   color,
   onChange,
   tagName,
+  disabled,
 }: {
   id: string;
   value: string;
   color: TagColor | Hex;
   onChange: (value: string) => void;
   tagName: string;
+  disabled: boolean;
 }) {
   const hex = toHex(color).toLowerCase() as Hex;
   /*
@@ -130,6 +143,7 @@ function Picker({
   }, []);
 
   function move(change: Partial<Hsv>) {
+    if (disabled) return;
     const next = { ...hsv, ...change };
     setPosition(next);
     onChange(hsvToHex(next));
@@ -167,6 +181,7 @@ function Picker({
               name={`${id}-quick`}
               aria-label={TAG_COLOR_NAMES[name]}
               checked={value === name}
+              aria-disabled={disabled}
               onChange={() => onChange(name)}
               className="absolute inset-0 cursor-pointer opacity-0"
             />
@@ -182,7 +197,7 @@ function Picker({
           </label>
         ))}
       </fieldset>
-      <Square hsv={hsv} onMove={move} />
+      <Square hsv={hsv} onMove={move} disabled={disabled} />
       <input
         type="range"
         aria-label="Hue"
@@ -190,6 +205,7 @@ function Picker({
         min={0}
         max={360}
         value={Math.round(hsv.hue)}
+        aria-disabled={disabled}
         onChange={(event) => move({ hue: event.target.valueAsNumber })}
         className="hue-slider touch:h-11"
         style={{ color: hsvToHex({ hue: hsv.hue, saturation: 100, value: 100 }) }}
@@ -206,6 +222,7 @@ function Picker({
               setHasLeftCode(false);
             }}
             onBlur={finishCode}
+            readOnly={disabled}
             maxLength={20}
             autoComplete="off"
             autoCapitalize="none"
@@ -243,7 +260,15 @@ const ARROWS: Record<string, { axis: "saturation" | "value"; by: number }> = {
  * The square: more color to the right, brighter to the top. No ARIA role covers two directions at
  * once, so screen readers get two ordinary sliders that lie invisibly over it.
  */
-function Square({ hsv, onMove }: { hsv: Hsv; onMove: (change: Partial<Hsv>) => void }) {
+function Square({
+  hsv,
+  onMove,
+  disabled,
+}: {
+  hsv: Hsv;
+  onMove: (change: Partial<Hsv>) => void;
+  disabled: boolean;
+}) {
   const sliders = {
     saturation: useRef<HTMLInputElement>(null),
     value: useRef<HTMLInputElement>(null),
@@ -294,6 +319,7 @@ function Square({ hsv, onMove }: { hsv: Hsv; onMove: (change: Partial<Hsv>) => v
           min={0}
           max={100}
           value={Math.round(hsv[axis])}
+          aria-disabled={disabled}
           onChange={(event) => onMove({ [axis]: event.target.valueAsNumber })}
           className="pointer-events-none absolute inset-0 size-full opacity-0"
         />
