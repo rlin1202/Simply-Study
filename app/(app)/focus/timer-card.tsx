@@ -1,14 +1,14 @@
-import { BookOpenIcon, CoffeeIcon, PauseIcon, PlayIcon } from "lucide-react";
+import { BookOpenIcon, CoffeeIcon, PauseIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { ActiveFocusSession } from "@/db/queries/focus";
 import { formatRemaining } from "@/lib/focus/display";
 import { getPhaseTiming } from "@/lib/focus/timer";
 
 import { EndSessionDialog } from "./end-session-dialog";
+import { PauseButton } from "./pause-button";
 import type { useFocusSession } from "./use-focus-session";
 import { useNow } from "./use-now";
 
@@ -23,6 +23,8 @@ export function TimerCard({
   session,
   focus,
   view,
+  timeRef,
+  pauseId,
   onEnd,
   children,
 }: {
@@ -30,6 +32,8 @@ export function TimerCard({
   focus: ReturnType<typeof useFocusSession>;
   /** The illustration at the top of the card. */
   view: React.ReactNode;
+  timeRef: React.Ref<HTMLDivElement>;
+  pauseId: string;
   onEnd: React.ComponentProps<typeof EndSessionDialog>["onEnd"];
   /** What belongs to the timer, such as the task. */
   children: React.ReactNode;
@@ -39,7 +43,6 @@ export function TimerCard({
   const timing = now && getPhaseTiming(session, now);
   const isPaused = session.status === "paused";
   const isBreak = session.currentPhase === "break";
-  const showResume = isPaused || isReturning;
   const PhaseIcon = isBreak ? CoffeeIcon : BookOpenIcon;
 
   // Nothing moves on while "Resume or end?" is open: the student has not said they are back.
@@ -66,19 +69,12 @@ export function TimerCard({
       </div>
       <div className="flex w-full items-center justify-between gap-3 lg:flex-col lg:gap-4">
         <div className="flex flex-col gap-1 lg:items-center lg:gap-2">
-          <div className="flex flex-wrap items-center gap-2 lg:justify-center">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold">
-              <PhaseIcon aria-hidden className="size-4" />
-              {isBreak ? "Break" : "Work"}
-            </h2>
-            {isPaused && (
-              <Badge>
-                <PauseIcon aria-hidden />
-                Paused
-              </Badge>
-            )}
-          </div>
+          <h2 className="flex items-center gap-2 text-lg font-extrabold">
+            <PhaseIcon aria-hidden className="size-4" />
+            {isBreak ? "Break" : "Work"}
+          </h2>
           <div
+            ref={timeRef}
             role="timer"
             aria-live="off"
             aria-label="Time left"
@@ -88,20 +84,7 @@ export function TimerCard({
           </div>
         </div>
         <div className="flex gap-2">
-          <Button
-            size="lg"
-            // Not disabled while saving: that would drop keyboard focus from the button.
-            aria-busy={isPending}
-            onClick={() => {
-              if (isPending) return;
-              if (showResume) focus.resume(session);
-              else focus.pause(session.id);
-            }}
-            className="px-4"
-          >
-            {showResume ? <PlayIcon aria-hidden /> : <PauseIcon aria-hidden />}
-            {showResume ? "Resume" : "Pause"}
-          </Button>
+          <PauseButton id={pauseId} size="lg" session={session} focus={focus} />
           <EndSessionDialog isPending={isPending} onEnd={onEnd} />
         </div>
       </div>
@@ -115,10 +98,19 @@ export function TimerCard({
           </p>
         </div>
       )}
-      <p className="text-xs font-medium text-muted-foreground tabular-nums">
-        Completed: {Math.floor(session.actualWorkSeconds / 60)} min work,{" "}
-        {Math.floor(session.actualBreakSeconds / 60)} min break
-      </p>
+      {/* As high as the badge also without it, or "Pause" would move everything below. */}
+      <div className="flex min-h-5.5 items-center gap-2">
+        <p className="text-xs font-medium text-muted-foreground tabular-nums">
+          {Math.floor(session.actualWorkSeconds / 60)} min work,{" "}
+          {Math.floor(session.actualBreakSeconds / 60)} min break done
+        </p>
+        {isPaused && (
+          <Badge>
+            <PauseIcon aria-hidden />
+            Paused
+          </Badge>
+        )}
+      </div>
       {children}
     </Card>
   );

@@ -145,7 +145,7 @@ export function TextToolbar({ editor, className }: { editor: Editor | null; clas
         aria-label="Formatting"
         data-text-toolbar
         className={cn(
-          "flex items-center gap-1 bg-background",
+          "flex items-center gap-1 bg-background md:flex-wrap",
           "max-md:fixed max-md:inset-x-0 max-md:bottom-(--keyboard-height,0px) max-md:z-50 max-md:min-h-14 max-md:justify-evenly max-md:pb-[env(safe-area-inset-bottom)] max-md:gap-0 max-md:border-t max-md:border-border",
           "max-md:not-focus-within:not-group-has-[[data-text-area]:focus-within]/writing:hidden",
           className,

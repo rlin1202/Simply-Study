@@ -452,3 +452,9 @@
 
 - **Sharing the rules wasn't enough.** Home used the same function and the same day card, but built its own list around them. So the heading, an empty Today, its color and the "Show more days" button all differed, and it felt like another feature. Now both pages render one component and only pass how far it looks ahead.
 - **A page from the server can't pass a function to a client component.** So the list takes an optional `onSelect`: the calendar passes one, and without it each day is a link.
+
+## 2026-12-29: The focus timer moves into the top bar
+
+- **Being in view is a question for `IntersectionObserver`.** It answers only when the answer changes, so scrolling renders nothing in between. The time in the bar reads the clock in its own small component, as the timer does.
+- **"Nothing has the focus" is normal, not a loss.** The first version gave the focus to the timer's button whenever nothing had it. So the page jumped back to its top for everyone who was only reading. Now the button in the bar hands the focus on only if it has it.
+- **A sticky button can scroll the page.** When it gets the focus, the browser scrolls to it, although it is in view. In a `fixed` bar it doesn't.
