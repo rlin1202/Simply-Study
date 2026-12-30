@@ -19,7 +19,6 @@ What the app can't do yet, as of the first part of version 3.0, and ideas for la
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
-- **Calendar: week and day views.** There is only the month with a list for one day. Planned for v3.0.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
