@@ -338,8 +338,8 @@ function ItemButton({
       className={cn(
         badgeVariants({ variant: event ? toTagColor(event.colorToken) : "neutral" }),
         insetFocusRing,
-        "flex w-full min-w-0 flex-col items-stretch justify-start gap-0 overflow-hidden rounded-sm px-1.5 text-left hover:border-current",
-        hasPassed && "border-border bg-card text-muted-foreground",
+        "flex w-full min-w-0 flex-col items-stretch justify-start gap-0 overflow-hidden rounded-sm border-input px-1.5 text-left hover:border-current",
+        hasPassed && "bg-card text-muted-foreground",
         className,
       )}
     >
