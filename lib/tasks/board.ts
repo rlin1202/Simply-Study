@@ -11,6 +11,8 @@ export const COLUMNS: { status: TaskStatus; label: string }[] = [
 export type BoardChange =
   | { type: "move"; id: string; to: Move }
   | { type: "due"; id: string; to: Pick<BoardTask, "dueDate" | "dueAt"> }
+  /** One step of the checklist was ticked, or unticked. */
+  | { type: "step"; id: string; isCompleted: boolean }
   | { type: "remove"; id: string };
 
 /**
@@ -25,6 +27,10 @@ export function applyChange(tasks: BoardTask[], change: BoardChange): BoardTask[
 
   if (change.type === "due") {
     return tasks.map((other) => (other === task ? { ...task, ...change.to } : other));
+  }
+  if (change.type === "step") {
+    const checklistDone = task.checklistDone + (change.isCompleted ? 1 : -1);
+    return tasks.map((other) => (other === task ? { ...task, checklistDone } : other));
   }
   const others = tasks.filter(({ id }) => id !== change.id);
   if (change.type === "remove") return others;

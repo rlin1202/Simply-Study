@@ -465,3 +465,11 @@
 - **"Nothing has the focus" is normal, not a loss.** The first version gave the focus to the timer's button whenever nothing had it. So the page jumped back to its top for everyone who was only reading. Now the button in the bar hands the focus on only if it has it.
 - **A sticky button can scroll the page.** When it gets the focus, the browser scrolls to it, although it is in view. In a `fixed` bar it doesn't.
 - **A button that moves takes its error message with it.** `Pause` worked from the bar, but when it failed, the message was on the timer, out of view. Codex found it. The message is one element that changes its place, so a screen reader reads it once.
+
+## 2026-12-30: The view of a task
+
+- **What is open belongs in the address.** Then Back closes it on a phone, and Home and the calendar can link to it without code of their own. `history.pushState` does it without asking the server, because the board already has its data.
+- **Going back interrupts.** `history.back()` arrives a moment later, and Next.js then drops the screen update of an action that has just started. So archiving and deleting replace the address first.
+- **A small save needs the big save's lock.** The form compares the version and then writes the whole checklist again. A tick between those two steps would be lost without a word, so it waits for the same row.
+- **Ids don't belong in a version.** Each save of the form gives the steps new ids. With them in the hash, a save that changed nothing would make every other tab out of date.
+- **React's events follow components, not the page.** A click in a card's menu, which is drawn elsewhere, still reaches the card's `onClick`.

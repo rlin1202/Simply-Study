@@ -36,6 +36,7 @@ import { dueChange, dueOn } from "@/lib/tasks/new-date";
 
 import { changeDueAction, moveTaskAction, type ActionResult } from "../tasks/actions";
 import { NewDateItems } from "../tasks/new-date-items";
+import { taskHref } from "../tasks/use-task-in-address";
 import { focusDay, fromPickerDate, toPickerDate } from "../tasks/picker-date";
 import { cardRow, HomePanel } from "./home-card";
 
@@ -182,7 +183,7 @@ export function PastDuePanel({
         {shown.map((task) => (
           // The buttons go under the title where a row is too narrow for both.
           <li key={task.id} className="flex flex-wrap items-center">
-            <Link href="/tasks" className={`${cardRow} min-w-0 grow basis-52`}>
+            <Link href={taskHref(task.id)} className={`${cardRow} min-w-0 grow basis-52`}>
               <TasksArt />
               <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
                 <span className="font-bold wrap-anywhere">{task.title}</span>{" "}

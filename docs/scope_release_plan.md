@@ -5,7 +5,7 @@
 
 ## Hard Engineering Guardrails
 - **Data Access:** All Drizzle queries live in `db/queries/` and require `userId`. ESLint blocks raw `db` imports outside `db/**` and `tests/**`.
-- **Supabase Lockdown:** Never use `@supabase/supabase-js` for DB queries (`auth.uid()` is empty with Better Auth). Enable RLS with zero public policies on all `public` tables. *(v3 exception: one server-only module strictly for Supabase Storage.)*
+- **Supabase Lockdown:** Never use `@supabase/supabase-js` for DB queries (`auth.uid()` is empty with Better Auth). Enable RLS with zero public policies on all `public` tables. *(The only exception, if files are ever added: one server-only module strictly for Supabase Storage.)*
 - **Isolation Tests:** Every API route and Server Action must have a test verifying User B cannot read or mutate User A's rows.
 - **Migrations & CI:** Use versioned migrations (`drizzle-kit generate` + `migrate`), never `drizzle-kit push`. CI must pass `typecheck`, `lint`, `test`, and Playwright E2E against Docker Postgres. Agents never receive production DB credentials.
 
@@ -341,9 +341,23 @@ No page scrolls sideways at any size with normal text. At the S23's size the bot
 
 ---
 
+## View of a Task (Built 2026-12-30, goes out with v2.1)
+
+Ryan: "Task doesn't seem like it can be opened to see a view of the title, description, and checklist, and deadline". A click on a card did nothing. The description and the steps were only in the form behind `…` and `Edit`.
+
+Ryan chose **a view to read, with an Edit button**, over opening the form at once (quick to build, but it is a form to scroll through) and over a page per task (more room, but it leaves the board).
+
+- **Opening:** a click anywhere on a card, or Enter on its title. Past due tasks on Home and tasks in the calendar lead to the same view. In Focus a click still picks the task to work on. *Trade-off:* text on a card can't be selected with the mouse any more. In the view it can.
+- **The open task is in the address** (`/tasks?task=…`), so Back closes it. *Trade-off:* after archiving or deleting from the view, one press of Back does nothing.
+- **Ticking a step saves that step alone.** *Trade-off:* a form that is open in another tab is then out of date and has to be opened again, instead of undoing the tick.
+- **Links:** web addresses in the description and the steps open in a new tab, `http` and `https` only. In the description, `[text](https://…)` works too, and so does an email address written that way. *Trade-off:* `www.example.com` without `https://` stays text.
+- **Delete** is in the view and in the card's `…` menu, and always asks first, which Ryan asked for. *Trade-off:* one more click than an Undo message, but nothing is lost when the message goes unnoticed. Focus sessions, journal entries and the calendar event of a deleted task stay and only lose their link to it.
+
+---
+
 ## v3 — Refined Core (Future)
 - **v1 Polish:** Fix UX/autosave friction from v1 dogfooding. Color accent on the current section.
-- **Taskboard:** File/link attachments (Supabase Storage) + Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard). Filters, priority on the card, and checking off steps on the card.
+- **Taskboard:** Jira-style `blocks / is blocked by` dependencies (soft lock badge, active filtering, auto-clear on completion, transactional cycle guard). Filters, priority on the card, and checking off steps on the card. (Attachments moved to "Later" on 2026-12-30.)
 - **Calendar:**
   - Adding, editing and deleting your own events by hand: one-time first, then repeating with the same form. They go into the user's `native` calendar and need a storage limit too.
   - Week and day views next to the month view.
@@ -369,3 +383,7 @@ No page scrolls sideways at any size with normal text. At the S23's size the bot
 
 ## Later (No Version Yet)
 - **Focus:** Caterpillar-to-butterfly progress animation.
+- **Taskboard: files attached to a task (moved here from v3 on 2026-12-30).** Ryan took it out because the app has nowhere to store files.
+  - *Until then:* links. A web address in a description or a step can be clicked in the view of the task, so a file can stay in Google Drive or Canvas. *Trade-off:* the file can be moved or deleted there without the app knowing, and it needs that service's sign-in.
+  - *Option for later:* the Supabase project that holds the database includes file storage, so no separate CDN is needed. Free, checked on 2026-12-30 on [Supabase's pricing page](https://supabase.com/pricing): 1 GB in total, 50 MB per file, 5 GB of egress a month. All students share that. *Trade-off:* it needs private access per user (the server hands out links that expire), a limit per student and per file, a check of the file type, and a cleanup, because deleting a row in the database doesn't delete its file.
+  - **"Add from Drive" (Ryan, 2026-12-30: "later down the line as well, we'll just do links for now").** A button that opens Google's own file picker and saves only the link and the name of the file. The app would see just the files a student picks (the `drive.file` permission), never the whole Drive. *Trade-off:* no storage or cleanup of our own, but it needs a second Google permission, also from students who sign in another way, and it leaves out files that aren't in Drive. Someone without access to the file can't open the link.

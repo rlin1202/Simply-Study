@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -8,11 +9,14 @@ import {
   deleteTaskAction,
   loadTaskAction,
   moveTaskAction,
+  tickStepAction,
   unarchiveTaskAction,
   updateTaskAction,
 } from "@/app/(app)/tasks/actions";
+import { db } from "@/db";
 import { listTags } from "@/db/queries/tags";
 import { listBoardTasks } from "@/db/queries/tasks";
+import { tasks } from "@/db/schema";
 import type { TaskFormValues } from "@/lib/tasks/input";
 
 import { testUserFactory } from "../users";
@@ -148,6 +152,82 @@ describe("saving from a form that is out of date", () => {
     const version = await versionOf(id);
     await moveTaskAction(id, { status: "done", afterId: null });
     expect(await updateTaskAction(id, form({ title: "New" }), version)).toMatchObject({ ok: true });
+  });
+});
+
+describe("ticking a step", () => {
+  const steps = [
+    { title: "Read", isCompleted: false },
+    { title: "Write", isCompleted: false },
+  ];
+  async function load(id: string) {
+    session.userId = userA;
+    const task = await loadTaskAction(id);
+    if (!task.ok) throw new Error(task.error);
+    return task.data;
+  }
+  const ticks = async (id: string) => (await load(id)).checklist.map((step) => step.isCompleted);
+
+  it("saves that step alone, and the other way round", async () => {
+    const id = await createForA({ checklist: steps });
+    const [, write] = (await load(id)).checklist;
+
+    expect(await tickStepAction(id, { stepId: write.id, isCompleted: true })).toMatchObject({ ok: true });
+    expect(await ticks(id)).toEqual([false, true]);
+    expect(await listBoardTasks(userA)).toMatchObject([{ checklistDone: 1, checklistTotal: 2 }]);
+
+    expect(await tickStepAction(id, { stepId: write.id, isCompleted: false })).toMatchObject({ ok: true });
+    expect(await ticks(id)).toEqual([false, false]);
+  });
+
+  it("gives User B no way to tick User A's step, not even through a task of their own", async () => {
+    const id = await createForA({ checklist: steps });
+    const [read] = (await load(id)).checklist;
+    session.userId = userB;
+    await createTaskAction(form({ checklist: steps }));
+    const [own] = await listBoardTasks(userB);
+
+    for (const taskId of [id, own.id]) {
+      expect(await tickStepAction(taskId, { stepId: read.id, isCompleted: true })).toMatchObject({ ok: false });
+    }
+    expect(await ticks(id)).toEqual([false, false]);
+  });
+
+  it("is refused after the form has replaced the checklist, and makes an open form out of date", async () => {
+    const id = await createForA({ checklist: steps });
+    const before = await load(id);
+    await updateTaskAction(id, form({ checklist: steps }), before.version);
+    // The same content is the same version, although every step has a new id.
+    const after = await load(id);
+    expect(after.version).toBe(before.version);
+
+    const late = await tickStepAction(id, { stepId: before.checklist[0].id, isCompleted: true });
+    expect(late).toEqual({ ok: false, error: expect.stringContaining("changed in another tab") });
+
+    await tickStepAction(id, { stepId: after.checklist[0].id, isCompleted: true });
+    expect(await updateTaskAction(id, form({ checklist: steps }), after.version)).toMatchObject({ ok: false });
+    expect(await ticks(id)).toEqual([true, false]);
+  });
+
+  it("waits for a save of the form, which would otherwise overwrite it without a word", async () => {
+    const id = await createForA({ checklist: steps });
+    const [read] = (await load(id)).checklist;
+    let tick!: ReturnType<typeof tickStepAction>;
+    await db.transaction(async (tx) => {
+      await tx.select().from(tasks).where(eq(tasks.id, id)).for("update");
+      tick = tickStepAction(id, { stepId: read.id, isCompleted: true });
+      const first = await Promise.race([tick, new Promise((done) => setTimeout(done, 200, "waiting"))]);
+      expect(first).toBe("waiting");
+    });
+    expect(await tick).toMatchObject({ ok: true });
+  });
+
+  it("refuses arguments of the wrong shape without failing", async () => {
+    const id = await createForA({ checklist: steps });
+    for (const tick of [null, {}, { stepId: "x", isCompleted: true }, { stepId: id, isCompleted: "yes" }]) {
+      expect(await tickStepAction(id, tick)).toMatchObject({ ok: false });
+    }
+    expect(await ticks(id)).toEqual([false, false]);
   });
 });
 
