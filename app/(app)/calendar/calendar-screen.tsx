@@ -30,6 +30,7 @@ import type { CalendarTask } from "@/db/queries/calendar";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import type { Reminder } from "@/db/queries/own-reminders";
 import type { Tag } from "@/db/queries/tasks";
+import { backStepGone } from "@/lib/back-step";
 import { formatDate, groupByDay } from "@/lib/calendar/agenda";
 import { weekOf } from "@/lib/calendar/day-layout";
 import { toDate, toDayNumber } from "@/lib/calendar/days";
@@ -232,7 +233,10 @@ export function CalendarScreen({
 
   function showSaved(day: string) {
     savedDay.current = day;
-    select(day, monthOf(day) === month ? null : `[data-day="${day}"]`);
+    if (day === selected) return;
+    if (monthOf(day) === month) return select(day, null);
+    // Another month is a new step, and the form that is closing takes its own away first.
+    void backStepGone().then(() => select(day, `[data-day="${day}"]`));
   }
 
   function returnFocus(event: Event) {
