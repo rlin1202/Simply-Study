@@ -1,12 +1,9 @@
-import { and, asc, desc, eq, isNull, lt, not, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, not, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { notes } from "@/db/schema";
-import { weekAgo } from "@/lib/autosave/week-ago";
 import type { SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
-
-import { isFull } from "./storage";
 
 type Note = typeof notes.$inferSelect;
 
@@ -24,10 +21,15 @@ const openNoteColumns = {
 const isBlank = and(eq(notes.contentVersion, 1), eq(notes.title, ""), eq(notes.bodyMd, ""))!;
 
 /**
- * The user's notes, last edited first, or only the first `limit` of them. Blank ones are left out,
- * and so is the body, because it can be long.
+ * The user's notes, last edited first, or only the first `limit` of them. The body is left out,
+ * because it can be long. So are blank ones, unless `withBlank` is set: on a full account a student
+ * has to see them to delete them.
  */
-export async function listNotes(userId: string, limit?: number): Promise<NoteListItem[]> {
+export async function listNotes(
+  userId: string,
+  limit?: number,
+  withBlank = false,
+): Promise<NoteListItem[]> {
   const query = db
     .select({
       id: notes.id,
@@ -36,7 +38,7 @@ export async function listNotes(userId: string, limit?: number): Promise<NoteLis
       lastEditedAt: notes.lastEditedAt,
     })
     .from(notes)
-    .where(and(eq(notes.userId, userId), isNull(notes.archivedAt), not(isBlank)))
+    .where(and(eq(notes.userId, userId), isNull(notes.archivedAt), withBlank ? undefined : not(isBlank)))
     .orderBy(desc(notes.lastEditedAt), asc(notes.id));
   return limit === undefined ? query : query.limit(limit);
 }
@@ -54,7 +56,7 @@ export async function getNote(userId: string, noteId: string): Promise<OpenNote 
  *
  * They stay when a student leaves without typing. To delete one then could take away a note that
  * another tab has just started, and to open it again for the next "New note" would let two tabs write
- * over each other's text. A blank row costs little, and `hasRoomForNote` clears them up.
+ * over each other's text. The server can't know which ones are safe to delete, so it never does.
  */
 export async function listBlankNotes(userId: string): Promise<{ id: string }[]> {
   return db
@@ -62,17 +64,6 @@ export async function listBlankNotes(userId: string): Promise<{ id: string }[]> 
     .from(notes)
     .where(and(eq(notes.userId, userId), isNull(notes.archivedAt), isBlank))
     .orderBy(desc(notes.createdAt), asc(notes.id));
-}
-
-/**
- * False if the user has no room for another note. The lists don't show blank ones, so nobody could
- * delete those by hand to make room. On a full account the ones from more than a week ago go first.
- * Whether one is still blank is part of the DELETE, so a save at the same moment is never lost.
- */
-export async function hasRoomForNote(userId: string): Promise<boolean> {
-  if (!(await isFull(userId, "notes"))) return true;
-  await db.delete(notes).where(and(eq(notes.userId, userId), isBlank, lt(notes.createdAt, weekAgo())));
-  return !(await isFull(userId, "notes"));
 }
 
 /** Creates an empty note and returns its id. */

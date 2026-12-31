@@ -118,6 +118,8 @@ describe("a blank entry", () => {
     expect((await getJournalEntry(userA, last))?.older?.id).toBe(first);
     expect(await listBlankEntries(userA)).toEqual([{ id: blank }]);
     expect(await listBlankEntries(userB)).toEqual([{ id: other }]);
+    // For a full account.
+    expect((await listJournalEntries(userA, undefined, true)).map(({ id }) => id)).toEqual([last, blank, first]);
   });
 
   it("can be found however many there are", async () => {

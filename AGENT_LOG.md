@@ -640,7 +640,7 @@ These rules were only in private notes. The reasons are in the comments of each 
 
 - **Leave out instead of deleting.** Deleting a blank note when its page closes races with autosave, other tabs and React's double effects. Leaving it out of the lists is one condition in the query.
 - **"Blank" on the server isn't blank in the browser.** Text typed offline is only in `localStorage`, so whatever hides rows must look there too.
-- **Don't hand out a blank row twice.** The browser keeps unsaved text under the id of the note, so two tabs with one blank note write over each other. Two findings in two reviews had this one cause. A new row each time removes it.
+- **The server can't tell a blank row from one whose text is still on its way.** So it may not use one again, change its date or delete it. Three reviews found one form of this each. The row stays as it is now, and only the list leaves it out.
 - **Browsers restore the scroll position once, right on Back.** After a save the list has to load again and is too short at that moment. `KeepPlace` remembers the position by the key of the step in the history and sets it when the list is there.
 
 ## 2026-12-31: Text in other languages

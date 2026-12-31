@@ -1,4 +1,3 @@
-import { eq, inArray } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -6,15 +5,12 @@ import {
   importUploadAction,
   previewUploadAction,
 } from "@/app/(app)/calendar/actions";
-import { createFocusNote } from "@/app/(app)/focus/actions";
 import { createJournalEntryAction } from "@/app/(app)/journal/actions";
 import { createNoteAction } from "@/app/(app)/notes/actions";
 import { createReminderAction } from "@/app/(app)/reminders/actions";
 import { createTagAction, createTaskAction } from "@/app/(app)/tasks/actions";
-import { db } from "@/db";
 import { deleteEvent } from "@/db/queries/calendar";
 import { isFull } from "@/db/queries/storage";
-import { journalEntries, notes } from "@/db/schema";
 import type { Limited } from "@/lib/storage-limits";
 
 import { insertCalendar } from "./calendar/helpers";
@@ -100,39 +96,6 @@ it.each<[Limited, () => Promise<unknown>]>([
   expect(await isFull(userB, kind)).toBe(false);
   expect(messageOf(await create())).not.toEqual(refusal);
   expect(await isFull(userB, kind)).toBe(true);
-});
-
-it.each([
-  ["note", notes, createNoteAction, "notes"],
-  ["note beside the timer", notes, createFocusNote, "notes"],
-  ["journal entry", journalEntries, createJournalEntryAction, "journal entries"],
-] as const)("a blank %s from over a week ago makes room for a new one", async (_, table, create, kind) => {
-  const rowsOf = async (userId: string) =>
-    (await db.select({ id: table.id }).from(table).where(eq(table.userId, userId))).map(({ id }) => id);
-  const change = (values: { createdAt: Date; bodyMd?: string }) => db.update(table).set(values);
-  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  session.userId = userB;
-  await create();
-  session.userId = userA;
-  await create();
-  const [mine, theirs] = [await rowsOf(userA), await rowsOf(userB)];
-
-  // A tab can still be open with it.
-  await change({ createdAt: daysAgo(6) }).where(eq(table.userId, userA));
-  await create();
-  expect(await rowsOf(userA)).toEqual(mine);
-
-  await change({ createdAt: daysAgo(8), bodyMd: "Text" }).where(eq(table.userId, userA));
-  await create();
-  expect(await rowsOf(userA)).toEqual(mine);
-
-  await change({ createdAt: daysAgo(8), bodyMd: "" }).where(inArray(table.userId, [userA, userB]));
-  await create();
-  const [id, ...rest] = await rowsOf(userA);
-  expect(rest).toEqual([]);
-  expect(mine).not.toContain(id);
-  expect(await rowsOf(userB)).toEqual(theirs);
-  expect(await isFull(userA, kind)).toBe(true);
 });
 
 it("counts changed dates of an imported series only once the student deletes them", async () => {

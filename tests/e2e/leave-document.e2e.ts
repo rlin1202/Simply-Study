@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 
+import { MAX_PER_USER } from "@/lib/storage-limits";
+
 import { expect, test } from "./test";
 
 /** The links are where a visitor would have to scroll to. */
@@ -12,6 +14,8 @@ const SECTIONS = [
     insert: `INSERT INTO notes (user_id, title, body_md, content_version, last_edited_at)
       SELECT $1, 'Page ' || n, 'Text', 2, now() - n * interval '1 hour' FROM generate_series(1, 40) n`,
     old: /^Page 30/,
+    fill: `INSERT INTO notes (user_id) SELECT $1 FROM generate_series(1, ${MAX_PER_USER.notes})`,
+    blank: "Untitled note",
   },
   {
     path: "/journal",
@@ -21,13 +25,16 @@ const SECTIONS = [
     insert: `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md, content_version)
       SELECT $1, n, current_date - 40 + n, 'Text', 2 FROM generate_series(1, 40) n`,
     old: /Entry #10 /,
+    fill: `INSERT INTO journal_entries (user_id, entry_number, entry_date)
+      SELECT $1, n, current_date FROM generate_series(1, ${MAX_PER_USER["journal entries"]}) n`,
+    blank: /Entry #1 /,
   },
 ];
 
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 const text = (page: Page) => page.getByLabel("Text", { exact: true });
 
-for (const { path, back, newOne, noneYet, insert, old } of SECTIONS) {
+for (const { path, back, newOne, noneYet, insert, old, fill, blank } of SECTIONS) {
   test(`${back} shows the place in the list again`, { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
     await pool.query(insert, [user.id]);
     await page.goto(path);
@@ -56,6 +63,12 @@ for (const { path, back, newOne, noneYet, insert, old } of SECTIONS) {
       await page.getByRole("link", { name: back }).click();
       await expect(page.getByText(noneYet)).toBeVisible();
     }
+  });
+
+  test(`${path} shows blank ones when they leave no room`, async ({ userPage: page, user, pool }) => {
+    await pool.query(fill, [user.id]);
+    await page.goto(path);
+    await expect(page.getByRole("link", { name: blank }).first()).toBeVisible();
   });
 
   test(`${newOne} without a connection can be found again`, async ({ userPage: page }) => {

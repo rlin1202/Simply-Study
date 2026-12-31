@@ -423,8 +423,6 @@ it("a setting changes for one student", async () => {
 const EXCEPTIONS: Record<string, string> = {
   updateTimezone: "above",
   setMorningEmail: "above",
-  hasRoomForNote: "tests/storage-limits.test.ts",
-  hasRoomForEntry: "tests/storage-limits.test.ts",
   turnOffMorningEmail: "tests/reminders/job.test.ts",
   claimMornings: "tests/reminders/job.test.ts",
   releaseMornings: "tests/reminders/job.test.ts",

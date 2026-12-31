@@ -52,6 +52,9 @@ describe("listing", () => {
     expect((await listNotes(userA)).map(({ id }) => id)).toEqual([emptied]);
     expect(await listBlankNotes(userA)).toEqual([{ id: blank }]);
     expect(await listBlankNotes(userB)).toEqual([{ id: theirs }]);
+    // For a full account.
+    const all = (await listNotes(userA, undefined, true)).map(({ id }) => id);
+    expect(all.toSorted()).toEqual([blank, emptied].toSorted());
   });
 
   // The page looks in the browser for text of each blank one, so none may be missing.

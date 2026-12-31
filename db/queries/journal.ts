@@ -4,11 +4,8 @@ import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
 import { journalEntries } from "@/db/schema";
-import { weekAgo } from "@/lib/autosave/week-ago";
 import type { SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
-
-import { isFull } from "./storage";
 
 type JournalEntry = typeof journalEntries.$inferSelect;
 
@@ -38,12 +35,14 @@ const blank = (entries: Record<"contentVersion" | "bodyMd" | "moodLevel", AnyPgC
   and(eq(entries.contentVersion, 1), eq(entries.bodyMd, ""), isNull(entries.moodLevel))!;
 
 /**
- * The user's entries without blank ones, newest first, or only the first `limit` of them. Postgres sends only the
- * start of each text, so the list stays small however long the entries are.
+ * The user's entries, newest first, or only the first `limit` of them. Blank ones are left out unless
+ * `withBlank` is set, as in listNotes. Postgres sends only the start of each text, so the list stays
+ * small however long the entries are.
  */
 export async function listJournalEntries(
   userId: string,
   limit?: number,
+  withBlank = false,
 ): Promise<JournalListItem[]> {
   const query = db
     .select({
@@ -56,7 +55,7 @@ export async function listJournalEntries(
       start: sql<string>`left(${journalEntries.bodyMd}, ${EXCERPT_SOURCE_LENGTH})`,
     })
     .from(journalEntries)
-    .where(and(eq(journalEntries.userId, userId), not(blank(journalEntries))))
+    .where(and(eq(journalEntries.userId, userId), withBlank ? undefined : not(blank(journalEntries))))
     .orderBy(desc(journalEntries.entryNumber));
   const rows = await (limit === undefined ? query : query.limit(limit));
   return rows.map(({ start, ...entry }) => ({ ...entry, excerpt: excerptOf(start) }));
@@ -116,21 +115,6 @@ export async function listBlankEntries(userId: string): Promise<{ id: string }[]
     .from(journalEntries)
     .where(and(eq(journalEntries.userId, userId), blank(journalEntries)))
     .orderBy(desc(journalEntries.entryNumber));
-}
-
-/** False if the user has no room for another entry. Works like hasRoomForNote. */
-export async function hasRoomForEntry(userId: string): Promise<boolean> {
-  if (!(await isFull(userId, "journal entries"))) return true;
-  await db
-    .delete(journalEntries)
-    .where(
-      and(
-        eq(journalEntries.userId, userId),
-        blank(journalEntries),
-        lt(journalEntries.createdAt, weekAgo()),
-      ),
-    );
-  return !(await isFull(userId, "journal entries"));
 }
 
 /**
