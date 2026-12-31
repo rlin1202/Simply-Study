@@ -8,6 +8,7 @@ import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarTask } from "@/db/queries/calendar";
 import type { Reminder } from "@/db/queries/own-reminders";
 import { dayAfterKey, formatDate, type DayItem } from "@/lib/calendar/agenda";
+import { mostImportant } from "@/lib/calendar/most-important";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
 import type { CalendarEvent } from "./day-agenda";
@@ -111,11 +112,10 @@ function DayCell({
   onSelect: (day: string) => void;
 }) {
   const hiddenCount = items.length - MAX_PILLS;
-  // Reminders only get the room that is left. A daily one would hide an exam otherwise.
-  const byWeight = [
-    ...items.filter(({ kind }) => kind !== "reminder"),
-    ...items.filter(({ kind }) => kind === "reminder"),
-  ];
+  const shown = mostImportant(items, MAX_PILLS, {
+    isOver: (item) => hasPassed(item, now, timeZone),
+    isLate: (item) => isLate(item, now, timeZone),
+  });
   const lateCount = items.filter((item) => isLate(item, now, timeZone)).length;
   return (
     <div
@@ -157,7 +157,7 @@ function DayCell({
         {Number(day.slice(-2))}
       </span>
       {/* The agenda lists the same items in full, so a screen reader only hears how many. */}
-      {byWeight.slice(0, MAX_PILLS).map((item) => (
+      {shown.map((item) => (
         <Pill
           key={item.key}
           item={item}

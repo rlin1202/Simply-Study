@@ -90,7 +90,9 @@ export function Board({
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
   /** The task that Undo is bringing back. */
   const restored = useRef<{ id: string; focus: (id: string) => void } | null>(null);
-  const lastMove = useRef<{ taskId: string; hasFocused: boolean } | null>(null);
+  const lastMove = useRef<{ taskId: string; hasFocused: boolean; neighbours: string[] } | null>(null);
+  /** For Undo, which is pressed long after the render that its message comes from. */
+  const latestTasks = useRef(tasks);
   // What to focus when a dialog closes. The menu item that opened it is gone by then.
   const dialogOpener = useRef([NEW_TASK_ID]);
 
@@ -111,9 +113,14 @@ export function Board({
       lastMove.current = null;
     }
     move.hasFocused = true;
-    // On phones the card is now under a tab that is not open, so stay on the current tab.
-    focusFirst(cardMenuId(move.taskId), tabId(openColumn));
+    // On phones the card is now under a tab that is not open. The card that took its place is where
+    // the student was looking, while the tabs can be far up the page.
+    focusFirst(...[move.taskId, ...move.neighbours].map(cardMenuId), tabId(openColumn));
   }, [tasks, openColumn]);
+
+  useEffect(() => {
+    latestTasks.current = tasks;
+  }, [tasks]);
 
   useEffect(() => {
     const back = restored.current;
@@ -143,8 +150,11 @@ export function Board({
     });
   }
 
-  function move(task: BoardTask, to: Move) {
-    lastMove.current = { taskId: task.id, hasFocused: false };
+  function move(task: BoardTask, to: Move, onDone?: () => void) {
+    const before = shownColumn(task.status).map(({ id }) => id);
+    const at = before.indexOf(task.id);
+    const neighbours = [...before.slice(at + 1, at + 2), ...before.slice(Math.max(at - 1, 0), at)];
+    lastMove.current = { taskId: task.id, hasFocused: false, neighbours };
     // Counted as the student sees it, without hidden cards.
     const isVisible = new Set(shownTasks.map(({ id }) => id));
     const column = applyChange(tasks, { type: "move", id: task.id, to }).filter(
@@ -155,7 +165,13 @@ export function Board({
     setAnnouncement(`${task.title} moved to ${label}, ${place} of ${column.length}`);
     run({ type: "move", id: task.id, to }, () => moveTaskAction(task.id, to), () => {
       lastMove.current = null;
+      onDone?.();
     });
+  }
+
+  /** Below all cards of that column, hidden ones too. */
+  function moveToColumn(task: BoardTask, status: TaskStatus, onDone?: () => void) {
+    move(task, { status, afterId: tasks.findLast((other) => other.status === status)?.id ?? null }, onDone);
   }
 
   const actions: CardActions = {
@@ -178,9 +194,20 @@ export function Board({
       );
     },
     onMove: move,
-    onMoveToColumn: (task, status) =>
-      // Below the hidden cards too.
-      move(task, { status, afterId: tasks.findLast((other) => other.status === status)?.id ?? null }),
+    onMoveToColumn: (task, status) => {
+      const page = location.pathname;
+      const column = tasks.filter((other) => other.status === task.status).map(({ id }) => id);
+      const idsAbove = column.slice(0, column.indexOf(task.id));
+      moveToColumn(task, status, () => {
+        // Phones show one column at a time, so there the card is gone from the screen.
+        if (document.getElementById(cardMenuId(task.id))?.offsetParent) return;
+        const label = COLUMNS.find((column) => column.status === status)?.label;
+        toast.success(`Moved to ${label}`, {
+          action: { label: "Undo", onClick: () => undoMove(task, idsAbove, page) },
+          duration: UNDO_TIME,
+        });
+      });
+    },
     onArchive: (task) => {
       const page = location.pathname;
       run({ type: "remove", id: task.id }, () => archiveTaskAction(task.id), () =>
@@ -203,7 +230,8 @@ export function Board({
       setDialog({ taskId: task.id });
     },
     onMoveToColumn: (task, status) => {
-      actions.onMoveToColumn(task, status);
+      // The view shows the new column, so it needs no message.
+      moveToColumn(task, status);
       // The focus stays in the view instead of following the card.
       lastMove.current = null;
     },
@@ -261,6 +289,23 @@ export function Board({
       () => {
         willRestore(task, page, focus);
         setAnnouncement(`${task.title} has its old date again`);
+      },
+      undoFailed,
+    );
+  }
+
+  /** Puts the card below the nearest one that was above it and is still in that column. */
+  function undoMove(task: BoardTask, idsAbove: string[], page: string) {
+    const focus = followUndo();
+    const { status } = task;
+    const inColumn = new Set(latestTasks.current.filter((other) => other.status === status).map(({ id }) => id));
+    const to = { status, afterId: idsAbove.findLast((id) => inColumn.has(id)) ?? null };
+    run(
+      { type: "move", id: task.id, to },
+      () => moveTaskAction(task.id, to),
+      () => {
+        willRestore(task, page, focus);
+        setAnnouncement(`${task.title} is back in ${COLUMNS.find((column) => column.status === status)?.label}`);
       },
       undoFailed,
     );

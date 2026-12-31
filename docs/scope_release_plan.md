@@ -501,6 +501,16 @@ Asked for by Ryan on 2026-12-30, after the release. Released on 2026-12-31 (UTC)
   - *It has the width of the month, not of the page,* so it stays in place when the chosen day has a lot on it. *Trade-off:* three days in a row instead of five.
   - *No scrolling inside the panel.* *Trade-off:* "Show more days" still makes the page longer, by about half as much as before.
 
+### Patch — UI Bugs From the Round of 2026-12-31
+Three testers looked for UI, language and accessibility bugs, and Ryan picked which ones to fix. The changes below were chosen by Claude.
+
+- **Focus was wider than the phone after choosing a task with a long title (high).** The form's column now has a set width, and the title is shortened. *Trade-off:* none.
+- **On a phone, moving a task by its menu jumped to the top and said nothing (medium).** The page stays where it is, and "Moved to Complete" has Undo for ten seconds.
+  - *The focus goes to the card that took its place,* instead of the tabs at the top. *Trade-off:* a keyboard user in a narrow window hears the next card after the move.
+  - *Only when the card is gone from the screen,* so a computer, where it is seen in its new column, shows no message. *Trade-off:* there, a wrong move is undone by moving the card back.
+  - *Undo puts it below the nearest card that was above it.* *Trade-off:* if cards were sorted meanwhile, that isn't exactly the old place.
+- **The month hid an open deadline behind things that are over (medium).** A day shows two things. The first open task is always one of them, a late one before others. Then comes what is still ahead by time, then what is over or done, then reminders. *Trade-off:* the first two things of a day aren't always the ones shown, although those two stay in order of time.
+
 ### v3.1 — Focus, Notes and Journal
 
 - **Alert when a phase ends,** and the time left in the tab's title. *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.

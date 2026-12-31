@@ -60,7 +60,8 @@ export function StartForm({
   return (
     <>
       {note && <ReadyToResumeCard note={note} />}
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      {/* Without a set column, the longest title would decide how wide the page is. */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="text-lg font-extrabold">Start a session</h2>
           <form noValidate onSubmit={submit} className="flex flex-col gap-4">
