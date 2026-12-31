@@ -540,7 +540,16 @@ Asked for by Ryan on 2026-12-30, after the release. Released on 2026-12-31 (UTC)
 
 ## v4 — Expansion & Automation (Future)
 - **Active Recall:** FSRS/Leitner scheduling, confidence ratings (*Again / Hard / Good / Easy*), "Retry Missed Questions".
-- **Automation:** Live `.ics` feed sync (on-open TTL + sparse polling), Guided 10-Min Weekly Review (pulls next 14 days + weekly Journal reflections + Do Blocks).
+- **Automation: calendars that update themselves** (Ryan, 2026-12-31: a nice-to-have, "auto update ics"). A student pastes the calendar link from Brightspace, Canvas or Google once, and the app fetches it again by itself. Today they download a new file and upload it. The points below are suggestions by Claude, nothing is decided:
+  - *When it fetches:* when the student opens the app and the last fetch is more than a few hours old, plus an "Update now" button. *Trade-off:* it costs nothing for students who are away, but the morning email can miss a change made since their last visit. Fetching in the job that already runs every 15 minutes, a few calendars per run, would fix that without using more of Vercel's free runs. It is more work, so it can come second.
+  - *How fresh it is:* only as fresh as the school's own feed. Canvas can lag up to 24 hours, so the app shows when it last fetched and never promises "live".
+  - *The link is a secret:* anyone who has it can read the calendar. It is stored encrypted, never written to a log, and not shown in full again after saving. *Trade-off:* the encryption key is one more secret to keep on the server, and losing it means that every student pastes their link again.
+  - *The server opens an address that a student typed:* without protection, someone could make it call internal addresses (SSRF). It accepts only `https`, refuses private and local addresses, connects to the exact address it checked, checks every redirect again, and stops at a time limit and the size limit of an upload. *Trade-off:* a school that offers its feed only inside its own network won't work.
+  - *What a student changed stays:* the same rules as a re-upload. Untouched tasks move, edited tasks stay put, and deleted events stay deleted. *Trade-off:* nobody looks at a preview first, so the app says afterwards what changed.
+  - *A bad answer must not empty the calendar:* an error, a sign-in page or a cut-off file changes nothing. If a feed suddenly has no events, the app keeps the old ones and asks. *Trade-off:* a calendar that was really emptied needs one click.
+  - *Free limits:* a feed that is the same as last time is recognized by a saved fingerprint, so the events are neither read nor written.
+  - *Before building:* try a real Brightspace link. Only files written for the tests have been imported so far. It needs nothing else from version 4, so it can move earlier.
+- **Automation: Guided 10-Min Weekly Review** (pulls next 14 days + weekly Journal reflections + Do Blocks).
 
 ---
 
