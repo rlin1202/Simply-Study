@@ -117,7 +117,7 @@ export function ReminderNotices({ loaded, timeZone }: { loaded: LoadedReminders;
     const today = dayIn(timeZone, new Date(now));
     for (const { reminder, time } of fresh) {
       open.current.add(reminder.id);
-      toast(truncate(reminder.title, MAX_TITLE), {
+      toast(<bdi>{truncate(reminder.title, MAX_TITLE)}</bdi>, {
         ...options,
         id: messageId(reminder.id),
         cancel: { label: label("Close", reminder.title), onClick: () => {} },

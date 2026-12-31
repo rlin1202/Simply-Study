@@ -104,7 +104,7 @@ function EntryLine({ entry }: { entry: JournalListItem }) {
           {entry.moodLevel !== null && <MoodFace level={entry.moodLevel} />}
         </span>
         {entry.excerpt && (
-          <span className="line-clamp-2 text-sm wrap-anywhere">{entry.excerpt}</span>
+          <span dir="auto" className="line-clamp-2 text-sm wrap-anywhere">{entry.excerpt}</span>
         )}
         <span className="text-xs font-medium text-muted-foreground tabular-nums">
           {summaryOf(entry)}

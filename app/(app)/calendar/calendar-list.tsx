@@ -93,7 +93,7 @@ export function CalendarList({
               />
               <Label htmlFor={`${id}-${calendar.id}`} className="min-w-0 flex-1">
                 <Badge variant={toTagColor(calendar.colorToken)}>
-                  <span className="truncate">{calendar.name}</span>
+                  <span dir="auto" className="truncate">{calendar.name}</span>
                 </Badge>
               </Label>
               <Button

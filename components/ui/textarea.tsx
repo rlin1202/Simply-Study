@@ -8,6 +8,8 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
       data-slot="textarea"
+      // As in Input, but for each paragraph.
+      dir="auto"
       className={cn(fieldClasses, focusRing, "field-sizing-content min-h-20 py-2", className)}
       {...props}
     />

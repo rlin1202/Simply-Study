@@ -16,7 +16,7 @@ export function TagBadge({
   tag: Pick<Tag, "name" | "colorToken">;
   className?: string;
 }) {
-  const text = <span className="truncate">{name}</span>;
+  const text = <span dir="auto" className="truncate">{name}</span>;
   if (!isHex(colorToken)) {
     return (
       <Badge variant={toTagColor(colorToken)} className={className}>

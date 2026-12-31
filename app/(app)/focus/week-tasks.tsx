@@ -44,7 +44,7 @@ export function WeekTasks({
                   }}
                   className={`${insetFocusRing} flex min-h-11 w-full flex-col items-start justify-center gap-1 rounded-md px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground`}
                 >
-                  <span className="text-sm font-medium wrap-anywhere">{task.title}</span>
+                  <span dir="auto" className="text-sm font-medium wrap-anywhere">{task.title}</span>
                   <Detail task={task} chosenLabel={task.id === taskId ? chosenLabel : null} />
                 </button>
               </li>
