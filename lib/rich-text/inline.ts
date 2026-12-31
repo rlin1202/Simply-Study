@@ -227,10 +227,11 @@ export function splitAtAddresses(text: string): { text: string; href?: string }[
 }
 
 /**
- * Whether a link to all of this typed or pasted text would hold nothing of the next sentence. Unlike
+ * Whether a link to all of this typed or pasted text would hold nothing of the sentence around it. Unlike
  * in saved text, "[", "]" and "*" may be part of the address, because the text around it is known.
  */
-export const isOnlyAddress = (text: string) => /^https?:\/\//i.test(text) && !NEXT_SENTENCE.test(text);
+export const isOnlyAddress = (text: string) =>
+  /^https?:\/\//i.test(text) && !NEXT_SENTENCE.test(text) && addressEnd(text) === text.length;
 
 const linkTo = (href: string): Mark => ({ type: "link", attrs: { href } });
 const ORDER = ["link", "bold", "italic", "underline"];

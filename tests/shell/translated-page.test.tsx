@@ -216,6 +216,22 @@ it("doesn't bring an old text back after React wrote into the translator's piece
   expect(paragraph.querySelector("b")?.textContent).toBe("New");
 });
 
+it("knows a translator that only empties the old text", async () => {
+  const { container, rerender } = render(<p>Left: {1}</p>);
+  await reported();
+  const paragraph = container.querySelector("p")!;
+  const translation = document.createElement("font");
+  translation.append("剩余：1");
+  const old = pieces(paragraph);
+  paragraph.append(translation);
+  for (const text of old) text.data = "";
+  await reported();
+
+  rerender(<p>Left: {2}</p>);
+
+  expect(paragraph.textContent).toBe("Left: 2");
+});
+
 it("takes back a second translation too", async () => {
   const { rerender } = render(<Session />);
   await reported();

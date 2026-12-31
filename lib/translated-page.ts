@@ -68,10 +68,11 @@ export function keepTranslatedPagesWorking(): () => void {
       // piece of text at every key. In <head> there are the styles of browser extensions.
       if (element instanceof Element && element.closest("[contenteditable], textarea, head")) continue;
       let before = translated.get(element);
-      // An element that lost no text wasn't translated. An extension may have added something to it.
-      const isTranslated = list.some(({ removedNodes }) =>
-        [...removedNodes].some((node) => isText(node) || before?.added.has(node)),
-      );
+      // An element whose text is all there wasn't translated. An extension may have added something.
+      const isTranslated =
+        list.some(({ removedNodes }) =>
+          [...removedNodes].some((node) => isText(node) || before?.added.has(node)),
+        ) || [...element.childNodes].some((node) => oldTexts.has(node));
       if (!isTranslated) continue;
       if (!before) {
         const children = childrenBefore(element, list);

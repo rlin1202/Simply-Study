@@ -163,6 +163,10 @@ test("an address with brackets or a star becomes a link", async ({ userPage: pag
   await page.keyboard.press("Delete");
   await page.keyboard.type("https://a.example/*/b ");
   await expect(link).toHaveAttribute("href", "https://a.example/*/b");
+
+  await text.press("ControlOrMeta+a");
+  await paste(page, { "text/plain": "See “https://a.example/x” for more" });
+  await expect(link).toHaveAttribute("href", "https://a.example/x");
 });
 
 test("pasted text keeps its lines, and Undo takes it back", async ({ userPage: page, pool, user }) => {
