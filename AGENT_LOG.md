@@ -638,8 +638,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 
 ## 2026-12-31: Leaving a note or an entry
 
-- **Leave out instead of deleting.** Deleting a blank note when its page closes races with autosave, other tabs and React's double effects. Leaving it out of the lists is one condition in the query, and using it again keeps it to one row.
-- **"Blank" on the server isn't blank in the browser.** Text typed offline is only in `localStorage`, so whatever hides rows must look there too. For the same reason a blank journal entry must keep its date: moving it to today would also move the text that a browser still has for it.
+- **Leave out instead of deleting.** Deleting a blank note when its page closes races with autosave, other tabs and React's double effects. Leaving it out of the lists is one condition in the query.
+- **"Blank" on the server isn't blank in the browser.** Text typed offline is only in `localStorage`, so whatever hides rows must look there too.
+- **Don't hand out a blank row twice.** The browser keeps unsaved text under the id of the note, so two tabs with one blank note write over each other. Two findings in two reviews had this one cause. A new row each time removes it.
 - **Browsers restore the scroll position once, right on Back.** After a save the list has to load again and is too short at that moment. `KeepPlace` remembers the position by the key of the step in the history and sets it when the list is there.
 
 ## 2026-12-31: Text in other languages

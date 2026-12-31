@@ -161,14 +161,10 @@ describe("Server Actions", () => {
     expect(await listBlankNotes(userA)).toEqual([{ id }]);
   });
 
-  it("opens a blank note again instead of adding another", async () => {
-    await createNote(userB);
-    const id = await createNote(userA);
-
-    await expect(createNoteAction()).rejects.toMatchObject({
-      digest: expect.stringContaining(`/notes/${id};`),
-    });
-
-    expect(await listBlankNotes(userA)).toEqual([{ id }]);
+  // Two tabs with the same blank note would write over each other's text.
+  it("creates another note although there is a blank one", async () => {
+    await createNote(userA);
+    await expect(createNoteAction()).rejects.toThrow("NEXT_REDIRECT");
+    expect(await listBlankNotes(userA)).toHaveLength(2);
   });
 });

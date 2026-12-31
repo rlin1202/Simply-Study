@@ -4,8 +4,11 @@ import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
 import { journalEntries } from "@/db/schema";
+import { weekAgo } from "@/lib/autosave/week-ago";
 import type { SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
+
+import { isFull } from "./storage";
 
 type JournalEntry = typeof journalEntries.$inferSelect;
 
@@ -115,22 +118,19 @@ export async function listBlankEntries(userId: string): Promise<{ id: string }[]
     .orderBy(desc(journalEntries.entryNumber));
 }
 
-/**
- * The user's newest entry if it is blank and from `day`, to open it again instead of making another.
- * One from an earlier day keeps its date: a browser can still have text for it that was typed that
- * day. Only the newest, or the numbers would no longer follow the order of writing.
- */
-export async function findBlankEntry(userId: string, day: string): Promise<string | null> {
-  const [newest] = await db
-    .select({
-      id: journalEntries.id,
-      isFree: sql<boolean>`${and(blank(journalEntries), eq(journalEntries.entryDate, day))}`,
-    })
-    .from(journalEntries)
-    .where(eq(journalEntries.userId, userId))
-    .orderBy(desc(journalEntries.entryNumber))
-    .limit(1);
-  return newest?.isFree ? newest.id : null;
+/** False if the user has no room for another entry. Works like hasRoomForNote. */
+export async function hasRoomForEntry(userId: string): Promise<boolean> {
+  if (!(await isFull(userId, "journal entries"))) return true;
+  await db
+    .delete(journalEntries)
+    .where(
+      and(
+        eq(journalEntries.userId, userId),
+        blank(journalEntries),
+        lt(journalEntries.createdAt, weekAgo()),
+      ),
+    );
+  return !(await isFull(userId, "journal entries"));
 }
 
 /**

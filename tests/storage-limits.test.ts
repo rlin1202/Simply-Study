@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -80,18 +80,11 @@ function upload(calendarId = "") {
   return form;
 }
 
-/** A blank one would be opened again instead of adding another. */
-async function writeIn(table: typeof notes | typeof journalEntries, create: () => Promise<unknown>) {
-  const result = await create();
-  await db.update(table).set({ bodyMd: "Text" }).where(eq(table.userId, session.userId));
-  return result;
-}
-
 it.each<[Limited, () => Promise<unknown>]>([
   ["tasks", newTask],
   ["tags", newTag],
-  ["notes", () => writeIn(notes, createNoteAction)],
-  ["journal entries", () => writeIn(journalEntries, createJournalEntryAction)],
+  ["notes", createNoteAction],
+  ["journal entries", createJournalEntryAction],
   ["reminders", newReminder],
   ["calendars", () => importUploadAction(upload())],
 ])("refuses more %s than the limit, counting only the user's own", async (kind, create) => {
@@ -109,13 +102,37 @@ it.each<[Limited, () => Promise<unknown>]>([
   expect(await isFull(userB, kind)).toBe(true);
 });
 
-it("opens a blank note or entry also when there is no room for another", async () => {
-  await createNoteAction();
-  await createJournalEntryAction();
-  // The redirect is a mock here, so an action that got that far returns nothing.
-  expect(await createNoteAction()).toBeUndefined();
-  expect(await createJournalEntryAction()).toBeUndefined();
-  expect(await createFocusNote()).toEqual({ noteId: expect.any(String) });
+it.each([
+  ["note", notes, createNoteAction, "notes"],
+  ["note beside the timer", notes, createFocusNote, "notes"],
+  ["journal entry", journalEntries, createJournalEntryAction, "journal entries"],
+] as const)("a blank %s from over a week ago makes room for a new one", async (_, table, create, kind) => {
+  const rowsOf = async (userId: string) =>
+    (await db.select({ id: table.id }).from(table).where(eq(table.userId, userId))).map(({ id }) => id);
+  const change = (values: { createdAt: Date; bodyMd?: string }) => db.update(table).set(values);
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  session.userId = userB;
+  await create();
+  session.userId = userA;
+  await create();
+  const [mine, theirs] = [await rowsOf(userA), await rowsOf(userB)];
+
+  // A tab can still be open with it.
+  await change({ createdAt: daysAgo(6) }).where(eq(table.userId, userA));
+  await create();
+  expect(await rowsOf(userA)).toEqual(mine);
+
+  await change({ createdAt: daysAgo(8), bodyMd: "Text" }).where(eq(table.userId, userA));
+  await create();
+  expect(await rowsOf(userA)).toEqual(mine);
+
+  await change({ createdAt: daysAgo(8), bodyMd: "" }).where(inArray(table.userId, [userA, userB]));
+  await create();
+  const [id, ...rest] = await rowsOf(userA);
+  expect(rest).toEqual([]);
+  expect(mine).not.toContain(id);
+  expect(await rowsOf(userB)).toEqual(theirs);
+  expect(await isFull(userA, kind)).toBe(true);
 });
 
 it("counts changed dates of an imported series only once the student deletes them", async () => {

@@ -48,7 +48,7 @@ for (const { path, back, newOne, noneYet, insert, old } of SECTIONS) {
     await expect.poll(() => scrollY(page)).toBe(before);
   });
 
-  test(`${newOne} and ${back} leave nothing behind`, async ({ userPage: page, user, pool }) => {
+  test(`${newOne} and ${back} leave nothing behind`, async ({ userPage: page }) => {
     await page.goto(path);
     for (let i = 0; i < 2; i++) {
       await page.getByRole("button", { name: newOne }).first().click();
@@ -56,9 +56,6 @@ for (const { path, back, newOne, noneYet, insert, old } of SECTIONS) {
       await page.getByRole("link", { name: back }).click();
       await expect(page.getByText(noneYet)).toBeVisible();
     }
-    const table = path === "/notes" ? "notes" : "journal_entries";
-    const { rows } = await pool.query(`SELECT 1 FROM ${table} WHERE user_id = $1`, [user.id]);
-    expect(rows).toHaveLength(1);
   });
 
   test(`${newOne} without a connection can be found again`, async ({ userPage: page }) => {
