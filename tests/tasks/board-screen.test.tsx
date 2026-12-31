@@ -2,7 +2,7 @@
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { toast } from "sonner";
+import { toast, Toaster } from "sonner";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/tasks/actions";
@@ -95,6 +95,52 @@ describe("moving", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain("The board changed.");
     await waitFor(() => expect(column("To-Do")).toEqual(["A", "B"]));
+  });
+});
+
+describe("undoing a move to another column", () => {
+  const four = [task("A"), task("B"), task("C"), task("D", "done")];
+  const show = (list: BoardTask[]) => <Board tasks={list} tags={[]} timeZone="Asia/Tokyo" />;
+
+  // As on a phone, where the column that the card went to is hidden.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(null);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    toast.dismiss();
+  });
+
+  async function moveAway(id: string) {
+    mocked.moveTaskAction.mockResolvedValue(ok);
+    await choose(id, "Move to Complete");
+    return screen.findByRole("button", { name: "Undo" });
+  }
+
+  it("puts it back below the card it was under", async () => {
+    render(<><Toaster />{show(four)}</>);
+    await userEvent.click(await moveAway("C"));
+    await waitFor(() =>
+      expect(mocked.moveTaskAction).toHaveBeenLastCalledWith("C", { status: "todo", afterId: "B", from: "done" }),
+    );
+  });
+
+  it("goes further up when that card has moved away meanwhile", async () => {
+    const { rerender } = render(<><Toaster />{show(four)}</>);
+    const undo = await moveAway("C");
+    rerender(<><Toaster />{show([task("A"), task("D", "done"), task("C", "done"), task("B", "done")])}</>);
+    await userEvent.click(undo);
+    await waitFor(() =>
+      expect(mocked.moveTaskAction).toHaveBeenLastCalledWith("C", { status: "todo", afterId: "A", from: "done" }),
+    );
+  });
+
+  it("says so when the server can't be reached", async () => {
+    render(<><Toaster />{show(four)}</>);
+    const undo = await moveAway("C");
+    mocked.moveTaskAction.mockRejectedValue(new Error("Failed to fetch"));
+    await userEvent.click(undo);
+    expect(await screen.findByText(/didn't save/)).toBeDefined();
   });
 });
 
@@ -390,11 +436,12 @@ describe("many finished tasks", () => {
     expect(mocked.moveTaskAction).toHaveBeenCalledWith("F3", { status: "done", afterId: null });
   });
 
-  it("puts a card that is finished now at the end", async () => {
+  it("puts a card that is finished now at the top, as Done on Home does", async () => {
     mocked.moveTaskAction.mockReturnValue(new Promise(() => {}));
     show();
     await choose("A", "Move to Complete");
-    expect(column("Complete").at(-1)).toBe("A");
+    expect(column("Complete")[0]).toBe("A");
+    expect(mocked.moveTaskAction).toHaveBeenCalledWith("A", { status: "done", afterId: null });
     expect(column("Complete")).toHaveLength(50);
   });
 });

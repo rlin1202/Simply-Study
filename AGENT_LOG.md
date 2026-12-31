@@ -12,8 +12,8 @@
 
 - **Gate vs. reviewer:** GitHub Actions is the deterministic merge gate. Codex only comments, so its rules cover what tests and lint cannot see.
 - **Migration drift:** CI reruns `db:generate` and fails if `drizzle/` changes, which catches a schema edit without a migration.
-- **ESLint gap:** the raw `db` rule misses `await import("@/db")` and `new Pool()`. A review rule covers them until ESLint does.
-- **Not yet in CI:** Playwright E2E, which the scope doc requires.
+- **ESLint gap:** the raw `db` rule misses `await import("@/db")` and `new Pool()`. A review rule covers them until ESLint does. *Outdated: the next entry closed this gap.*
+- **Not yet in CI:** Playwright E2E, which the scope doc requires. *Outdated: `verify` runs the browser tests now.*
 
 ## 2026-12-25: Close the raw database lint gap
 
@@ -31,7 +31,7 @@
 ## 2026-12-25: Google and GitHub sign-in
 
 - **Only source of `userId`:** `requireUserId()` in `lib/auth/session.ts` (pages and Server Actions) or `getUserId()` (route handlers, which answer 401). Both read cookies, so keep the calling component inside `<Suspense>`.
-- **Allowlist:** the `user.create.before` hook needs a verified email, or anyone could type an invited address into a provider. It runs at sign-up only, so removing an invitation does not sign out an existing user.
+- **Allowlist:** the `user.create.before` hook needs a verified email, or anyone could type an invited address into a provider. It runs at sign-up only, so removing an invitation does not sign out an existing user. *Outdated: anyone can sign up since 2026-12-26, and the table is gone. The email must still be verified.*
 - **No adapter transactions:** the hook queries on its own connection. Inside a transaction, two sign-ups would hold both production connections and wait forever.
 - **Fixed 30-day sessions:** Server Components cannot set cookies, so sliding expiry would extend the row but not the cookie.
 - **Test isolation:** Vitest runs files in parallel on one database. Cleanup by a shared email domain deleted another file's users, so each file uses its own domain.
@@ -543,6 +543,7 @@
 - **One bad value must not stop a job for everyone.** A timezone that nobody knows threw an error, and no student after it would have got an email. A test with a made-up zone found that.
 - **A link in an email is opened by machines too.** Mail scanners follow links, so the page has a button and opening it changes nothing.
 - **"Late since the last morning" needs exact borders.** From 7 AM yesterday to 7 AM today, each late task falls into exactly one morning, also when the clocks change.
+
 ## 2026-12-30: Planned time
 
 - **Draw it as what it already looks like.** Planned time has a start and an end, like a one-time event. Turned into one for the grid, it needed no layout of its own in the month, week or day.
@@ -617,3 +618,66 @@
 ## 2026-12-31: Tests that failed every evening
 
 - **A test has a timezone, also when it doesn't say so.** The browser was in New York and the test account in UTC. They agree on "today" for 19 hours of the day, so the checks were red only from 7 PM to midnight in New York.
+
+## 2026-12-31: Helpers that new code should use
+
+These rules were only in private notes. The reasons are in the comments of each file or in the entries above.
+
+- **A page or an action:** the timezone comes from `requireProfile()` (`lib/auth/session.ts`), never from the browser. An action behind a form with text uses `getUserId()` and returns a message, because the redirect of `requireUserId()` drops the text. The form shows a failed call with `actionError()` (`lib/action-error.ts`).
+- **A new way to create rows:** call `isFull()` (`db/queries/storage.ts`) first.
+- **A long text that saves by itself:** reuse `lib/autosave`. It needs a version column, a PUT route handler and a key in `localStorage`. The field stays read-only until `useIsLoaded()`.
+- **A new table:** row level security is not in the TypeScript schema, so `pnpm db:generate` leaves it out. Add it in a custom migration, as in `drizzle/0010_reminders_rls.sql`.
+- **A test that adds a user and opens a page:** fill in `first_name`, `last_name` and `username`, or the layout leads to `/welcome`. Find a password field with `{ exact: true }`, because "Show password" matches "Password" too.
+- **What our checks can't see:** axe skips the contrast of shapes such as bars and icons, and Better Auth skips its check of the address in Vitest. Look at the first yourself, and test the second in the browser.
+
+## 2026-12-31: Messages, errors and contrast
+
+- **What lies over the page needs `scroll-margin` for the focus.** WCAG 2.4.11 counts a message too. `:root:has([data-sonner-toast])` adds the room only while one is open.
+- **`focus()` on the field that has the focus says nothing.** An error under it must then be an alert. `FieldError` looks where the focus is when it appears, so show it with `flushSync` before the focus moves.
+- **Compare addresses as links, not as text.** `includes()` finds "/quiz/1" in "/quiz/12".
+
+## 2026-12-31: UI bugs from a tester round
+
+- **A grid without columns is as wide as its longest line.** `grid lg:grid-cols-2` has no set column on phones, so text that doesn't wrap makes the page wider. `grid-cols-1` means `minmax(0, 1fr)` and lets it be shortened.
+- **`focus()` scrolls.** Handing the focus to something far away moves the page. The neighbour of what went away is where the student already looks.
+- **A check of every screen only sees the state it opens.** The wide form needed a chosen task, so that state is on the list now.
+
+## 2026-12-31: Leaving a note or an entry
+
+- **Leave out instead of deleting.** Deleting a blank note when its page closes races with autosave, other tabs and React's double effects. Leaving it out of the lists is one condition in the query.
+- **"Blank" on the server isn't blank in the browser.** Text typed offline is only in `localStorage`, so whatever hides rows must look there too.
+- **The server can't tell a blank row from one whose text is still on its way.** So it may not use one again, change its date or delete it. Three reviews found one form of this each. The row stays as it is now, and only the list leaves it out.
+- **Better: don't create it before there is something to save.** Hiding blank rows was a workaround with rules for the lists, the limit and the page numbers. An id from the start and version 0 for "not created" let the first save do it, and the primary key settles who is first.
+- **What used to protect by accident has to be named.** A save for a row that must exist can't end up in another account. Once a save can create, a tab that one student left open would have saved its text for the next one. The save now says whose text it is, and the server compares that with the session.
+- **Deleting has to wait for a running save** once that save can create. `Autosaver.delete()` does both in order.
+- **Browsers restore the scroll position once, right on Back.** After a save the list has to load again and is too short at that moment. `KeepPlace` remembers the position by the key of the step in the history and sets it when the list is there.
+- **Browsers also scroll by themselves when a list changes order.** They hold on to a card, and follow it to the top after a save. `overflow-anchor: none` on the list turns that off.
+
+## 2026-12-31: Text in other languages
+
+- **"Is this a letter?" is the wrong question in scripts without spaces.** An address after a letter is part of a word in English, but not in Japanese. The rule needs the script, `\p{Script=Han}` and so on.
+- **`isComposing` isn't enough in Safari.** It ends the word before it sends the Enter that accepted it. Use `lib/is-composing.ts` for every key that does something in a text field.
+- **Text that looks the same can differ.** Bring names to one form with `normalize("NFC")` before a unique index compares them.
+- **A decoder that never fails hides damage.** `TextDecoder` replaces what it can't read. With `fatal: true` it says so, and then the student can be told.
+
+## 2026-12-31: Arabic and Hebrew
+
+- **`dir="auto"` skips what is inside an element with its own `dir`.** On a list and on its paragraphs at the same time, the list sees no letters and stays left to right. Set it only on the lists, and use `unicode-bidi: plaintext` in the CSS for paragraphs and headings.
+- **`truncate` cuts at the end of the writing direction.** In a box that is left to right, a long Arabic title keeps its end and loses its start. The `dir` belongs on the element that cuts.
+- **One decoration for each block makes typing slow in long notes.** ProseMirror compares all of them with all blocks at every key, O(blocks²): 120 ms with 5,000 lines. A fixed attribute or a line of CSS does the same at no cost.
+
+## 2026-12-31: Back with an open form
+
+- **Go forward again instead of adding the step anew.** Chrome skips pages that add history steps without a click, so adding it again after Back would let the second Back leave. `history.forward()` adds nothing.
+- **Going back happens later.** A new address set right after `history.back()` is the one that gets taken back. `backStepGone()` waits for it.
+- **Listeners for `popstate` run in the order they were added,** also with `capture`. Next.js adds its own while it starts, and on every Back it goes to what it knew when that step was made. Right after a save, that is the old page, so it loaded everything again or no longer reacted. The listener in `instrumentation-client.ts` is added before Next.js starts, and hides the way back to the same address.
+- **React runs effects twice in development.** Taking the step away waits one tick, so a form that opens again right away keeps it.
+- **A list of what is covered doesn't show what is missing.** The test listed every `FormDialog`, so four dialogs that were built without it went unnoticed. It now also fails for a field in a plain dialog.
+- **A test that fails now and then can be right.** One old test lost the focus in half of its runs. That was the page loading again after a save, and with a slow connection a chosen day didn't open at all.
+
+## 2026-12-31: Pages that the browser translates
+
+- **A translator changes the page behind React's back.** It joins, swaps and removes pieces of text that React still holds. React then fails in `insertBefore` or `removeChild`, or writes into text that is no longer on the page.
+- **The browser's report of changes is enough to undo them.** Each record of a `MutationObserver` says what came, what went and where. Taking the records back from last to first gives what was there, no matter which translator it was. It costs O(changes × children) for each element that was translated.
+- **A translator doesn't run through functions that the page has wrapped.** So a test that calls those functions to act as one proves nothing. The browser test runs its translator in an isolated world, as Chrome does.
+- **Not every change from outside is a translation.** The first version also undid what a browser extension had put into the page, or into the editor. An element now counts as translated only if a piece of its text was taken out or replaced. Fields and the editor never count, because their text belongs to the student.

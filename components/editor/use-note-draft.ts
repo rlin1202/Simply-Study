@@ -2,6 +2,8 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import type { NoteDraft, OpenNote } from "@/db/queries/notes";
+import { backupKey } from "@/lib/autosave/backup-key";
+import { FIRST_SAVED } from "@/lib/autosave/types";
 import { useAutosave } from "@/lib/autosave/use-autosave";
 import { noteBackupSchema } from "@/lib/notes/draft";
 
@@ -21,14 +23,15 @@ export function useNoteDraft(note: OpenNote, titleRef: React.RefObject<HTMLEleme
   const result = useAutosave<NoteDraft>({
     initial: note,
     url: `/api/notes/${note.id}`,
-    storageKey: `simply-study:note:${note.id}`,
+    storageKey: backupKey("note", note.id),
+    owner: note.owner,
     parseDraft,
     isSame,
     onSaved: router.refresh,
   });
 
   // A new note is ready to type in. An existing one keeps the focus where it was.
-  const isNew = note.version === 1;
+  const isNew = note.version < FIRST_SAVED;
   useEffect(() => {
     if (isNew) titleRef.current?.focus();
   }, [isNew, titleRef]);

@@ -125,6 +125,47 @@ describe("lines and text", () => {
     expect(parseOk(bytes).events[0].title).toBe("Café");
   });
 
+  const german = vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY:Prüfung: Größe\r\n  & Maß"));
+  const utf16 = (isLittle: boolean) => {
+    const view = new DataView(new ArrayBuffer(2 * german.length + 2));
+    [0xfeff, ...german].forEach((c, i) => view.setUint16(2 * i, typeof c === "string" ? c.charCodeAt(0) : c, isLittle));
+    return new Uint8Array(view.buffer);
+  };
+  it.each([
+    ["Windows-1252", Uint8Array.from(german, (character) => character.charCodeAt(0)), true],
+    ["UTF-16, low byte first", utf16(true), false],
+    ["UTF-16, high byte first", utf16(false), false],
+    ["UTF-8", encode(german), false],
+  ])("reads the letters of a file in %s", (_, bytes, hasUncertainLetters) => {
+    const file = parseOk(bytes);
+    expect(file.events[0].title).toBe("Prüfung: Größe & Maß");
+    expect(file.hasUncertainLetters).toBe(hasUncertainLetters);
+  });
+
+  it("keeps the good accents of a UTF-8 file with a broken byte, and one with a real replacement sign", () => {
+    const [before, after] = german.split("SUMMARY:");
+    const broken = parseOk(new Uint8Array([...encode(`${before}SUMMARY:`), 0xff, ...encode(after)]));
+    expect(broken.events[0].title).toBe("\uFFFDPrüfung: Größe & Maß");
+    expect(broken.hasUncertainLetters).toBe(true);
+    const real = parseOk(vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY:Caf\uFFFD")));
+    expect([real.events[0].title, real.hasUncertainLetters]).toEqual(["Caf\uFFFD", false]);
+  });
+
+  it("reads the older format also when letters before a quotation mark look good by chance", () => {
+    const [before, after] = vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY:X")).split("X");
+    // "Müller, Übung für „Spaß“", where the last two bytes are also a letter in UTF-8.
+    const title = [0x4d, 0xfc, ...encode("ller, "), 0xdc, ...encode("bung f"), 0xfc, ...encode("r "), 0x84, ...encode("Spa"), 0xdf, 0x93];
+    const { events } = parseOk(new Uint8Array([...encode(before), ...title, ...encode(after)]));
+    expect(events[0].title).toBe("Müller, Übung für „Spaß“");
+  });
+
+  it("keeps the good accents of a UTF-8 file in which more letters are cut off than good", () => {
+    const cut = [...encode("Pr"), 0xc3, ...encode("fung Gr"), 0xc3, ...encode("e")];
+    const [before, after] = vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY: Maß")).split("SUMMARY:");
+    const { events } = parseOk(new Uint8Array([...encode(`${before}SUMMARY:`), ...cut, ...encode(after)]));
+    expect(events[0].title).toBe("Pr\uFFFDfung Gr\uFFFDe Maß");
+  });
+
   it.each(["\n", "\r", "\r\n"])("accepts %j line endings and a byte order mark", (newline) => {
     const text = vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY:Lab"));
     expect(parseOk(`\uFEFF${text.replaceAll("\r\n", newline)}`).events[0].title).toBe("Lab");

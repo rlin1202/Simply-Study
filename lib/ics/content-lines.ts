@@ -73,15 +73,50 @@ export function parseProperty(line: string): IcsProperty | null {
 }
 
 /**
+ * The text of a file. The standard asks for UTF-8, but older systems and some editors write UTF-16,
+ * which starts with a mark, or Windows-1252, the old format of western Europe, which has none.
+ *
+ * A UTF-8 file with a few broken bytes must keep its good accents. In Windows-1252, an accent is
+ * hardly ever valid UTF-8, so what there is more of decides. O(n).
+ */
+function readText(bytes: Uint8Array): { text: string; hasUncertainLetters: boolean } {
+  const mark = (bytes[0] << 8) | bytes[1];
+  const utf16 = mark === 0xfffe ? "utf-16le" : mark === 0xfeff ? "utf-16be" : null;
+  const utf8 = utf16 ? new TextEncoder().encode(new TextDecoder(utf16).decode(bytes)) : bytes;
+
+  const unfolded = unfold(utf8);
+  // TextDecoder drops a leading byte order mark, and replaces invalid UTF-8 unless it is strict.
+  try {
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(unfolded), hasUncertainLetters: false };
+  } catch {
+    const text = new TextDecoder("utf-8").decode(unfolded);
+    let [broken, good] = [0, 0];
+    for (const character of text) {
+      if (character === "\uFFFD") broken++;
+      else if (character > "\x7F") good++;
+    }
+    return {
+      // In the older format a letter before a quotation mark can be good by chance.
+      text: broken > 2 * good ? new TextDecoder("windows-1252").decode(unfolded) : text,
+      hasUncertainLetters: true,
+    };
+  }
+}
+
+/**
  * Reads the calendars in a file and the events in each. Lines that are not properties are
  * ignored, because some exporters forget to fold long text. Broken nesting is not: it means
  * we can't tell which event a line belongs to. O(n) in the file size.
  */
-export function readCalendars(bytes: Uint8Array): IcsCalendar[] {
+export function readCalendars(bytes: Uint8Array): {
+  calendars: IcsCalendar[];
+  /** Whether some letters may be wrong. */
+  hasUncertainLetters: boolean;
+} {
   if (bytes.length > MAX_FILE_BYTES) throw new IcsFileError("too_large");
 
-  // TextDecoder drops a leading byte order mark and replaces invalid UTF-8 instead of throwing.
-  const lines = new TextDecoder("utf-8").decode(unfold(bytes)).split(/\r\n|\n|\r/);
+  const { text, hasUncertainLetters } = readText(bytes);
+  const lines = text.split(/\r\n|\n|\r/);
 
   const calendars: IcsCalendar[] = [];
   // Names of the components we are inside. A list, not recursion, so deep nesting is harmless.
@@ -121,5 +156,5 @@ export function readCalendars(bytes: Uint8Array): IcsCalendar[] {
 
   if (calendars.length === 0) throw new IcsFileError("not_a_calendar");
   if (open.length > 0) throw new IcsFileError("truncated");
-  return calendars;
+  return { calendars, hasUncertainLetters };
 }

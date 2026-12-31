@@ -43,7 +43,7 @@
 *Omit `body_md` from sidebar list queries.*
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `notes` | `id` uuid PK, `user_id` FK (cascade), `title`, `excerpt`, `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, `archived_at`, `last_edited_at`, timestamps · `UNIQUE(user_id, id)` | Flat Markdown notes |
+| `notes` | `id` uuid PK, `user_id` FK (cascade), `title`, `excerpt`, `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, `archived_at`, `last_edited_at`, timestamps · `UNIQUE(user_id, id)` | Flat Markdown notes. The first save creates the row, with an `id` from the page and `content_version` 2. Rows with version 1 and no text are blank ones from before that |
 | `journal_entries` | `id` uuid PK, `user_id` FK (cascade), `UNIQUE(user_id, id)`, `entry_number` int NOT NULL (`UNIQUE(user_id, entry_number)`), `entry_date` date NOT NULL, `entry_type` (`freeform`\|`daily_checkin`\|`pre_exam_dump`\|`session_reflection`), `mood_level` smallint (`1..5` nullable), `task_id` (**patch `SET NULL (task_id)`**), `focus_session_id` (**patch `SET NULL (focus_session_id)`**), `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, timestamps | Lock with `SELECT pg_advisory_xact_lock(hashtextextended('journal:' \|\| $user_id, 0));` as a separate statement before `MAX(entry_number) + 1`. |
 
 ### Focus Sessions (1)

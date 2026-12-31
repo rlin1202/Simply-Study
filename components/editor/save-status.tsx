@@ -12,6 +12,7 @@ const LABELS = {
   rejected: NOT_SAVED,
   conflict: NOT_SAVED,
   missing: NOT_SAVED,
+  full: NOT_SAVED,
 } as const;
 
 /** The live region stays in the page and only its text changes, or it would not be read out. */

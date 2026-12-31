@@ -5,10 +5,13 @@ import { CreateButton } from "@/components/editor/create-button";
 import { DocumentCard, DocumentGrid } from "@/components/editor/document-card";
 import { ListErrorBoundary } from "@/components/editor/load-error";
 import { ListSkeleton } from "@/components/editor/skeletons";
+import { UnsavedDrafts } from "@/components/editor/unsaved-drafts";
 import { EmptyState } from "@/components/empty-state";
 import { NotesArt } from "@/components/illustrations/section-icons";
 import { AppPage } from "@/components/shell/app-page";
-import { listNotes } from "@/db/queries/notes";
+import { KeepPlace } from "@/components/shell/keep-place";
+import { listBlankNotes, listNotes } from "@/db/queries/notes";
+import { isNearlyFull } from "@/db/queries/storage";
 import { requireProfile } from "@/lib/auth/session";
 
 import { createNoteAction } from "./actions";
@@ -30,15 +33,21 @@ export default function NotesPage() {
 
 async function NoteList() {
   const { userId, timezone } = await requireProfile();
-  const notes = await listNotes(userId);
+  const [blank, isAccountNearlyFull] = await Promise.all([listBlankNotes(userId), isNearlyFull(userId, "notes")]);
+  // Blank ones take room too, and only what is listed can be deleted.
+  const notes = await listNotes(userId, undefined, isAccountNearlyFull);
+  const unsaved = <UnsavedDrafts blank={blank} kind="note" owner={userId} />;
   if (notes.length === 0) {
     return (
-      <EmptyState
-        icon={NotesArt}
-        heading="No notes yet"
-        guidance="Write down what you want to remember. It saves while you type."
-        action={<CreateButton action={createNoteAction} label="New note" />}
-      />
+      <>
+        {unsaved}
+        <EmptyState
+          icon={NotesArt}
+          heading="No notes yet"
+          guidance="Write down what you want to remember. It saves while you type."
+          action={<CreateButton action={createNoteAction} label="New note" />}
+        />
+      </>
     );
   }
 
@@ -48,6 +57,8 @@ async function NoteList() {
       <h2 id="note-list-heading" className="sr-only">
         All notes
       </h2>
+      <KeepPlace />
+      {unsaved}
       <DocumentGrid>
         {notes.map((note) => (
           <DocumentCard

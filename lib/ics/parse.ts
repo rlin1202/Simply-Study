@@ -48,14 +48,15 @@ export function parseIcsFile(
   if (!defaultTimeZone) throw new RangeError(`Unknown time zone: ${options.defaultTimeZone}`);
 
   try {
-    return { ok: true, ...readFile(readCalendars(bytes), { zones, defaultTimeZone }) };
+    const { calendars, hasUncertainLetters } = readCalendars(bytes);
+    return { ok: true, hasUncertainLetters, ...readFile(calendars, { zones, defaultTimeZone }) };
   } catch (error) {
     if (error instanceof IcsFileError) return { ok: false, error: error.code };
     throw error;
   }
 }
 
-function readFile(calendars: IcsCalendar[], context: Context): ParsedIcsFile {
+function readFile(calendars: IcsCalendar[], context: Context): Omit<ParsedIcsFile, "hasUncertainLetters"> {
   const issues: IcsIssue[] = [];
   const unreadableUids = new Set<string>();
 

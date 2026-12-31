@@ -37,6 +37,7 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 - **Focus: long break:** a longer break after every fourth work phase.
 - **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.1.
 - **Focus: alert when a phase ends:** a sound or a browser notification.
+- **.ics: calendars that update themselves** from a pasted link, instead of uploading a new file. Planned for v4, with the trade-offs in `scope_release_plan.md`.
 - **.ics: test with real exports** from Ryan's Canvas, Google and Outlook calendars. The tests use files written to match those formats.
 - **.ics: HTML descriptions** as plain text or Markdown.
 - **.ics: zipped exports,** which is how Google Calendar provides them.
@@ -57,3 +58,9 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 - **Storage limits by size.** Each user has a limit on how many tasks, notes, entries, tags and calendars they have, but not on their total size. Many very long notes, or many different files uploaded into one calendar, still take a lot of space.
 - **Notes and Journal: unsaved text of something deleted elsewhere.** It can be copied until the page is reloaded. After that the copy in the browser can't be opened.
 - **Calendar: faster checklist for huge files.** With 5,000 events in the preview, ticking one takes almost a second.
+- **Calendar: an exam behind homework.** A day in the month shows the most important things first, but two pieces of homework that are due all day can still hide an exam later that day.
+- **Tasks: Undo out of Complete** gives the task today as its finish date, not the day it had.
+- **Forms: Back after a reload.** If a form was open during the reload, the first press of Back does nothing.
+- **Notes and Journal: small ones around leaving.** "Isn't saved yet" can show for a moment during a slow save, and a double click on "Back to Notes" can go back two pages.
+- **Notes on a phone: a message over the last line.** While it shows, it can cover the place where the student types.
+- **Times: "14 h 30" with spaces** isn't understood as a time.

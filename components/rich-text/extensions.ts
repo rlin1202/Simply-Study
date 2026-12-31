@@ -18,6 +18,7 @@ import { Underline } from "@tiptap/extension-underline";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
 
 import { isSafeAddress } from "@/lib/rich-text/address";
+import { isOnlyAddress } from "@/lib/rich-text/inline";
 import { listStart } from "@/lib/rich-text/markdown";
 
 /** The first line of an item is a paragraph, and only more lists can follow it. */
@@ -42,6 +43,14 @@ const TYPED_BOLD = /(?:^|\s)(\*\*([^*\s]|[^*\s][^*]*[^*\s])\*\*)$/;
 const TYPED_ITALIC = /(?:^|\s)(\*([^*\s]|[^*\s][^*]*[^*\s])\*)$/;
 
 type Level = 1 | 2 | 3;
+
+/**
+ * Arabic and Hebrew start on the right, and the first letter decides. A list has one side for all its
+ * marks. Paragraphs and headings get the same from globals.css, because a `dir` on the ones in a list
+ * would hide their letters from it. Not a decoration for each block: ProseMirror compares all of them
+ * with all blocks at every key.
+ */
+const BY_LETTER = { HTMLAttributes: { dir: "auto" } };
 
 /** Exactly what lib/rich-text/markdown.ts can store. Pasted text loses everything else. */
 export const extensions = (placeholder: string): AnyExtension[] => [
@@ -77,15 +86,15 @@ export const extensions = (placeholder: string): AnyExtension[] => [
   Link.configure({
     openOnClick: false,
     linkOnPaste: true,
-    shouldAutoLink: (url) => /^https?:\/\//i.test(url),
+    shouldAutoLink: isOnlyAddress,
     isAllowedUri: (url) => isSafeAddress(url),
   }),
-  BulletList.extend({
+  BulletList.configure(BY_LETTER).extend({
     addInputRules() {
       return onlyOnSpace(this.parent?.());
     },
   }),
-  OrderedList.extend({
+  OrderedList.configure(BY_LETTER).extend({
     // Without letters and Roman numerals, which Markdown doesn't have.
     addAttributes: () => ({
       start: {
@@ -102,7 +111,7 @@ export const extensions = (placeholder: string): AnyExtension[] => [
     },
   }),
   ListItem.extend({ content: ITEM_CONTENT }),
-  TaskList,
+  TaskList.configure(BY_LETTER),
   TaskItem.extend({
     content: ITEM_CONTENT,
     addInputRules() {

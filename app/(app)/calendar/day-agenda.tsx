@@ -289,6 +289,7 @@ function PlannedRow({
     <li className={rowClasses}>
       <h3
         {...rowTitle(itemKey)}
+        dir="auto"
         className={cn("text-base font-bold break-words", hasPassed && "text-muted-foreground")}
       >
         {title}
@@ -334,7 +335,7 @@ function TaskRow({
   const Icon = task.status === "done" ? CircleCheckIcon : CircleIcon;
   return (
     <li className={rowClasses}>
-      <h3 {...rowTitle(itemKey)} className="text-base font-bold break-words">
+      <h3 {...rowTitle(itemKey)} dir="auto" className="text-base font-bold break-words">
         {task.title}
       </h3>
       {now !== null && isOverdue(task, now, timeZone) ? (
@@ -400,6 +401,7 @@ function ReminderRow({
     <li className={rowClasses}>
       <h3
         {...rowTitle(itemKey)}
+        dir="auto"
         className={cn("text-base font-bold break-words", hasPassed && "text-muted-foreground")}
       >
         {title}
@@ -488,6 +490,7 @@ function EventRow({
     <li className={rowClasses}>
       <h3
         {...rowTitle(itemKey)}
+        dir="auto"
         className={cn("text-base font-bold break-words", hasPassed && "text-muted-foreground")}
       >
         {event.title}
@@ -502,7 +505,7 @@ function EventRow({
         )}
       </p>
       <Badge variant={toTagColor(event.colorToken)}>
-        <span className="truncate">{event.calendarName}</span>
+        <span dir="auto" className="truncate">{event.calendarName}</span>
       </Badge>
       {event.description && (
         <Description title={event.title}>{event.description}</Description>
@@ -608,7 +611,7 @@ function Description({ title, children }: { title: string; children: string }) {
   return (
     <p
       ref={ref}
-      className={cn("max-h-40 overflow-y-auto text-sm break-words whitespace-pre-line", insetFocusRing)}
+      className={cn("max-h-40 overflow-y-auto text-sm break-words whitespace-pre-line [unicode-bidi:plaintext]", insetFocusRing)}
       {...(scrolls && { tabIndex: 0, role: "region", "aria-label": `Description of ${title}` })}
     >
       {children}

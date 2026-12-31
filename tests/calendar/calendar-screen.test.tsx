@@ -114,6 +114,20 @@ describe("the month grid", () => {
     expect(cell.textContent).toContain("+2 more");
   });
 
+  it("shows what is still open before what is done", () => {
+    const on14 = { dueDate: "2025-03-14", dueAt: null };
+    show([], {
+      tasks: [
+        { id: "a", title: "Reading", status: "done", ...on14 },
+        { id: "b", title: "Worksheet", status: "done", ...on14 },
+        { id: "c", title: "Lab report", status: "todo", ...on14 },
+      ],
+    });
+    const cell = day(/Friday, March 14, 3 items/);
+    expect(within(cell).getByText("Lab report")).toBeDefined();
+    expect(within(cell).queryByText("Worksheet")).toBeNull();
+  });
+
   it("has one Tab stop, on the selected day", () => {
     show();
     const stops = screen.getAllByRole("gridcell").filter((cell) => cell.tabIndex === 0);

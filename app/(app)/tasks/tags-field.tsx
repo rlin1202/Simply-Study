@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Tag } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
+import { isComposing } from "@/lib/is-composing";
 import { LIMITS } from "@/lib/tasks/limits";
 import { isTagColor } from "@/lib/tasks/tag-colors";
 
@@ -113,7 +114,7 @@ export function TagsField({
             readOnly={isAdding}
             onKeyDown={(event) => {
               // Enter would submit the whole form.
-              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              if (event.key !== "Enter" || isComposing(event)) return;
               event.preventDefault();
               if (name.trim() !== "") add();
             }}

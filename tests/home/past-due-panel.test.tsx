@@ -88,7 +88,11 @@ describe("Done", () => {
 
     const { undo } = await undoOf(success);
     await undo();
-    expect(mocked.moveTaskAction).toHaveBeenLastCalledWith("Books", { status: "in_progress", afterId: null });
+    expect(mocked.moveTaskAction).toHaveBeenLastCalledWith("Books", {
+      status: "in_progress",
+      afterId: null,
+      from: "done",
+    });
   });
 
   it("finishes one task on a double click, although the next one moves up", async () => {

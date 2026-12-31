@@ -24,7 +24,7 @@
     - *Trade-off:* Home now changes data, so it needs error messages, Undo and tests of its own.
     - *Trade-off:* a new date has no time. The old time belonged to the old deadline and could make "Today" past due again at once. Whoever needs a time sets it with Edit on the Taskboard.
     - *Trade-off:* a finished task goes to the top of Complete, and Undo puts it at the top of its old column, because its old place isn't kept.
-    - *Two open tabs:* the update only runs while the task is open and its deadline is still the one the student saw, and says so otherwise. *Trade-off:* Done and its Undo don't check what another tab did, so Undo can also take back a move made there.
+    - *Two open tabs:* the update only runs while the task is open and its deadline is still the one the student saw, and says so otherwise. *Trade-off:* Done doesn't check what another tab did. Its Undo does since 2026-12-31, and is refused if the task has left Complete.
 - **Taskboard:** Cards (title, Markdown description, color-token tags, optional `due_date`/`due_at`), `todo` → `in_progress` → `done` workflow, optional sub-task checklists.
 - **Calendar & `.ics` Upload:**
   - Pulls dated tasks + one-time `.ics` file upload with preview checklist.
@@ -196,7 +196,7 @@ Three testers tried version 2 on a local copy of `dev`, with the new features fi
 - ✅ **Settings said "The link is on its way" when no email was sent (medium).** After five emails in an hour it now says so. *Trade-off:* one more small query per click. The login and "Forgot password?" pages only name the limit, because an answer about one address would show whether it has an account.
 - ✅ **Signing out while the database is down looked finished (low).** The browser is still signed out, and the login page now says that the server couldn't end the session. *Trade-off:* one more query for each sign-out. Keeping the student signed in would be worse on a shared computer.
 - ✅ **"Sign out" in a tab from before an update ended on a general error (low).** It now says "You may still be signed in" and offers to reload. *Trade-off:* the message takes the place of the button.
-- ✅ **"New note" and "New entry" lost the page when the server couldn't be reached (low).** A dialog now asks the student to look at the list first, because the answer can get lost after the note was created. *Trade-off:* that is less clear than "nothing was created", but always true.
+- ✅ **"New note" and "New entry" lost the page when the server couldn't be reached (low).** A dialog now says that nothing was created and keeps the page. *Trade-off:* none, since the first save creates the note (2026-12-31).
 
 **Accessibility (WCAG 2.2 AA)**
 - ✅ **"Retry sync" dropped the keyboard focus when it worked (low, 2.4.3).** The focus goes to the text. *Trade-off:* on a phone this opens the keyboard.
@@ -477,8 +477,8 @@ The tables of all three releases, why they look like that and what each choice c
   - *Renaming and recoloring an imported calendar.* A newer file keeps both. *Trade-off:* only four colors, not any color as for tags. Red is left out, because the whole calendar would look overdue. "My events" can't be changed yet.
   - *A colored bar at the current section* in the navigation, next to the bold text and grey fill. *Trade-off:* none.
 
-### After v3.0 — Changes From Using It
-Asked for by Ryan on 2026-12-30, after the release. In `dev`, and live with the next release. It needs migration 0011.
+### After v3.0 — Changes From Using It (Released)
+Asked for by Ryan on 2026-12-30, after the release. Released on 2026-12-31 (UTC), with migration 0011.
 
 - **Reminders: the time is optional (built).** The form starts with today and no time. How that works was chosen by Claude:
   - *Without a time, it comes at 9 AM,* for the message in the app and for the email. No screen says 9 AM besides the form. *Trade-off:* the hour can't be changed. Someone who wants another one types a time.
@@ -500,6 +500,57 @@ Asked for by Ryan on 2026-12-30, after the release. In `dev`, and live with the 
 - **Calendar: Upcoming is under the month in a wide window (built).** From 1440px it was one narrow column on the right, which Ryan called "just a strip" that "continues downward". Now the days stand side by side, three in a row, as on Home and in smaller windows. Chosen by Claude:
   - *It has the width of the month, not of the page,* so it stays in place when the chosen day has a lot on it. *Trade-off:* three days in a row instead of five.
   - *No scrolling inside the panel.* *Trade-off:* "Show more days" still makes the page longer, by about half as much as before.
+
+### Patch — UI Bugs From the Round of 2026-12-31
+Three testers looked for UI, language and accessibility bugs, and Ryan picked which ones to fix. The changes below were chosen by Claude.
+
+- **Focus was wider than the phone after choosing a task with a long title (high).** The form's column now has a set width, and the title is shortened. *Trade-off:* none.
+- **A message covered the button with the keyboard focus, for up to a minute (medium).** While a message is open, the page keeps what has the focus above it and gets the same room at its end. *Trade-off:* the page is a little longer while a message is open and the keyboard is used, so it can jump when the message goes. Three reminders opened up are higher than that room.
+- **"Move to Complete" put a task last, and "Done" on Home put it first (low).** Both put it first now, because the last things that were finished are the ones to look at. *Trade-off:* a student who sorted that column by hand sees the new one above it.
+- **A second entry without a mood took the day's face from the Journal's month (low).** The day shows the newest mood that was chosen, and still leads to the newest entry. *Trade-off:* the face can be from another entry than the one that opens.
+- **A task made from an event had the event's address twice (low).** It is left out if the description has a link to exactly that address. *Trade-off:* none.
+- **A wrong number of minutes in Focus was shown but not read out (low).** It is an alert if the focus is already in the field, as in the sign-in forms. The error goes as soon as something is typed, or it would be read at every digit. *Trade-off:* a number that is still wrong shows its error again only at the next "Start focusing".
+- **Messages stayed at 13px for students with larger text (low).** They are 14px now and grow with the browser's text. *Trade-off:* a long title wraps a little earlier.
+- **The color picker was empty in the high contrast of Windows (low).** Its colors stay, because there the color is the content. *Trade-off:* these parts don't follow the student's contrast theme. The names and the code beside them do.
+- **On a phone, moving a task by its menu jumped to the top and said nothing (medium).** The page stays where it is, and "Moved to Complete" has Undo for ten seconds.
+  - *The focus goes to the card that took its place,* instead of the tabs at the top. *Trade-off:* a keyboard user in a narrow window hears the next card after the move.
+  - *Only when the card is gone from the screen,* so a computer, where it is seen in its new column, shows no message. *Trade-off:* there, a wrong move is undone by moving the card back.
+  - *Undo puts it below the nearest card that was above it.* *Trade-off:* if cards were sorted meanwhile, that isn't exactly the old place.
+  - *Undo is refused if the task has moved on in another tab,* because it would take back that move too. The same goes for "Done" on Home. *Trade-off:* the student has to move the card by hand then.
+- **"New note" and Back left a blank note behind, and the same for journal entries (medium).** The first save now creates the note or the entry. Before that, "New note" only opens a page with a new id, so nothing stays behind and the numbers of the Journal have no gaps from it. Asked for by Ryan on 2026-12-31, after the lists had only left blank ones out.
+  - *How:* the page's address ends in `?new`, and its first save names version 0, "not created yet". The primary key lets only one save create it, so a repeated save or a second tab can't make two. Later saves name a later version and never create, so they can't bring back a deleted note. *Trade-off:* a tab that never heard of the first save, such as a copy of the tab or one whose answer got lost, still creates the note with its own unsaved text after it was deleted elsewhere. That keeps text, but can bring back a note. Preventing it needs a table of deleted ids. Also, the first save takes three small queries instead of one, and `?new` stays in the address.
+  - *A journal entry gets its number with the first save, and keeps the day on which it was opened.* The day is in the address. *Trade-off:* until then its page says "New entry" instead of a number, and a student could change the day in the address of their own new entry.
+  - *An account can get full between opening and typing.* The page then says so, keeps the text in the browser and offers to try again.
+  - *Text that was typed offline into a new note* exists only in that browser. The lists there say so and offer to open and save it. Each copy names its owner, and the server refuses a save for anyone else, because students can share a computer.
+  - *Blank ones from before stay in the database,* out of the lists. The server can't know if a browser still has text for one, so the app never deletes them by itself. They count for the limit of 1,000 notes and 2,000 entries, so the lists show them on an account with 90% of its limit.
+- **"Back to Notes" and "Back to Journal" jumped to the top of the list (medium).** They now go back in the browser's history if the list is behind the page, also after turning pages in the Journal, and the list shows the same place. *Trade-off:* a browser without the Navigation API (from before 2026) starts at the top, as before.
+- **The month hid an open deadline behind things that are over (medium).** A day shows two things. The first open task is always one of them, a late one before others. Then comes what is still ahead by time, then what is over or done, then reminders. *Trade-off:* the first two things of a day aren't always the ones shown, although those two stay in order of time.
+- **Links swallowed the text after them, or weren't links, in Japanese, Chinese and Arabic (medium).** An address now ends at the punctuation of those languages, and one right after a Japanese, Chinese or Thai letter is a link. *Trade-off:* an address that really contains such a sign is cut there. Browsers copy most of them as codes, which still work.
+- **Arabic and Hebrew started on the left, and a long title showed its end instead of its start (medium).** The first letter now decides, for every field, title, name and paragraph, with the browser's own `dir="auto"`.
+  - *The page itself stays left to right,* because its own words are English. *Trade-off:* a title on the right can stand away from its checkbox or dot, which stay on the left.
+  - *In formatted text each paragraph and heading decides for itself, and a list as a whole.* *Trade-off:* a list with items in both directions follows the first one, a list inside a list decides again, and a new, empty line starts on the left until the first letter.
+  - *Nothing is stored.* *Trade-off:* there is no button to choose the side by hand, so a Hebrew sentence that starts with an English word starts on the left.
+- **What was typed after a new link became part of it (medium).** The text cursor now stands after the link. *Trade-off:* to make a link longer, the student types inside it.
+- **Importing a calendar that isn't UTF-8 broke its letters without a word (medium).** UTF-16 is read by its mark. Otherwise the older format of western Europe is used if more than two letters are broken for each one that is fine. The preview then asks to check the letters. *Trade-off:* files in older Japanese or Arabic formats still look wrong, but no longer without a warning.
+- **Enter that only accepted a Japanese or Chinese word also added a step or a tag in Safari (medium).** *Trade-off:* this uses a key code that browsers call outdated, because Safari has no other sign. It was only simulated.
+- **A username with é or 太 was refused with "Use only letters" (low).** The message and the hint now say "a to z". *Trade-off:* such usernames are still not possible, because two that look the same could be different people.
+- **The time field refused "14h30", "14:30 Uhr" and other digits (low).** Wide, Arabic and Persian digits are read too. *Trade-off:* none.
+- **Two tags could look the same, "Café" and "Café" (low).** An "é" can be stored in two ways, and a new or renamed tag now always uses the short one. *Trade-off:* pairs that already exist stay, because joining them would need a migration for a rare case.
+- **Back threw away a half-filled form without a question (high).** It left the page with the form of an event or a reminder, and hid the one of a task until the next visit. An open form now has its own step in the browser's history, in `FormDialog`, so that covers tasks, events, reminders and planned time.
+  - *Back does what Escape does:* it closes an untouched form, and asks "Discard your changes?" if something was typed. With a date picker, a list or the question open, Back closes that first.
+  - *Closing the form takes the step away again,* so no press of Back does nothing. *Trade-off:* after saving into another month, the calendar waits a moment until that has happened. After Back has closed a form, the browser's Forward button is active, but does nothing.
+  - *Next.js doesn't hear about the form's step,* because it would load the page again. *Trade-off:* this relies on how Next.js keeps its data in the browser's history, so an update of it can break this. The tests in `back-with-a-form.e2e.ts` notice.
+  - *Reloading or closing the tab asks too.* The browser words that question itself. *Trade-off:* Safari on iPhone never asks.
+  - *Every dialog with a field works this way now,* also a tag, an imported calendar, a calendar file and a link. The dialog that ends a session keeps its text when it closes, so it doesn't ask. *Trade-off:* while a calendar file is being saved, Back does nothing for that moment, because it could no longer stop it.
+  - *Keeping a draft in the browser instead was considered.* It would survive a crash too, but each form would need rules for old drafts and for what stays on a shared computer.
+- **Pages crashed with the browser's translation on, and typed text was lost (high).** Ryan saw it on the live app, in a note and in Focus. A translator swaps pieces of text that React still holds, and React fails when it changes something beside one. `lib/translated-page.ts` remembers what an element held before, and puts that back right before React changes it. The translator then translates it again.
+  - *React's calls are wrapped, for the whole app.* That is five functions of the browser's `Node`. *Trade-off:* every change to a page takes a little longer, also without a translation, and an error in that file would show everywhere. A mistake in our own code still fails as before.
+  - *A `<span>` around each piece of text was considered.* It changes no browser function, but one forgotten place crashes again. Hiding the error, as a well-known snippet does, leaves old text on the screen, such as "Pause" after pausing.
+  - *The package `translation-resilience` was considered.* It does the same for Chrome, Edge and Firefox. It is half a year old, has one author and doesn't cover Safari.
+  - *A press can get lost if the page is translated before it has started.* React then draws the page again, and the button has to be pressed once more. *Trade-off:* only seen with the processor slowed down 8 times or more. The code of the app comes too late to prevent it.
+  - *Only text that was taken out or replaced counts as translated.* What an extension adds beside our text stays, and so does everything in fields and in the editor. *Trade-off:* a translator that rewrites a piece in place, without replacing it, isn't noticed, and React's next change to that piece shows in the original language or beside the translation.
+  - *Only the app's name isn't translated.* *Trade-off:* automatic translation still picks odd words, such as "magazine" for Journal. Only an interface in that language would fix that.
+  - *Not tried with a real translator yet.* The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
 
 ### v3.1 — Focus, Notes and Journal
 
@@ -540,7 +591,16 @@ Asked for by Ryan on 2026-12-30, after the release. In `dev`, and live with the 
 
 ## v4 — Expansion & Automation (Future)
 - **Active Recall:** FSRS/Leitner scheduling, confidence ratings (*Again / Hard / Good / Easy*), "Retry Missed Questions".
-- **Automation:** Live `.ics` feed sync (on-open TTL + sparse polling), Guided 10-Min Weekly Review (pulls next 14 days + weekly Journal reflections + Do Blocks).
+- **Automation: calendars that update themselves** (Ryan, 2026-12-31: a nice-to-have, "auto update ics"). A student pastes the calendar link from Brightspace, Canvas or Google once, and the app fetches it again by itself. Today they download a new file and upload it. The points below are suggestions by Claude, nothing is decided:
+  - *When it fetches:* when the student opens the app and the last fetch is more than a few hours old, plus an "Update now" button. *Trade-off:* it costs nothing for students who are away, but the morning email can miss a change made since their last visit. Fetching in the job that already runs every 15 minutes, a few calendars per run, would fix that without using more of Vercel's free runs. It is more work, so it can come second.
+  - *How fresh it is:* only as fresh as the school's own feed. Canvas can lag up to 24 hours, so the app shows when it last fetched and never promises "live".
+  - *The link is a secret:* anyone who has it can read the calendar. It is stored encrypted, never written to a log, and not shown in full again after saving. *Trade-off:* the encryption key is one more secret to keep on the server, and losing it means that every student pastes their link again.
+  - *The server opens an address that a student typed:* without protection, someone could make it call internal addresses (SSRF). It accepts only `https`, refuses private and local addresses, connects to the exact address it checked, checks every redirect again, and stops at a time limit and the size limit of an upload. *Trade-off:* a school that offers its feed only inside its own network won't work.
+  - *What a student changed stays:* the same rules as a re-upload. Untouched tasks move, edited tasks stay put, and deleted events stay deleted. *Trade-off:* nobody looks at a preview first, so the app says afterwards what changed.
+  - *A bad answer must not empty the calendar:* an error, a sign-in page or a cut-off file changes nothing. If a feed suddenly has no events, the app keeps the old ones and asks. *Trade-off:* a calendar that was really emptied needs one click.
+  - *Free limits:* a feed that is the same as last time is recognized by a saved fingerprint, so the events are neither read nor written.
+  - *Before building:* try a real Brightspace link. Only files written for the tests have been imported so far. It needs nothing else from version 4, so it can move earlier.
+- **Automation: Guided 10-Min Weekly Review** (pulls next 14 days + weekly Journal reflections + Do Blocks).
 
 ---
 

@@ -170,7 +170,7 @@ export function PastDuePanel({
       doneButton(task.id),
       "Task done",
       () => moveTaskAction(task.id, { status: "done", afterId: null }),
-      () => moveTaskAction(task.id, { status: task.status, afterId: null }),
+      () => moveTaskAction(task.id, { status: task.status, afterId: null, from: "done" }),
     );
 
   function postpone(task: PastDueTask, day: string) {
@@ -215,7 +215,7 @@ export function PastDuePanel({
             <Link href={taskHref(task.id)} className={`${cardRow} min-w-0 grow basis-52`}>
               <TasksArt />
               <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-                <span className="font-bold wrap-anywhere">{task.title}</span>{" "}
+                <span dir="auto" className="font-bold wrap-anywhere">{task.title}</span>{" "}
                 <Badge variant="danger" className="tabular-nums">
                   <ClockIcon aria-hidden />
                   Past due · {task.when}
@@ -299,7 +299,7 @@ export function PastDuePanel({
         >
           <DialogHeader>
             <DialogTitle>New date</DialogTitle>
-            <DialogDescription className="wrap-anywhere">{choosingFor?.title}</DialogDescription>
+            <DialogDescription dir="auto" className="wrap-anywhere">{choosingFor?.title}</DialogDescription>
           </DialogHeader>
           <NewDay
             timeZone={timeZone}

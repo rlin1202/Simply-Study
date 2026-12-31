@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   AlertDialog,
@@ -20,12 +20,41 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { addBackStep } from "@/lib/back-step";
+import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 
-/** An open dialog with a form. It asks before it throws away what was typed. */
+const OPEN_LAYERS = '[data-slot$="-content"][data-state="open"]';
+
+/** Closes what is open over the form, such as its date picker. Returns whether there was anything. */
+function closeLayerAbove(form: Element | null): boolean {
+  // Each layer is added at the end of the page, so what comes after the form is above it.
+  const isAbove = (layer: Element) =>
+    form !== null && Boolean(form.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING);
+  if (![...document.querySelectorAll(OPEN_LAYERS)].some(isAbove)) return false;
+  // Radix knows which one is on top, and closes that on Escape.
+  (document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  );
+  return true;
+}
+
+const TYPED = {
+  title: "Discard your changes?",
+  text: "What you typed has not been saved.",
+  keep: "Keep editing",
+};
+
+/**
+ * An open dialog with a form. It asks before it throws away what was typed, also on the browser's
+ * Back button. Before a reload, the browser asks. Render it only while it is open.
+ */
 export function FormDialog({
   title,
   description,
   isDirty,
+  isLocked = false,
+  question = TYPED,
+  titleRef,
   onClose,
   returnFocus,
   children,
@@ -33,6 +62,12 @@ export function FormDialog({
   title: string;
   description: string;
   isDirty: boolean;
+  /** Keeps the form open, for a save that closing could no longer stop. */
+  isLocked?: boolean;
+  /** What is asked before the form closes, for one where nothing was typed. */
+  question?: { title: string; text: string; keep: string };
+  /** For a form with steps, where the button that had the focus can be gone. */
+  titleRef?: React.Ref<HTMLHeadingElement>;
   onClose: () => void;
   /** Called after closing. */
   returnFocus: (event: Event) => void;
@@ -40,20 +75,46 @@ export function FormDialog({
 }) {
   const [isConfirming, setIsConfirming] = useState(false);
   const lastFocused = useRef<Element | null>(null);
+  useLeaveWarning(isDirty);
+
+  /** Returns whether the form stays open. */
+  function close(): boolean {
+    if (isLocked) return true;
+    if (!isDirty) {
+      onClose();
+      return false;
+    }
+    lastFocused.current = document.activeElement;
+    setIsConfirming(true);
+    return true;
+  }
+
+  // Back closes what is on top, which can also be the question or a date picker.
+  const content = useRef<HTMLDivElement>(null);
+  const onBack = useRef(close);
+  useEffect(() => {
+    onBack.current = () => {
+      // Not with Escape: Radix misses that in the first moment, and a second Back can come right away.
+      if (isConfirming) {
+        setIsConfirming(false);
+        return true;
+      }
+      return closeLayerAbove(content.current) || close();
+    };
+  });
+  useEffect(() => addBackStep(() => onBack.current()), []);
 
   return (
     <>
       <Dialog
         open
-        onOpenChange={() => {
-          if (!isDirty) return onClose();
-          lastFocused.current = document.activeElement;
-          setIsConfirming(true);
-        }}
+        onOpenChange={close}
       >
-        <DialogContent onCloseAutoFocus={returnFocus}>
+        <DialogContent ref={content} onCloseAutoFocus={returnFocus}>
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
+            <DialogTitle ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
+              {title}
+            </DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           {children}
@@ -67,11 +128,11 @@ export function FormDialog({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
-            <AlertDialogDescription>What you typed has not been saved.</AlertDialogDescription>
+            <AlertDialogTitle>{question.title}</AlertDialogTitle>
+            <AlertDialogDescription>{question.text}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel>{question.keep}</AlertDialogCancel>
             <AlertDialogAction onClick={onClose}>Discard</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -38,7 +38,7 @@ export function NoteEditor({ note }: { note: OpenNote }) {
       bar={
         <>
           {/* A phone has no room for it, and the title is right below. */}
-          <h1 className="min-w-0 truncate text-base font-extrabold max-lg:sr-only">
+          <h1 dir="auto" className="min-w-0 truncate text-base font-extrabold max-lg:sr-only">
             {draft.title || "Untitled note"}
           </h1>
           <div className="ml-auto flex min-w-0 items-center gap-2 lg:shrink-0">
@@ -46,8 +46,7 @@ export function NoteEditor({ note }: { note: OpenNote }) {
             <DeleteButton
               noun="note"
               onDelete={async () => {
-                await deleteNoteAction(note.id);
-                saver.discard();
+                await saver.delete(() => deleteNoteAction(note.id));
                 router.replace(NOTES.href);
                 router.refresh();
               }}
@@ -62,6 +61,7 @@ export function NoteEditor({ note }: { note: OpenNote }) {
           state={state}
           saver={saver}
           noun="note"
+          kind="notes"
           toText={noteToText}
           textRef={bodyRef}
         />

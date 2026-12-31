@@ -16,12 +16,13 @@ export function followUndo() {
     document.addEventListener(type, goOn, { capture: true, once: true });
   }
 
-  return (id: string) => {
+  /** On a phone the element can be in a column that isn't open, so there is a second choice. */
+  return (id: string, otherwise = id) => {
     const { activeElement } = document;
     const isLost = activeElement === document.body || activeElement?.closest("[data-sonner-toaster]");
     if (hasGoneOn && !isLost) return;
-    focusFirst(id);
+    focusFirst(id, otherwise);
     // When the focus leaves a message, Sonner gives it to what had it before, but only once.
-    if (document.activeElement?.id !== id) focusFirst(id);
+    if (![id, otherwise].includes(document.activeElement?.id ?? "")) focusFirst(id, otherwise);
   };
 }

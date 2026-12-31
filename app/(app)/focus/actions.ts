@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import {
   completeFocusPhase,
   endFocusSession,
@@ -10,7 +12,6 @@ import {
   startFocusSession,
   type FocusPlan,
 } from "@/db/queries/focus";
-import { createNote } from "@/db/queries/notes";
 import { isFull } from "@/db/queries/storage";
 import { getUserId, requireUserId } from "@/lib/auth/session";
 import {
@@ -71,9 +72,9 @@ export async function linkTask(sessionId: string, taskId: string | null) {
   return linkFocusTask(userId, idSchema.parse(sessionId), taskLinkSchema.parse(taskId));
 }
 
-/** Creates an empty note to open beside the timer, or says why there is no room for one. */
+/** The id for a new note beside the timer, or why there is no room for one. Its first save creates it. */
 export async function createFocusNote(): Promise<{ noteId: string } | { refusal: string }> {
   const userId = await requireUserId();
   if (await isFull(userId, "notes")) return { refusal: fullMessage("notes") };
-  return { noteId: await createNote(userId) };
+  return { noteId: randomUUID() };
 }

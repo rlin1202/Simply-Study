@@ -72,6 +72,8 @@ export type ParsedIcsFile = {
   issues: IcsIssue[];
   /** Events that are in the file but were skipped. A re-upload must not treat them as removed. */
   unreadableUids: string[];
+  /** Whether the file isn't valid UTF-8, so that letters such as é can be wrong. */
+  hasUncertainLetters: boolean;
 };
 
 export type IcsParseResult =

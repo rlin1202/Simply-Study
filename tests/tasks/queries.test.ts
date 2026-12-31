@@ -170,6 +170,19 @@ describe("moving", () => {
     expect((await row(a)).completedAt).toBeNull();
   });
 
+  it("undoes a move only while the task is still where it went", async () => {
+    const { a, b } = await createInOrder(userA, "a", "b");
+    await moveTask(userA, a, { status: "done", afterId: null });
+    await moveTask(userA, b, { status: "done", afterId: null });
+    // Another tab moves one of them on.
+    await moveTask(userA, a, { status: "in_progress", afterId: null });
+
+    expect(await moveTask(userA, a, { status: "todo", afterId: null, from: "done" })).toBe(false);
+    expect(await column(userA, "in_progress")).toEqual(["a"]);
+    expect(await moveTask(userA, b, { status: "todo", afterId: null, from: "done" })).toBe(true);
+    expect(await column(userA, "todo")).toEqual(["b"]);
+  });
+
   it("refuses an anchor that has left the column", async () => {
     const { a, b } = await createInOrder(userA, "a", "b");
     await moveTask(userA, b, { status: "done", afterId: null });

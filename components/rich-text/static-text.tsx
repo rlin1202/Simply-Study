@@ -40,8 +40,8 @@ function StaticList({ list }: { list: List }) {
       </li>
     );
   });
-  if (list.type === "orderedList") return <ol start={list.attrs.start}>{items}</ol>;
-  return <ul data-type={list.type === "taskList" ? "taskList" : undefined}>{items}</ul>;
+  if (list.type === "orderedList") return <ol dir="auto" start={list.attrs.start}>{items}</ol>;
+  return <ul dir="auto" data-type={list.type === "taskList" ? "taskList" : undefined}>{items}</ul>;
 }
 
 const StaticParagraph = ({ content }: Pick<Paragraph, "content">) => (

@@ -28,7 +28,7 @@ export function useAutosave<Draft>({
       new Autosaver<Draft>({
         ...options,
         storage: browserStorage,
-        save: (version, draft) => sendAutosave(url, version, draft),
+        save: (version, draft) => sendAutosave(url, version, draft, options),
       }),
   );
   const state = useSyncExternalStore(saver.subscribe, saver.getState, saver.getState);

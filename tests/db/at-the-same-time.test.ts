@@ -62,7 +62,7 @@ const LOCKED: Record<Parameters<typeof lockForUser>[1], Record<string, () => Pro
     moveTask: () => moveTask(userId, randomUUID(), { status: "done", afterId: null }),
     createTaskFromEvent: () => createTaskFromEvent(userId, randomUUID()),
   },
-  journal: { createJournalEntry: () => createJournalEntry(userId, "2027-01-04") },
+  journal: { createJournalEntry: () => createJournalEntry(userId, randomUUID(), "2027-01-04", { bodyMd: "Text", entryType: "freeform", moodLevel: null }) },
   calendar: {
     updateCalendar: () => updateCalendar(userId, randomUUID(), file, { update: new Set(), restore: new Set() }),
     deleteEvent: () => deleteEvent(userId, randomUUID()),

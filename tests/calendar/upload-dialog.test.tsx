@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import * as actions from "@/app/(app)/calendar/actions";
 import { UploadDialog } from "@/app/(app)/calendar/upload-dialog";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
+import { backStepGone, hearBackBeforeNext } from "@/lib/back-step";
 import type { PreviewRow, UploadPreview } from "@/lib/calendar/upload-preview";
 
 // The actions have their own tests against the database. Here only the dialog is under test.
@@ -30,9 +31,16 @@ beforeAll(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = () => {};
   Element.prototype.hasPointerCapture = () => false;
+  // Before the app's own listener, which keeps the event from all others.
+  window.addEventListener("popstate", () => moves++);
+  hearBackBeforeNext();
 });
+let moves = 0;
 beforeEach(() => vi.resetAllMocks());
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  await backStepGone();
+});
 
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 const box = (name: string) => screen.getByRole("checkbox", { name });
@@ -47,7 +55,7 @@ async function open(calendars: UploadedCalendar[] = []) {
 async function preview(rows: PreviewRow[], extra: Partial<UploadPreview> = {}) {
   mocked.previewUploadAction.mockResolvedValue({
     ok: true,
-    data: { name: "Fall", rows, problems: [], ...extra },
+    data: { name: "Fall", rows, problems: [], hasUncertainLetters: false, ...extra },
   });
   const user = await open();
   await user.upload(screen.getByLabelText("Choose a file"), file);
@@ -79,7 +87,7 @@ describe("choosing a file", () => {
 
     mocked.previewUploadAction.mockResolvedValue({
       ok: true,
-      data: { name: "Fall", rows: [row("essay")], problems: [] },
+      data: { name: "Fall", rows: [row("essay")], problems: [], hasUncertainLetters: false },
     });
     const user = await open([canvas]);
     await user.upload(screen.getByLabelText("Choose a file"), file);
@@ -112,7 +120,7 @@ describe("closing while the server is busy", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    await act(async () => answer({ ok: true, data: { name: "Fall", rows: [row("essay")], problems: [] } }));
+    await act(async () => answer({ ok: true, data: { name: "Fall", rows: [row("essay")], problems: [], hasUncertainLetters: false } }));
     await user.click(button("Import"));
     expect(screen.getByLabelText("Choose a file")).toBeDefined();
     expect(screen.queryByText("essay")).toBeNull();
@@ -130,6 +138,52 @@ describe("closing while the server is busy", () => {
     await act(async () => answer({ ok: false, error: "It is gone." }));
     await user.keyboard("{Escape}");
     expect(screen.getByRole("alertdialog")).toBeDefined();
+  });
+});
+
+describe("Back", () => {
+  beforeEach(() => {
+    history.pushState(null, "", "/notes");
+    history.pushState(null, "", "/calendar");
+  });
+  /** Presses Back, and waits until the browser has gone back and, for a form that stays, forward again. */
+  async function goBack() {
+    const before = moves;
+    await act(async () => {
+      history.back();
+      await vi.waitFor(() => expect(moves).toBe(before + 2));
+    });
+  }
+
+  it("asks before it drops the choice, and keeps it", async () => {
+    const user = await preview([row("essay"), row("quiz")]);
+    await user.click(box("quiz"));
+    await goBack();
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Keep choosing" }));
+    expect(box("quiz").getAttribute("aria-checked")).toBe("false");
+    expect(location.pathname).toBe("/calendar");
+
+    await goBack();
+    await user.click(button("Discard"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(location.pathname).toBe("/calendar");
+    expect(document.activeElement).toBe(button("Import"));
+  });
+
+  it("does nothing while the events are being saved", async () => {
+    let answer!: (value: Awaited<ReturnType<typeof actions.importUploadAction>>) => void;
+    mocked.importUploadAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const user = await preview([row("essay")]);
+    await user.click(button("Import 1 event"));
+    await goBack();
+    await goBack();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(box("essay")).toBeDefined();
+    expect(location.pathname).toBe("/calendar");
+
+    await act(async () => answer({ ok: true, data: undefined }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(location.pathname).toBe("/calendar");
   });
 });
 
@@ -194,4 +248,12 @@ describe("choosing events", () => {
     await user.click(screen.getAllByRole("button", { name: "Close" })[0]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
+});
+
+it("asks to check the letters of a file in an older text format", async () => {
+  await preview([row("Prüfung")], { hasUncertainLetters: true });
+  expect(screen.getByText(/Check that letters such as é and ü look right/)).toBeTruthy();
+  cleanup();
+  await preview([row("Prüfung")]);
+  expect(screen.queryByText(/Check that letters/)).toBeNull();
 });

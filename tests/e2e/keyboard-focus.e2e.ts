@@ -44,13 +44,18 @@ test("going back from a note keeps the keyboard in the page", { tag: "@phone" },
   // The page chose this field itself.
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
   await page.getByRole("link", { name: "Back" }).press("Enter");
-  await expect(page.getByRole("link", { name: /Untitled note/ })).toBeVisible();
+  // Nothing was typed, so the note isn't kept.
+  await expect(page.getByText("No notes yet")).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
 });
 
 test("a link in the sidebar keeps the focus", async ({ userPage: page }) => {
   await page.goto("/");
   const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Notes" });
+  // Before React has started, the browser itself loads the next page, and that starts without a focus.
+  await expect
+    .poll(() => link.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps$"))))
+    .toBe(true);
   await link.press("Enter");
   await expect(page.getByRole("heading", { name: "No notes yet" })).toBeVisible();
   await expect(link).toBeFocused();

@@ -82,6 +82,7 @@ describe("previewing", () => {
           { icsUid: "quiz", kind: "new", title: "quiz", when: "Mar 20, 2025, 10:00 AM", previousWhen: null, repeats: false },
         ],
         problems: [{ title: "Broken", message: "Its date can't be read." }],
+        hasUncertainLetters: false,
       },
     });
     expect(await listUploadedCalendars(userA)).toEqual([]);

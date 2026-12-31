@@ -189,6 +189,15 @@ const SCREENS: Screen[] = [
       await page.getByRole("listbox").waitFor();
     },
   },
+  {
+    route: "/focus",
+    name: "long task chosen",
+    async open(page) {
+      await page.getByRole("combobox", { name: /Task/ }).click();
+      await page.getByRole("option", { name: /^Read chapter 7/ }).click();
+      await page.getByRole("combobox", { name: /Task/ }).filter({ hasText: "Read chapter 7" }).waitFor();
+    },
+  },
   { route: "/focus", name: "working", sql: SESSION("work", 1) },
   {
     route: "/focus",

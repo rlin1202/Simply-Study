@@ -1,9 +1,14 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createJournalEntryAction, deleteJournalEntryAction } from "@/app/(app)/journal/actions";
 import { PUT } from "@/app/api/journal/[entryId]/route";
-import { createJournalEntry, getJournalEntry, listJournalEntries } from "@/db/queries/journal";
+import { db } from "@/db";
+import { getJournalEntry, listJournalEntries } from "@/db/queries/journal";
+import { journalEntries } from "@/db/schema";
 
+import { blankEntry } from "../blank-documents";
 import { testUserFactory } from "../users";
 
 // The session has its own tests. Here it only decides who is calling.
@@ -19,8 +24,6 @@ vi.mock("@/lib/auth/session", () => {
     requireProfile: async () => ({ userId: await requireUserId(), timezone: session.timezone }),
   };
 });
-// refresh() only works inside a request to Next.js.
-vi.mock("next/cache", () => ({ refresh: () => {} }));
 
 const createUser = testUserFactory();
 let userA: string;
@@ -46,14 +49,14 @@ const save = (extra: object = {}, baseVersion = 1) => ({
 
 describe("PUT /api/journal/[entryId]", () => {
   it("saves the text, type and mood", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
 
     expect(await (await put(id, save())).json()).toEqual({ status: "saved", version: 2 });
     expect((await getJournalEntry(userA, id))?.draft).toEqual(save().draft);
   });
 
   it("does not let User B change or see User A's entry, whatever the body claims", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
     await put(id, save({ bodyMd: "Private" }));
     const before = await getJournalEntry(userA, id);
 
@@ -66,7 +69,7 @@ describe("PUT /api/journal/[entryId]", () => {
   });
 
   it("answers 401 without a session", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
     session.userId = null;
     expect((await put(id, save())).status).toBe(401);
   });
@@ -78,10 +81,23 @@ describe("PUT /api/journal/[entryId]", () => {
     ["an unknown type", { entryType: "dream" }],
     ["no text", { bodyMd: undefined }],
   ])("answers 400 for %s", async (_, extra) => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
     expect((await put(id, save(extra))).status).toBe(400);
     expect((await getJournalEntry(userA, id))?.version).toBe(1);
   });
+});
+
+it.each([undefined, "2026-02-30", "0001-01-01", 5])("creates no entry with the day %s", async (day) => {
+  const id = randomUUID();
+  expect((await put(id, { ...save({}, 0), owner: userA, day })).status).toBe(400);
+  expect(await getJournalEntry(userA, id)).toBeNull();
+});
+
+it("creates no entry for User B from a tab that User A left open", async () => {
+  const id = randomUUID();
+  session.userId = userB;
+  expect((await put(id, { ...save({}, 0), owner: userA, day: DAY })).status).toBe(401);
+  expect(await db.$count(journalEntries, eq(journalEntries.id, id))).toBe(0);
 });
 
 describe("Server Actions", () => {
@@ -90,16 +106,20 @@ describe("Server Actions", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-26T02:00:00Z") });
     session.timezone = "America/New_York";
 
-    await expect(createJournalEntryAction()).rejects.toMatchObject({
-      digest: expect.stringMatching(/;\/journal\/[0-9a-f-]{36};/),
-    });
+    const { digest } = await createJournalEntryAction().catch((error) => error);
+    const [, id, day] = /;\/journal\/([0-9a-f-]{36})\?new=([\d-]+);/.exec(digest)!;
+    expect(day).toBe(DAY);
+    expect(await db.$count(journalEntries, eq(journalEntries.userId, userA))).toBe(0);
 
+    // Saved after midnight, it is still the entry of the day it was opened on.
+    vi.setSystemTime(new Date("2026-12-26T06:00:00Z"));
+    expect(await (await put(id, { ...save({}, 0), owner: userA, day })).json()).toEqual({ status: "saved", version: 2 });
     expect(await listJournalEntries(userA)).toMatchObject([{ entryNumber: 1, entryDate: DAY }]);
     expect(await listJournalEntries(userB)).toEqual([]);
   });
 
   it("deletes own entries only", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
 
     session.userId = userB;
     await deleteJournalEntryAction(id);
@@ -112,11 +132,12 @@ describe("Server Actions", () => {
   });
 
   it("does nothing for a signed-out visitor", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
     session.userId = null;
 
     await expect(createJournalEntryAction()).rejects.toThrow("/login");
     await expect(deleteJournalEntryAction(id)).rejects.toThrow("/login");
-    expect(await listJournalEntries(userA)).toHaveLength(1);
+    expect(await getJournalEntry(userA, id)).not.toBeNull();
+    expect(await db.$count(journalEntries, eq(journalEntries.userId, userA))).toBe(1);
   });
 });

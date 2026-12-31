@@ -39,6 +39,7 @@ export function NoteFields({ note }: { note: OpenNote }) {
         state={state}
         saver={saver}
         noun="note"
+        kind="notes"
         toText={noteToText}
         textRef={bodyRef}
       />

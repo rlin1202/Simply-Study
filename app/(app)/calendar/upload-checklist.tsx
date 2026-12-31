@@ -35,7 +35,7 @@ const KINDS: Record<PreviewRow["kind"], { label: string; icon: typeof PencilIcon
 /** Step 2. Everything starts ticked, except what the user deleted before. */
 export function UploadChecklist({
   target,
-  preview: { name: suggestedName, rows, problems },
+  preview: { name: suggestedName, rows, problems, hasUncertainLetters },
   onSaving,
   onImported,
   onClose,
@@ -101,6 +101,12 @@ export function UploadChecklist({
         <Alert variant="destructive">
           <CircleAlertIcon aria-hidden />
           {error}
+        </Alert>
+      )}
+      {hasUncertainLetters && (
+        <Alert>
+          <CircleAlertIcon aria-hidden />
+          This file uses an older text format. Check that letters such as é and ü look right.
         </Alert>
       )}
       {!isUpdate && (
@@ -213,7 +219,7 @@ const Row = memo(function Row({
         onCheckedChange={(checked) => onToggle(row.icsUid, checked === true)}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Label htmlFor={id} className="break-words">
+        <Label htmlFor={id} dir="auto" className="break-words">
           {row.title}
         </Label>
         <p
