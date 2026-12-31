@@ -133,6 +133,23 @@ test("links go in by hand, and never run a script", async ({ userPage: page, poo
   await expect(text.getByRole("link")).toHaveText(["good"]);
 });
 
+test("what is typed after a new link stays out of it", async ({ userPage: page, pool, user }) => {
+  const { text, saved } = await openNote(page, pool, user.id, "Read this");
+  const link = async (address: string) => {
+    await tool(page, "Link").click();
+    await page.getByLabel("Address").fill(address);
+    await page.getByLabel("Address").press("Enter");
+    await expect(text).toBeFocused();
+  };
+  await text.press("End");
+  await page.keyboard.press("Control+Shift+ArrowLeft");
+  await link("https://example.org/a");
+  await page.keyboard.type("es, see ");
+  await link("https://example.org/b");
+  await page.keyboard.type(", page 5");
+  await saved("Read [this](https://example.org/a)es, see https://example.org/b, page 5");
+});
+
 test("pasted text keeps its lines, and Undo takes it back", async ({ userPage: page, pool, user }) => {
   const { text, saved } = await openNote(page, pool, user.id);
   await text.click();

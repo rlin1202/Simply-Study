@@ -35,7 +35,7 @@ const KINDS: Record<PreviewRow["kind"], { label: string; icon: typeof PencilIcon
 /** Step 2. Everything starts ticked, except what the user deleted before. */
 export function UploadChecklist({
   target,
-  preview: { name: suggestedName, rows, problems },
+  preview: { name: suggestedName, rows, problems, hasUncertainLetters },
   onSaving,
   onImported,
   onClose,
@@ -101,6 +101,12 @@ export function UploadChecklist({
         <Alert variant="destructive">
           <CircleAlertIcon aria-hidden />
           {error}
+        </Alert>
+      )}
+      {hasUncertainLetters && (
+        <Alert>
+          <CircleAlertIcon aria-hidden />
+          This file uses an older text format. Check that letters such as é and ü look right.
         </Alert>
       )}
       {!isUpdate && (

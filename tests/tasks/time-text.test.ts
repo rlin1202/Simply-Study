@@ -21,12 +21,21 @@ describe("readTime", () => {
     ["13", "13:00"],
     ["0:15", "00:15"],
     ["00:00", "00:00"],
+    ["２１：３０", "21:30"],
+    ["٢١:٣٠", "21:30"],
+    ["۲۱:۳۰", "21:30"],
+    ["９：３０ＰＭ", "21:30"],
+    ["14h30", "14:30"],
+    ["14 h", "14:00"],
+    ["14:30 Uhr", "14:30"],
+    ["14 Uhr", "14:00"],
   ])("reads %j as %s", (text, time) => expect(readTime(text)).toEqual({ time }));
 
   it.each([
     ["9:30", "9:30", "09:30"],
     ["09:30", "9:30", "09:30"],
     ["12", "12:00", "00:00"],
+    ["9h30", "9:30", "09:30"],
   ])("asks for AM or PM after %j instead of guessing", (text, shown, morning) => {
     const error = `Add AM or PM: ${shown} AM or ${shown} PM.`;
     expect(readTime(text)).toEqual({ error, morning });

@@ -543,6 +543,7 @@
 - **One bad value must not stop a job for everyone.** A timezone that nobody knows threw an error, and no student after it would have got an email. A test with a made-up zone found that.
 - **A link in an email is opened by machines too.** Mail scanners follow links, so the page has a button and opening it changes nothing.
 - **"Late since the last morning" needs exact borders.** From 7 AM yesterday to 7 AM today, each late task falls into exactly one morning, also when the clocks change.
+
 ## 2026-12-30: Planned time
 
 - **Draw it as what it already looks like.** Planned time has a start and an end, like a one-time event. Turned into one for the grid, it needed no layout of its own in the month, week or day.
@@ -640,6 +641,13 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Leave out instead of deleting.** Deleting a blank note when its page closes races with autosave, other tabs and React's double effects. Leaving it out of the lists is one condition in the query, and using it again keeps it to one row.
 - **"Blank" on the server isn't blank in the browser.** Text typed offline is only in `localStorage`, so whatever hides rows must look there too.
 - **Browsers restore the scroll position once, right on Back.** After a save the list has to load again and is too short at that moment. `KeepPlace` remembers the position by the key of the step in the history and sets it when the list is there.
+
+## 2026-12-31: Text in other languages
+
+- **"Is this a letter?" is the wrong question in scripts without spaces.** An address after a letter is part of a word in English, but not in Japanese. The rule needs the script, `\p{Script=Han}` and so on.
+- **`isComposing` isn't enough in Safari.** It ends the word before it sends the Enter that accepted it. Use `lib/is-composing.ts` for every key that does something in a text field.
+- **Text that looks the same can differ.** Bring names to one form with `normalize("NFC")` before a unique index compares them.
+- **A decoder that never fails hides damage.** `TextDecoder` replaces what it can't read. With `fatal: true` it says so, and then the student can be told.
 
 ## 2026-12-31: Back with an open form
 

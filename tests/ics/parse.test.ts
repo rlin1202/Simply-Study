@@ -125,6 +125,32 @@ describe("lines and text", () => {
     expect(parseOk(bytes).events[0].title).toBe("Café");
   });
 
+  const german = vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY:Prüfung: Größe\r\n  & Maß"));
+  const utf16 = (isLittle: boolean) => {
+    const view = new DataView(new ArrayBuffer(2 * german.length + 2));
+    [0xfeff, ...german].forEach((c, i) => view.setUint16(2 * i, typeof c === "string" ? c.charCodeAt(0) : c, isLittle));
+    return new Uint8Array(view.buffer);
+  };
+  it.each([
+    ["Windows-1252", Uint8Array.from(german, (character) => character.charCodeAt(0)), true],
+    ["UTF-16, low byte first", utf16(true), false],
+    ["UTF-16, high byte first", utf16(false), false],
+    ["UTF-8", encode(german), false],
+  ])("reads the letters of a file in %s", (_, bytes, hasUncertainLetters) => {
+    const file = parseOk(bytes);
+    expect(file.events[0].title).toBe("Prüfung: Größe & Maß");
+    expect(file.hasUncertainLetters).toBe(hasUncertainLetters);
+  });
+
+  it("keeps the good accents of a UTF-8 file with a broken byte, and one with a real replacement sign", () => {
+    const [before, after] = german.split("SUMMARY:");
+    const broken = parseOk(new Uint8Array([...encode(`${before}SUMMARY:`), 0xff, ...encode(after)]));
+    expect(broken.events[0].title).toBe("\uFFFDPrüfung: Größe & Maß");
+    expect(broken.hasUncertainLetters).toBe(true);
+    const real = parseOk(vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY:Caf\uFFFD")));
+    expect([real.events[0].title, real.hasUncertainLetters]).toEqual(["Caf\uFFFD", false]);
+  });
+
   it.each(["\n", "\r", "\r\n"])("accepts %j line endings and a byte order mark", (newline) => {
     const text = vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY:Lab"));
     expect(parseOk(`\uFEFF${text.replaceAll("\r\n", newline)}`).events[0].title).toBe("Lab");

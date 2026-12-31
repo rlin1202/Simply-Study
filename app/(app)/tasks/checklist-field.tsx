@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { ChecklistItem } from "@/db/queries/tasks";
+import { isComposing } from "@/lib/is-composing";
 import { LIMITS } from "@/lib/tasks/limits";
 
 /** `key` only tells React which row is which. It is never saved. */
@@ -58,7 +59,7 @@ export function ChecklistField({
                 onChange={(event) => update(item.key, { title: event.target.value })}
                 onKeyDown={(event) => {
                   // Enter would submit the form. Here it starts the next step.
-                  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                  if (event.key !== "Enter" || isComposing(event)) return;
                   event.preventDefault();
                   add();
                 }}

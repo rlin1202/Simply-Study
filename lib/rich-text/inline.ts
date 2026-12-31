@@ -12,7 +12,8 @@ import type { Mark, TextNode } from "./types";
  * needs to know about the rest of the line is worked out once, in `outline`.
  */
 const LINK_TARGET = /\]\(((?:https?:\/\/|mailto:)[^\s()<>]+)\)/iy;
-const ADDRESS = /https?:\/\/[^\s<>*[\]"]+/iy;
+// Japanese, Chinese, Arabic and Hindi signs end an address too, because often no space follows it.
+const ADDRESS = /https?:\/\/[^\s<>*[\]"。、，！？；：）」』】》،؛؟।]+/iy;
 const TAG = /<(\/?)([biu])>/y;
 const TAG_MARKS = { b: "bold", i: "italic", u: "underline" } as const;
 const isWord = (character: string | undefined) => /[\p{L}\p{N}]/u.test(character ?? "");
@@ -25,6 +26,9 @@ const matchAt = (pattern: RegExp, text: string, index: number) => {
 // Also with backslashes before the address, so that escaping it doesn't change what "[" means.
 const LINK_START = /\]\(\\*(?:https?:\/\/|mailto:)/gi;
 const ADDRESS_START = /https?:\/\/[^\s<>*[\]"]/iy;
+/** Whether an address right after this character is part of a word. Not in scripts without spaces. */
+const joinsAddress = (character: string | undefined) =>
+  isWord(character) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}ー]/u.test(character ?? "");
 
 /** Where the last link in the text could end. A bracket after it is never the start of one. */
 const lastLinkIn = (text: string) =>
@@ -186,7 +190,7 @@ export function parseInline(
       }
     }
 
-    const address = isInLink || isWord(text[i - 1]) ? null : matchAt(ADDRESS, text, i);
+    const address = isInLink || joinsAddress(text[i - 1]) ? null : matchAt(ADDRESS, text, i);
     if (address) {
       const href = address[0].slice(0, addressEnd(address[0]));
       if (href.length > "https://".length) {
@@ -212,7 +216,7 @@ export function splitAtAddresses(text: string): { text: string; href?: string }[
   let from = 0;
   for (const { 0: found, index } of text.matchAll(new RegExp(ADDRESS.source, "gi"))) {
     const href = found.slice(0, addressEnd(found));
-    if (isWord(text[index - 1]) || href.length <= "https://".length) continue;
+    if (joinsAddress(text[index - 1]) || href.length <= "https://".length) continue;
     if (index > from) parts.push({ text: text.slice(from, index) });
     parts.push({ text: href, href });
     from = index + href.length;
@@ -220,6 +224,9 @@ export function splitAtAddresses(text: string): { text: string; href?: string }[
   if (from < text.length) parts.push({ text: text.slice(from) });
   return parts;
 }
+
+/** Whether a link to the whole text would hold nothing of the sentence around the address. */
+export const isWholeAddress = (text: string) => splitAtAddresses(text)[0]?.href === text;
 
 const linkTo = (href: string): Mark => ({ type: "link", attrs: { href } });
 const ORDER = ["link", "bold", "italic", "underline"];

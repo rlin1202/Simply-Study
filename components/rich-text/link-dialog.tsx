@@ -40,6 +40,8 @@ export function LinkDialog({ editor, onClose }: { editor: Editor; onClose: () =>
     } else {
       chain.setLink({ href }).run();
     }
+    // What is typed next stands after the link, not in it.
+    editor.chain().setTextSelection(editor.state.selection.to).unsetMark("link").run();
     onClose();
   }
 

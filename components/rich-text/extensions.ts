@@ -18,6 +18,7 @@ import { Underline } from "@tiptap/extension-underline";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
 
 import { isSafeAddress } from "@/lib/rich-text/address";
+import { isWholeAddress } from "@/lib/rich-text/inline";
 import { listStart } from "@/lib/rich-text/markdown";
 
 /** The first line of an item is a paragraph, and only more lists can follow it. */
@@ -77,7 +78,7 @@ export const extensions = (placeholder: string): AnyExtension[] => [
   Link.configure({
     openOnClick: false,
     linkOnPaste: true,
-    shouldAutoLink: (url) => /^https?:\/\//i.test(url),
+    shouldAutoLink: isWholeAddress,
     isAllowedUri: (url) => isSafeAddress(url),
   }),
   BulletList.extend({

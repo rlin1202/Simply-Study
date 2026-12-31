@@ -47,7 +47,7 @@ async function open(calendars: UploadedCalendar[] = []) {
 async function preview(rows: PreviewRow[], extra: Partial<UploadPreview> = {}) {
   mocked.previewUploadAction.mockResolvedValue({
     ok: true,
-    data: { name: "Fall", rows, problems: [], ...extra },
+    data: { name: "Fall", rows, problems: [], hasUncertainLetters: false, ...extra },
   });
   const user = await open();
   await user.upload(screen.getByLabelText("Choose a file"), file);
@@ -79,7 +79,7 @@ describe("choosing a file", () => {
 
     mocked.previewUploadAction.mockResolvedValue({
       ok: true,
-      data: { name: "Fall", rows: [row("essay")], problems: [] },
+      data: { name: "Fall", rows: [row("essay")], problems: [], hasUncertainLetters: false },
     });
     const user = await open([canvas]);
     await user.upload(screen.getByLabelText("Choose a file"), file);
@@ -112,7 +112,7 @@ describe("closing while the server is busy", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    await act(async () => answer({ ok: true, data: { name: "Fall", rows: [row("essay")], problems: [] } }));
+    await act(async () => answer({ ok: true, data: { name: "Fall", rows: [row("essay")], problems: [], hasUncertainLetters: false } }));
     await user.click(button("Import"));
     expect(screen.getByLabelText("Choose a file")).toBeDefined();
     expect(screen.queryByText("essay")).toBeNull();
@@ -194,4 +194,12 @@ describe("choosing events", () => {
     await user.click(screen.getAllByRole("button", { name: "Close" })[0]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
+});
+
+it("asks to check the letters of a file in an older text format", async () => {
+  await preview([row("Prüfung")], { hasUncertainLetters: true });
+  expect(screen.getByText(/Check that letters such as é and ü look right/)).toBeTruthy();
+  cleanup();
+  await preview([row("Prüfung")]);
+  expect(screen.queryByText(/Check that letters/)).toBeNull();
 });
