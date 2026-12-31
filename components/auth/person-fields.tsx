@@ -42,7 +42,7 @@ export function PersonFields({
         autoComplete="username"
         autoCapitalize="none"
         spellCheck={false}
-        hint="3 to 30 letters, numbers or underscores. You can sign in with it."
+        hint="3 to 30 characters: a to z, numbers or underscores. You can sign in with it."
         defaultValue={initial?.username}
         readOnly={readOnly}
         error={errors.username}

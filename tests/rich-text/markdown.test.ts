@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { splitAtAddresses } from "@/lib/rich-text/inline";
+import { isWholeAddress, splitAtAddresses } from "@/lib/rich-text/inline";
 import { parseMarkdown, plainText, writeMarkdown } from "@/lib/rich-text/markdown";
 import type { Block, Doc, List, Mark, Paragraph, TextNode } from "@/lib/rich-text/types";
 
@@ -76,10 +76,26 @@ describe("reading", () => {
     ["“https://a.example/x”, and", "https://a.example/x"],
     ["‘https://a.example/x’", "https://a.example/x"],
     ["https://a.example/it’s", "https://a.example/it’s"],
+    ["資料はこちら：https://a.example/x。次に読む", "https://a.example/x"],
+    ["詳しくはhttps://a.example/x）を", "https://a.example/x"],
+    ["انظر https://a.example/x، ثم اكتب", "https://a.example/x"],
+    ["यह https://a.example/x। अब", "https://a.example/x"],
+    ["https://a.example/wiki/心理学 https", "https://a.example/wiki/心理学"],
   ])("leaves the punctuation around an address out of it: %s", (typed, address) => {
     expect(splitAtAddresses(typed).find(({ href }) => href)?.href).toBe(address);
     expect(JSON.stringify(parseMarkdown(typed))).toContain(JSON.stringify({ href: address }));
     expect(roundTrip(typed)).toBe(typed);
+  });
+
+  it("makes no link in the middle of a word", () => {
+    for (const text of ["xhttps://a.example/x", "éhttps://a.example/x"]) {
+      expect(splitAtAddresses(text)).toEqual([{ text }]);
+      expect(JSON.stringify(parseMarkdown(text))).not.toContain("link");
+    }
+  });
+
+  it("links a typed address by itself only if nothing of the sentence is in it", () => {
+    expect(["https://a.example/x", "https://a.example/x。次", "a.example"].map(isWholeAddress)).toEqual([true, false, false]);
   });
 
   it("reads nested lists", () => {

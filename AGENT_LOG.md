@@ -635,6 +635,13 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **`focus()` scrolls.** Handing the focus to something far away moves the page. The neighbour of what went away is where the student already looks.
 - **A check of every screen only sees the state it opens.** The wide form needed a chosen task, so that state is on the list now.
 
+## 2026-12-31: Text in other languages
+
+- **"Is this a letter?" is the wrong question in scripts without spaces.** An address after a letter is part of a word in English, but not in Japanese. The rule needs the script, `\p{Script=Han}` and so on.
+- **`isComposing` isn't enough in Safari.** It ends the word before it sends the Enter that accepted it. Use `lib/is-composing.ts` for every key that does something in a text field.
+- **Text that looks the same can differ.** Bring names to one form with `normalize("NFC")` before a unique index compares them.
+- **A decoder that never fails hides damage.** `TextDecoder` replaces what it can't read. With `fatal: true` it says so, and then the student can be told.
+
 ## 2026-12-31: Back with an open form
 
 - **Go forward again instead of adding the step anew.** Chrome skips pages that add history steps without a click, so adding it again after Back would let the second Back leave. `history.forward()` adds nothing.

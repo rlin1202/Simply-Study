@@ -355,6 +355,12 @@ describe("checking arguments", () => {
       error: "You already have a tag with this name.",
     });
   });
+
+  it("refuses a tag that looks the same, because its accent is stored in another way", async () => {
+    expect(await createTagAction({ name: "Cafe\u0301", colorToken: "info" })).toMatchObject({ data: { name: "Caf\u00e9" } });
+    expect(await createTagAction({ name: "Caf\u00e9", colorToken: "info" })).toMatchObject({ ok: false });
+    expect(await listTags(userA)).toHaveLength(1);
+  });
 });
 
 describe("moving several late tasks at once", () => {

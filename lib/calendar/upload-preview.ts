@@ -19,6 +19,7 @@ export type UploadPreview = {
   /** In date order. */
   rows: PreviewRow[];
   problems: { title: string; message: string }[];
+  hasUncertainLetters: boolean;
 };
 
 /** O(n log n) for n rows, because of the sort. */

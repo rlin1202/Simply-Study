@@ -4,6 +4,8 @@ import { cn } from "cn";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
+import { isComposing } from "@/lib/is-composing";
+
 import { Button } from "./button";
 import { Input } from "./input";
 import { Label } from "./label";
@@ -138,7 +140,7 @@ function SearchList({
 
   function onKeyDown(event: React.KeyboardEvent) {
     // Enter and the arrow keys belong to the input method while it is composing a character.
-    if (event.nativeEvent.isComposing) return;
+    if (isComposing(event)) return;
     if (event.key === "ArrowDown") setActive(options[Math.min(at + 1, options.length - 1)]?.value);
     else if (event.key === "ArrowUp") setActive(options[Math.max(at - 1, 0)]?.value);
     else if (event.key === "Enter") {

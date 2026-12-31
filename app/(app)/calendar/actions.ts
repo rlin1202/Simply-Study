@@ -221,6 +221,7 @@ export async function previewUploadAction(form: unknown): Promise<ActionResult<U
       name: parsed.data.name ?? nameOf(file),
       rows: toPreviewRows(changes, timezone),
       problems: describeProblems(parsed.data.issues),
+      hasUncertainLetters: parsed.data.hasUncertainLetters,
     },
   };
 }

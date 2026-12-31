@@ -94,7 +94,8 @@ export const tickSchema = z.object({ stepId: id, isCompleted: z.boolean() });
 export type Move = z.infer<typeof moveSchema>;
 
 export const tagInputSchema = z.object({
-  name: requiredText(LIMITS.tagName, "a tag name"),
+  // "é" can be one character or an "e" with an accent. Both look the same, so both are stored the same.
+  name: requiredText(LIMITS.tagName, "a tag name").overwrite((name) => name.normalize("NFC")),
   // It ends up in the page's styles, so nothing but a known name or a full hex code gets in.
   colorToken: z
     .string()
