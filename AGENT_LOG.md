@@ -12,8 +12,8 @@
 
 - **Gate vs. reviewer:** GitHub Actions is the deterministic merge gate. Codex only comments, so its rules cover what tests and lint cannot see.
 - **Migration drift:** CI reruns `db:generate` and fails if `drizzle/` changes, which catches a schema edit without a migration.
-- **ESLint gap:** the raw `db` rule misses `await import("@/db")` and `new Pool()`. A review rule covers them until ESLint does.
-- **Not yet in CI:** Playwright E2E, which the scope doc requires.
+- **ESLint gap:** the raw `db` rule misses `await import("@/db")` and `new Pool()`. A review rule covers them until ESLint does. *Outdated: the next entry closed this gap.*
+- **Not yet in CI:** Playwright E2E, which the scope doc requires. *Outdated: `verify` runs the browser tests now.*
 
 ## 2026-12-25: Close the raw database lint gap
 
@@ -31,7 +31,7 @@
 ## 2026-12-25: Google and GitHub sign-in
 
 - **Only source of `userId`:** `requireUserId()` in `lib/auth/session.ts` (pages and Server Actions) or `getUserId()` (route handlers, which answer 401). Both read cookies, so keep the calling component inside `<Suspense>`.
-- **Allowlist:** the `user.create.before` hook needs a verified email, or anyone could type an invited address into a provider. It runs at sign-up only, so removing an invitation does not sign out an existing user.
+- **Allowlist:** the `user.create.before` hook needs a verified email, or anyone could type an invited address into a provider. It runs at sign-up only, so removing an invitation does not sign out an existing user. *Outdated: anyone can sign up since 2026-12-26, and the table is gone. The email must still be verified.*
 - **No adapter transactions:** the hook queries on its own connection. Inside a transaction, two sign-ups would hold both production connections and wait forever.
 - **Fixed 30-day sessions:** Server Components cannot set cookies, so sliding expiry would extend the row but not the cookie.
 - **Test isolation:** Vitest runs files in parallel on one database. Cleanup by a shared email domain deleted another file's users, so each file uses its own domain.
