@@ -1,6 +1,6 @@
 # Missing features and nice-to-haves
 
-What the app can't do yet, as of version 3.0, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
+What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings (Better Auth's `/change-password` is switched off until then, and must send the "Your password was changed" email), the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, "blocked by" links between tasks, checking off steps on the card (the view of a task does it), events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
@@ -9,6 +9,7 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 
 - **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
 - **Markdown in task descriptions:** the view of a task shows it formatted, but the form has no buttons for it and shows the signs.
+- **.ics: the room of a class (`LOCATION`):** left out of the import without a word, and an own event has no field for a place.
 - **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
 - **.ics: "this and all later occurrences" changes:** skipped and reported.
 - **.ics: custom time zones:** zones that only the file defines are skipped and reported. IANA and common Windows names work.
@@ -24,6 +25,8 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.
 - **Calendar: full descriptions:** the agenda shows the first 1,000 characters. The form for an own event has all of it, but an imported event can't be opened.
+- **Calendar: a screen reader may say "Calendar" over the new date** when another month opens. Seen in the page's code, not yet heard with a real screen reader.
+- **Translation by the browser:** pages keep working, but some text stays in English, and so does what is written in a note.
 - **Saving on a bad connection (found by a tester):** if the answer gets lost after the server has saved, trying again adds a new event or planned time twice. A key that the form sends with each attempt would prevent it, at the cost of one more column. "Discard" while something is being saved closes the form, but doesn't take the save back.
 - **A message over an open form on phones:** the short messages at the bottom can cover the last button of a dialog until they close.
 
@@ -49,6 +52,7 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 - **Focus: correct the display when the device's clock is wrong.** Saved times are right either way.
 - **Search** by words in notes, and perhaps in the journal.
 - **Journal: jump to a date far back.** The month in the book goes one month at a time. Planned for v3.1.
+- **The app in other languages.** A large change: the text is in about 140 files, and dates are always in US English.
 - **Reminders: notifications on the device,** also when the app is closed.
 - **Reminders: a button to be reminded again in ten minutes.**
 - **Undo** after deleting a note or entry.

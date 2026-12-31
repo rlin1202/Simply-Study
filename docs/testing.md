@@ -147,3 +147,11 @@ On 2026-12-31, before the release after 3.0, the round was small on purpose: one
 - **Tried:** only the keyboard, a lost connection while saving, a change to something that another tab deleted, Back with an open form, titles of 160 letters, a phone of 320 pixels in the dark, axe on every new view, and accounts in two timezones. No bug in the app was found.
 - **The test sweep** found no test that became weaker. One check was missing: that a reminder marked as done just before its email goes out is left out.
 - **Not tried:** a real phone, a screen reader, Safari, Firefox and a real email.
+
+### The round for UI bugs
+
+Later on 2026-12-31, three testers looked at the whole app instead of what was new: everyday use, text and other languages, and accessibility. They found 24 bugs, and 22 were fixed. The rest is in `missing_and_nice_to_have.md`.
+
+- **Why the checks had missed them:** they only see the state that they open, in English, without a translation and without a message over the page. The checks from 2026-12-31 in the table above now open such pages too.
+- **Before the release,** three reviewers read all changes together, and a fourth checked the fixes of what they found. Ryan tried a real translator.
+- **Not tried:** a real phone, a screen reader, Safari and Firefox.
