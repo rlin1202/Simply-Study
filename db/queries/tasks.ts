@@ -264,25 +264,28 @@ export async function setStepCompleted(
  * Moves a task into `status`, directly below the task `afterId`, or to the top when it is null.
  * Returns false if either task is no longer there, which means the browser's board is out of date.
  *
+ * Undo sends `from`, the column that the task was moved to. If it has left that column since, in
+ * another tab, Undo would take back a move that the student didn't mean, so it is refused.
+ *
  * Only this task's row is written. The lock stops two moves from choosing the same key, and the
  * neighbour search includes archived tasks, so keys stay unique if one of those comes back.
  */
 export async function moveTask(
   userId: string,
   taskId: string,
-  target: { status: TaskStatus; afterId: string | null },
+  target: { status: TaskStatus; afterId: string | null; from?: TaskStatus },
 ): Promise<boolean> {
-  const { status, afterId } = target;
+  const { status, afterId, from } = target;
   if (afterId === taskId) return false;
 
   return db.transaction(async (tx) => {
     await lockForUser(tx, "tasks", userId);
 
     const [task] = await tx
-      .select({ completedAt: tasks.completedAt })
+      .select({ status: tasks.status, completedAt: tasks.completedAt })
       .from(tasks)
       .where(and(ownTask(userId, taskId), isNull(tasks.archivedAt)));
-    if (!task) return false;
+    if (!task || (from && task.status !== from)) return false;
 
     let above: string | null = null;
     if (afterId !== null) {

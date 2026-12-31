@@ -203,7 +203,7 @@ export function Board({
         if (document.getElementById(cardMenuId(task.id))?.offsetParent) return;
         const label = COLUMNS.find((column) => column.status === status)?.label;
         toast.success(`Moved to ${label}`, {
-          action: { label: "Undo", onClick: () => undoMove(task, idsAbove, page) },
+          action: { label: "Undo", onClick: () => undoMove(task, status, idsAbove, page) },
           duration: UNDO_TIME,
         });
       });
@@ -295,11 +295,11 @@ export function Board({
   }
 
   /** Puts the card below the nearest one that was above it and is still in that column. */
-  function undoMove(task: BoardTask, idsAbove: string[], page: string) {
+  function undoMove(task: BoardTask, from: TaskStatus, idsAbove: string[], page: string) {
     const focus = followUndo();
     const { status } = task;
     const inColumn = new Set(latestTasks.current.filter((other) => other.status === status).map(({ id }) => id));
-    const to = { status, afterId: idsAbove.findLast((id) => inColumn.has(id)) ?? null };
+    const to = { status, afterId: idsAbove.findLast((id) => inColumn.has(id)) ?? null, from };
     run(
       { type: "move", id: task.id, to },
       () => moveTaskAction(task.id, to),

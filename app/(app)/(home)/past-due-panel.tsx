@@ -170,7 +170,7 @@ export function PastDuePanel({
       doneButton(task.id),
       "Task done",
       () => moveTaskAction(task.id, { status: "done", afterId: null }),
-      () => moveTaskAction(task.id, { status: task.status, afterId: null }),
+      () => moveTaskAction(task.id, { status: task.status, afterId: null, from: "done" }),
     );
 
   function postpone(task: PastDueTask, day: string) {

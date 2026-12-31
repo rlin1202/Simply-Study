@@ -151,6 +151,14 @@ describe("saving from a form that is out of date", () => {
     expect(results.map(({ ok }) => ok).sort()).toEqual([false, true]);
   });
 
+  it("refuses the Undo of a move that another tab has followed up", async () => {
+    const id = await createForA();
+    await moveTaskAction(id, { status: "in_progress", afterId: null });
+    const undo = { status: "todo", afterId: null, from: "done" };
+    expect(await moveTaskAction(id, undo)).toMatchObject({ ok: false });
+    expect(await moveTaskAction(id, { ...undo, from: "in_progress" })).toMatchObject({ ok: true });
+  });
+
   it("still saves after the card was moved", async () => {
     const id = await createForA();
     const version = await versionOf(id);

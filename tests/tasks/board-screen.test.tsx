@@ -121,7 +121,7 @@ describe("undoing a move to another column", () => {
     render(<><Toaster />{show(four)}</>);
     await userEvent.click(await moveAway("C"));
     await waitFor(() =>
-      expect(mocked.moveTaskAction).toHaveBeenLastCalledWith("C", { status: "todo", afterId: "B" }),
+      expect(mocked.moveTaskAction).toHaveBeenLastCalledWith("C", { status: "todo", afterId: "B", from: "done" }),
     );
   });
 
@@ -131,7 +131,7 @@ describe("undoing a move to another column", () => {
     rerender(<><Toaster />{show([task("A"), task("D", "done"), task("C", "done"), task("B", "done")])}</>);
     await userEvent.click(undo);
     await waitFor(() =>
-      expect(mocked.moveTaskAction).toHaveBeenLastCalledWith("C", { status: "todo", afterId: "A" }),
+      expect(mocked.moveTaskAction).toHaveBeenLastCalledWith("C", { status: "todo", afterId: "A", from: "done" }),
     );
   });
 
