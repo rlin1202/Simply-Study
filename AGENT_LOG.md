@@ -642,3 +642,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Listeners for `popstate` run in the order they were added,** also with `capture`. Next.js adds its own while it starts, and on every Back it goes to what it knew when that step was made. Right after a save, that is the old page, so it loaded everything again or no longer reacted. The listener in `instrumentation-client.ts` is added before Next.js starts, and hides the way back to the same address.
 - **React runs effects twice in development.** Taking the step away waits one tick, so a form that opens again right away keeps it.
 - **A test that fails now and then can be right.** One old test lost the focus in half of its runs. That was the page loading again after a save, and with a slow connection a chosen day didn't open at all.
+
+## 2026-12-31: Pages that the browser translates
+
+- **A translator changes the page behind React's back.** It joins, swaps and removes pieces of text that React still holds. React then fails in `insertBefore` or `removeChild`, or writes into text that is no longer on the page.
+- **The browser's report of changes is enough to undo them.** Each record of a `MutationObserver` says what came, what went and where. Taking the records back from last to first gives what was there, no matter which translator it was. It costs O(changes × children) for each element that was translated.
+- **A translator doesn't run through functions that the page has wrapped.** So a test that calls those functions to act as one proves nothing. The browser test runs its translator in an isolated world, as Chrome does.
