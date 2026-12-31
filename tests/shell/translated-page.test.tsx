@@ -113,6 +113,19 @@ for (const [browser, translatePage] of Object.entries(translators)) {
   });
 }
 
+it("doesn't take React's change for a translation when both come before the report", async () => {
+  const { rerender } = render(<Session />);
+  await reported();
+  // The browser has planned its report of the first change when React makes the second.
+  translators.Chrome(button());
+  rerender(<Session isPaused minutes={24} />);
+  await reported();
+
+  rerender(<Session isPaused isSaving minutes={23} />);
+  expect(button().firstElementChild?.tagName).toBe("svg");
+  expect(button().textContent).toBe("Resume, 23 minutesEssay (paused)");
+});
+
 it("keeps the focus and what is typed when the text beside it changes", async () => {
   const Field = ({ left }: { left: number }) => (
     <label>

@@ -42,8 +42,11 @@ export function keepTranslatedPagesWorking(): () => void {
   const translated = new WeakMap<Node, Before>();
   /** The element that each piece of text in `translated` belongs to. */
   const homes = new WeakMap<Node, Node>();
-  const observer = new MutationObserver(remember);
   let isOwnChange = false;
+  const observer = new MutationObserver((records) => {
+    // The browser may have planned this report before the page's own code started.
+    if (!isOwnChange) remember(records);
+  });
 
   function remember(records: MutationRecord[]) {
     const isText = (node: Node) => node.nodeType === Node.TEXT_NODE;
