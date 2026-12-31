@@ -74,7 +74,7 @@ Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate
 2. **Cascades & `SET NULL`:** Deleting a user cascades with 0 orphans; deleting a linked event/task nulls only the pointer column.
 3. **`.ics` & Hide Rule:** Same-source re-upload updates untouched tasks, preserves edited tasks, doesn't resurrect soft-deleted events; hide rule holds.
 4. **Concurrency:** 8 parallel `journal_entries` inserts produce 1..8 with 0 duplicate-key errors.
-5. **Focus Invariants:** `CHECK` constraints reject invalid status/phase/pause states; resume math and 12h abandonment preserve completed phase time.
+5. **Focus Invariants:** `CHECK` constraints reject invalid status/phase/pause states; resume math and 12h abandonment preserve completed phase time, and the time before a pause.
 6. **RLS:** `pg_tables` shows `rowsecurity = true` on all `public` tables; `pg_policies` has 0 rows.
 
 ---

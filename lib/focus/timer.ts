@@ -77,3 +77,15 @@ export function getPhaseTiming(session: FocusClock, now: Date): PhaseTiming {
     isComplete: elapsedMs >= plannedMs,
   };
 }
+
+/**
+ * How much of the current phase goes into the totals when the student leaves it now.
+ *
+ * TODO(Ryan): this is still the old rule, where a phase that was cut short counts nothing. The new
+ * one: the time that passed counts, but never more than the planned length. A phase without a
+ * planned length counts in full. The tests are in tests/focus/timer.test.ts, "countedMs".
+ */
+export function countedMs({ elapsedMs, plannedMs, isComplete }: PhaseTiming): number {
+  if (plannedMs === null) return elapsedMs;
+  return isComplete ? plannedMs : 0;
+}

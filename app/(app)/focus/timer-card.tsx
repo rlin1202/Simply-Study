@@ -8,6 +8,7 @@ import { formatRemaining } from "@/lib/focus/display";
 import { getPhaseTiming } from "@/lib/focus/timer";
 
 import { EndSessionDialog } from "./end-session-dialog";
+import { FinishPhaseButton } from "./finish-phase-button";
 import { PauseButton } from "./pause-button";
 import type { useFocusSession } from "./use-focus-session";
 import { useNow } from "./use-now";
@@ -15,7 +16,7 @@ import { useNow } from "./use-now";
 const RETRY_MS = 3_000;
 
 /**
- * The countdown and its buttons: side by side on a small screen, stacked on a large one.
+ * The countdown and its buttons: side by side on a tablet, stacked on a phone and a large screen.
  *
  * Only this card reads the clock, so four ticks a second do not render the note and the lists.
  */
@@ -38,7 +39,7 @@ export function TimerCard({
   /** What belongs to the timer, such as the task. */
   children: React.ReactNode;
 }) {
-  const { isReturning, isPending, completePhase } = focus;
+  const { isReturning, completePhase } = focus;
   const now = useNow();
   const timing = now && getPhaseTiming(session, now);
   const isPaused = session.status === "paused";
@@ -67,7 +68,7 @@ export function TimerCard({
       <div className="-mx-4 -mt-4 self-stretch overflow-hidden rounded-t-md empty:hidden max-lg:hidden">
         {view}
       </div>
-      <div className="flex w-full items-center justify-between gap-3 lg:flex-col lg:gap-4">
+      <div className="flex w-full items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch lg:flex-col lg:gap-4">
         <div className="flex flex-col gap-1 lg:items-center lg:gap-2">
           <h2 className="flex items-center gap-2 text-lg font-extrabold">
             <PhaseIcon aria-hidden className="size-4" />
@@ -83,9 +84,12 @@ export function TimerCard({
             {timing ? formatRemaining(timing.remainingMs ?? 0) : "--:--"}
           </div>
         </div>
-        <div className="flex gap-2">
+        {/* "Pause" gets a row of its own on a large screen. On a phone there is no room for icons. */}
+        <div className="flex gap-2 max-sm:*:flex-auto max-sm:*:px-2 max-sm:[&_svg]:hidden lg:w-full lg:flex-wrap lg:*:flex-1 lg:*:px-2 lg:*:first:basis-full">
           <PauseButton id={pauseId} size="lg" session={session} focus={focus} />
-          <EndSessionDialog isPending={isPending} onEnd={onEnd} />
+          {/* Before "Resume or end?" is answered, nothing else can be done with the phase. */}
+          {!isReturning && <FinishPhaseButton session={session} focus={focus} />}
+          <EndSessionDialog session={session} isPending={focus.isPending} onEnd={onEnd} />
         </div>
       </div>
       {isReturning && (

@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { getPhaseTiming } from "@/lib/focus/timer";
 import {
   abandonIfStale,
+  closeSession,
   completePhase,
   endSession,
+  finishPhase,
   pauseSession,
   resumeSession,
   type FocusSession,
@@ -87,8 +89,40 @@ describe("completePhase", () => {
   });
 });
 
+describe("finishPhase", () => {
+  it("counts the work so far and starts the break now", () => {
+    const session = newSession({ actualWorkSeconds: 1500 });
+    expect(finishPhase(session, at(20))).toEqual({
+      status: "running",
+      pausedAt: null,
+      currentPhase: "break",
+      phaseStartedAt: at(20),
+      actualWorkSeconds: 1500 + 20 * 60,
+      actualBreakSeconds: 0,
+    });
+  });
+
+  it("goes back to work from a short break", () => {
+    const session = newSession({ currentPhase: "break", actualWorkSeconds: 1500 });
+    expect(finishPhase(session, at(2))).toMatchObject({
+      currentPhase: "work",
+      actualWorkSeconds: 1500,
+      actualBreakSeconds: 2 * 60,
+    });
+  });
+
+  it("counts a paused phase until the pause, and runs the next one", () => {
+    expect(finishPhase(pausedAt(10), at(60))).toMatchObject({
+      status: "running",
+      pausedAt: null,
+      phaseStartedAt: at(60),
+      actualWorkSeconds: 10 * 60,
+    });
+  });
+});
+
 describe("endSession", () => {
-  it("keeps earlier phases and drops the one that was cut short", () => {
+  it("keeps earlier phases and counts the one that was cut short", () => {
     const session = newSession({ actualWorkSeconds: 1500, actualBreakSeconds: 300 });
     expect(endSession(session, at(20))).toEqual({
       status: "completed",
@@ -96,7 +130,7 @@ describe("endSession", () => {
       currentPhase: null,
       phaseStartedAt: null,
       pausedAt: null,
-      actualWorkSeconds: 1500,
+      actualWorkSeconds: 1500 + 20 * 60,
       actualBreakSeconds: 300,
     });
   });
@@ -105,11 +139,11 @@ describe("endSession", () => {
     expect(endSession(newSession(), at(60)).actualWorkSeconds).toBe(25 * 60);
   });
 
-  it("ends a paused session and clears the pause", () => {
+  it("ends a paused session, clears the pause and counts until it", () => {
     expect(endSession(pausedAt(10), at(60))).toMatchObject({
       status: "completed",
       pausedAt: null,
-      actualWorkSeconds: 0,
+      actualWorkSeconds: 10 * 60,
     });
   });
 
@@ -125,10 +159,15 @@ describe("endSession", () => {
 
 describe("abandonIfStale", () => {
   it.each([
-    { name: "running", session: newSession(), lastRan: 25 },
-    { name: "paused", session: pausedAt(10), lastRan: 10 },
-    { name: "flowtime", session: newSession({ plannedWorkMinutes: null }), lastRan: 0 },
-  ])("abandons a $name session 12 hours after its timer last ran", ({ session, lastRan }) => {
+    { name: "running", session: newSession(), lastRan: 25, worked: 0 },
+    { name: "paused", session: pausedAt(10), lastRan: 10, worked: 10 * 60 },
+    {
+      name: "flowtime",
+      session: newSession({ plannedWorkMinutes: null }),
+      lastRan: 0,
+      worked: 0,
+    },
+  ])("abandons a $name session 12 hours after its timer last ran", ({ session, lastRan, worked }) => {
     const limit = lastRan + 12 * HOUR;
     expect(abandonIfStale(session, at(limit, -1))).toBeNull();
     expect(abandonIfStale(session, at(limit))).toEqual({
@@ -137,10 +176,12 @@ describe("abandonIfStale", () => {
       currentPhase: null,
       phaseStartedAt: null,
       pausedAt: null,
+      actualWorkSeconds: worked,
+      actualBreakSeconds: 0,
     });
   });
 
-  it("keeps completed phase time and drops the unfinished phase", () => {
+  it("keeps completed phase time and drops a phase that was left running", () => {
     const session = newSession({ actualWorkSeconds: 3000, actualBreakSeconds: 300 });
     const saved = { ...session, ...abandonIfStale(session, at(13 * HOUR)) };
     expect(saved).toMatchObject({
@@ -155,5 +196,12 @@ describe("abandonIfStale", () => {
     const resumed = { ...paused, ...resumeSession(paused, at(90)) };
     expect(abandonIfStale(resumed, at(90 + 12 * HOUR))).toBeNull();
     expect(abandonIfStale(resumed, at(91 + 12 * HOUR))).toMatchObject({ endedAt: at(91) });
+  });
+});
+
+describe("closeSession", () => {
+  it("completes a session until it is 12 hours old, and abandons it after that", () => {
+    expect(closeSession(newSession(), at(20)).status).toBe("completed");
+    expect(closeSession(newSession(), at(13 * HOUR)).status).toBe("abandoned");
   });
 });
