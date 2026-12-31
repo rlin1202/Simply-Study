@@ -46,13 +46,12 @@ export function keepTranslatedPagesWorking(): () => void {
   const observer = new MutationObserver((records) => {
     // The browser may have planned this report before the page's own code started.
     if (!isOwnChange) remember(records);
+    // A translator that answers at once does so right after this, so its changes count again.
+    isOwnChange = false;
   });
 
   function remember(records: MutationRecord[]) {
     const isText = (node: Node) => node.nodeType === Node.TEXT_NODE;
-    // Without a change to text it is something else, such as a browser extension.
-    if (!records.some((r) => r.type === "characterData" || [...r.removedNodes].some(isText))) return;
-
     const oldTexts = new Map<Node, string>();
     const changes = new Map<Node, MutationRecord[]>();
     for (const record of records) {
@@ -65,9 +64,15 @@ export function keepTranslatedPagesWorking(): () => void {
     }
 
     for (const [element, list] of changes) {
-      // The text editor changes its own text, and React has nothing in there.
-      if (element instanceof Element && element.closest("[contenteditable]")) continue;
+      // The text editor changes its own text, and React has nothing in there. A <textarea> gets a new
+      // piece of text at every key. In <head> there are the styles of browser extensions.
+      if (element instanceof Element && element.closest("[contenteditable], textarea, head")) continue;
       let before = translated.get(element);
+      // An element that lost no text wasn't translated. An extension may have added something to it.
+      const isTranslated = list.some(({ removedNodes }) =>
+        [...removedNodes].some((node) => isText(node) || before?.added.has(node)),
+      );
+      if (!isTranslated) continue;
       if (!before) {
         const children = childrenBefore(element, list);
         const texts = new Map<Node, string>();
@@ -112,6 +117,7 @@ export function keepTranslatedPagesWorking(): () => void {
     isOwnChange = true;
     // Runs once React is done, and before the observer would hear of it.
     queueMicrotask(() => {
+      if (!isOwnChange) return;
       observer.takeRecords();
       isOwnChange = false;
     });
@@ -138,6 +144,10 @@ export function keepTranslatedPagesWorking(): () => void {
       startOwnChange();
       const home = homes.get(this);
       if (home) restore(home);
+      // If an element holds only one text, React writes into the piece that is there. Here that is the
+      // translator's, so what the element held before is out of date.
+      const parent = this.parentNode;
+      if (parent && translated.get(parent)?.added.has(this)) translated.delete(parent);
       nodeValue.set!.call(this, value);
     },
   });
