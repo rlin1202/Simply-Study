@@ -265,11 +265,11 @@ html:not(.dark) [data-scene="afternoon"] {
     strong { @apply font-extrabold; }
     a { @apply text-primary underline underline-offset-2; }
 
-    ul { @apply list-disc pl-6; }
-    ol { @apply list-decimal pl-8; }
+    ul { @apply list-disc ps-6; }
+    ol { @apply list-decimal ps-8; }
 
     ul[data-type="taskList"] {
-      @apply list-none pl-0;
+      @apply list-none ps-0;
 
       & > li {
         @apply flex gap-2;
@@ -284,7 +284,7 @@ html:not(.dark) [data-scene="afternoon"] {
     /* Only an empty text has a placeholder. */
     p.is-editor-empty:first-child::before {
       content: attr(data-placeholder);
-      @apply pointer-events-none float-left h-0 text-muted-foreground;
+      @apply pointer-events-none float-start h-0 text-muted-foreground;
     }
   }
   /* The hue in the tag color picker. Chrome and Safari need their own names for the parts, and one

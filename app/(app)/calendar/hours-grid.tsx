@@ -370,7 +370,7 @@ function ItemButton({
         {event?.planned && <HourglassIcon aria-hidden className="size-3.5 shrink-0" />}
         {reminder && <BellIcon aria-hidden className="size-3.5 shrink-0" />}
         {task && <TaskIcon aria-hidden className={cn("size-3.5 shrink-0", isLate && "text-status-danger")} />}
-        <span className="truncate">{title}</span>
+        <span dir="auto" className="truncate">{title}</span>
       </span>{" "}
       {showsTime && (
         // Half a time would be wrong to read, so a narrow block only shows where it stands.

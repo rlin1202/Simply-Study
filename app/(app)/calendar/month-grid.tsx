@@ -218,7 +218,7 @@ function Pill({
       {event?.planned && <HourglassIcon className="max-md:hidden" />}
       {reminder && <BellIcon className="max-md:hidden" />}
       {task && <TaskIcon className={cn("max-md:hidden", isLate && "text-status-danger")} />}
-      <span className="truncate max-md:hidden">{(event ?? task ?? reminder)?.title}</span>
+      <span dir="auto" className="truncate max-md:hidden">{(event ?? task ?? reminder)?.title}</span>
     </span>
   );
 }

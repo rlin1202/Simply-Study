@@ -650,6 +650,12 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Text that looks the same can differ.** Bring names to one form with `normalize("NFC")` before a unique index compares them.
 - **A decoder that never fails hides damage.** `TextDecoder` replaces what it can't read. With `fatal: true` it says so, and then the student can be told.
 
+## 2026-12-31: Arabic and Hebrew
+
+- **`dir="auto"` skips what is inside an element with its own `dir`.** On a list and on its items at the same time, the list sees no letters and stays left to right. Set it only on the outer element.
+- **`truncate` cuts at the end of the writing direction.** In a box that is left to right, a long Arabic title keeps its end and loses its start. The `dir` belongs on the element that cuts.
+- **A decoration in the editor changes the screen, not the text.** So the direction isn't saved, copied or taken back with Undo.
+
 ## 2026-12-31: Back with an open form
 
 - **Go forward again instead of adding the step anew.** Chrome skips pages that add history steps without a click, so adding it again after Back would let the second Back leave. `history.forward()` adds nothing.

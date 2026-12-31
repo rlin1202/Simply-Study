@@ -47,7 +47,7 @@ export function LinkSelect({
           <SelectItem value={NONE}>{none}</SelectItem>
           {options.map((option) => (
             <SelectItem key={option.id} value={option.id}>
-              {option.title}
+              <span dir="auto">{option.title}</span>
             </SelectItem>
           ))}
         </SelectContent>
