@@ -258,7 +258,7 @@ test("add, edit and delete an event of your own", { tag: "@phone" }, async ({ us
   await expect(february.getByText("Nothing on this day")).toBeVisible();
 });
 
-/** On January 15, 2030, in UTC as the test account: two events at once, one after them, and one over midnight. */
+/** On January 15, 2030, on the clock of the test account: two events at once, one after them, and one over midnight. */
 async function addTimedEvents(pool: Pool, userId: string) {
   await addEvents(pool, userId);
   const { rows } = await pool.query("SELECT id FROM calendar_sources WHERE user_id = $1", [userId]);
@@ -266,13 +266,13 @@ async function addTimedEvents(pool: Pool, userId: string) {
     pool.query(
       `INSERT INTO calendar_events
          (user_id, calendar_source_id, ics_uid, title, is_all_day, starts_at, ends_at, timezone)
-       VALUES ($1, $2, $3, $3, false, $4::timestamptz, $5::timestamptz, 'UTC')`,
+       VALUES ($1, $2, $3, $3, false, $4::timestamptz, $5::timestamptz, 'America/New_York')`,
       [userId, rows[0].id, title, start, end],
     );
-  await add("Physics lab", "2030-01-15 09:00Z", "2030-01-15 11:00Z");
-  await add("Study group", "2030-01-15 10:00Z", "2030-01-15 11:00Z");
-  await add("Lunch", "2030-01-15 12:00Z", "2030-01-15 12:30Z");
-  await add("Night shift", "2030-01-15 22:00Z", "2030-01-16 02:00Z");
+  await add("Physics lab", "2030-01-15 09:00 America/New_York", "2030-01-15 11:00 America/New_York");
+  await add("Study group", "2030-01-15 10:00 America/New_York", "2030-01-15 11:00 America/New_York");
+  await add("Lunch", "2030-01-15 12:00 America/New_York", "2030-01-15 12:30 America/New_York");
+  await add("Night shift", "2030-01-15 22:00 America/New_York", "2030-01-16 02:00 America/New_York");
 }
 
 test("plan a week and a day by their hours", async ({ userPage: page, user, pool }) => {

@@ -180,8 +180,7 @@ test("the upcoming days stand side by side under the month, however full the cho
   user,
   pool,
 }) => {
-  // The profile can start with UTC, where the next day comes earlier. So the first day is tomorrow:
-  // it isn't over in either timezone.
+  // Starts tomorrow, so nothing is over if midnight passes during the test.
   const { rows } = await pool.query<{ day: string }>(
     `INSERT INTO tasks (user_id, title, position, due_date)
      SELECT $1, 'Essay ' || n, 'a' || n, (now() AT TIME ZONE 'America/New_York')::date + greatest(1, n - 5)

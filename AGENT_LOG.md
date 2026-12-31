@@ -585,6 +585,7 @@
 
 - **Don't tell people what they just typed.** A reminder for today without a time is due the moment it is saved, so its message popped up over the calendar right away.
 - **A default can be wrong on purpose.** The chosen day is right for an event, but a deadline in the past is not what anybody wants, so the form starts at today.
+
 ## 2026-12-30: Tests that notice real bugs
 
 - **One row hides a missing filter.** 103 of 259 filters and locks could be taken out of the queries without a red test. Two of everything, and a comparison of all rows, noticed most of them at once.
@@ -607,3 +608,11 @@
 ## 2026-12-30: Upcoming under the month
 
 - **A column that grows needs something beside it that grows too.** The list was 860px high next to nothing. In the wide column its days share rows, and the short list of the chosen day keeps the narrow one.
+
+## 2026-12-30: Planned time on task cards
+
+- **Send a few more than you show.** A card shows one planned time, but a tab can stay open past it. With the next five in hand it moves on by itself, without a refresh that could fail offline.
+
+## 2026-12-31: Tests that failed every evening
+
+- **A test has a timezone, also when it doesn't say so.** The browser was in New York and the test account in UTC. They agree on "today" for 19 hours of the day, so the checks were red only from 7 PM to midnight in New York.

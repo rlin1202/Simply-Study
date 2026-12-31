@@ -5,7 +5,7 @@ import { POST } from "@/app/api/jobs/morning-email/route";
 import { db } from "@/db";
 import { lockForJob } from "@/db/locks";
 import { markEmailWorking } from "@/db/queries/email-status";
-import { createReminder, deleteReminder, listReminders, updateReminder } from "@/db/queries/own-reminders";
+import { createReminder, deleteReminder, finishReminder, listReminders, updateReminder } from "@/db/queries/own-reminders";
 import { claimReminderEmails, listEmailedReminders, releaseReminderEmails } from "@/db/queries/reminder-emails";
 import { reminderEmails, reminders, tasks, user, userProfiles } from "@/db/schema";
 import { EmailServiceDown, sendEmail } from "@/lib/email/send";
@@ -233,6 +233,14 @@ describe("limits and failures", () => {
     expect(await listEmailedReminders(ada, items)).toHaveLength(1);
     await db.update(reminders).set({ byEmail: false }).where(eq(reminders.id, id));
     expect(await listEmailedReminders(ada, items)).toEqual([]);
+  });
+
+  it("leaves out what was marked as done after the claim, but not what came later", async () => {
+    const id = await add(await student(), "Take a break");
+    const [{ userId, items }] = await claimReminderEmails(at("09:15"), LIMITS);
+    const later = { reminderId: id, time: at("09:01") };
+    expect(await finishReminder(userId, id, items[0].time, at("09:15"))).toBe(true);
+    expect((await listEmailedReminders(userId, [...items, later])).map(({ time }) => time)).toEqual([later.time]);
   });
 
   it("claims a student once a minute, so every email counts toward the limits", async () => {
