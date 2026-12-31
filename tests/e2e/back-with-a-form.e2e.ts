@@ -145,6 +145,25 @@ for (const { name, path, open, field, text, save } of FORMS) {
   });
 }
 
+// The month is a popover, and on a short screen a dialog over the form.
+for (const height of [800, 600]) {
+  test(`Back closes the date picker before the form on a screen of ${height}px`, async ({ userPage: page }) => {
+    await page.setViewportSize({ width: 390, height });
+    await page.goto("/tasks");
+    await page.getByRole("button", { name: "New task" }).first().click();
+    const form = page.getByRole("dialog", { name: "New task" });
+    await form.getByRole("button", { name: /^Due date/ }).click();
+    const month = page.getByRole("grid");
+    await expect(month.locator(":focus")).toBeVisible();
+    await page.goBack();
+    await expect(month).toBeHidden();
+    await expect(form.getByRole("button", { name: /^Due date/ })).toBeFocused();
+    await page.goBack();
+    await expect(form).toBeHidden();
+    await expect(page).toHaveURL("/tasks");
+  });
+}
+
 test("an event saved in another month opens that month, and Back returns", async ({ userPage: page }) => {
   await page.goto("/calendar?date=2030-01-15");
   await chooseNew(page, "Event");

@@ -23,6 +23,21 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { addBackStep } from "@/lib/back-step";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 
+const OPEN_LAYERS = '[data-slot$="-content"][data-state="open"]';
+
+/** Closes what is open over the form, such as its date picker. Returns whether there was anything. */
+function closeLayerAbove(form: Element | null): boolean {
+  // Each layer is added at the end of the page, so what comes after the form is above it.
+  const isAbove = (layer: Element) =>
+    form !== null && Boolean(form.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING);
+  if (![...document.querySelectorAll(OPEN_LAYERS)].some(isAbove)) return false;
+  // Radix knows which one is on top, and closes that on Escape.
+  (document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  );
+  return true;
+}
+
 /**
  * An open dialog with a form. It asks before it throws away what was typed, also on the browser's
  * Back button. Before a reload, the browser asks.
@@ -58,13 +73,17 @@ export function FormDialog({
     return true;
   }
 
-  // Back closes what is on top, which can be the question.
+  // Back closes what is on top, which can also be the question or a date picker.
+  const content = useRef<HTMLDivElement>(null);
   const onBack = useRef(close);
   useEffect(() => {
     onBack.current = () => {
-      if (!isConfirming) return close();
-      setIsConfirming(false);
-      return true;
+      // Not with Escape: Radix misses that in the first moment, and a second Back can come right away.
+      if (isConfirming) {
+        setIsConfirming(false);
+        return true;
+      }
+      return closeLayerAbove(content.current) || close();
     };
   });
   useEffect(() => addBackStep(() => onBack.current()), []);
@@ -75,7 +94,7 @@ export function FormDialog({
         open
         onOpenChange={close}
       >
-        <DialogContent onCloseAutoFocus={returnFocus}>
+        <DialogContent ref={content} onCloseAutoFocus={returnFocus}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
