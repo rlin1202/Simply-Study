@@ -10,7 +10,7 @@ import {
   startFocusSession,
   type FocusPlan,
 } from "@/db/queries/focus";
-import { createNote } from "@/db/queries/notes";
+import { createNote, listBlankNotes } from "@/db/queries/notes";
 import { isFull } from "@/db/queries/storage";
 import { getUserId, requireUserId } from "@/lib/auth/session";
 import {
@@ -71,9 +71,11 @@ export async function linkTask(sessionId: string, taskId: string | null) {
   return linkFocusTask(userId, idSchema.parse(sessionId), taskLinkSchema.parse(taskId));
 }
 
-/** Creates an empty note to open beside the timer, or says why there is no room for one. */
+/** Finds or creates an empty note to open beside the timer, or says why there is no room for one. */
 export async function createFocusNote(): Promise<{ noteId: string } | { refusal: string }> {
   const userId = await requireUserId();
+  const [blank] = await listBlankNotes(userId);
+  if (blank) return { noteId: blank.id };
   if (await isFull(userId, "notes")) return { refusal: fullMessage("notes") };
   return { noteId: await createNote(userId) };
 }

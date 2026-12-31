@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNoteAction, deleteNoteAction } from "@/app/(app)/notes/actions";
 import { GET, PUT } from "@/app/api/notes/[noteId]/route";
-import { createNote, getNote, listNotes } from "@/db/queries/notes";
+import { createNote, getNote, listBlankNotes } from "@/db/queries/notes";
 import { MAX_TITLE_LENGTH, noteBackupSchema, noteDraftSchema } from "@/lib/notes/draft";
 import { MAX_BODY_LENGTH } from "@/lib/text/schema";
 
@@ -135,8 +135,8 @@ describe("Server Actions", () => {
     await expect(createNoteAction()).rejects.toMatchObject({
       digest: expect.stringMatching(/;\/notes\/[0-9a-f-]{36};/),
     });
-    expect(await listNotes(userA)).toHaveLength(1);
-    expect(await listNotes(userB)).toHaveLength(0);
+    expect(await listBlankNotes(userA)).toHaveLength(1);
+    expect(await listBlankNotes(userB)).toHaveLength(0);
   });
 
   it("deletes own notes only", async () => {
@@ -158,6 +158,17 @@ describe("Server Actions", () => {
 
     await expect(createNoteAction()).rejects.toThrow("/login");
     await expect(deleteNoteAction(id)).rejects.toThrow("/login");
-    expect(await listNotes(userA)).toHaveLength(1);
+    expect(await listBlankNotes(userA)).toEqual([{ id }]);
+  });
+
+  it("opens a blank note again instead of adding another", async () => {
+    await createNote(userB);
+    const id = await createNote(userA);
+
+    await expect(createNoteAction()).rejects.toMatchObject({
+      digest: expect.stringContaining(`/notes/${id};`),
+    });
+
+    expect(await listBlankNotes(userA)).toEqual([{ id }]);
   });
 });

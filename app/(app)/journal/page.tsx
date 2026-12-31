@@ -5,14 +5,16 @@ import { Suspense } from "react";
 
 import { CreateButton } from "@/components/editor/create-button";
 import { ListErrorBoundary } from "@/components/editor/load-error";
+import { UnsavedDrafts } from "@/components/editor/unsaved-drafts";
 import { EmptyState } from "@/components/empty-state";
 import { JournalArt } from "@/components/illustrations/section-icons";
 import { Book, BookSkeleton } from "@/components/journal/book";
 import { MoodCalendar } from "@/components/journal/mood-calendar";
 import { MoodFace } from "@/components/journal/mood-face";
 import { AppPage } from "@/components/shell/app-page";
+import { KeepPlace } from "@/components/shell/keep-place";
 import { focusRing } from "@/components/ui/styles";
-import { listJournalEntries, type JournalListItem } from "@/db/queries/journal";
+import { listBlankEntries, listJournalEntries, type JournalListItem } from "@/db/queries/journal";
 import { requireUserId } from "@/lib/auth/session";
 import { formatDay, formatLongDay, formatMonth } from "@/lib/journal/day";
 import { ENTRY_TYPE_LABELS, moodText } from "@/lib/journal/draft";
@@ -42,15 +44,20 @@ export default function JournalPage() {
 }
 
 async function EntryList() {
-  const entries = await listJournalEntries(await requireUserId());
+  const userId = await requireUserId();
+  const [entries, blank] = await Promise.all([listJournalEntries(userId), listBlankEntries(userId)]);
+  const unsaved = <UnsavedDrafts blank={blank} kind="journal entry" />;
   if (entries.length === 0) {
     return (
-      <EmptyState
-        icon={JournalArt}
-        heading="No entries yet"
-        guidance="Write down how your day or your studying went. Only you can see it."
-        action={<CreateButton action={createJournalEntryAction} label="New entry" />}
-      />
+      <>
+        {unsaved}
+        <EmptyState
+          icon={JournalArt}
+          heading="No entries yet"
+          guidance="Write down how your day or your studying went. Only you can see it."
+          action={<CreateButton action={createJournalEntryAction} label="New entry" />}
+        />
+      </>
     );
   }
 
@@ -74,6 +81,8 @@ async function EntryList() {
             </h2>
             <p className="text-sm text-muted-foreground">since {formatDay(oldest.entryDate)}</p>
           </div>
+          <KeepPlace />
+          {unsaved}
           {groupByMonth(entries).map(({ month, entries }) => (
             <section key={`${month}/${entries[0].id}`}>
               <h3 className="text-sm font-extrabold text-journal">{formatMonth(month)}</h3>

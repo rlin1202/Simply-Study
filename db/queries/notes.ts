@@ -1,9 +1,12 @@
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, not, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { notes } from "@/db/schema";
 import type { SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
+
+/** From before "New note" opened a blank one again, there can be many. */
+const MAX_BLANK = 20;
 
 type Note = typeof notes.$inferSelect;
 
@@ -17,9 +20,12 @@ const openNoteColumns = {
   bodyMd: notes.bodyMd,
 };
 
+/** Opened with "New note", but nothing was ever saved in it. */
+const isBlank = and(eq(notes.contentVersion, 1), eq(notes.title, ""), eq(notes.bodyMd, ""))!;
+
 /**
- * The user's notes, last edited first, or only the first `limit` of them. The body is left out,
- * because it can be long.
+ * The user's notes, last edited first, or only the first `limit` of them. Blank ones are left out,
+ * and so is the body, because it can be long.
  */
 export async function listNotes(userId: string, limit?: number): Promise<NoteListItem[]> {
   const query = db
@@ -30,7 +36,7 @@ export async function listNotes(userId: string, limit?: number): Promise<NoteLis
       lastEditedAt: notes.lastEditedAt,
     })
     .from(notes)
-    .where(and(eq(notes.userId, userId), isNull(notes.archivedAt)))
+    .where(and(eq(notes.userId, userId), isNull(notes.archivedAt), not(isBlank)))
     .orderBy(desc(notes.lastEditedAt), asc(notes.id));
   return limit === undefined ? query : query.limit(limit);
 }
@@ -41,6 +47,20 @@ export async function getNote(userId: string, noteId: string): Promise<OpenNote 
   if (!note) return null;
   const { version, ...draft } = note;
   return { id: noteId, version, draft };
+}
+
+/**
+ * The user's blank notes, newest first. "New note" opens the first one again instead of making
+ * another. That way nothing has to be deleted when a student leaves without typing, which could
+ * take away a note that another tab has just started. There is hardly ever more than one.
+ */
+export async function listBlankNotes(userId: string): Promise<{ id: string }[]> {
+  return db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(and(eq(notes.userId, userId), isNull(notes.archivedAt), isBlank))
+    .orderBy(desc(notes.createdAt), asc(notes.id))
+    .limit(MAX_BLANK);
 }
 
 /** Creates an empty note and returns its id. */

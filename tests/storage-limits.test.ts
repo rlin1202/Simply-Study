@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -5,12 +6,15 @@ import {
   importUploadAction,
   previewUploadAction,
 } from "@/app/(app)/calendar/actions";
+import { createFocusNote } from "@/app/(app)/focus/actions";
 import { createJournalEntryAction } from "@/app/(app)/journal/actions";
 import { createNoteAction } from "@/app/(app)/notes/actions";
 import { createReminderAction } from "@/app/(app)/reminders/actions";
 import { createTagAction, createTaskAction } from "@/app/(app)/tasks/actions";
+import { db } from "@/db";
 import { deleteEvent } from "@/db/queries/calendar";
 import { isFull } from "@/db/queries/storage";
+import { journalEntries, notes } from "@/db/schema";
 import type { Limited } from "@/lib/storage-limits";
 
 import { insertCalendar } from "./calendar/helpers";
@@ -76,11 +80,18 @@ function upload(calendarId = "") {
   return form;
 }
 
+/** A blank one would be opened again instead of adding another. */
+async function writeIn(table: typeof notes | typeof journalEntries, create: () => Promise<unknown>) {
+  const result = await create();
+  await db.update(table).set({ bodyMd: "Text" }).where(eq(table.userId, session.userId));
+  return result;
+}
+
 it.each<[Limited, () => Promise<unknown>]>([
   ["tasks", newTask],
   ["tags", newTag],
-  ["notes", createNoteAction],
-  ["journal entries", createJournalEntryAction],
+  ["notes", () => writeIn(notes, createNoteAction)],
+  ["journal entries", () => writeIn(journalEntries, createJournalEntryAction)],
   ["reminders", newReminder],
   ["calendars", () => importUploadAction(upload())],
 ])("refuses more %s than the limit, counting only the user's own", async (kind, create) => {
@@ -96,6 +107,15 @@ it.each<[Limited, () => Promise<unknown>]>([
   expect(await isFull(userB, kind)).toBe(false);
   expect(messageOf(await create())).not.toEqual(refusal);
   expect(await isFull(userB, kind)).toBe(true);
+});
+
+it("opens a blank note or entry also when there is no room for another", async () => {
+  await createNoteAction();
+  await createJournalEntryAction();
+  // The redirect is a mock here, so an action that got that far returns nothing.
+  expect(await createNoteAction()).toBeUndefined();
+  expect(await createJournalEntryAction()).toBeUndefined();
+  expect(await createFocusNote()).toEqual({ noteId: expect.any(String) });
 });
 
 it("counts changed dates of an imported series only once the student deletes them", async () => {

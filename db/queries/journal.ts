@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, asc, desc, eq, gt, isNull, lt, not, sql } from "drizzle-orm";
+import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
@@ -17,6 +17,8 @@ export type JournalListItem = Pick<
   /** The start of the text on one line. */
   excerpt: string;
 };
+/** From before "New entry" opened a blank one again, there can be many. */
+const MAX_BLANK = 20;
 // Twice what an excerpt shows, for the Markdown that is removed from it.
 const EXCERPT_SOURCE_LENGTH = 280;
 /** What autosave writes. The type and the mood travel with the text, so one version covers all. */
@@ -30,8 +32,12 @@ export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryNumber" | "entryD
 };
 export type JournalNeighbor = Pick<JournalEntry, "id" | "entryDate">;
 
+/** Opened with "New entry", but nothing was ever saved in it. */
+const blank = (entries: Record<"contentVersion" | "bodyMd" | "moodLevel", AnyPgColumn>) =>
+  and(eq(entries.contentVersion, 1), eq(entries.bodyMd, ""), isNull(entries.moodLevel))!;
+
 /**
- * The user's entries, newest first, or only the first `limit` of them. Postgres sends only the
+ * The user's entries without blank ones, newest first, or only the first `limit` of them. Postgres sends only the
  * start of each text, so the list stays small however long the entries are.
  */
 export async function listJournalEntries(
@@ -49,7 +55,7 @@ export async function listJournalEntries(
       start: sql<string>`left(${journalEntries.bodyMd}, ${EXCERPT_SOURCE_LENGTH})`,
     })
     .from(journalEntries)
-    .where(eq(journalEntries.userId, userId))
+    .where(and(eq(journalEntries.userId, userId), not(blank(journalEntries))))
     .orderBy(desc(journalEntries.entryNumber));
   const rows = await (limit === undefined ? query : query.limit(limit));
   return rows.map(({ start, ...entry }) => ({ ...entry, excerpt: excerptOf(start) }));
@@ -69,7 +75,13 @@ export async function getJournalEntry(
     db
       .select({ id: other.id, entryDate: other.entryDate })
       .from(other)
-      .where(and(eq(other.userId, userId), compare(other.entryNumber, journalEntries.entryNumber)))
+      .where(
+        and(
+          eq(other.userId, userId),
+          compare(other.entryNumber, journalEntries.entryNumber),
+          not(blank(other)),
+        ),
+      )
       .orderBy(order(other.entryNumber))
       .limit(1);
   const older = nextTo(lt, desc).as("older");
@@ -94,6 +106,40 @@ export async function getJournalEntry(
   if (!entry) return null;
   const { bodyMd, entryType, moodLevel, ...rest } = entry;
   return { ...rest, draft: { bodyMd, entryType, moodLevel } };
+}
+
+/** The user's blank entries, newest first. Like listBlankNotes. */
+export async function listBlankEntries(userId: string): Promise<{ id: string }[]> {
+  return db
+    .select({ id: journalEntries.id })
+    .from(journalEntries)
+    .where(and(eq(journalEntries.userId, userId), blank(journalEntries)))
+    .orderBy(desc(journalEntries.entryNumber))
+    .limit(MAX_BLANK);
+}
+
+/**
+ * Turns the user's newest entry into one for `entryDate` if it is blank, and returns its id. Only
+ * the newest, or the numbers would no longer follow the days.
+ */
+export async function reuseBlankEntry(userId: string, entryDate: string): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    // Without the lock, a newer entry could be created in between.
+    await lockForUser(tx, "journal", userId);
+    const [newest] = await tx
+      .select({ id: journalEntries.id })
+      .from(journalEntries)
+      .where(eq(journalEntries.userId, userId))
+      .orderBy(desc(journalEntries.entryNumber))
+      .limit(1);
+    if (!newest) return null;
+    const [reused] = await tx
+      .update(journalEntries)
+      .set({ entryDate })
+      .where(and(ownEntry(userId, newest.id), blank(journalEntries)))
+      .returning({ id: journalEntries.id });
+    return reused?.id ?? null;
+  });
 }
 
 /**

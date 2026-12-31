@@ -635,6 +635,12 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **`focus()` scrolls.** Handing the focus to something far away moves the page. The neighbour of what went away is where the student already looks.
 - **A check of every screen only sees the state it opens.** The wide form needed a chosen task, so that state is on the list now.
 
+## 2026-12-31: Leaving a note or an entry
+
+- **Leave out instead of deleting.** Deleting a blank note when its page closes races with autosave, other tabs and React's double effects. Leaving it out of the lists is one condition in the query, and using it again keeps it to one row.
+- **"Blank" on the server isn't blank in the browser.** Text typed offline is only in `localStorage`, so whatever hides rows must look there too.
+- **Browsers restore the scroll position once, right on Back.** After a save the list has to load again and is too short at that moment. `KeepPlace` remembers the position by the key of the step in the history and sets it when the list is there.
+
 ## 2026-12-31: Back with an open form
 
 - **Go forward again instead of adding the step anew.** Chrome skips pages that add history steps without a click, so adding it again after Back would let the second Back leave. `history.forward()` adds nothing.

@@ -1,8 +1,11 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createJournalEntryAction, deleteJournalEntryAction } from "@/app/(app)/journal/actions";
 import { PUT } from "@/app/api/journal/[entryId]/route";
+import { db } from "@/db";
 import { createJournalEntry, getJournalEntry, listJournalEntries } from "@/db/queries/journal";
+import { journalEntries } from "@/db/schema";
 
 import { testUserFactory } from "../users";
 
@@ -93,6 +96,8 @@ describe("Server Actions", () => {
     await expect(createJournalEntryAction()).rejects.toMatchObject({
       digest: expect.stringMatching(/;\/journal\/[0-9a-f-]{36};/),
     });
+    // The list leaves blank ones out.
+    await db.update(journalEntries).set({ bodyMd: "Text" }).where(eq(journalEntries.userId, userA));
 
     expect(await listJournalEntries(userA)).toMatchObject([{ entryNumber: 1, entryDate: DAY }]);
     expect(await listJournalEntries(userB)).toEqual([]);
@@ -117,6 +122,19 @@ describe("Server Actions", () => {
 
     await expect(createJournalEntryAction()).rejects.toThrow("/login");
     await expect(deleteJournalEntryAction(id)).rejects.toThrow("/login");
-    expect(await listJournalEntries(userA)).toHaveLength(1);
+    expect(await getJournalEntry(userA, id)).not.toBeNull();
+    expect(await db.$count(journalEntries, eq(journalEntries.userId, userA))).toBe(1);
+  });
+
+  it("opens a blank entry again instead of adding another", async () => {
+    const id = await createJournalEntry(userA, "2026-12-01");
+    const other = await createJournalEntry(userB, "2026-12-01");
+
+    await expect(createJournalEntryAction()).rejects.toMatchObject({
+      digest: expect.stringContaining(`/journal/${id};`),
+    });
+
+    expect(await db.$count(journalEntries, eq(journalEntries.userId, userA))).toBe(1);
+    expect(await getJournalEntry(userB, other)).toMatchObject({ entryDate: "2026-12-01" });
   });
 });

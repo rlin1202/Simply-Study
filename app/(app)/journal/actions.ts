@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { createJournalEntry, deleteJournalEntry } from "@/db/queries/journal";
+import { createJournalEntry, deleteJournalEntry, reuseBlankEntry } from "@/db/queries/journal";
 import { isFull } from "@/db/queries/storage";
 import { requireProfile, requireUserId } from "@/lib/auth/session";
 import { dayIn } from "@/lib/journal/day";
@@ -11,13 +11,15 @@ import { journalEntryIdSchema } from "@/lib/journal/draft";
 import { fullMessage } from "@/lib/storage-limits";
 
 /**
- * Creates an empty entry with the next number and today's date, and opens it. Returns a message
- * if there is no room for one.
+ * Opens an empty entry with today's date: the newest one if it is still blank, or else a new one
+ * with the next number. Returns a message if there is no room for one.
  */
 export async function createJournalEntryAction(): Promise<string> {
   const { userId, timezone } = await requireProfile();
-  if (await isFull(userId, "journal entries")) return fullMessage("journal entries");
-  const id = await createJournalEntry(userId, dayIn(timezone, new Date()));
+  const today = dayIn(timezone, new Date());
+  const blankId = await reuseBlankEntry(userId, today);
+  if (!blankId && (await isFull(userId, "journal entries"))) return fullMessage("journal entries");
+  const id = blankId ?? (await createJournalEntry(userId, today));
   // The list is in the layout, which would otherwise stay as it is.
   refresh();
   redirect(`/journal/${id}`);

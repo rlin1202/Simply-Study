@@ -38,6 +38,10 @@ test("deleting an older entry does not renumber the others", async ({ userPage: 
   for (const number of [1, 2]) {
     await page.getByRole("button", { name: "New entry" }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: `Entry #${number}` })).toBeVisible();
+    // An entry that nobody wrote in isn't kept.
+    await page.getByLabel("Text", { exact: true }).fill("Text");
+    // The page of the entry before this one is still there, hidden.
+    await expect(page.getByText("Saved", { exact: true }).filter({ visible: true })).toBeVisible();
     await page.getByRole("link", { name: "Back to Journal" }).click();
   }
   await page.getByRole("link", { name: /Entry #1/ }).click();
