@@ -5,9 +5,6 @@ import { notes } from "@/db/schema";
 import type { SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
 
-/** From before "New note" opened a blank one again, there can be many. */
-const MAX_BLANK = 20;
-
 type Note = typeof notes.$inferSelect;
 
 export type NoteListItem = Pick<Note, "id" | "title" | "excerpt" | "lastEditedAt">;
@@ -52,15 +49,15 @@ export async function getNote(userId: string, noteId: string): Promise<OpenNote 
 /**
  * The user's blank notes, newest first. "New note" opens the first one again instead of making
  * another. That way nothing has to be deleted when a student leaves without typing, which could
- * take away a note that another tab has just started. There is hardly ever more than one.
+ * take away a note that another tab has just started. All of them, because a browser can still have
+ * text for any; there is hardly ever more than one, and never more than MAX_PER_USER.
  */
 export async function listBlankNotes(userId: string): Promise<{ id: string }[]> {
   return db
     .select({ id: notes.id })
     .from(notes)
     .where(and(eq(notes.userId, userId), isNull(notes.archivedAt), isBlank))
-    .orderBy(desc(notes.createdAt), asc(notes.id))
-    .limit(MAX_BLANK);
+    .orderBy(desc(notes.createdAt), asc(notes.id));
 }
 
 /** Creates an empty note and returns its id. */

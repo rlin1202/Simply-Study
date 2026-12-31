@@ -8,7 +8,7 @@ import { lockForUser } from "@/db/locks";
 import { createTaskFromEvent, deleteEvent, deleteOccurrence } from "@/db/queries/calendar";
 import { importNewCalendar, updateCalendar } from "@/db/queries/calendar-import";
 import { endFocusSession, startFocusSession } from "@/db/queries/focus";
-import { createJournalEntry, reuseBlankEntry } from "@/db/queries/journal";
+import { createJournalEntry } from "@/db/queries/journal";
 import { createOwnEvent, getOwnEvent, updateOwnEvent, updateOwnOccurrence } from "@/db/queries/own-events";
 import { createReminder, finishReminder, listReminders, unfinishReminder, updateReminder } from "@/db/queries/own-reminders";
 import { changePlannedWork, listPlannedFor, planWork } from "@/db/queries/planned-work";
@@ -64,7 +64,6 @@ const LOCKED: Record<Parameters<typeof lockForUser>[1], Record<string, () => Pro
   },
   journal: {
     createJournalEntry: () => createJournalEntry(userId, "2027-01-04"),
-    reuseBlankEntry: () => reuseBlankEntry(userId, "2027-01-04"),
   },
   calendar: {
     updateCalendar: () => updateCalendar(userId, randomUUID(), file, { update: new Set(), restore: new Set() }),

@@ -419,17 +419,10 @@ it("a setting changes for one student", async () => {
   expect(await changesOf(() => morning.setMorningEmail(userA, false))).toEqual(["~ user_profiles: morningEmail"]);
 });
 
-it("a blank entry gets another day for one student, and only the newest", async () => {
-  expect(await changesOf(() => journal.reuseBlankEntry(userA, "2027-02-01"))).toEqual([
-    "~ journal_entries Entry 2: entryDate",
-  ]);
-});
-
 /** Queries that write but take no row of a student, and where they are tested. */
 const EXCEPTIONS: Record<string, string> = {
   updateTimezone: "above",
   setMorningEmail: "above",
-  reuseBlankEntry: "above",
   turnOffMorningEmail: "tests/reminders/job.test.ts",
   claimMornings: "tests/reminders/job.test.ts",
   releaseMornings: "tests/reminders/job.test.ts",

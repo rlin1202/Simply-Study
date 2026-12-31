@@ -17,8 +17,6 @@ export type JournalListItem = Pick<
   /** The start of the text on one line. */
   excerpt: string;
 };
-/** From before "New entry" opened a blank one again, there can be many. */
-const MAX_BLANK = 20;
 // Twice what an excerpt shows, for the Markdown that is removed from it.
 const EXCERPT_SOURCE_LENGTH = 280;
 /** What autosave writes. The type and the mood travel with the text, so one version covers all. */
@@ -114,32 +112,25 @@ export async function listBlankEntries(userId: string): Promise<{ id: string }[]
     .select({ id: journalEntries.id })
     .from(journalEntries)
     .where(and(eq(journalEntries.userId, userId), blank(journalEntries)))
-    .orderBy(desc(journalEntries.entryNumber))
-    .limit(MAX_BLANK);
+    .orderBy(desc(journalEntries.entryNumber));
 }
 
 /**
- * Turns the user's newest entry into one for `entryDate` if it is blank, and returns its id. Only
- * the newest, or the numbers would no longer follow the days.
+ * The user's newest entry if it is blank and from `day`, to open it again instead of making another.
+ * One from an earlier day keeps its date: a browser can still have text for it that was typed that
+ * day. Only the newest, or the numbers would no longer follow the order of writing.
  */
-export async function reuseBlankEntry(userId: string, entryDate: string): Promise<string | null> {
-  return db.transaction(async (tx) => {
-    // Without the lock, a newer entry could be created in between.
-    await lockForUser(tx, "journal", userId);
-    const [newest] = await tx
-      .select({ id: journalEntries.id })
-      .from(journalEntries)
-      .where(eq(journalEntries.userId, userId))
-      .orderBy(desc(journalEntries.entryNumber))
-      .limit(1);
-    if (!newest) return null;
-    const [reused] = await tx
-      .update(journalEntries)
-      .set({ entryDate })
-      .where(and(ownEntry(userId, newest.id), blank(journalEntries)))
-      .returning({ id: journalEntries.id });
-    return reused?.id ?? null;
-  });
+export async function findBlankEntry(userId: string, day: string): Promise<string | null> {
+  const [newest] = await db
+    .select({
+      id: journalEntries.id,
+      isFree: sql<boolean>`${and(blank(journalEntries), eq(journalEntries.entryDate, day))}`,
+    })
+    .from(journalEntries)
+    .where(eq(journalEntries.userId, userId))
+    .orderBy(desc(journalEntries.entryNumber))
+    .limit(1);
+  return newest?.isFree ? newest.id : null;
 }
 
 /**

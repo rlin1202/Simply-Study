@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createJournalEntryAction, deleteJournalEntryAction } from "@/app/(app)/journal/actions";
 import { PUT } from "@/app/api/journal/[entryId]/route";
@@ -127,14 +127,16 @@ describe("Server Actions", () => {
   });
 
   it("opens a blank entry again instead of adding another", async () => {
-    const id = await createJournalEntry(userA, "2026-12-01");
-    const other = await createJournalEntry(userB, "2026-12-01");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${DAY}T12:00:00Z`) });
+    onTestFinished(() => void vi.useRealTimers());
+    const id = await createJournalEntry(userA, DAY);
+    await createJournalEntry(userB, DAY);
 
     await expect(createJournalEntryAction()).rejects.toMatchObject({
       digest: expect.stringContaining(`/journal/${id};`),
     });
 
     expect(await db.$count(journalEntries, eq(journalEntries.userId, userA))).toBe(1);
-    expect(await getJournalEntry(userB, other)).toMatchObject({ entryDate: "2026-12-01" });
+    expect(await db.$count(journalEntries, eq(journalEntries.userId, userB))).toBe(1);
   });
 });

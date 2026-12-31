@@ -53,6 +53,12 @@ describe("listing", () => {
     expect(await listBlankNotes(userA)).toEqual([{ id: blank }]);
     expect(await listBlankNotes(userB)).toEqual([{ id: theirs }]);
   });
+
+  // The page looks in the browser for text of each blank one, so none may be missing.
+  it("finds blank notes however many there are", async () => {
+    for (let i = 0; i < 25; i++) await createNote(userA);
+    expect(await listBlankNotes(userA)).toHaveLength(25);
+  });
 });
 
 describe("saving", () => {

@@ -5,10 +5,10 @@ import { db } from "@/db";
 import {
   createJournalEntry,
   deleteJournalEntry,
+  findBlankEntry,
   getJournalEntry,
   listBlankEntries,
   listJournalEntries,
-  reuseBlankEntry,
   saveJournalEntry,
   type JournalDraft,
 } from "@/db/queries/journal";
@@ -121,28 +121,37 @@ describe("a blank entry", () => {
     expect(await listBlankEntries(userB)).toEqual([{ id: other }]);
   });
 
-  it("is used for the next entry, with that day's date", async () => {
-    await writeEntry(userA, "2026-12-01");
-    const blank = await createJournalEntry(userA, "2026-12-02");
-    const other = await createJournalEntry(userB, "2026-12-02");
+  it("is used for the next entry of that day", async () => {
+    await writeEntry(userA, DAY);
+    const blank = await createJournalEntry(userA, DAY);
+    await createJournalEntry(userB, DAY);
 
-    expect(await reuseBlankEntry(userA, DAY)).toBe(blank);
-
-    expect(await getJournalEntry(userA, blank)).toMatchObject({ entryNumber: 2, entryDate: DAY });
-    expect((await row(other)).entryDate).toBe("2026-12-02");
+    expect(await findBlankEntry(userA, DAY)).toBe(blank);
   });
 
   it("isn't used once something is in it, or if a newer entry exists", async () => {
-    expect(await reuseBlankEntry(userA, DAY)).toBeNull();
-    const mood = await createJournalEntry(userA, "2026-12-01");
+    expect(await findBlankEntry(userA, DAY)).toBeNull();
+    const mood = await createJournalEntry(userA, DAY);
     await saveJournalEntry(userA, mood, 1, draft("", { moodLevel: 4 }));
-    expect(await reuseBlankEntry(userA, DAY)).toBeNull();
+    expect(await findBlankEntry(userA, DAY)).toBeNull();
     expect(await numbers(userA)).toEqual([1]);
 
-    // Numbers must follow the days.
-    await createJournalEntry(userA, "2026-12-02");
-    await writeEntry(userA, "2026-12-03");
-    expect(await reuseBlankEntry(userA, DAY)).toBeNull();
+    await createJournalEntry(userA, DAY);
+    await writeEntry(userA, DAY);
+    expect(await findBlankEntry(userA, DAY)).toBeNull();
+  });
+
+  // A browser can still have text for it, which would then be saved under the wrong day.
+  it("keeps its day, so another one is made the next day", async () => {
+    const blank = await createJournalEntry(userA, "2026-12-01");
+
+    expect(await findBlankEntry(userA, "2026-12-02")).toBeNull();
+    expect((await row(blank)).entryDate).toBe("2026-12-01");
+  });
+
+  it("can be found however many there are", async () => {
+    for (let i = 0; i < 25; i++) await createJournalEntry(userA, DAY);
+    expect(await listBlankEntries(userA)).toHaveLength(25);
   });
 });
 
