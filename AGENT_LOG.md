@@ -669,6 +669,7 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Going back happens later.** A new address set right after `history.back()` is the one that gets taken back. `backStepGone()` waits for it.
 - **Listeners for `popstate` run in the order they were added,** also with `capture`. Next.js adds its own while it starts, and on every Back it goes to what it knew when that step was made. Right after a save, that is the old page, so it loaded everything again or no longer reacted. The listener in `instrumentation-client.ts` is added before Next.js starts, and hides the way back to the same address.
 - **React runs effects twice in development.** Taking the step away waits one tick, so a form that opens again right away keeps it.
+- **A list of what is covered doesn't show what is missing.** The test listed every `FormDialog`, so four dialogs that were built without it went unnoticed. It now also fails for a field in a plain dialog.
 - **A test that fails now and then can be right.** One old test lost the focus in half of its runs. That was the page loading again after a save, and with a slow connection a chosen day didn't open at all.
 
 ## 2026-12-31: Pages that the browser translates

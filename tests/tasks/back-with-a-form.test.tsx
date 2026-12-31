@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EditCalendarDialog } from "@/app/(app)/calendar/edit-calendar-dialog";
+import { EditTagDialog } from "@/app/(app)/settings/tags/edit-tag-dialog";
 import { PlanDialog } from "@/app/(app)/tasks/plan-dialog";
 import { TaskDialog } from "@/app/(app)/tasks/task-dialog";
 import { backStepGone, hearBackBeforeNext } from "@/lib/back-step";
@@ -16,6 +18,9 @@ vi.mock("@/app/(app)/tasks/actions", () => ({
   createTagAction: vi.fn(),
 }));
 vi.mock("@/app/(app)/tasks/plan-actions", () => ({ savePlanAction: vi.fn(), deletePlanAction: vi.fn() }));
+
+vi.mock("@/app/(app)/settings/tags/actions", () => ({ updateTagAction: vi.fn() }));
+vi.mock("@/app/(app)/calendar/actions", () => ({ editCalendarAction: vi.fn() }));
 
 beforeAll(() => {
   // Radix measures elements, which jsdom does not support.
@@ -68,6 +73,42 @@ async function goBack() {
   });
 }
 const question = () => screen.queryByRole("alertdialog", { name: "Discard your changes?" });
+
+const EDITED = [
+  {
+    name: "a tag",
+    form: (close: () => void) => (
+      <EditTagDialog tag={{ id: "math", name: "Math", colorToken: "info" }} onClose={close} returnFocus={() => {}} />
+    ),
+  },
+  {
+    name: "a calendar",
+    form: (close: () => void) => (
+      <EditCalendarDialog
+        calendar={{ id: "canvas", name: "Canvas", colorToken: "info", isVisible: true }}
+        onClose={close}
+        returnFocus={() => {}}
+      />
+    ),
+  },
+];
+
+it.each(EDITED)("Back keeps a new name for $name and asks, but not for the old one", async ({ form }) => {
+  render(<Page form={form} />);
+  const user = userEvent.setup();
+  const input = await screen.findByRole<HTMLInputElement>("textbox", { name: "Name", hidden: true });
+  await user.type(input, "!");
+  history.back();
+  await waitFor(() => expect(question()).not.toBeNull());
+  expect(input.value).toMatch(/!$/);
+  await user.click(screen.getByRole("button", { name: "Keep editing" }));
+
+  await user.type(input, "{Backspace}");
+  history.back();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(question()).toBeNull();
+  expect(location.pathname).toBe("/tasks");
+});
 
 describe.each(FORMS)("Back with $name open", ({ field, form }) => {
   const input = () => screen.findByRole<HTMLInputElement>("textbox", { name: field, hidden: true });

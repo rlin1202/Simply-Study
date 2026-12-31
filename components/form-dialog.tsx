@@ -38,14 +38,23 @@ function closeLayerAbove(form: Element | null): boolean {
   return true;
 }
 
+const TYPED = {
+  title: "Discard your changes?",
+  text: "What you typed has not been saved.",
+  keep: "Keep editing",
+};
+
 /**
  * An open dialog with a form. It asks before it throws away what was typed, also on the browser's
- * Back button. Before a reload, the browser asks.
+ * Back button. Before a reload, the browser asks. Render it only while it is open.
  */
 export function FormDialog({
   title,
   description,
   isDirty,
+  isLocked = false,
+  question = TYPED,
+  titleRef,
   onClose,
   returnFocus,
   children,
@@ -53,6 +62,12 @@ export function FormDialog({
   title: string;
   description: string;
   isDirty: boolean;
+  /** Keeps the form open, for a save that closing could no longer stop. */
+  isLocked?: boolean;
+  /** What is asked before the form closes, for one where nothing was typed. */
+  question?: { title: string; text: string; keep: string };
+  /** For a form with steps, where the button that had the focus can be gone. */
+  titleRef?: React.Ref<HTMLHeadingElement>;
   onClose: () => void;
   /** Called after closing. */
   returnFocus: (event: Event) => void;
@@ -64,6 +79,7 @@ export function FormDialog({
 
   /** Returns whether the form stays open. */
   function close(): boolean {
+    if (isLocked) return true;
     if (!isDirty) {
       onClose();
       return false;
@@ -96,7 +112,9 @@ export function FormDialog({
       >
         <DialogContent ref={content} onCloseAutoFocus={returnFocus}>
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
+            <DialogTitle ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
+              {title}
+            </DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           {children}
@@ -110,11 +128,11 @@ export function FormDialog({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
-            <AlertDialogDescription>What you typed has not been saved.</AlertDialogDescription>
+            <AlertDialogTitle>{question.title}</AlertDialogTitle>
+            <AlertDialogDescription>{question.text}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel>{question.keep}</AlertDialogCancel>
             <AlertDialogAction onClick={onClose}>Discard</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

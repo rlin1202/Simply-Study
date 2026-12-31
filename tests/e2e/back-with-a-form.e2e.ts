@@ -13,6 +13,8 @@ type Form = {
   file: string;
   name: string;
   path: string;
+  /** What the form needs besides a task. */
+  sql?: string;
   open: (page: Page) => Promise<void>;
   /** The field to type in, and the button that saves. */
   field: string;
@@ -62,21 +64,74 @@ const FORMS: Form[] = [
     text: "11:15 PM",
     save: "Plan time",
   },
+  {
+    file: "app/(app)/settings/tags/edit-tag-dialog.tsx",
+    name: "Edit tag",
+    path: "/settings/tags",
+    sql: `INSERT INTO tags (user_id, name, color_token) VALUES ($1, 'Math', 'info')`,
+    open: (page) => page.getByRole("button", { name: "Edit Math" }).click(),
+    field: "Name",
+    text: "Algebra",
+    save: "Save",
+  },
+  {
+    file: "app/(app)/calendar/edit-calendar-dialog.tsx",
+    name: "Edit calendar",
+    path: "/calendar",
+    sql: `INSERT INTO calendar_sources (user_id, name, kind, color_token) VALUES ($1, 'Canvas', 'ics_upload', 'info')`,
+    open: (page) => page.getByRole("button", { name: "Edit Canvas" }).click(),
+    field: "Name",
+    text: "Fall classes",
+    save: "Save",
+  },
+  {
+    file: "components/rich-text/link-dialog.tsx",
+    name: "Add link",
+    path: "/journal",
+    sql: `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md) VALUES ($1, 1, '2030-01-15', 'Hello')`,
+    async open(page) {
+      // Not with a click: before React has started, the browser would load the page itself, too late.
+      await page.goto((await page.getByRole("link", { name: /Entry #1/ }).getAttribute("href"))!);
+      await page.getByRole("button", { name: "Link", exact: true }).click();
+    },
+    field: "Address",
+    text: "wikipedia.org",
+    save: "Save link",
+  },
 ];
 
+/** These lose something other than typed text, or nothing. Their tests are further down. */
+const OTHERS = ["app/(app)/calendar/upload-dialog.tsx", "app/(app)/focus/end-session-dialog.tsx"];
+
 test("every form in a dialog is on the list", () => {
-  const files = readdirSync("app", { recursive: true, encoding: "utf8" })
-    .map((file) => `app/${file}`)
+  const files = ["app", "components"]
+    .flatMap((folder) =>
+      readdirSync(folder, { recursive: true, encoding: "utf8" }).map((file) => `${folder}/${file}`),
+    )
     .filter((file) => file.endsWith(".tsx") && readFileSync(file, "utf8").includes("<FormDialog"));
-  expect(files.sort()).toEqual(FORMS.map(({ file }) => file).sort());
+  expect(files.sort()).toEqual([...FORMS.map(({ file }) => file), ...OTHERS].sort());
+});
+
+test("no form is in a dialog without this protection", () => {
+  const files = ["app", "components"]
+    .flatMap((folder) =>
+      readdirSync(folder, { recursive: true, encoding: "utf8" }).map((file) => `${folder}/${file}`),
+    )
+    .filter((file) => file.endsWith(".tsx"))
+    .filter((file) => {
+      const text = readFileSync(file, "utf8");
+      return text.includes("<DialogContent") && /<(form|Input|Textarea)\b/.test(text);
+    });
+  expect(files).toEqual([]);
 });
 
 const question = (page: Page) => page.getByRole("alertdialog", { name: "Discard your changes?" });
 
-for (const { name, path, open, field, text, save } of FORMS) {
+for (const { name, path, sql, open, field, text, save } of FORMS) {
   test.describe(name, { tag: "@phone" }, () => {
     test.beforeEach(async ({ userPage: page, user, pool }) => {
       await pool.query(TASK, [user.id]);
+      if (sql) await pool.query(sql, [user.id]);
       await page.goto("/notes");
       await expect(page.getByText("No notes yet")).toBeVisible();
       await page.goto(path);
@@ -144,6 +199,66 @@ for (const { name, path, open, field, text, save } of FORMS) {
     });
   });
 }
+
+test("Back asks before it drops a chosen calendar file", { tag: "@phone" }, async ({ userPage: page }) => {
+  await page.goto("/calendar");
+  const openImport = page.getByRole("button", { name: "Import", exact: true });
+  await openImport.click();
+  const form = page.getByRole("dialog");
+  // Nothing to lose yet.
+  await expect(form).toHaveAccessibleName("Import a calendar");
+  await page.goBack();
+  await expect(form).toBeHidden();
+  await expect(openImport).toBeFocused();
+  await expect(page).toHaveURL("/calendar");
+
+  await openImport.click();
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:essay", "SUMMARY:Essay"];
+  lines.push("DTSTART;VALUE=DATE:20300115", "END:VEVENT", "END:VCALENDAR", "");
+  const buffer = Buffer.from(lines.join("\r\n"));
+  await page.getByLabel("Choose a file").setInputFiles({ name: "fall.ics", mimeType: "text/calendar", buffer });
+  await page.getByRole("button", { name: "Preview events" }).click();
+  await page.getByLabel("Calendar name").fill("Fall classes");
+  await page.goBack();
+  const discard = page.getByRole("alertdialog", { name: "Discard this import?" });
+  await discard.getByRole("button", { name: "Keep choosing" }).click();
+  await expect(page.getByLabel("Calendar name")).toHaveValue("Fall classes");
+
+  // While it is being saved, Back can't stop it any more, so the dialog stays until it is known.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("/calendar", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Import 1 event" }).click();
+  await page.goBack();
+  await page.goBack();
+  await expect(discard).toBeHidden();
+  await expect(form).toBeVisible();
+  answer();
+  await expect(form).toBeHidden();
+  await expect(page.getByRole("button", { name: "Edit Fall classes" })).toBeVisible();
+  await expect(page).toHaveURL("/calendar");
+});
+
+test("Back keeps the notes for the end of a session", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at)
+     VALUES ($1, 'pomodoro', 'running', 'work', now())`,
+    [user.id],
+  );
+  await page.goto("/focus");
+  const end = page.getByRole("button", { name: "End session" });
+  await end.click();
+  await page.getByLabel("Where I stopped").fill("Question 4b");
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page).toHaveURL("/focus");
+  await expect(end).toBeFocused();
+  await end.click();
+  await expect(page.getByLabel("Where I stopped")).toHaveValue("Question 4b");
+});
 
 // The month is a popover, and on a short screen a dialog over the form.
 for (const height of [800, 600]) {
