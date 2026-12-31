@@ -96,7 +96,8 @@ function readText(bytes: Uint8Array): { text: string; hasUncertainLetters: boole
       else if (character > "\x7F") good++;
     }
     return {
-      text: broken > good ? new TextDecoder("windows-1252").decode(unfolded) : text,
+      // The older format has almost no letters that are good by chance.
+      text: broken > 4 * good ? new TextDecoder("windows-1252").decode(unfolded) : text,
       hasUncertainLetters: true,
     };
   }

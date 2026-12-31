@@ -151,6 +151,13 @@ describe("lines and text", () => {
     expect([real.events[0].title, real.hasUncertainLetters]).toEqual(["Caf\uFFFD", false]);
   });
 
+  it("keeps the good accents of a UTF-8 file in which more letters are cut off than good", () => {
+    const cut = [...encode("Pr"), 0xc3, ...encode("fung Gr"), 0xc3, ...encode("e")];
+    const [before, after] = vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY: Maß")).split("SUMMARY:");
+    const { events } = parseOk(new Uint8Array([...encode(`${before}SUMMARY:`), ...cut, ...encode(after)]));
+    expect(events[0].title).toBe("Pr\uFFFDfung Gr\uFFFDe Maß");
+  });
+
   it.each(["\n", "\r", "\r\n"])("accepts %j line endings and a byte order mark", (newline) => {
     const text = vcalendar(vevent("UID:1", "DTSTART:20250110", "SUMMARY:Lab"));
     expect(parseOk(`\uFEFF${text.replaceAll("\r\n", newline)}`).events[0].title).toBe("Lab");

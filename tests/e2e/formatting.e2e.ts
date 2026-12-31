@@ -84,7 +84,7 @@ test("nothing moves when the editor takes over", { tag: "@phone" }, async ({ use
     page,
     pool,
     user.id,
-    "# One\n\n## Two\ntext **bold** [link](https://example.org)\n### Three\n1. a\n   - b\n- [ ] c\n  - [x] d\nend",
+    "# One\n\n## Two\ntext **bold** [link](https://example.org)\n### Three\n1. a\n   - b\n- [ ] c\n  - [x] d\nend\nשלום **עולם**",
   );
   const places = () =>
     page.locator("[data-text-area]").evaluate((area) =>
@@ -100,7 +100,7 @@ test("nothing moves when the editor takes over", { tag: "@phone" }, async ({ use
   await expect(page.getByText("end", { exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => {}));
   const before = await places();
-  expect(before).toHaveLength(18);
+  expect(before).toHaveLength(20);
   load();
   await expect(page.getByLabel("Text", { exact: true })).toBeEditable();
   expect(await places()).toEqual(before);
@@ -148,6 +148,21 @@ test("what is typed after a new link stays out of it", async ({ userPage: page, 
   await link("https://example.org/b");
   await page.keyboard.type(", page 5");
   await saved("Read [this](https://example.org/a)es, see https://example.org/b, page 5");
+});
+
+test("an address with brackets or a star becomes a link", async ({ userPage: page, pool, user }) => {
+  const { text } = await openNote(page, pool, user.id, "Slides");
+  const link = text.getByRole("link");
+  const BRACKETS = "https://a.example/?f[id]=12";
+  await text.press("ControlOrMeta+a");
+  await paste(page, { "text/plain": BRACKETS });
+  await expect(link).toHaveAttribute("href", BRACKETS);
+  await expect(link).toHaveText("Slides");
+
+  await text.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await page.keyboard.type("https://a.example/*/b ");
+  await expect(link).toHaveAttribute("href", "https://a.example/*/b");
 });
 
 test("pasted text keeps its lines, and Undo takes it back", async ({ userPage: page, pool, user }) => {

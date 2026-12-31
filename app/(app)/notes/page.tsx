@@ -11,7 +11,7 @@ import { NotesArt } from "@/components/illustrations/section-icons";
 import { AppPage } from "@/components/shell/app-page";
 import { KeepPlace } from "@/components/shell/keep-place";
 import { listBlankNotes, listNotes } from "@/db/queries/notes";
-import { isFull } from "@/db/queries/storage";
+import { isNearlyFull } from "@/db/queries/storage";
 import { requireProfile } from "@/lib/auth/session";
 
 import { createNoteAction } from "./actions";
@@ -33,9 +33,9 @@ export default function NotesPage() {
 
 async function NoteList() {
   const { userId, timezone } = await requireProfile();
-  const [blank, isAccountFull] = await Promise.all([listBlankNotes(userId), isFull(userId, "notes")]);
+  const [blank, isAccountNearlyFull] = await Promise.all([listBlankNotes(userId), isNearlyFull(userId, "notes")]);
   // Blank ones take room too, and only what is listed can be deleted.
-  const notes = await listNotes(userId, undefined, isAccountFull);
+  const notes = await listNotes(userId, undefined, isAccountNearlyFull);
   const unsaved = <UnsavedDrafts blank={blank} kind="note" />;
   if (notes.length === 0) {
     return (

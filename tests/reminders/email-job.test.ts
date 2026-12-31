@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/jobs/morning-email/route";
@@ -272,8 +272,10 @@ describe("limits and failures", () => {
     const daily = await add(ada, "Daily", "10:00", { rrule: "FREQ=DAILY" });
     const turnedOff = await add(ada, "Off", "10:00");
     for (const time of ["09:00", "10:00"]) await claimReminderEmails(at(time, "2021-03-10"), LIMITS);
-    const count = () => db.$count(reminderEmails);
+    // Only theirs, because other test files use the same table at the same time.
+    const count = () => db.$count(reminderEmails, inArray(reminderEmails.userId, [ada, ben]));
     const before = await count();
+    expect(before).toBe(3);
 
     // One of the day before at the same minute, which still counts toward the limits.
     await db.insert(reminderEmails).values({ userId: ada, localDate: "2021-03-09", slot: "10:00", createdAt: EARLY });

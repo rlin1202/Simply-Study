@@ -13,6 +13,7 @@ import type { Mark, TextNode } from "./types";
  */
 const LINK_TARGET = /\]\(((?:https?:\/\/|mailto:)[^\s()<>]+)\)/iy;
 // Japanese, Chinese, Arabic and Hindi signs end an address too, because often no space follows it.
+const NEXT_SENTENCE = /[。、，！？；：）」』】》،؛؟।]/;
 const ADDRESS = /https?:\/\/[^\s<>*[\]"。、，！？；：）」』】》،؛؟।]+/iy;
 const TAG = /<(\/?)([biu])>/y;
 const TAG_MARKS = { b: "bold", i: "italic", u: "underline" } as const;
@@ -225,8 +226,11 @@ export function splitAtAddresses(text: string): { text: string; href?: string }[
   return parts;
 }
 
-/** Whether a link to the whole text would hold nothing of the sentence around the address. */
-export const isWholeAddress = (text: string) => splitAtAddresses(text)[0]?.href === text;
+/**
+ * Whether a link to all of this typed or pasted text would hold nothing of the next sentence. Unlike
+ * in saved text, "[", "]" and "*" may be part of the address, because the text around it is known.
+ */
+export const isOnlyAddress = (text: string) => /^https?:\/\//i.test(text) && !NEXT_SENTENCE.test(text);
 
 const linkTo = (href: string): Mark => ({ type: "link", attrs: { href } });
 const ORDER = ["link", "bold", "italic", "underline"];
