@@ -42,14 +42,14 @@ export function DocumentCard({
           className="h-44 overflow-hidden border-b border-border bg-muted px-6 pt-4 max-md:hidden"
         >
           <div className="flex h-full flex-col gap-2 rounded-t-sm border border-b-0 border-border bg-card p-4 shadow-sm dark:shadow-none">
-            <p className="truncate text-sm font-extrabold">{title}</p>
-            <p className="line-clamp-5 text-xs wrap-anywhere text-muted-foreground">{excerpt}</p>
+            <p dir="auto" className="truncate text-sm font-extrabold">{title}</p>
+            <p dir="auto" className="line-clamp-5 text-xs wrap-anywhere text-muted-foreground">{excerpt}</p>
           </div>
         </div>
         <div className="flex flex-col gap-1 p-3 md:px-4">
-          <h3 className="line-clamp-2 text-base wrap-anywhere font-bold">{title}</h3>
+          <h3 dir="auto" className="line-clamp-2 text-base wrap-anywhere font-bold">{title}</h3>
           {excerpt && (
-            <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground md:sr-only">
+            <p dir="auto" className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground md:sr-only">
               {excerpt}
             </p>
           )}

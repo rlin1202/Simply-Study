@@ -77,7 +77,7 @@ export function TaskCard({
       }}
     >
       <div className="flex items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-base font-bold break-words">
+        <h3 dir="auto" className="min-w-0 flex-1 text-base font-bold break-words">
           <Link
             id={cardTitleId(task.id)}
             href={taskHref(task.id)}

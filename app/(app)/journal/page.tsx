@@ -5,14 +5,17 @@ import { Suspense } from "react";
 
 import { CreateButton } from "@/components/editor/create-button";
 import { ListErrorBoundary } from "@/components/editor/load-error";
+import { UnsavedDrafts } from "@/components/editor/unsaved-drafts";
 import { EmptyState } from "@/components/empty-state";
 import { JournalArt } from "@/components/illustrations/section-icons";
 import { Book, BookSkeleton } from "@/components/journal/book";
 import { MoodCalendar } from "@/components/journal/mood-calendar";
 import { MoodFace } from "@/components/journal/mood-face";
 import { AppPage } from "@/components/shell/app-page";
+import { KeepPlace } from "@/components/shell/keep-place";
 import { focusRing } from "@/components/ui/styles";
-import { listJournalEntries, type JournalListItem } from "@/db/queries/journal";
+import { listBlankEntries, listJournalEntries, type JournalListItem } from "@/db/queries/journal";
+import { isFull } from "@/db/queries/storage";
 import { requireUserId } from "@/lib/auth/session";
 import { formatDay, formatLongDay, formatMonth } from "@/lib/journal/day";
 import { ENTRY_TYPE_LABELS, moodText } from "@/lib/journal/draft";
@@ -42,15 +45,25 @@ export default function JournalPage() {
 }
 
 async function EntryList() {
-  const entries = await listJournalEntries(await requireUserId());
+  const userId = await requireUserId();
+  const [blank, isAccountFull] = await Promise.all([
+    listBlankEntries(userId),
+    isFull(userId, "journal entries"),
+  ]);
+  // Blank ones take room too, and only what is listed can be deleted.
+  const entries = await listJournalEntries(userId, undefined, isAccountFull);
+  const unsaved = <UnsavedDrafts blank={blank} kind="journal entry" />;
   if (entries.length === 0) {
     return (
-      <EmptyState
-        icon={JournalArt}
-        heading="No entries yet"
-        guidance="Write down how your day or your studying went. Only you can see it."
-        action={<CreateButton action={createJournalEntryAction} label="New entry" />}
-      />
+      <>
+        {unsaved}
+        <EmptyState
+          icon={JournalArt}
+          heading="No entries yet"
+          guidance="Write down how your day or your studying went. Only you can see it."
+          action={<CreateButton action={createJournalEntryAction} label="New entry" />}
+        />
+      </>
     );
   }
 
@@ -74,6 +87,8 @@ async function EntryList() {
             </h2>
             <p className="text-sm text-muted-foreground">since {formatDay(oldest.entryDate)}</p>
           </div>
+          <KeepPlace />
+          {unsaved}
           {groupByMonth(entries).map(({ month, entries }) => (
             <section key={`${month}/${entries[0].id}`}>
               <h3 className="text-sm font-extrabold text-journal">{formatMonth(month)}</h3>
@@ -104,7 +119,7 @@ function EntryLine({ entry }: { entry: JournalListItem }) {
           {entry.moodLevel !== null && <MoodFace level={entry.moodLevel} />}
         </span>
         {entry.excerpt && (
-          <span className="line-clamp-2 text-sm wrap-anywhere">{entry.excerpt}</span>
+          <span dir="auto" className="line-clamp-2 text-sm wrap-anywhere">{entry.excerpt}</span>
         )}
         <span className="text-xs font-medium text-muted-foreground tabular-nums">
           {summaryOf(entry)}

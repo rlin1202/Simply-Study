@@ -16,6 +16,9 @@ import { Paragraph } from "@tiptap/extension-paragraph";
 import { Text } from "@tiptap/extension-text";
 import { Underline } from "@tiptap/extension-underline";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
+import type { Node } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { isSafeAddress } from "@/lib/rich-text/address";
 import { isWholeAddress } from "@/lib/rich-text/inline";
@@ -43,6 +46,34 @@ const TYPED_BOLD = /(?:^|\s)(\*\*([^*\s]|[^*\s][^*]*[^*\s])\*\*)$/;
 const TYPED_ITALIC = /(?:^|\s)(\*([^*\s]|[^*\s][^*]*[^*\s])\*)$/;
 
 type Level = 1 | 2 | 3;
+
+/**
+ * Arabic and Hebrew start on the right, and the first letter of each block decides. Only the outer
+ * blocks get this: the browser skips parts with a `dir` of their own, so a list would not see its
+ * letters and leave its marks on the left. Tiptap's own `textDirection` sets it everywhere.
+ *
+ * It is only for the screen and not a part of the text. O(outer blocks) for each change.
+ */
+const readingDirection = () =>
+  new Plugin<DecorationSet>({
+    state: {
+      init: (_config, { doc }) => directions(doc),
+      apply: (change, last) => (change.docChanged ? directions(change.doc) : last),
+    },
+    props: {
+      decorations(state) {
+        return this.getState(state);
+      },
+    },
+  });
+
+function directions(doc: Node): DecorationSet {
+  const blocks: Decoration[] = [];
+  doc.forEach((block, at) => {
+    blocks.push(Decoration.node(at, at + block.nodeSize, { dir: "auto" }));
+  });
+  return DecorationSet.create(doc, blocks);
+}
 
 /** Exactly what lib/rich-text/markdown.ts can store. Pasted text loses everything else. */
 export const extensions = (placeholder: string): AnyExtension[] => [
@@ -131,6 +162,10 @@ export const extensions = (placeholder: string): AnyExtension[] => [
   ListKeymap,
   UndoRedo,
   Placeholder.configure({ placeholder }),
+  Extension.create({
+    name: "readingDirection",
+    addProseMirrorPlugins: () => [readingDirection()],
+  }),
   Extension.create({
     name: "plainEnter",
     // One line is one paragraph, so there is no second kind of line break.

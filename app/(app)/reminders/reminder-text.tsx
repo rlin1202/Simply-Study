@@ -22,7 +22,7 @@ export function ReminderText({
   const repeat = repeatText(reminder, timeZone);
   return (
     <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-      <span className="font-bold wrap-anywhere">{reminder.title}</span>{" "}
+      <span dir="auto" className="font-bold wrap-anywhere">{reminder.title}</span>{" "}
       {due ? (
         <Badge variant="info" className="tabular-nums">
           <BellIcon aria-hidden />

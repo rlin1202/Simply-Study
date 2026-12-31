@@ -113,7 +113,7 @@ export function TaskView({
         }}
       >
         <div className="flex flex-col gap-3">
-          <DialogTitle className="pr-10 text-xl wrap-anywhere">{shown?.title ?? "Task"}</DialogTitle>
+          <DialogTitle dir="auto" className="pr-10 text-xl wrap-anywhere">{shown?.title ?? "Task"}</DialogTitle>
           <DialogDescription className="sr-only">
             The deadline, description and checklist of this task.
           </DialogDescription>
@@ -362,7 +362,7 @@ function Steps({
                 step.isCompleted && "text-muted-foreground line-through",
               )}
             >
-              <span className="min-w-0 wrap-anywhere">
+              <span dir="auto" className="min-w-0 wrap-anywhere">
                 {splitAtAddresses(step.title).map(({ text, href }, i) =>
                   href ? (
                     // Inside a label, a click on a link opens it and doesn't tick the step.
