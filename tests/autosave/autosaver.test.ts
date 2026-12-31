@@ -36,6 +36,8 @@ function setup({ version = 1, draft = "", storage = fakeStorage() } = {}) {
     onSaved,
     initial: { version, draft },
     storageKey: KEY,
+    owner: "ada",
+    day: "2026-12-31",
     storage,
     parseDraft: (value) => (typeof value === "string" ? value : null),
     isSame: (a, b) => a === b,
@@ -53,8 +55,14 @@ function setup({ version = 1, draft = "", storage = fakeStorage() } = {}) {
 }
 
 const pause = (ms = SAVE_DELAY_MS) => vi.advanceTimersByTimeAsync(ms);
-const readBackup = (storage: ReturnType<typeof fakeStorage>) =>
-  JSON.parse(storage.getItem(KEY) ?? "null");
+/** Whose it is and its day are in every backup, so they are checked here. */
+const readBackup = (storage: ReturnType<typeof fakeStorage>) => {
+  const backup = JSON.parse(storage.getItem(KEY) ?? "null");
+  if (backup === null || !("owner" in backup)) return backup;
+  const { owner, day, ...rest } = backup;
+  expect({ owner, day }).toEqual({ owner: "ada", day: "2026-12-31" });
+  return rest;
+};
 
 describe("typing", () => {
   it("backs up every change at once and saves once after the pause", async () => {
@@ -343,7 +351,7 @@ describe("leaving", () => {
     const { saver, calls, storage } = setup();
     saver.start();
     saver.change("a");
-    saver.discard();
+    await saver.delete(async () => {});
     saver.stop();
     await pause(60_000);
 
@@ -357,13 +365,35 @@ describe("leaving", () => {
     saver.change("a");
     await pause();
     saver.change("ab");
-    saver.discard();
+    // The save could still create the text on the server, so deleting has to come after it.
+    const onServer = vi.fn(async () => {});
+    const deleted = saver.delete(onServer);
+    await pause(0);
+    expect(onServer).not.toHaveBeenCalled();
     await (kind === "saved" ? calls[0].answer({ status: "saved", version: 2 }) : calls[0].fail());
+    await deleted;
+    expect(onServer).toHaveBeenCalledOnce();
     await pause(60_000);
 
     expect(calls).toHaveLength(1);
     expect(readBackup(storage)).toBeNull();
     expect(saver.getState().status).toBe("missing");
+  });
+
+  it("saves nothing while the server deletes, and goes on if that fails", async () => {
+    const { saver, calls, storage } = setup({ version: 0 });
+    saver.start();
+    saver.change("a");
+    let fail = () => {};
+    const deleted = saver.delete(() => new Promise((_, reject) => (fail = () => reject(new Error("offline")))));
+    saver.change("ab");
+    await pause(60_000);
+    expect(calls).toHaveLength(0);
+
+    fail();
+    await expect(deleted).rejects.toThrow("offline");
+    expect(calls).toMatchObject([{ version: 0, draft: "ab" }]);
+    expect(readBackup(storage)).toEqual({ version: 0, draft: "ab" });
   });
 
   it("does not remove a backup that another tab has written since", async () => {
@@ -376,4 +406,82 @@ describe("leaving", () => {
 
     expect(readBackup(storage).draft).toBe("other tab");
   });
+});
+
+describe("a new text that the server doesn't have", () => {
+  it("is created by the first save, and only then", async () => {
+    const { saver, calls } = setup({ version: 0 });
+    saver.start();
+    saver.stop();
+    await pause(60_000);
+    expect(calls).toHaveLength(0);
+
+    saver.start();
+    saver.change("a");
+    await pause();
+    expect(calls).toMatchObject([{ version: 0, draft: "a" }]);
+    await calls[0].answer({ status: "saved", version: 2 });
+    saver.change("ab");
+    await pause();
+    expect(calls[1]).toMatchObject({ version: 2, draft: "ab" });
+  });
+
+  it("isn't created if what was typed is gone again before the first save", async () => {
+    const { saver, calls, storage } = setup({ version: 0 });
+    saver.start();
+    saver.change("a");
+    saver.change("");
+    await pause(60_000);
+    expect(calls).toHaveLength(0);
+    expect(saver.getState().status).toBe("saved");
+    expect(readBackup(storage)).toBeNull();
+  });
+
+  it("is emptied if the server may have it after all", async () => {
+    const { saver, calls } = setup({ version: 0 });
+    saver.start();
+    saver.change("a");
+    await pause();
+    saver.change("");
+    await calls[0].fail();
+    await pause();
+    expect(calls[1]).toMatchObject({ version: 0, draft: "" });
+    await calls[1].answer({ status: "conflict", version: 2, draft: "a" });
+    expect(calls[2]).toMatchObject({ version: 2, draft: "" });
+  });
+
+  it("stays in the browser if there is no room, and is tried again", async () => {
+    const { saver, calls, storage } = setup({ version: 0 });
+    saver.start();
+    saver.change("a");
+    await pause();
+    await calls[0].answer({ status: "full" });
+    await pause(60_000);
+    expect(calls).toHaveLength(1);
+    expect(saver.getState()).toMatchObject({ status: "full", draft: "a", hasBackup: true });
+    expect(readBackup(storage)).toEqual({ version: 0, draft: "a" });
+    saver.flush();
+    expect(calls[1]).toMatchObject({ version: 0, draft: "a" });
+  });
+
+  it("is sent again after a reload", async () => {
+    const { calls, saver } = setup({ version: 0, storage: fakeStorage(backupOf(0, "typed offline")) });
+    saver.start();
+    expect(calls).toMatchObject([{ version: 0, draft: "typed offline" }]);
+  });
+});
+
+it("neither shows nor overwrites the text of another student in the same browser", async () => {
+  const theirs = JSON.stringify({ version: 0, draft: "private", owner: "bob" });
+  const { saver, calls, storage } = setup({ version: 0, storage: fakeStorage({ [KEY]: theirs }) });
+  saver.start();
+  await pause(60_000);
+  expect(calls).toHaveLength(0);
+  expect(saver.getState().draft).toBe("");
+
+  saver.change("mine");
+  expect(saver.getState().hasBackup).toBe(false);
+  await pause();
+  await calls[0].answer({ status: "saved", version: 2 });
+  expect(storage.getItem(KEY)).toBe(theirs);
 });

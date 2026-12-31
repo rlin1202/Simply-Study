@@ -13,7 +13,7 @@ import {
   startSession,
 } from "@/app/(app)/focus/actions";
 import { db } from "@/db";
-import { getNote } from "@/db/queries/notes";
+import { getNote, saveNote } from "@/db/queries/notes";
 import { createTask } from "@/db/queries/tasks";
 import { focusSessions } from "@/db/schema";
 
@@ -87,7 +87,10 @@ describe("focus actions", () => {
   it("create a note that only the signed-in user has", async () => {
     const result = await createFocusNote();
     if ("refusal" in result) throw new Error(result.refusal);
-    expect(await getNote(userA, result.noteId)).toMatchObject({ version: 1 });
+    // The first save creates it, so opening one leaves nothing behind.
+    expect(await getNote(userA, result.noteId)).toBeNull();
+    await saveNote(userA, result.noteId, 0, { title: "Mine", bodyMd: "" });
+    expect(await getNote(userA, result.noteId)).toMatchObject({ version: 2 });
     expect(await getNote(userB, result.noteId)).toBeNull();
   });
 

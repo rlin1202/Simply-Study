@@ -37,3 +37,12 @@ it("ignores anything else under its key", async () => {
     expect(recallOpenNote("a")).toBeNull();
   }
 });
+
+it("knows after a reload that the note may not exist yet", async () => {
+  (await reload()).rememberOpenNote("a", "note", true);
+  const { isOpenNoteNew, rememberOpenNote } = await reload();
+  expect(isOpenNoteNew("a")).toBe(true);
+  expect(isOpenNoteNew("b")).toBe(false);
+  rememberOpenNote("a", "other");
+  expect((await reload()).isOpenNoteNew("a")).toBe(false);
+});

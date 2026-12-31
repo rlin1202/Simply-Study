@@ -16,8 +16,10 @@ export async function sendAutosave<Draft>(
   url: string,
   baseVersion: number,
   draft: Draft,
+  /** Whose text it is, and the day of a journal entry. */
+  { owner, day }: { owner: string; day?: string },
 ): Promise<SaveAnswer<Draft>> {
-  const body = new TextEncoder().encode(JSON.stringify({ baseVersion, draft }));
+  const body = new TextEncoder().encode(JSON.stringify({ baseVersion, draft, owner, day }));
   const response = await fetch(url, {
     method: "PUT",
     headers: { "content-type": "application/json" },

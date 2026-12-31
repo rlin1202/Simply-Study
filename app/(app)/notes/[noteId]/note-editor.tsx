@@ -46,8 +46,7 @@ export function NoteEditor({ note }: { note: OpenNote }) {
             <DeleteButton
               noun="note"
               onDelete={async () => {
-                await deleteNoteAction(note.id);
-                saver.discard();
+                await saver.delete(() => deleteNoteAction(note.id));
                 router.replace(NOTES.href);
                 router.refresh();
               }}
@@ -62,6 +61,7 @@ export function NoteEditor({ note }: { note: OpenNote }) {
           state={state}
           saver={saver}
           noun="note"
+          kind="notes"
           toText={noteToText}
           textRef={bodyRef}
         />

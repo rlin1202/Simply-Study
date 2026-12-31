@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -10,6 +11,8 @@ import { createNoteAction } from "@/app/(app)/notes/actions";
 import { createReminderAction } from "@/app/(app)/reminders/actions";
 import { createTagAction, createTaskAction } from "@/app/(app)/tasks/actions";
 import { deleteEvent } from "@/db/queries/calendar";
+import { saveJournalEntry } from "@/db/queries/journal";
+import { saveNote } from "@/db/queries/notes";
 import { isFull } from "@/db/queries/storage";
 import type { Limited } from "@/lib/storage-limits";
 
@@ -63,6 +66,18 @@ const newReminder = () =>
     timeZone: "UTC",
     byEmail: false,
   });
+/** Opens a new one, and saves text in it. Returns the refusal, if any. */
+async function newNote() {
+  const refusal = await createNoteAction();
+  if (refusal !== undefined) return refusal;
+  return saveNote(session.userId, randomUUID(), 0, { title: "Essay", bodyMd: "" });
+}
+async function newEntry() {
+  const refusal = await createJournalEntryAction();
+  if (refusal !== undefined) return refusal;
+  return saveJournalEntry(session.userId, randomUUID(), 0, ENTRY, "2026-12-25");
+}
+const ENTRY = { bodyMd: "Text", entryType: "freeform", moodLevel: null } as const;
 let tagNumber = 0;
 const newTag = () => createTagAction({ name: `Tag ${++tagNumber}`, colorToken: "info" });
 
@@ -79,8 +94,8 @@ function upload(calendarId = "") {
 it.each<[Limited, () => Promise<unknown>]>([
   ["tasks", newTask],
   ["tags", newTag],
-  ["notes", createNoteAction],
-  ["journal entries", createJournalEntryAction],
+  ["notes", newNote],
+  ["journal entries", newEntry],
   ["reminders", newReminder],
   ["calendars", () => importUploadAction(upload())],
 ])("refuses more %s than the limit, counting only the user's own", async (kind, create) => {
@@ -96,6 +111,19 @@ it.each<[Limited, () => Promise<unknown>]>([
   expect(await isFull(userB, kind)).toBe(false);
   expect(messageOf(await create())).not.toEqual(refusal);
   expect(await isFull(userB, kind)).toBe(true);
+});
+
+// Both were opened while there was room for one.
+it("refuses the first save of a note or an entry on a full account, but not a repeated one", async () => {
+  const [id, other] = [randomUUID(), randomUUID()];
+  const note = { title: "Essay", bodyMd: "" };
+  await saveNote(userA, id, 0, note);
+  expect(await saveNote(userA, other, 0, note)).toEqual({ status: "full" });
+  expect(await saveNote(userA, id, 0, note)).toEqual({ status: "saved", version: 2 });
+
+  await saveJournalEntry(userA, id, 0, ENTRY, "2026-12-25");
+  expect(await saveJournalEntry(userA, other, 0, ENTRY, "2026-12-25")).toEqual({ status: "full" });
+  expect(await saveJournalEntry(userA, id, 0, ENTRY, "2026-12-25")).toEqual({ status: "saved", version: 2 });
 });
 
 it("counts changed dates of an imported series only once the student deletes them", async () => {

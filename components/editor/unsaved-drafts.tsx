@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { backupKey, type DocumentKind } from "@/lib/autosave/backup-key";
+import { backupKey, type DocumentKind, readBackup } from "@/lib/autosave/backup-key";
+import { NOT_CREATED } from "@/lib/autosave/types";
 
 const HREFS: Record<DocumentKind, string> = { note: "/notes", "journal entry": "/journal" };
 
@@ -15,32 +16,53 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener("storage", onChange);
 }
 
-const hasBackup = (kind: DocumentKind, id: string) => {
+/** The address of a text that only this browser has, or null. O(keys in this browser's storage). */
+function findDraft(kind: DocumentKind, blank: { id: string }[], owner: string): string | null {
   try {
-    return localStorage.getItem(backupKey(kind, id)) !== null;
+    const old = blank.find(({ id }) => localStorage.getItem(backupKey(kind, id)) !== null);
+    if (old) return `${HREFS[kind]}/${old.id}`;
+
+    const prefix = backupKey(kind, "");
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(prefix)) continue;
+      const backup = readBackup(localStorage.getItem(key));
+      if (backup?.version !== NOT_CREATED || backup.owner !== owner) continue;
+      return `${HREFS[kind]}/${key.slice(prefix.length)}?new=${backup.day ?? ""}`;
+    }
   } catch {
-    return false;
+    // The browser blocks its storage, so there is nothing in it either.
   }
-};
+  return null;
+}
 
 /**
- * The lists leave blank notes and entries out. One that was typed in offline is blank for the server
- * too, and only this browser knows better. Opening it saves the text.
+ * The lists show what the server has. A note or an entry that was started offline is not among that,
+ * and only this browser knows of it. Opening it saves the text. `blank` are the ones from when opening
+ * a new one already created it.
  */
-export function UnsavedDrafts({ blank, kind }: { blank: { id: string }[]; kind: DocumentKind }) {
-  const id = useSyncExternalStore(
+export function UnsavedDrafts({
+  blank,
+  kind,
+  owner,
+}: {
+  blank: { id: string }[];
+  kind: DocumentKind;
+  /** Students can share a browser, and each one is told about their own text only. */
+  owner: string;
+}) {
+  const href = useSyncExternalStore(
     subscribe,
-    () => blank.find(({ id }) => hasBackup(kind, id))?.id ?? null,
+    () => findDraft(kind, blank, owner),
     () => null,
   );
-  if (!id) return null;
+  if (!href) return null;
   return (
     <Alert className="mb-4">
       <CircleAlertIcon aria-hidden />
       <div className="flex flex-col items-start gap-2">
         <p>This browser has text of a new {kind} that isn&apos;t saved yet.</p>
         <Button asChild variant="outline">
-          <Link href={`${HREFS[kind]}/${id}`}>Open and save it</Link>
+          <Link href={href}>Open and save it</Link>
         </Button>
       </div>
     </Alert>

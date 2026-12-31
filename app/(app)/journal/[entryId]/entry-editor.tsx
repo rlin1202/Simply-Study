@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import type { JournalDraft, JournalEntryType, OpenJournalEntry } from "@/db/queries/journal";
 import { backupKey } from "@/lib/autosave/backup-key";
+import { FIRST_SAVED } from "@/lib/autosave/types";
 import { useAutosave } from "@/lib/autosave/use-autosave";
 import { formatLongDay, formatShortDay } from "@/lib/journal/day";
 import {
@@ -53,6 +54,8 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
     initial: entry,
     url: `/api/journal/${entry.id}`,
     storageKey: backupKey("journal entry", entry.id),
+    owner: entry.owner,
+    day: entry.entryDate,
     parseDraft,
     isSame,
     onSaved: router.refresh,
@@ -67,7 +70,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
   });
 
   // A new entry is ready to type in. An existing one keeps the focus where it was.
-  const isNew = entry.version === 1;
+  const isNew = entry.version < FIRST_SAVED;
   useEffect(() => {
     if (isNew) bodyRef.current?.focus();
   }, [isNew]);
@@ -81,8 +84,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
           <DeleteButton
             noun="journal entry"
             onDelete={async () => {
-              await deleteJournalEntryAction(entry.id);
-              saver.discard();
+              await saver.delete(() => deleteJournalEntryAction(entry.id));
               router.replace(JOURNAL.href);
               router.refresh();
             }}
@@ -98,6 +100,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
             state={state}
             saver={saver}
             noun="entry"
+            kind="journal entries"
             toText={toText}
             textRef={bodyRef}
           />
@@ -109,7 +112,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
               <div>
                 <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">
                   <span className="block text-sm tracking-normal text-journal tabular-nums">
-                    Entry #{entry.entryNumber}
+                    {entry.entryNumber ? `Entry #${entry.entryNumber}` : "New entry"}
                   </span>{" "}
                   <time dateTime={entry.entryDate}>{formatLongDay(entry.entryDate)}</time>
                 </h1>

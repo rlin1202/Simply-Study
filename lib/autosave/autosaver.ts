@@ -1,4 +1,5 @@
-import type { SaveAnswer, Versioned } from "./types";
+import { readBackup } from "./backup-key";
+import { NOT_CREATED, type SaveAnswer, type Versioned } from "./types";
 
 export const SAVE_DELAY_MS = 800;
 const FIRST_RETRY_MS = 2_000;
@@ -16,7 +17,9 @@ export type AutosaveStatus =
   /** Someone saved a newer version. Nothing is saved until `resolve` is called. */
   | "conflict"
   /** Deleted somewhere else, so there is nothing left to save to. */
-  | "missing";
+  | "missing"
+  /** There is no room to create it. The next change or `flush` tries again. */
+  | "full";
 
 export type AutosaveState<Draft> = {
   draft: Draft;
@@ -31,6 +34,10 @@ export type AutosaverOptions<Draft> = {
   initial: Versioned<Draft>;
   /** Unique for this text. The backup is stored under it. */
   storageKey: string;
+  /** Who writes. Students can share a browser, and one must not get the text of another. */
+  owner: string;
+  /** The day of a journal entry. The backup needs it if the server doesn't know the entry yet. */
+  day?: string;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   /** Rejects if the answer is unknown, for example when offline. */
   save: (baseVersion: number, draft: Draft) => Promise<SaveAnswer<Draft>>;
@@ -56,7 +63,7 @@ export class Autosaver<Draft> {
   #state: AutosaveState<Draft>;
   #version: number;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #isSending = false;
+  #sending: Promise<void> | null = null;
   #failures = 0;
   /** The latest drafts whose answers never came, oldest first. The server may have any of them. */
   #unanswered: Draft[] = [];
@@ -64,6 +71,10 @@ export class Autosaver<Draft> {
   #hasStarted = false;
   #isActive = false;
   #isDiscarded = false;
+  /** While the server deletes the text, a save would create it again. */
+  #isDeleting = false;
+  /** The backup of someone else is in the way. It is neither shown nor overwritten. */
+  #isStorageTaken = false;
 
   constructor(options: AutosaverOptions<Draft>) {
     this.#options = options;
@@ -138,8 +149,21 @@ export class Autosaver<Draft> {
     this.#send();
   }
 
-  /** The text was deleted here, so its backup goes too and nothing more is saved. */
-  discard(): void {
+  /**
+   * Deletes the text with `onServer`. If that works, its backup goes too and nothing more is saved.
+   * It waits for a running save first, which could otherwise create the text right after.
+   */
+  async delete(onServer: () => Promise<void>): Promise<void> {
+    this.#isDeleting = true;
+    this.#clearTimer();
+    try {
+      await this.#sending;
+      await onServer();
+    } catch (error) {
+      this.#isDeleting = false;
+      this.flush();
+      throw error;
+    }
     this.#isDiscarded = true;
     this.#clearTimer();
     this.#removeBackup();
@@ -167,20 +191,38 @@ export class Autosaver<Draft> {
     this.#timer = undefined;
   }
 
-  async #send(): Promise<void> {
+  #send(): void {
     this.#clearTimer();
     // The running save looks for newer changes when it ends.
-    if (this.#isSending) return;
-
+    if (this.#sending || this.#isDeleting || this.#isDiscarded) return;
     const { draft } = this.#state;
-    this.#isSending = true;
+    if (this.#isNothingYet(draft)) {
+      this.#removeBackup();
+      this.#update({ status: "saved" });
+      return;
+    }
+    this.#sending = this.#save(draft);
+  }
+
+  /** What was typed in a new text is gone again, and the server never got any of it. */
+  #isNothingYet(draft: Draft): boolean {
+    const { initial, isSame } = this.#options;
+    return (
+      this.#version === NOT_CREATED &&
+      this.#unanswered.length === 0 &&
+      initial.version === NOT_CREATED &&
+      isSame(draft, initial.draft)
+    );
+  }
+
+  async #save(draft: Draft): Promise<void> {
     let answer: SaveAnswer<Draft> | null = null;
     try {
       answer = await this.#options.save(this.#version, draft);
     } catch {
       // The answer is unknown. Handled below.
     }
-    this.#isSending = false;
+    this.#sending = null;
     // Deleted meanwhile. Any answer would only bring the backup or the retries back.
     if (this.#isDiscarded) return;
 
@@ -245,22 +287,22 @@ export class Autosaver<Draft> {
   }
 
   #restoreBackup(): void {
-    const { storage, storageKey, initial, parseDraft, isSame } = this.#options;
-    let backup: Versioned<Draft> | null = null;
+    const { storage, storageKey, owner, initial, parseDraft, isSame } = this.#options;
     try {
       this.#backup = storage.getItem(storageKey);
-      const value: unknown = JSON.parse(this.#backup ?? "null");
-      if (typeof value === "object" && value && "version" in value && "draft" in value) {
-        const draft = parseDraft(value.draft);
-        // An empty draft is valid too: the student may have cleared the text.
-        if (typeof value.version === "number" && draft !== null) {
-          backup = { version: value.version, draft };
-        }
-      }
     } catch {
       // Unreadable storage is the same as no backup.
     }
-    if (!backup) return;
+    const stored = readBackup(this.#backup);
+    // Older backups name no owner. Those belong to a text that the server gives to its owner only.
+    if (stored?.owner !== undefined && stored.owner !== owner) {
+      this.#isStorageTaken = true;
+      return;
+    }
+    // An empty draft is valid too: the student may have cleared the text.
+    const draft = stored && parseDraft(stored.draft);
+    if (!stored || draft === null) return;
+    const backup = { version: stored.version, draft };
 
     if (isSame(backup.draft, initial.draft)) {
       this.#removeBackup();
@@ -274,19 +316,24 @@ export class Autosaver<Draft> {
   }
 
   #writeBackup(draft: Draft): void {
-    const backup = JSON.stringify({ version: this.#version, draft });
-    let hasBackup = true;
+    const { owner, day } = this.#options;
+    const backup = JSON.stringify({ version: this.#version, draft, owner, day });
+    let hasBackup = false;
     try {
-      this.#options.storage.setItem(this.#options.storageKey, backup);
-      this.#backup = backup;
+      if (!this.#isStorageTaken) {
+        this.#options.storage.setItem(this.#options.storageKey, backup);
+        this.#backup = backup;
+        hasBackup = true;
+      }
     } catch {
-      hasBackup = false;
+      // The storage is full or blocked.
     }
     if (hasBackup !== this.#state.hasBackup) this.#update({ hasBackup });
   }
 
   /** Leaves the backup alone if another tab has replaced it with its own. */
   #removeBackup(): void {
+    if (this.#isStorageTaken) return;
     const { storage, storageKey } = this.#options;
     try {
       if (storage.getItem(storageKey) === this.#backup) storage.removeItem(storageKey);

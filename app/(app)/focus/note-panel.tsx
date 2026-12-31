@@ -1,6 +1,5 @@
 import { CircleAlertIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { NoteFields } from "@/components/editor/note-fields";
@@ -18,17 +17,19 @@ import { useNote } from "./use-note";
 /** Picks a page from Notes, and opens it for reading and writing while the timer runs. */
 export function NotePanel({
   noteId,
+  isNew,
   options,
   onChange,
   className,
 }: {
   noteId: string | null;
+  /** Whether the note may not exist yet, because "New note" opened it. */
+  isNew: boolean;
   options: FocusNoteOption[];
-  onChange: (noteId: string | null) => void;
+  onChange: (noteId: string | null, isNew?: boolean) => void;
   className?: string;
 }) {
   const id = useId();
-  const router = useRouter();
   const [isCreating, setIsCreating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -41,9 +42,7 @@ export function NotePanel({
       if ("refusal" in result) {
         setProblem(result.refusal);
       } else {
-        onChange(result.noteId);
-        // The list of notes came with the page.
-        router.refresh();
+        onChange(result.noteId, true);
       }
     } catch (reason) {
       setProblem(
@@ -54,7 +53,7 @@ export function NotePanel({
     }
   }
 
-  // A note that was just created is not in the list until the page has been refreshed.
+  // A new note joins the list with its first save.
   const isListed = noteId === null || options.some((option) => option.id === noteId);
   return (
     <Card role="region" aria-label="Note" className={className}>
@@ -66,7 +65,7 @@ export function NotePanel({
           none="No note"
           value={noteId}
           options={isListed ? options : [{ id: noteId, title: "Untitled note" }, ...options]}
-          onChange={onChange}
+          onChange={(next) => onChange(next)}
           className="flex-1"
         />
         <Button variant="outline" aria-busy={isCreating} onClick={create}>
@@ -84,7 +83,7 @@ export function NotePanel({
           {problem}
         </Alert>
       )}
-      {noteId && <OpenedNote key={noteId} id={noteId} />}
+      {noteId && <OpenedNote key={noteId} id={noteId} isNew={isNew} />}
     </Card>
   );
 }
@@ -95,8 +94,8 @@ const PROBLEMS = {
   failed: "The note couldn't be loaded. Check your connection and try again.",
 };
 
-function OpenedNote({ id }: { id: string }) {
-  const { loaded, retry } = useNote(id);
+function OpenedNote({ id, isNew }: { id: string; isNew: boolean }) {
+  const { loaded, retry } = useNote(id, isNew);
   if (!loaded) return <Skeleton className="min-h-80 flex-1" />;
   if ("note" in loaded) {
     return <NoteFields note={loaded.note} />;

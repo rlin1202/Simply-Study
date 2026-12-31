@@ -647,6 +647,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Leave out instead of deleting.** Deleting a blank note when its page closes races with autosave, other tabs and React's double effects. Leaving it out of the lists is one condition in the query.
 - **"Blank" on the server isn't blank in the browser.** Text typed offline is only in `localStorage`, so whatever hides rows must look there too.
 - **The server can't tell a blank row from one whose text is still on its way.** So it may not use one again, change its date or delete it. Three reviews found one form of this each. The row stays as it is now, and only the list leaves it out.
+- **Better: don't create it before there is something to save.** Hiding blank rows was a workaround with rules for the lists, the limit and the page numbers. An id from the start and version 0 for "not created" let the first save do it, and the primary key settles who is first.
+- **What used to protect by accident has to be named.** A save for a row that must exist can't end up in another account. Once a save can create, a tab that one student left open would have saved its text for the next one. The save now says whose text it is, and the server compares that with the session.
+- **Deleting has to wait for a running save** once that save can create. `Autosaver.delete()` does both in order.
 - **Browsers restore the scroll position once, right on Back.** After a save the list has to load again and is too short at that moment. `KeepPlace` remembers the position by the key of the step in the history and sets it when the list is there.
 - **Browsers also scroll by themselves when a list changes order.** They hold on to a card, and follow it to the top after a save. `overflow-anchor: none` on the list turns that off.
 

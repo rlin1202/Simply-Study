@@ -1,4 +1,4 @@
-import { getNote, saveNote } from "@/db/queries/notes";
+import { getNote, newNote, saveNote } from "@/db/queries/notes";
 import { getUserId } from "@/lib/auth/session";
 import { readAutosave } from "@/lib/autosave/request";
 import { noteDraftSchema, noteIdSchema } from "@/lib/notes/draft";
@@ -6,13 +6,17 @@ import { noteDraftSchema, noteIdSchema } from "@/lib/notes/draft";
 /**
  * One note with its version, for the Focus page. Fetching it here instead of with a Server Action
  * keeps it from waiting behind the timer's actions, which the browser runs one after another.
+ *
+ * With `?new`, a note that isn't there yet comes back empty, as on its own page.
  */
-export async function GET(_request: Request, { params }: RouteContext<"/api/notes/[noteId]">) {
+export async function GET(request: Request, { params }: RouteContext<"/api/notes/[noteId]">) {
   const userId = await getUserId();
   if (!userId) return new Response(null, { status: 401 });
 
   const noteId = noteIdSchema.safeParse((await params).noteId);
-  const note = noteId.success ? await getNote(userId, noteId.data) : null;
+  if (!noteId.success) return new Response(null, { status: 404 });
+  const isNew = new URL(request.url).searchParams.has("new");
+  const note = (await getNote(userId, noteId.data)) ?? (isNew ? newNote(userId, noteId.data) : null);
   if (!note) return new Response(null, { status: 404 });
   return Response.json(note, { headers: { "cache-control": "private, no-store" } });
 }
@@ -28,8 +32,9 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/notes
   if (!userId) return new Response(null, { status: 401 });
 
   const noteId = noteIdSchema.safeParse((await params).noteId);
-  const save = await readAutosave(request, noteDraftSchema);
-  if (!noteId.success || !save) return new Response(null, { status: 400 });
+  if (!noteId.success) return new Response(null, { status: 400 });
+  const save = await readAutosave(request, userId, noteDraftSchema);
+  if (save instanceof Response) return save;
 
   return Response.json(await saveNote(userId, noteId.data, save.baseVersion, save.draft));
 }

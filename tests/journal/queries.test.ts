@@ -1,18 +1,20 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import {
-  createJournalEntry,
   deleteJournalEntry,
   getJournalEntry,
   listBlankEntries,
   listJournalEntries,
+  newJournalEntry,
   saveJournalEntry,
   type JournalDraft,
 } from "@/db/queries/journal";
 import { journalEntries } from "@/db/schema";
 
+import { blankEntry } from "../blank-documents";
 import { testUserFactory } from "../users";
 
 const createUser = testUserFactory();
@@ -32,10 +34,9 @@ const draft = (bodyMd: string, extra: Partial<JournalDraft> = {}): JournalDraft 
 });
 const numbers = async (userId: string) =>
   (await listJournalEntries(userId)).map((entry) => entry.entryNumber);
-/** The lists leave blank entries out. */
 async function writeEntry(userId: string, day: string) {
-  const id = await createJournalEntry(userId, day);
-  await saveJournalEntry(userId, id, 1, draft("Text"));
+  const id = randomUUID();
+  await saveJournalEntry(userId, id, 0, draft("Text"), day);
   return id;
 }
 const row = async (id: string) =>
@@ -51,7 +52,7 @@ describe("listing", () => {
   });
 
   it("gives the start of a long text on one line, without Markdown", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
     await saveJournalEntry(userA, id, 1, draft(`# Today\n\n**Tired** 😀 ${"word ".repeat(5000)}`));
 
     const [{ excerpt }] = await listJournalEntries(userA);
@@ -109,9 +110,9 @@ describe("numbering", () => {
 describe("a blank entry", () => {
   it("is in no list, and turning the page skips it", async () => {
     const first = await writeEntry(userA, "2026-12-01");
-    const blank = await createJournalEntry(userA, "2026-12-02");
+    const blank = await blankEntry(userA, "2026-12-02");
     const last = await writeEntry(userA, "2026-12-03");
-    const other = await createJournalEntry(userB, DAY);
+    const other = await blankEntry(userB, DAY);
 
     expect(await numbers(userA)).toEqual([3, 1]);
     expect((await getJournalEntry(userA, first))?.newer?.id).toBe(last);
@@ -123,20 +124,21 @@ describe("a blank entry", () => {
   });
 
   it("can be found however many there are", async () => {
-    for (let i = 0; i < 25; i++) await createJournalEntry(userA, DAY);
+    for (let i = 0; i < 25; i++) await blankEntry(userA, DAY);
     expect(await listBlankEntries(userA)).toHaveLength(25);
   });
 });
 
 describe("saving", () => {
   it("stores the text, type and mood together, and moves the version on", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
     const saved = draft("Slept well today", { entryType: "daily_checkin", moodLevel: 4 });
 
     expect(await saveJournalEntry(userA, id, 1, saved)).toEqual({ status: "saved", version: 2 });
 
     expect(await getJournalEntry(userA, id)).toEqual({
       id,
+      owner: userA,
       entryNumber: 1,
       entryDate: DAY,
       version: 2,
@@ -150,7 +152,7 @@ describe("saving", () => {
   });
 
   it("returns the newer entry instead of overwriting it", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
     await saveJournalEntry(userA, id, 1, draft("Laptop"));
 
     expect(await saveJournalEntry(userA, id, 1, draft("Phone"))).toEqual({
@@ -161,7 +163,7 @@ describe("saving", () => {
   });
 
   it("accepts a repeated save, but only if the mood matches too", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
     await saveJournalEntry(userA, id, 1, draft("Same"));
 
     expect(await saveJournalEntry(userA, id, 1, draft("Same"))).toEqual({
@@ -183,7 +185,7 @@ describe("tenant isolation", () => {
   });
 
   it("lets User B change none of User A's entries, and gives away no text", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await blankEntry(userA, DAY);
     await saveJournalEntry(userA, id, 1, draft("Private"));
     const before = await row(id);
 
@@ -195,5 +197,53 @@ describe("tenant isolation", () => {
     expect(await deleteJournalEntry(userB, id)).toBe(false);
 
     expect(await row(id)).toEqual(before);
+  });
+});
+
+describe("the first save", () => {
+  it("creates the entry with the day that it was opened on", async () => {
+    const id = randomUUID();
+    const mood = draft("", { moodLevel: 2 });
+    expect(await saveJournalEntry(userA, id, 0, mood, DAY)).toEqual({ status: "saved", version: 2 });
+    expect(await getJournalEntry(userA, id)).toMatchObject({ entryNumber: 1, entryDate: DAY, version: 2, draft: mood });
+    // A mood without text isn't blank.
+    expect(await listBlankEntries(userA)).toEqual([]);
+  });
+
+  it("creates one entry from 8 tries at once, without a gap in the numbers", async () => {
+    const id = randomUUID();
+    const save = (text: string) => saveJournalEntry(userA, id, 0, draft(text), DAY);
+    const same = await Promise.all(Array.from({ length: 8 }, () => save("Text")));
+    expect(same).toEqual(same.map(() => ({ status: "saved", version: 2 })));
+    expect(await save("Other tab")).toEqual({ status: "conflict", version: 2, draft: draft("Text") });
+    await writeEntry(userA, DAY);
+    expect(await numbers(userA)).toEqual([2, 1]);
+  });
+
+  it("is the only one that creates, so a deleted entry doesn't come back", async () => {
+    const id = await writeEntry(userA, DAY);
+    await deleteJournalEntry(userA, id);
+    expect(await saveJournalEntry(userA, id, 2, draft("Late"), DAY)).toEqual({ status: "missing" });
+    expect(await getJournalEntry(userA, id)).toBeNull();
+  });
+
+  it("with the id of User A's entry gives User B nothing and changes nothing", async () => {
+    const id = await writeEntry(userA, DAY);
+    const saved = await row(id);
+    expect(await saveJournalEntry(userB, id, 0, draft("Theirs"), DAY)).toEqual({ status: "missing" });
+    expect(await row(id)).toEqual(saved);
+    expect(await listJournalEntries(userB)).toEqual([]);
+  });
+
+  it("comes after the newest entry that isn't blank", async () => {
+    const last = await writeEntry(userA, "2026-12-01");
+    await blankEntry(userA, "2026-12-02");
+    await writeEntry(userB, DAY);
+    expect(await newJournalEntry(userA, randomUUID(), DAY)).toMatchObject({
+      version: 0,
+      entryNumber: null,
+      older: { id: last, entryDate: "2026-12-01" },
+      newer: null,
+    });
   });
 });
