@@ -611,7 +611,8 @@
 
 ## 2026-12-30: Planned time on task cards
 
-- **Send a few more than you show.** A card shows one planned time, but a tab can stay open past it. With the next five in hand it moves on by itself, without a refresh that could fail offline.
+- **Send a little more than you show.** A card shows one planned time, but a tab can stay open past it. With all of the next two days in hand it moves on by itself.
+- **A fixed number is not a time.** The first version sent the next five, and a sixth one on the same day never showed. The page now loads again on each new day, so what it holds has to last for a day, however many that are.
 
 ## 2026-12-31: Tests that failed every evening
 

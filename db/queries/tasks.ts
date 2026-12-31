@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, sql, TransactionRollbackError } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql, TransactionRollbackError } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
@@ -23,7 +23,7 @@ export type BoardTask = Pick<
   tags: Tag[];
   checklistDone: number;
   checklistTotal: number;
-  /** The next few times planned for it, also one that is going on. The first is the earliest. */
+  /** The times planned for it in the next two days, one that is going on, and the first one later. */
   planned: Pick<PlannedWork, "startsAt" | "endsAt">[];
 };
 
@@ -48,8 +48,11 @@ const position = sql<string>`${tasks.position} COLLATE "C"`;
 const checklistPosition = sql`${taskSubtasks.position} COLLATE "C"`;
 const tagColumns = { id: tags.id, name: tags.name, colorToken: tags.colorToken };
 
-/** A card shows one. The others are for a page that stays open until that one is over. */
-const PLANNED_PER_CARD = 5;
+/**
+ * A card shows one planned time. The others are for a page that stays open until that one is over.
+ * It loads again on each new day, and a second day leaves time to try again after an outage.
+ */
+const PLANNED_AHEAD_MS = 48 * 3_600_000;
 
 /**
  * The user's unarchived tasks in board order.
@@ -74,7 +77,9 @@ export async function listBoardTasks(userId: string, now = new Date()): Promise<
       taskId: taskDoBlocks.taskId,
       startsAt: taskDoBlocks.startsAt,
       endsAt: taskDoBlocks.endsAt,
-      place: sql<number>`row_number() over (partition by ${taskDoBlocks.taskId} order by ${taskDoBlocks.startsAt}, ${taskDoBlocks.id})`.as("place"),
+      previous: sql`lag(${taskDoBlocks.startsAt}) over (partition by ${taskDoBlocks.taskId} order by ${taskDoBlocks.startsAt}, ${taskDoBlocks.id})`
+        .mapWith(taskDoBlocks.startsAt)
+        .as("previous"),
     })
     .from(taskDoBlocks)
     .where(
@@ -113,8 +118,9 @@ export async function listBoardTasks(userId: string, now = new Date()): Promise<
     db
       .select({ taskId: upcoming.taskId, startsAt: upcoming.startsAt, endsAt: upcoming.endsAt })
       .from(upcoming)
-      .where(lte(upcoming.place, PLANNED_PER_CARD))
-      .orderBy(asc(upcoming.place)),
+      // All that start soon, and the first one after them.
+      .where(or(isNull(upcoming.previous), lt(upcoming.previous, new Date(now.getTime() + PLANNED_AHEAD_MS))))
+      .orderBy(asc(upcoming.startsAt)),
   ]);
 
   const tagsByTask = Map.groupBy(links, ({ taskId }) => taskId);
