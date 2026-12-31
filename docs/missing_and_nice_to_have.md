@@ -37,6 +37,7 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 - **Focus: long break:** a longer break after every fourth work phase.
 - **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.1.
 - **Focus: alert when a phase ends:** a sound or a browser notification.
+- **.ics: calendars that update themselves** from a pasted link, instead of uploading a new file. Planned for v4, with the trade-offs in `scope_release_plan.md`.
 - **.ics: test with real exports** from Ryan's Canvas, Google and Outlook calendars. The tests use files written to match those formats.
 - **.ics: HTML descriptions** as plain text or Markdown.
 - **.ics: zipped exports,** which is how Google Calendar provides them.
