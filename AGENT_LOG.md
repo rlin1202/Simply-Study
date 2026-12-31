@@ -617,3 +617,14 @@
 ## 2026-12-31: Tests that failed every evening
 
 - **A test has a timezone, also when it doesn't say so.** The browser was in New York and the test account in UTC. They agree on "today" for 19 hours of the day, so the checks were red only from 7 PM to midnight in New York.
+
+## 2026-12-31: Helpers that new code should use
+
+These rules were only in private notes. The reasons are in the comments of each file or in the entries above.
+
+- **A page or an action:** the timezone comes from `requireProfile()` (`lib/auth/session.ts`), never from the browser. An action behind a form with text uses `getUserId()` and returns a message, because the redirect of `requireUserId()` drops the text. The form shows a failed call with `actionError()` (`lib/action-error.ts`).
+- **A new way to create rows:** call `isFull()` (`db/queries/storage.ts`) first.
+- **A long text that saves by itself:** reuse `lib/autosave`. It needs a version column, a PUT route handler and a key in `localStorage`. The field stays read-only until `useIsLoaded()`.
+- **A new table:** row level security is not in the TypeScript schema, so `pnpm db:generate` leaves it out. Add it in a custom migration, as in `drizzle/0010_reminders_rls.sql`.
+- **A test that adds a user and opens a page:** fill in `first_name`, `last_name` and `username`, or the layout leads to `/welcome`. Find a password field with `{ exact: true }`, because "Show password" matches "Password" too.
+- **What our checks can't see:** axe skips the contrast of shapes such as bars and icons, and Better Auth skips its check of the address in Vitest. Look at the first yourself, and test the second in the browser.
