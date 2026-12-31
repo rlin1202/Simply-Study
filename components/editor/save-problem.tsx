@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { focusRing } from "@/components/ui/styles";
 import type { Autosaver, AutosaveState } from "@/lib/autosave/autosaver";
+import { fullMessage } from "@/lib/storage-limits";
 import { MAX_BODY_LENGTH } from "@/lib/text/schema";
 
 /** Explains why a text is not saved, and offers what the student can do about it. */
@@ -15,6 +16,7 @@ export function SaveProblem<Draft>({
   state,
   saver,
   noun,
+  kind,
   toText,
   textRef,
   ref,
@@ -23,6 +25,8 @@ export function SaveProblem<Draft>({
   saver: Autosaver<Draft>;
   /** What is being edited, for example "note". */
   noun: string;
+  /** What it counts as when there is no room for more. */
+  kind: "notes" | "journal entries";
   /** The whole draft as plain text, to compare or copy. */
   toText: (draft: Draft) => string;
   /** Where the focus goes once a version is chosen, because the buttons are gone by then. */
@@ -95,6 +99,18 @@ export function SaveProblem<Draft>({
             title={`This ${noun} is too long to save`}
             text={`Shorten the text to ${MAX_BODY_LENGTH.toLocaleString("en-US")} characters. ${whereItIs}`}
           />
+        </Alert>
+      );
+
+    case "full":
+      return (
+        <Alert {...shared} variant="destructive">
+          <TriangleAlertIcon aria-hidden />
+          <Message title={`There is no room for this ${noun}`} text={`${fullMessage(kind)} ${whereItIs}`}>
+            <Button variant="outline" onClick={saver.flush}>
+              Try again
+            </Button>
+          </Message>
         </Alert>
       );
 

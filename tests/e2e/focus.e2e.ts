@@ -158,6 +158,27 @@ test("the timer fits a phone", { tag: "@phone" }, async ({ userPage: page }) => 
   await expectAccessible(page);
 });
 
+test("a new note beside the timer exists only once something is typed", async ({ userPage: page, user, pool }) => {
+  const count = async () =>
+    (await pool.query(`SELECT count(*)::int FROM notes WHERE user_id = $1`, [user.id])).rows[0].count;
+  await startSession(page);
+  await page.getByRole("button", { name: "New note" }).click();
+  const title = page.getByLabel("Title", { exact: true });
+  await expect(title).toBeFocused();
+  await page.reload();
+  await expect(title).toBeVisible();
+  expect(await count()).toBe(0);
+
+  await title.fill("Lecture 5");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  // The list of notes knows it from then on, and so does a reload.
+  await expect(page.getByRole("combobox", { name: "Note" })).toHaveText("Lecture 5");
+  await expect(title).toBeFocused();
+  await page.reload();
+  await expect(title).toHaveValue("Lecture 5");
+  expect(await count()).toBe(1);
+});
+
 test("signing out in another tab does not take the scratchpad away", async ({
   userPage: page,
   user,

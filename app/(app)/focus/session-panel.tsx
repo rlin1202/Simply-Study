@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { barButtons, focusRing } from "@/components/ui/styles";
 import type { ActiveFocusSession, FocusTaskOption } from "@/db/queries/focus";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
-import { rememberOpenNote, useOpenNoteId } from "@/lib/focus/open-note";
+import { rememberOpenNote, useIsOpenNoteNew, useOpenNoteId } from "@/lib/focus/open-note";
 import type { WeekGroup } from "@/lib/focus/week";
 import type { PartOfDay } from "@/lib/home/greeting";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
@@ -68,6 +68,7 @@ export function SessionPanel({
   const barAlertRef = useHeightVariable("--bar-alert");
   const scratchpad = useScratchpad(session.id, session.scratchpadMd);
   const noteId = useOpenNoteId(session.id);
+  const isNoteNew = useIsOpenNoteNew(session.id);
   const [chosenView, setChosenView] = useState<View | null>(null);
   const [isWeekOpen, setIsWeekOpen] = useState(false);
 
@@ -231,9 +232,10 @@ export function SessionPanel({
 
         <NotePanel
           noteId={noteId}
+          isNew={isNoteNew}
           options={noteOptions}
-          onChange={(next) => {
-            rememberOpenNote(session.id, next);
+          onChange={(next, isNew) => {
+            rememberOpenNote(session.id, next, isNew);
             setChosenView("note");
           }}
           className={cn(

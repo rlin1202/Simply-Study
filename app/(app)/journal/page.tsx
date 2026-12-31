@@ -52,7 +52,7 @@ async function EntryList() {
   ]);
   // Blank ones take room too, and only what is listed can be deleted.
   const entries = await listJournalEntries(userId, undefined, isAccountNearlyFull);
-  const unsaved = <UnsavedDrafts blank={blank} kind="journal entry" />;
+  const unsaved = <UnsavedDrafts blank={blank} kind="journal entry" owner={userId} />;
   if (entries.length === 0) {
     return (
       <>

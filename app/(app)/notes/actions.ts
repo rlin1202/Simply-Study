@@ -1,22 +1,22 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 
-import { createNote, deleteNote } from "@/db/queries/notes";
+import { deleteNote } from "@/db/queries/notes";
 import { isFull } from "@/db/queries/storage";
 import { requireUserId } from "@/lib/auth/session";
 import { noteIdSchema } from "@/lib/notes/draft";
 import { fullMessage } from "@/lib/storage-limits";
 
-/** Creates an empty note and opens it. Returns a message if there is no room for one. */
+/**
+ * Opens a page for a new note, or returns a message if there is no room for one. The note itself is
+ * created by its first save, so nothing stays behind if the student types nothing.
+ */
 export async function createNoteAction(): Promise<string> {
   const userId = await requireUserId();
   if (await isFull(userId, "notes")) return fullMessage("notes");
-  const id = await createNote(userId);
-  // The list is in the layout, which would otherwise stay as it is.
-  refresh();
-  redirect(`/notes/${id}`);
+  redirect(`/notes/${randomUUID()}?new`);
 }
 
 /**

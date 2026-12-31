@@ -36,7 +36,7 @@ async function NoteList() {
   const [blank, isAccountNearlyFull] = await Promise.all([listBlankNotes(userId), isNearlyFull(userId, "notes")]);
   // Blank ones take room too, and only what is listed can be deleted.
   const notes = await listNotes(userId, undefined, isAccountNearlyFull);
-  const unsaved = <UnsavedDrafts blank={blank} kind="note" />;
+  const unsaved = <UnsavedDrafts blank={blank} kind="note" owner={userId} />;
   if (notes.length === 0) {
     return (
       <>

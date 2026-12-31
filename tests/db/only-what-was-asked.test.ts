@@ -21,6 +21,7 @@ import { NO_REPEAT, type Repeat } from "@/lib/calendar/repeat";
 import type { EventTiming } from "@/lib/ics/types";
 
 import { parseOk, vcalendar, vevent } from "../ics/helpers";
+import { blankEntry, blankNote } from "../blank-documents";
 import { testUserFactory } from "../users";
 
 /**
@@ -84,9 +85,9 @@ async function fill(userId: string) {
   const eventIds = await each((n) => ownEvents.createOwnEvent(userId, texts(`Event ${n}`), timing));
   for (const id of eventIds) await calendar.createTaskFromEvent(userId, id);
 
-  const noteIds = await each(() => notes.createNote(userId));
+  const noteIds = await each(() => blankNote(userId));
   for (const [index, id] of noteIds.entries()) await notes.saveNote(userId, id, 1, { title: `Note ${index + 1}`, bodyMd: "" });
-  const entryIds = await each((n) => journal.createJournalEntry(userId, `2027-01-0${n}`));
+  const entryIds = await each((n) => blankEntry(userId, `2027-01-0${n}`));
   const reminderIds = (await each((n) => ownReminders.createReminder(userId, `Reminder ${n}`, reminderTimes, false, new Date("2027-01-01T00:00Z")))).map((id) => id!);
   const [ended, active] = await each(async (n) => {
     const { session } = await focus.startFocusSession(userId, { taskId: taskIds[n - 1], plannedWorkMinutes: 25, plannedBreakMinutes: 5 }, NOON);
@@ -434,7 +435,6 @@ const EXCEPTIONS: Record<string, string> = {
   insertTask: "only adds, a part of createTask",
   createTask: "only adds",
   createTag: "only adds",
-  createNote: "only adds",
   createJournalEntry: "only adds",
   createOwnEvent: "only adds",
   createReminder: "only adds",

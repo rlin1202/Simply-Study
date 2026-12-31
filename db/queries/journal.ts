@@ -4,8 +4,10 @@ import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
 import { journalEntries } from "@/db/schema";
-import type { SaveResult } from "@/lib/autosave/types";
+import { FIRST_SAVED, NOT_CREATED, type SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
+
+import { isFull } from "./storage";
 
 type JournalEntry = typeof journalEntries.$inferSelect;
 
@@ -21,7 +23,10 @@ export type JournalListItem = Pick<
 const EXCERPT_SOURCE_LENGTH = 280;
 /** What autosave writes. The type and the mood travel with the text, so one version covers all. */
 export type JournalDraft = Pick<JournalEntry, "bodyMd" | "entryType" | "moodLevel">;
-export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryNumber" | "entryDate"> & {
+export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryDate"> & {
+  owner: string;
+  /** Null until the first save, which gives the entry its number. */
+  entryNumber: number | null;
   version: number;
   draft: JournalDraft;
   /** The entries written just before and just after this one, to turn the page. */
@@ -30,7 +35,7 @@ export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryNumber" | "entryD
 };
 export type JournalNeighbor = Pick<JournalEntry, "id" | "entryDate">;
 
-/** Opened with "New entry", but nothing was ever saved in it. */
+/** Opened with "New entry" when that still created one at once, and nothing was ever saved in it. */
 const blank = (entries: Record<"contentVersion" | "bodyMd" | "moodLevel", AnyPgColumn>) =>
   and(eq(entries.contentVersion, 1), eq(entries.bodyMd, ""), isNull(entries.moodLevel))!;
 
@@ -105,7 +110,31 @@ export async function getJournalEntry(
     .where(ownEntry(userId, entryId));
   if (!entry) return null;
   const { bodyMd, entryType, moodLevel, ...rest } = entry;
-  return { ...rest, draft: { bodyMd, entryType, moodLevel } };
+  return { ...rest, owner: userId, draft: { bodyMd, entryType, moodLevel } };
+}
+
+/** An entry to write in that isn't in the database, after the newest one. The first save creates it. */
+export async function newJournalEntry(
+  userId: string,
+  entryId: string,
+  entryDate: string,
+): Promise<OpenJournalEntry> {
+  const [older] = await db
+    .select({ id: journalEntries.id, entryDate: journalEntries.entryDate })
+    .from(journalEntries)
+    .where(and(eq(journalEntries.userId, userId), not(blank(journalEntries))))
+    .orderBy(desc(journalEntries.entryNumber))
+    .limit(1);
+  return {
+    id: entryId,
+    owner: userId,
+    entryNumber: null,
+    entryDate,
+    version: NOT_CREATED,
+    draft: { bodyMd: "", entryType: "freeform", moodLevel: null },
+    older: older ?? null,
+    newer: null,
+  };
 }
 
 /** The user's blank entries, newest first. Like listBlankNotes. */
@@ -118,47 +147,73 @@ export async function listBlankEntries(userId: string): Promise<{ id: string }[]
 }
 
 /**
- * Creates an empty entry with the user's next number and returns its id. `entryDate` is the day
- * in the user's own timezone, from dayIn().
+ * Creates the entry with the user's next number. `entryDate` is the day in the student's own timezone
+ * on which it was opened, from dayIn().
  *
  * Without the lock, two requests at once would read the same highest number and one would fail.
  * The unique index on (user_id, entry_number) finds that number in O(log n).
+ *
+ * Null if the id is taken, as in createNote.
  */
-export async function createJournalEntry(userId: string, entryDate: string): Promise<string> {
+export async function createJournalEntry(
+  userId: string,
+  entryId: string,
+  entryDate: string,
+  draft: JournalDraft,
+) {
   return db.transaction(async (tx) => {
     await lockForUser(tx, "journal", userId);
     const [{ next }] = await tx
       .select({ next: sql<number>`coalesce(max(${journalEntries.entryNumber}), 0) + 1` })
       .from(journalEntries)
       .where(eq(journalEntries.userId, userId));
-    const [{ id }] = await tx
+    const [created] = await tx
       .insert(journalEntries)
-      .values({ userId, entryDate, entryNumber: next })
-      .returning({ id: journalEntries.id });
-    return id;
+      .values({
+        id: entryId,
+        userId,
+        entryDate,
+        entryNumber: next,
+        contentVersion: FIRST_SAVED,
+        wordCount: countWords(draft.bodyMd),
+        ...draft,
+      })
+      .onConflictDoNothing({ target: journalEntries.id })
+      .returning({ version: journalEntries.contentVersion });
+    return created ?? null;
   });
 }
 
-/** Saves the entry if nobody has changed it since `baseVersion`. Works like saveNote. */
+/**
+ * Saves the entry if nobody has changed it since `baseVersion`, or creates it with the day `entryDate`
+ * if that is NOT_CREATED. Works like saveNote.
+ */
 export async function saveJournalEntry(
   userId: string,
   entryId: string,
   baseVersion: number,
-  draft: JournalDraft,
+  { bodyMd, entryType, moodLevel }: JournalDraft,
+  entryDate?: string,
 ): Promise<SaveResult<JournalDraft>> {
-  const { bodyMd, entryType, moodLevel } = draft;
-  const [saved] = await db
-    .update(journalEntries)
-    .set({
-      bodyMd,
-      entryType,
-      moodLevel,
-      wordCount: countWords(bodyMd),
-      contentVersion: sql`${journalEntries.contentVersion} + 1`,
-    })
-    .where(and(ownEntry(userId, entryId), eq(journalEntries.contentVersion, baseVersion)))
-    .returning({ version: journalEntries.contentVersion });
-  if (saved) return { status: "saved", version: saved.version };
+  const draft = { bodyMd, entryType, moodLevel };
+  if (baseVersion === NOT_CREATED) {
+    if (entryDate && !(await getJournalEntry(userId, entryId))) {
+      if (await isFull(userId, "journal entries")) return { status: "full" };
+      const created = await createJournalEntry(userId, entryId, entryDate, draft);
+      if (created) return { status: "saved", ...created };
+    }
+  } else {
+    const [saved] = await db
+      .update(journalEntries)
+      .set({
+        ...draft,
+        wordCount: countWords(bodyMd),
+        contentVersion: sql`${journalEntries.contentVersion} + 1`,
+      })
+      .where(and(ownEntry(userId, entryId), eq(journalEntries.contentVersion, baseVersion)))
+      .returning({ version: journalEntries.contentVersion });
+    if (saved) return { status: "saved", version: saved.version };
+  }
 
   const current = await getJournalEntry(userId, entryId);
   if (!current) return { status: "missing" };
