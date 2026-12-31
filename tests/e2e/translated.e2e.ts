@@ -39,6 +39,12 @@ async function translate(page: Page) {
     contextId: executionContextId,
   });
   expect(exceptionDetails).toBeUndefined();
+  // React starts anew if the translator was faster, and a press before that is lost.
+  await page.waitForFunction(() => {
+    const buttons = [...document.querySelectorAll("main button")];
+    const isReacts = (node: Element) => Object.keys(node).some((key) => key.startsWith("__reactProps$"));
+    return buttons.length > 0 && buttons.every(isReacts);
+  });
 }
 
 const problems = (page: Page) => page.getByRole("button", { name: "Try again" });
