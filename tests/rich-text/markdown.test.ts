@@ -97,6 +97,7 @@ describe("reading", () => {
   it("links a typed address by itself only if nothing of the sentence is in it", () => {
     expect(["https://a.example/x", "https://a.example/x。次", "a.example"].map(isOnlyAddress)).toEqual([true, false, false]);
     expect(["https://a.example/?f[id]=12", "https://a.example/*/b"].map(isOnlyAddress)).toEqual([true, true]);
+    expect(["https://a.example/x”", "https://a.example/x»", "https://a.example/A_(b)"].map(isOnlyAddress)).toEqual([false, false, true]);
   });
 
   it("reads nested lists", () => {
