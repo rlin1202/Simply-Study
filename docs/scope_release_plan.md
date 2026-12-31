@@ -477,8 +477,8 @@ The tables of all three releases, why they look like that and what each choice c
   - *Renaming and recoloring an imported calendar.* A newer file keeps both. *Trade-off:* only four colors, not any color as for tags. Red is left out, because the whole calendar would look overdue. "My events" can't be changed yet.
   - *A colored bar at the current section* in the navigation, next to the bold text and grey fill. *Trade-off:* none.
 
-### After v3.0 — Changes From Using It
-Asked for by Ryan on 2026-12-30, after the release. In `dev`, and live with the next release. It needs migration 0011.
+### After v3.0 — Changes From Using It (Released)
+Asked for by Ryan on 2026-12-30, after the release. Released on 2026-12-31 (UTC), with migration 0011.
 
 - **Reminders: the time is optional (built).** The form starts with today and no time. How that works was chosen by Claude:
   - *Without a time, it comes at 9 AM,* for the message in the app and for the email. No screen says 9 AM besides the form. *Trade-off:* the hour can't be changed. Someone who wants another one types a time.
