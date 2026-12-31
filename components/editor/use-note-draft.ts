@@ -2,6 +2,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import type { NoteDraft, OpenNote } from "@/db/queries/notes";
+import { backupKey } from "@/lib/autosave/backup-key";
 import { useAutosave } from "@/lib/autosave/use-autosave";
 import { noteBackupSchema } from "@/lib/notes/draft";
 
@@ -21,7 +22,7 @@ export function useNoteDraft(note: OpenNote, titleRef: React.RefObject<HTMLEleme
   const result = useAutosave<NoteDraft>({
     initial: note,
     url: `/api/notes/${note.id}`,
-    storageKey: `simply-study:note:${note.id}`,
+    storageKey: backupKey("note", note.id),
     parseDraft,
     isSame,
     onSaved: router.refresh,

@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, asc, desc, eq, gt, isNull, lt, not, sql } from "drizzle-orm";
+import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
@@ -30,13 +30,19 @@ export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryNumber" | "entryD
 };
 export type JournalNeighbor = Pick<JournalEntry, "id" | "entryDate">;
 
+/** Opened with "New entry", but nothing was ever saved in it. */
+const blank = (entries: Record<"contentVersion" | "bodyMd" | "moodLevel", AnyPgColumn>) =>
+  and(eq(entries.contentVersion, 1), eq(entries.bodyMd, ""), isNull(entries.moodLevel))!;
+
 /**
- * The user's entries, newest first, or only the first `limit` of them. Postgres sends only the
- * start of each text, so the list stays small however long the entries are.
+ * The user's entries, newest first, or only the first `limit` of them. Blank ones are left out unless
+ * `withBlank` is set, as in listNotes. Postgres sends only the start of each text, so the list stays
+ * small however long the entries are.
  */
 export async function listJournalEntries(
   userId: string,
   limit?: number,
+  withBlank = false,
 ): Promise<JournalListItem[]> {
   const query = db
     .select({
@@ -49,7 +55,7 @@ export async function listJournalEntries(
       start: sql<string>`left(${journalEntries.bodyMd}, ${EXCERPT_SOURCE_LENGTH})`,
     })
     .from(journalEntries)
-    .where(eq(journalEntries.userId, userId))
+    .where(and(eq(journalEntries.userId, userId), withBlank ? undefined : not(blank(journalEntries))))
     .orderBy(desc(journalEntries.entryNumber));
   const rows = await (limit === undefined ? query : query.limit(limit));
   return rows.map(({ start, ...entry }) => ({ ...entry, excerpt: excerptOf(start) }));
@@ -69,7 +75,13 @@ export async function getJournalEntry(
     db
       .select({ id: other.id, entryDate: other.entryDate })
       .from(other)
-      .where(and(eq(other.userId, userId), compare(other.entryNumber, journalEntries.entryNumber)))
+      .where(
+        and(
+          eq(other.userId, userId),
+          compare(other.entryNumber, journalEntries.entryNumber),
+          not(blank(other)),
+        ),
+      )
       .orderBy(order(other.entryNumber))
       .limit(1);
   const older = nextTo(lt, desc).as("older");
@@ -94,6 +106,15 @@ export async function getJournalEntry(
   if (!entry) return null;
   const { bodyMd, entryType, moodLevel, ...rest } = entry;
   return { ...rest, draft: { bodyMd, entryType, moodLevel } };
+}
+
+/** The user's blank entries, newest first. Like listBlankNotes. */
+export async function listBlankEntries(userId: string): Promise<{ id: string }[]> {
+  return db
+    .select({ id: journalEntries.id })
+    .from(journalEntries)
+    .where(and(eq(journalEntries.userId, userId), blank(journalEntries)))
+    .orderBy(desc(journalEntries.entryNumber));
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isWholeAddress, splitAtAddresses } from "@/lib/rich-text/inline";
+import { isOnlyAddress, splitAtAddresses } from "@/lib/rich-text/inline";
 import { parseMarkdown, plainText, writeMarkdown } from "@/lib/rich-text/markdown";
 import type { Block, Doc, List, Mark, Paragraph, TextNode } from "@/lib/rich-text/types";
 
@@ -95,7 +95,9 @@ describe("reading", () => {
   });
 
   it("links a typed address by itself only if nothing of the sentence is in it", () => {
-    expect(["https://a.example/x", "https://a.example/x。次", "a.example"].map(isWholeAddress)).toEqual([true, false, false]);
+    expect(["https://a.example/x", "https://a.example/x。次", "a.example"].map(isOnlyAddress)).toEqual([true, false, false]);
+    expect(["https://a.example/?f[id]=12", "https://a.example/*/b"].map(isOnlyAddress)).toEqual([true, true]);
+    expect(["https://a.example/x”", "https://a.example/x»", "https://a.example/A_(b)"].map(isOnlyAddress)).toEqual([false, false, true]);
   });
 
   it("reads nested lists", () => {

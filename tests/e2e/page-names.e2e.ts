@@ -6,7 +6,8 @@ test("every page has its own title, and a screen reader hears it", async ({
   pool,
 }) => {
   await pool.query(
-    `INSERT INTO notes (user_id, title, last_edited_at) VALUES ($1, 'Biology', now()), ($1, '', now() - interval '1 day')`,
+    `INSERT INTO notes (user_id, title, last_edited_at, content_version)
+     VALUES ($1, 'Biology', now(), 2), ($1, '', now() - interval '1 day', 2)`,
     [user.id],
   );
   // Next.js announces some pages correctly by itself, and the app then stays silent.

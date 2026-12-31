@@ -195,7 +195,7 @@ function SearchList({
                     "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:-outline-offset-2",
                 )}
               >
-                {option.label}
+                <span dir="auto">{option.label}</span>
                 {option.value === value && <CheckIcon aria-hidden className="absolute right-2" />}
               </div>
             ))}

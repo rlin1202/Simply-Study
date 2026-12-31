@@ -122,7 +122,7 @@ export function UploadForm({
             <FileIcon aria-hidden />
             Choose a file
           </label>
-          <span className="min-w-0 truncate text-sm text-muted-foreground">
+          <span dir="auto" className="min-w-0 truncate text-sm text-muted-foreground">
             {file?.name ?? "No file yet"}
           </span>
         </div>
@@ -143,7 +143,7 @@ export function UploadForm({
             <SelectContent>
               {calendars.map((calendar) => (
                 <SelectItem key={calendar.id} value={calendar.id}>
-                  Update existing: {calendar.name}
+                  Update existing: <bdi>{calendar.name}</bdi>
                 </SelectItem>
               ))}
               <SelectItem value={NEW_CALENDAR}>Import as new calendar</SelectItem>

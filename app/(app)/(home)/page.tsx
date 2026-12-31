@@ -187,11 +187,11 @@ async function RecentNotes() {
             {/* On a phone the date goes under the text, or it takes a third of the row. */}
             <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
               <span className="min-w-0 sm:flex-1">
-                <span className="block truncate text-sm font-bold">
+                <span dir="auto" className="block truncate text-sm font-bold">
                   {note.title || "Untitled note"}
                 </span>{" "}
                 {note.excerpt && (
-                  <span className="block truncate text-sm text-muted-foreground">
+                  <span dir="auto" className="block truncate text-sm text-muted-foreground">
                     {note.excerpt}
                   </span>
                 )}

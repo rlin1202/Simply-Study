@@ -41,3 +41,9 @@ export async function isFull(
   const count = await on.$count(table, and(eq(table.userId, userId), isCounted));
   return count >= MAX_PER_USER[kind];
 }
+
+/** Earlier than isFull, so that what a student is deleting to make room doesn't go out of sight. */
+export async function isNearlyFull(userId: string, kind: "notes" | "journal entries"): Promise<boolean> {
+  const table = TABLES[kind];
+  return (await db.$count(table, eq(table.userId, userId))) >= 0.9 * MAX_PER_USER[kind];
+}

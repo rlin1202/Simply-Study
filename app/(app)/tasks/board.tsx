@@ -89,7 +89,7 @@ export function Board({
   const [dragged, setDragged] = useState<BoardTask | null>(null);
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
   /** The task that Undo is bringing back. */
-  const restored = useRef<{ id: string; focus: (id: string) => void } | null>(null);
+  const restored = useRef<{ id: string; focus: ReturnType<typeof followUndo> } | null>(null);
   const lastMove = useRef<{ taskId: string; hasFocused: boolean; neighbours: string[] } | null>(null);
   /** For Undo, which is pressed long after the render that its message comes from. */
   const latestTasks = useRef(tasks);
@@ -126,7 +126,7 @@ export function Board({
     const back = restored.current;
     if (back === null || !tasks.some((task) => task.id === back.id)) return;
     restored.current = null;
-    back.focus(cardMenuId(back.id));
+    back.focus(cardMenuId(back.id), tabId(openColumn));
   });
 
   useFocusFallback(shownTasks.length, NEW_TASK_ID);
@@ -169,9 +169,13 @@ export function Board({
     });
   }
 
-  /** Below all cards of that column, hidden ones too. */
+  /**
+   * Below all cards of that column, hidden ones too. In Complete it goes to the top, where "Done" on
+   * Home puts it too, because the last things that were finished are the ones to look at.
+   */
   function moveToColumn(task: BoardTask, status: TaskStatus, onDone?: () => void) {
-    move(task, { status, afterId: tasks.findLast((other) => other.status === status)?.id ?? null }, onDone);
+    const last = tasks.findLast((other) => other.status === status)?.id ?? null;
+    move(task, { status, afterId: status === "done" ? null : last }, onDone);
   }
 
   const actions: CardActions = {
@@ -276,7 +280,7 @@ export function Board({
   };
 
   /** The message stays when the student goes to another page. The focus is not taken from there. */
-  const willRestore = (task: BoardTask, page: string, focus: (id: string) => void) => {
+  const willRestore = (task: BoardTask, page: string, focus: ReturnType<typeof followUndo>) => {
     if (location.pathname === page) restored.current = { id: task.id, focus };
   };
 

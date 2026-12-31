@@ -2,7 +2,14 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { createNote, deleteNote, getNote, listNotes, saveNote } from "@/db/queries/notes";
+import {
+  createNote,
+  deleteNote,
+  getNote,
+  listBlankNotes,
+  listNotes,
+  saveNote,
+} from "@/db/queries/notes";
 import { notes } from "@/db/schema";
 
 import { testUserFactory } from "../users";
@@ -25,13 +32,35 @@ describe("listing", () => {
       await createNote(userA),
       await createNote(userA),
     ];
-    await createNote(userB);
-    await saveNote(userA, first, 1, draft("Edited last"));
+    await saveNote(userB, await createNote(userB), 1, draft("Theirs"));
+    for (const id of [second, third, first]) await saveNote(userA, id, 1, draft("Text"));
+    await saveNote(userA, first, 2, draft("Edited last"));
 
     const ids = (await listNotes(userA, 2)).map((note) => note.id);
     expect(ids[0]).toBe(first);
     expect(ids).toHaveLength(2);
     expect([second, third]).toContain(ids[1]);
+  });
+
+  it("leaves blank notes out, but not one whose text was deleted", async () => {
+    const blank = await createNote(userA);
+    const emptied = await createNote(userA);
+    await saveNote(userA, emptied, 1, draft("Text"));
+    await saveNote(userA, emptied, 2, draft(""));
+    const theirs = await createNote(userB);
+
+    expect((await listNotes(userA)).map(({ id }) => id)).toEqual([emptied]);
+    expect(await listBlankNotes(userA)).toEqual([{ id: blank }]);
+    expect(await listBlankNotes(userB)).toEqual([{ id: theirs }]);
+    // For a full account.
+    const all = (await listNotes(userA, undefined, true)).map(({ id }) => id);
+    expect(all.toSorted()).toEqual([blank, emptied].toSorted());
+  });
+
+  // The page looks in the browser for text of each blank one, so none may be missing.
+  it("finds blank notes however many there are", async () => {
+    for (let i = 0; i < 25; i++) await createNote(userA);
+    expect(await listBlankNotes(userA)).toHaveLength(25);
   });
 });
 
@@ -122,6 +151,7 @@ it("records the time of an edit, which moves the note up the list", async () => 
 describe("tenant isolation", () => {
   it("shows User B none of User A's notes", async () => {
     const id = await createNote(userA);
+    await saveNote(userA, id, 1, draft("Private"));
 
     expect(await listNotes(userB)).toEqual([]);
     expect(await getNote(userB, id)).toBeNull();

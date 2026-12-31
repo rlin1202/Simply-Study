@@ -6,6 +6,7 @@ import {
   createJournalEntry,
   deleteJournalEntry,
   getJournalEntry,
+  listBlankEntries,
   listJournalEntries,
   saveJournalEntry,
   type JournalDraft,
@@ -31,14 +32,20 @@ const draft = (bodyMd: string, extra: Partial<JournalDraft> = {}): JournalDraft 
 });
 const numbers = async (userId: string) =>
   (await listJournalEntries(userId)).map((entry) => entry.entryNumber);
+/** The lists leave blank entries out. */
+async function writeEntry(userId: string, day: string) {
+  const id = await createJournalEntry(userId, day);
+  await saveJournalEntry(userId, id, 1, draft("Text"));
+  return id;
+}
 const row = async (id: string) =>
   (await db.select().from(journalEntries).where(eq(journalEntries.id, id)))[0];
 
 describe("listing", () => {
   it("returns only the user's newest entry when limited to one", async () => {
-    await createJournalEntry(userA, DAY);
-    const newest = await createJournalEntry(userA, DAY);
-    await createJournalEntry(userB, DAY);
+    await writeEntry(userA, DAY);
+    const newest = await writeEntry(userA, DAY);
+    await writeEntry(userB, DAY);
 
     expect((await listJournalEntries(userA, 1)).map(({ id }) => id)).toEqual([newest]);
   });
@@ -55,10 +62,10 @@ describe("listing", () => {
 
 describe("turning the page", () => {
   it("finds the entries around one, past deleted ones and never another user's", async () => {
-    const first = await createJournalEntry(userA, "2026-12-01");
-    const second = await createJournalEntry(userA, "2026-12-02");
-    const third = await createJournalEntry(userA, "2026-12-03");
-    for (let i = 0; i < 5; i++) await createJournalEntry(userB, DAY);
+    const first = await writeEntry(userA, "2026-12-01");
+    const second = await writeEntry(userA, "2026-12-02");
+    const third = await writeEntry(userA, "2026-12-03");
+    for (let i = 0; i < 5; i++) await writeEntry(userB, DAY);
     await deleteJournalEntry(userA, second);
 
     expect(await getJournalEntry(userA, first)).toMatchObject({
@@ -74,28 +81,50 @@ describe("turning the page", () => {
 
 describe("numbering", () => {
   it("counts from 1 for each user and lists the newest first", async () => {
-    await createJournalEntry(userA, DAY);
-    await createJournalEntry(userA, DAY);
-    await createJournalEntry(userB, DAY);
+    await writeEntry(userA, DAY);
+    await writeEntry(userA, DAY);
+    await writeEntry(userB, DAY);
 
     expect(await numbers(userA)).toEqual([2, 1]);
     expect(await numbers(userB)).toEqual([1]);
   });
 
   it("gives 8 entries created at once the numbers 1 to 8", async () => {
-    await Promise.all(Array.from({ length: 8 }, () => createJournalEntry(userA, DAY)));
+    await Promise.all(Array.from({ length: 8 }, () => writeEntry(userA, DAY)));
 
     expect(await numbers(userA)).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
   });
 
   it("does not renumber the others when one is deleted", async () => {
-    await createJournalEntry(userA, DAY);
-    const second = await createJournalEntry(userA, DAY);
-    await createJournalEntry(userA, DAY);
+    await writeEntry(userA, DAY);
+    const second = await writeEntry(userA, DAY);
+    await writeEntry(userA, DAY);
     await deleteJournalEntry(userA, second);
-    await createJournalEntry(userA, DAY);
+    await writeEntry(userA, DAY);
 
     expect(await numbers(userA)).toEqual([4, 3, 1]);
+  });
+});
+
+describe("a blank entry", () => {
+  it("is in no list, and turning the page skips it", async () => {
+    const first = await writeEntry(userA, "2026-12-01");
+    const blank = await createJournalEntry(userA, "2026-12-02");
+    const last = await writeEntry(userA, "2026-12-03");
+    const other = await createJournalEntry(userB, DAY);
+
+    expect(await numbers(userA)).toEqual([3, 1]);
+    expect((await getJournalEntry(userA, first))?.newer?.id).toBe(last);
+    expect((await getJournalEntry(userA, last))?.older?.id).toBe(first);
+    expect(await listBlankEntries(userA)).toEqual([{ id: blank }]);
+    expect(await listBlankEntries(userB)).toEqual([{ id: other }]);
+    // For a full account.
+    expect((await listJournalEntries(userA, undefined, true)).map(({ id }) => id)).toEqual([last, blank, first]);
+  });
+
+  it("can be found however many there are", async () => {
+    for (let i = 0; i < 25; i++) await createJournalEntry(userA, DAY);
+    expect(await listBlankEntries(userA)).toHaveLength(25);
   });
 });
 
@@ -147,7 +176,7 @@ describe("saving", () => {
 
 describe("tenant isolation", () => {
   it("shows User B none of User A's entries", async () => {
-    const id = await createJournalEntry(userA, DAY);
+    const id = await writeEntry(userA, DAY);
 
     expect(await listJournalEntries(userB)).toEqual([]);
     expect(await getJournalEntry(userB, id)).toBeNull();

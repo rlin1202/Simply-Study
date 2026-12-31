@@ -6,7 +6,8 @@ import { focusRing } from "@/components/ui/styles";
 /** The cards of a list of documents: one column on phones, a grid from 768px. */
 export function DocumentGrid({ children }: { children: React.ReactNode }) {
   return (
-    <ul className="grid gap-2 rounded-lg bg-muted p-2 md:grid-cols-2 md:gap-4 md:p-4 lg:grid-cols-3">
+    // A save moves its card to the top, and the browser would scroll after it.
+    <ul className="grid gap-2 [overflow-anchor:none] rounded-lg bg-muted p-2 md:grid-cols-2 md:gap-4 md:p-4 lg:grid-cols-3">
       {children}
     </ul>
   );
@@ -42,14 +43,14 @@ export function DocumentCard({
           className="h-44 overflow-hidden border-b border-border bg-muted px-6 pt-4 max-md:hidden"
         >
           <div className="flex h-full flex-col gap-2 rounded-t-sm border border-b-0 border-border bg-card p-4 shadow-sm dark:shadow-none">
-            <p className="truncate text-sm font-extrabold">{title}</p>
-            <p className="line-clamp-5 text-xs wrap-anywhere text-muted-foreground">{excerpt}</p>
+            <p dir="auto" className="truncate text-sm font-extrabold">{title}</p>
+            <p dir="auto" className="line-clamp-5 text-xs wrap-anywhere text-muted-foreground">{excerpt}</p>
           </div>
         </div>
         <div className="flex flex-col gap-1 p-3 md:px-4">
-          <h3 className="line-clamp-2 text-base wrap-anywhere font-bold">{title}</h3>
+          <h3 dir="auto" className="line-clamp-2 text-base wrap-anywhere font-bold">{title}</h3>
           {excerpt && (
-            <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground md:sr-only">
+            <p dir="auto" className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground md:sr-only">
               {excerpt}
             </p>
           )}

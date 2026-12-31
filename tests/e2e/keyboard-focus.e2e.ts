@@ -44,7 +44,8 @@ test("going back from a note keeps the keyboard in the page", { tag: "@phone" },
   // The page chose this field itself.
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
   await page.getByRole("link", { name: "Back" }).press("Enter");
-  await expect(page.getByRole("link", { name: /Untitled note/ })).toBeVisible();
+  // Nothing was typed, so the note isn't kept.
+  await expect(page.getByText("No notes yet")).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
 });
 

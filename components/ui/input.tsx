@@ -7,6 +7,8 @@ function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       data-slot="input"
+      // The first letter decides, so Arabic and Hebrew start on the right. A `dir` in `props` wins.
+      dir="auto"
       className={cn(fieldClasses, focusRing, "h-9 touch:min-h-11", className)}
       {...props}
     />

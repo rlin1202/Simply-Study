@@ -219,7 +219,7 @@ const Row = memo(function Row({
         onCheckedChange={(checked) => onToggle(row.icsUid, checked === true)}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Label htmlFor={id} className="break-words">
+        <Label htmlFor={id} dir="auto" className="break-words">
           {row.title}
         </Label>
         <p

@@ -242,6 +242,18 @@ html:not(.dark) [data-scene="afternoon"] {
     scroll-margin-top: calc(var(--sticky-top) + var(--sticky-row));
     scroll-margin-bottom: 72px;
   }
+
+  /* A message lies over the bottom of the page, for up to a minute, so whatever gets the focus stays
+     above it. Three reminders opened up are higher than this. The room at the end of the page is only
+     for the keyboard, or the page would jump on a phone when a message goes. */
+  :root:has([data-sonner-toast]) {
+    :focus-visible { scroll-margin-bottom: 15rem; }
+    #main-content:has(:focus-visible) {
+      /* Stronger than the padding in the class names. */
+      padding-bottom: 12rem !important;
+      @variant focus-mode { padding-bottom: 0 !important; }
+    }
+  }
 }
 
 /* A formatted text: the editor (components/rich-text) and what shows until it has loaded. */
@@ -259,17 +271,20 @@ html:not(.dark) [data-scene="afternoon"] {
       font-variant-ligatures: none;
     }
 
+    /* Each starts on the side of its first letter. In a list, the list decides. */
+    :is(p, h2, h3, h4):not(li *) { unicode-bidi: plaintext; }
+
     h2 { @apply text-xl font-extrabold; }
     h3 { @apply text-lg font-extrabold; }
     h4 { @apply font-extrabold; }
     strong { @apply font-extrabold; }
     a { @apply text-primary underline underline-offset-2; }
 
-    ul { @apply list-disc pl-6; }
-    ol { @apply list-decimal pl-8; }
+    ul { @apply list-disc ps-6; }
+    ol { @apply list-decimal ps-8; }
 
     ul[data-type="taskList"] {
-      @apply list-none pl-0;
+      @apply list-none ps-0;
 
       & > li {
         @apply flex gap-2;
@@ -284,13 +299,13 @@ html:not(.dark) [data-scene="afternoon"] {
     /* Only an empty text has a placeholder. */
     p.is-editor-empty:first-child::before {
       content: attr(data-placeholder);
-      @apply pointer-events-none float-left h-0 text-muted-foreground;
+      @apply pointer-events-none float-start h-0 text-muted-foreground;
     }
   }
   /* The hue in the tag color picker. Chrome and Safari need their own names for the parts, and one
      name that a browser doesn't know would drop the whole rule, so nothing can be shared. */
   .hue-slider {
-    @apply w-full cursor-pointer appearance-none bg-transparent;
+    @apply w-full cursor-pointer appearance-none bg-transparent forced-color-adjust-none;
 
     &::-webkit-slider-runnable-track {
       @apply h-3 rounded-full bg-(image:--picker-hues);

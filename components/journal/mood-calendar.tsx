@@ -19,7 +19,8 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 
 /**
  * One month with a face on every day that has an entry. The arrows go to the next month that has
- * one, so nobody turns empty pages. A day with several entries leads to its newest.
+ * one, so nobody turns empty pages. A day with several entries leads to its newest and shows the
+ * newest mood, which can be from an earlier one.
  */
 export function MoodCalendar({ entries }: { entries: CalendarEntry[] }) {
   const headingId = useId();
@@ -95,7 +96,8 @@ export function MoodCalendar({ entries }: { entries: CalendarEntry[] }) {
 function Day({ day, entries }: { day: string; entries?: CalendarEntry[] }) {
   const number = Number(day.slice(-2));
   if (!entries) return number;
-  const [{ id, moodLevel }] = entries;
+  const [{ id }] = entries;
+  const moodLevel = entries.find((entry) => entry.moodLevel !== null)?.moodLevel ?? null;
   const mood = moodLevel === null ? "" : `, mood ${moodText(moodLevel)}`;
   const count = entries.length > 1 ? `, newest of ${entries.length} entries` : "";
   return (

@@ -163,6 +163,110 @@ it("leaves alone what something else has added", async () => {
   expect(extension.parentElement).toBe(button());
 });
 
+it("leaves alone what an extension adds while it changes a style", async () => {
+  const [style, second, panel] = ["style", "style", "div"].map((tag) => document.createElement(tag));
+  style.append("a {}");
+  document.head.append(style);
+  await reported();
+  style.replaceChildren("b {}");
+  document.head.append(second);
+  document.body.append(panel);
+  await reported();
+
+  // As Next.js and Radix do.
+  document.head.appendChild(document.createElement("link"));
+  document.body.appendChild(document.createElement("p"));
+
+  expect(style.textContent).toBe("b {}");
+  expect(second.isConnected).toBe(true);
+  expect(panel.isConnected).toBe(true);
+});
+
+it.each(["contenteditable", "textarea"])("takes no change in a %s for a translation", async (kind) => {
+  const field = document.createElement(kind === "textarea" ? "textarea" : "div");
+  if (kind !== "textarea") field.setAttribute("contenteditable", "true");
+  field.append("a");
+  document.body.append(field);
+  await reported();
+  field.replaceChildren("ab");
+  await reported();
+
+  field.appendChild(document.createTextNode("c"));
+
+  expect(field.textContent).toBe("abc");
+});
+
+it("doesn't bring an old text back after React wrote into the translator's piece", async () => {
+  const Reminder = ({ title = "", byEmail = false }) => (
+    <p>
+      {byEmail && <svg />} <b>{title}</b>
+    </p>
+  );
+  const { container, rerender } = render(<Reminder title="Old" />);
+  await reported();
+  const paragraph = container.querySelector("p")!;
+  translators.Safari(paragraph);
+  translators.Safari(paragraph.querySelector("b")!);
+  await reported();
+
+  rerender(<Reminder title="New" />);
+  await reported();
+  rerender(<Reminder title="New" byEmail />);
+
+  expect(paragraph.querySelector("b")?.textContent).toBe("New");
+});
+
+it("knows a translator that only empties the old text", async () => {
+  const { container, rerender } = render(<p>Left: {1}</p>);
+  await reported();
+  const paragraph = container.querySelector("p")!;
+  const translation = document.createElement("font");
+  translation.append("剩余：1");
+  const old = pieces(paragraph);
+  paragraph.append(translation);
+  for (const text of old) text.data = "";
+  await reported();
+
+  rerender(<p>Left: {2}</p>);
+
+  expect(paragraph.textContent).toBe("Left: 2");
+});
+
+it("takes back a second translation too", async () => {
+  const { rerender } = render(<Session />);
+  await reported();
+  translators.Chrome(button());
+  await reported();
+  const other = document.createElement("font");
+  other.append("[Pause, 25 Minuten]");
+  button().querySelector("font")!.replaceWith(other);
+  await reported();
+
+  rerender(<Session minutes={24} />);
+
+  expect(button().textContent).toBe("Pause, 24 minutesEssay ");
+});
+
+it("works with a translator that answers at once", async () => {
+  const { rerender } = render(<Session />);
+  await reported();
+  const watcher = new MutationObserver(() => {
+    if (!button().textContent?.includes("<")) translators.Chrome(button());
+    watcher.takeRecords();
+  });
+  watcher.observe(button(), { subtree: true, childList: true, characterData: true, attributes: true });
+  // The browser has planned its report when React makes its change.
+  button().title = "Changed";
+  rerender(<Session minutes={24} />);
+  await reported();
+  expect(button().textContent).toContain("<Pause, 24 minutes>");
+
+  rerender(<Session minutes={23} isSaving />);
+  watcher.disconnect();
+
+  expect(button().textContent).toBe("Pause, 23 minutesEssay ");
+});
+
 it("still fails for a mistake in the page's own code", () => {
   const [parent, stranger] = [document.createElement("p"), document.createElement("p")];
   expect(() => parent.removeChild(stranger)).toThrow();
