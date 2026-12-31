@@ -511,6 +511,12 @@ Three testers looked for UI, language and accessibility bugs, and Ryan picked wh
   - *Undo puts it below the nearest card that was above it.* *Trade-off:* if cards were sorted meanwhile, that isn't exactly the old place.
   - *Undo is refused if the task has moved on in another tab,* because it would take back that move too. The same goes for "Done" on Home. *Trade-off:* the student has to move the card by hand then.
 - **The month hid an open deadline behind things that are over (medium).** A day shows two things. The first open task is always one of them, a late one before others. Then comes what is still ahead by time, then what is over or done, then reminders. *Trade-off:* the first two things of a day aren't always the ones shown, although those two stay in order of time.
+- **Back threw away a half-filled form without a question (high).** It left the page with the form of an event or a reminder, and hid the one of a task until the next visit. An open form now has its own step in the browser's history, in `FormDialog`, so that covers tasks, events, reminders and planned time.
+  - *Back does what Escape does:* it closes an untouched form, and asks "Discard your changes?" if something was typed. With the question open, Back closes the question.
+  - *Closing the form takes the step away again,* so no press of Back does nothing. *Trade-off:* after saving into another month, the calendar waits a moment until that has happened. After Back has closed a form, the browser's Forward button is active, but does nothing.
+  - *Next.js doesn't hear about the form's step,* because it would load the page again. *Trade-off:* this relies on how Next.js keeps its data in the browser's history, so an update of it can break this. The tests in `back-with-a-form.e2e.ts` notice.
+  - *Reloading or closing the tab asks too.* The browser words that question itself. *Trade-off:* Safari on iPhone never asks.
+  - *Keeping a draft in the browser instead was considered.* It would survive a crash too, but each form would need rules for old drafts and for what stays on a shared computer.
 
 ### v3.1 — Focus, Notes and Journal
 

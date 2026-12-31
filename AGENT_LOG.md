@@ -634,3 +634,11 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A grid without columns is as wide as its longest line.** `grid lg:grid-cols-2` has no set column on phones, so text that doesn't wrap makes the page wider. `grid-cols-1` means `minmax(0, 1fr)` and lets it be shortened.
 - **`focus()` scrolls.** Handing the focus to something far away moves the page. The neighbour of what went away is where the student already looks.
 - **A check of every screen only sees the state it opens.** The wide form needed a chosen task, so that state is on the list now.
+
+## 2026-12-31: Back with an open form
+
+- **Go forward again instead of adding the step anew.** Chrome skips pages that add history steps without a click, so adding it again after Back would let the second Back leave. `history.forward()` adds nothing.
+- **Going back happens later.** A new address set right after `history.back()` is the one that gets taken back. `backStepGone()` waits for it.
+- **Listeners for `popstate` run in the order they were added,** also with `capture`. Next.js adds its own while it starts, and on every Back it goes to what it knew when that step was made. Right after a save, that is the old page, so it loaded everything again or no longer reacted. The listener in `instrumentation-client.ts` is added before Next.js starts, and hides the way back to the same address.
+- **React runs effects twice in development.** Taking the step away waits one tick, so a form that opens again right away keeps it.
+- **A test that fails now and then can be right.** One old test lost the focus in half of its runs. That was the page loading again after a save, and with a slow connection a chosen day didn't open at all.

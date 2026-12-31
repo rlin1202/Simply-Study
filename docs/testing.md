@@ -42,9 +42,10 @@ To see what the tests miss, all 259 filters and locks in `db/queries` were taken
 | **`tests/db/at-the-same-time.test.ts`** makes two requests collide on purpose, with `collide` from `tests/db/race.ts`. | `Promise.all` rarely collides. The test for the limit on reminders passed with its lock removed. | The test has to know what the other request does. |
 | **`tests/e2e/forms-while-saving.e2e.ts`** holds the server's answer back and looks for fields that still take a change. | What is typed while saving was lost in four forms. | About a second per form. |
 | **`tests/e2e/full-account.e2e.ts`** opens every page with as much of everything as the limits allow. | A full calendar held up the server for up to 99 seconds. That was found three times, in three places. | The limit is 5 seconds, so a page that is only a little slow passes. |
+| **`tests/e2e/back-with-a-form.e2e.ts`** (2026-12-31) presses Back in every form in a dialog, untouched and filled in, and reloads. | Back is how a phone closes things, and it dropped what was typed. | Four tests per form. |
 | **Weak tests went away or became strict.** Tests that repeat what the types or another test say are deleted. Those that waited a tenth of a second now wait until the other request is blocked. | A test that can't fail costs time and looks like safety. | None found. |
 
-The first three fail when a new query or form isn't listed, and the fourth when a new limit has no rows.
+The first three and the one for Back fail when a new query or form isn't listed, and the fourth when a new limit has no rows.
 
 ## Rules for new tests
 

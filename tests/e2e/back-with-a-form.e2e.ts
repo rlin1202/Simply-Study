@@ -1,0 +1,219 @@
+import { readdirSync, readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
+
+import { chooseNew, expect, test } from "./test";
+
+/**
+ * On a phone, Back is the usual way to close something. It left the page, and what was typed in the
+ * form was gone without a question. So every form in a `FormDialog` is tried here.
+ */
+
+type Form = {
+  /** The file with its `<FormDialog>`. A new one fails the first test until it is listed here. */
+  file: string;
+  name: string;
+  path: string;
+  open: (page: Page) => Promise<void>;
+  /** The field to type in, and the button that saves. */
+  field: string;
+  text: string;
+  save: string;
+};
+
+const TASK = `INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V')`;
+
+const FORMS: Form[] = [
+  {
+    file: "app/(app)/calendar/event-dialog.tsx",
+    name: "New event",
+    path: "/calendar",
+    open: (page) => chooseNew(page, "Event"),
+    field: "Title",
+    text: "Study group",
+    save: "Add event",
+  },
+  {
+    file: "app/(app)/reminders/reminder-dialog.tsx",
+    name: "New reminder",
+    path: "/reminders",
+    open: (page) => page.getByRole("button", { name: "New reminder" }).first().click(),
+    field: "Remind me to",
+    text: "Call home",
+    save: "Add reminder",
+  },
+  {
+    file: "app/(app)/tasks/task-dialog.tsx",
+    name: "New task",
+    path: "/tasks",
+    open: (page) => page.getByRole("button", { name: "New task" }).first().click(),
+    field: "Title",
+    text: "Lab report",
+    save: "Add task",
+  },
+  {
+    file: "app/(app)/tasks/plan-dialog.tsx",
+    name: "Plan time",
+    path: "/tasks",
+    async open(page) {
+      await page.getByRole("link", { name: "Essay" }).filter({ visible: true }).click();
+      await page.getByRole("button", { name: "Plan time" }).click();
+    },
+    field: "Start time",
+    text: "11:15 PM",
+    save: "Plan time",
+  },
+];
+
+test("every form in a dialog is on the list", () => {
+  const files = readdirSync("app", { recursive: true, encoding: "utf8" })
+    .map((file) => `app/${file}`)
+    .filter((file) => file.endsWith(".tsx") && readFileSync(file, "utf8").includes("<FormDialog"));
+  expect(files.sort()).toEqual(FORMS.map(({ file }) => file).sort());
+});
+
+const question = (page: Page) => page.getByRole("alertdialog", { name: "Discard your changes?" });
+
+for (const { name, path, open, field, text, save } of FORMS) {
+  test.describe(name, { tag: "@phone" }, () => {
+    test.beforeEach(async ({ userPage: page, user, pool }) => {
+      await pool.query(TASK, [user.id]);
+      await page.goto("/notes");
+      await expect(page.getByText("No notes yet")).toBeVisible();
+      await page.goto(path);
+      await open(page);
+    });
+    const form = (page: Page) => page.getByRole("dialog", { name });
+    const input = (page: Page) => form(page).getByLabel(field, { exact: true });
+
+    test("Back asks before it drops what was typed", async ({ userPage: page }) => {
+      const address = page.url();
+      await input(page).fill(text);
+      await page.goBack();
+      await expect(question(page)).toBeVisible();
+
+      // Back closes what is on top, however often it is pressed.
+      await page.goBack();
+      await expect(question(page)).toBeHidden();
+      await expect(input(page)).toHaveValue(text);
+      await page.goBack();
+      await question(page).getByRole("button", { name: "Keep editing" }).click();
+      await expect(input(page)).toHaveValue(text);
+      expect(page.url()).toBe(address);
+
+      await page.goBack();
+      await question(page).getByRole("button", { name: "Discard" }).click();
+      await expect(form(page)).toBeHidden();
+      expect(page.url()).toBe(address);
+    });
+
+    test("Back closes an untouched form, and the next one leaves", async ({ userPage: page }) => {
+      const address = page.url();
+      await expect(input(page)).toBeVisible();
+      await page.goBack();
+      await expect(form(page)).toBeHidden();
+      expect(page.url()).toBe(address);
+      await page.goBack();
+      await expect(page).not.toHaveURL(address);
+    });
+
+    test("saving leaves no extra step behind", async ({ userPage: page }) => {
+      await input(page).fill(text);
+      const steps = await page.evaluate(() => history.length);
+      await form(page).getByRole("button", { name: save, exact: true }).click();
+      await expect(form(page)).toBeHidden();
+      // The step is taken away a moment after the form.
+      await expect
+        .poll(async () => {
+          await page.evaluate(() => history.pushState(null, ""));
+          const length = await page.evaluate(() => history.length);
+          await page.evaluate(() => history.back());
+          return length;
+        })
+        .toBe(steps);
+    });
+
+    test("a reload asks first", async ({ userPage: page }) => {
+      await input(page).fill(text);
+      const asked = page.waitForEvent("dialog");
+      const reload = page.reload({ timeout: 5_000 }).catch(() => null);
+      const dialog = await asked;
+      expect(dialog.type()).toBe("beforeunload");
+      await dialog.dismiss();
+      await reload;
+      await expect(input(page)).toHaveValue(text);
+    });
+  });
+}
+
+test("an event saved in another month opens that month, and Back returns", async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15");
+  await chooseNew(page, "Event");
+  const form = page.getByRole("dialog", { name: "New event" });
+  await form.getByLabel("Title", { exact: true }).fill("Exam");
+  await form.getByRole("button", { name: /^Day|^Starts|^Date/ }).first().click();
+  await page.getByRole("button", { name: /next month/i }).click();
+  await page.getByRole("button", { name: /February 12/ }).click();
+  await form.getByRole("button", { name: "Add event" }).click();
+  await expect(form).toBeHidden();
+  await expect(page).toHaveURL(/date=2030-02-12/);
+  await expect(page.getByRole("region", { name: "Tuesday, February 12" }).getByText("Exam")).toBeVisible();
+  await expect(page.locator('[data-day="2030-02-12"]')).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(/date=2030-01-15/);
+});
+
+test("saving on another day shows that day without loading the page again", async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15");
+  let loads = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) loads++;
+  });
+  for (const day of [16, 17, 17]) {
+    await chooseNew(page, "Event");
+    const form = page.getByRole("dialog", { name: "New event" });
+    await form.getByLabel("Title", { exact: true }).fill(`Lab ${day}`);
+    await form.getByRole("button", { name: /^Day|^Starts|^Date/ }).first().click();
+    await page.getByRole("button", { name: new RegExp(`January ${day}`) }).click();
+    await form.getByRole("button", { name: "Add event" }).click();
+    await expect(form).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`date=2030-01-${day}`));
+    await expect(page.locator(`[data-day="2030-01-${day}"]`)).toBeFocused();
+    await expect(page.getByRole("heading", { name: `Lab ${day}` }).first()).toBeVisible();
+  }
+  // A day opens with what the page knows, which is where an old copy of it would show.
+  await page.locator('[data-day="2030-01-16"]').click();
+  await expect(page.getByRole("heading", { name: "Lab 16" })).toBeVisible();
+  expect(loads).toBe(0);
+});
+
+test("a day chosen right after a save opens on a slow connection", async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `WITH source AS (
+       INSERT INTO calendar_sources (user_id, name, kind, color_token)
+       VALUES ($1, 'Mine', 'native', 'info') RETURNING id
+     )
+     INSERT INTO calendar_events (user_id, calendar_source_id, title, is_all_day, start_date, end_date)
+     SELECT $1, id, 'Lab', true, '2030-01-22', '2030-01-23' FROM source`,
+    [user.id],
+  );
+  // If Next.js hears that the form's step goes away, it asks for the page again, and a day chosen
+  // meanwhile stays closed or loads everything anew.
+  await page.route(/_rsc=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  await page.goto("/calendar?date=2030-01-15");
+  let loads = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) loads++;
+  });
+  await page.locator('[data-day="2030-01-22"]').click();
+  await page.getByRole("button", { name: "Edit Lab" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Title").fill("Exam");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toBeHidden();
+  await page.locator('[data-day="2030-01-24"]').click();
+  await expect(page.getByRole("region", { name: "Thursday, January 24" })).toBeVisible();
+  expect(loads).toBe(0);
+});
