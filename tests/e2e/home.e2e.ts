@@ -38,7 +38,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       user.id,
     ]);
     await pool.query(
-      `INSERT INTO journal_entries (user_id, entry_number, entry_date) VALUES ($1, 12, '2020-01-15')`,
+      `INSERT INTO journal_entries (user_id, entry_number, entry_date, content_version) VALUES ($1, 12, '2020-01-15', 2)`,
       [user.id],
     );
     await pool.query(

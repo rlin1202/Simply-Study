@@ -543,6 +543,7 @@
 - **One bad value must not stop a job for everyone.** A timezone that nobody knows threw an error, and no student after it would have got an email. A test with a made-up zone found that.
 - **A link in an email is opened by machines too.** Mail scanners follow links, so the page has a button and opening it changes nothing.
 - **"Late since the last morning" needs exact borders.** From 7 AM yesterday to 7 AM today, each late task falls into exactly one morning, also when the clocks change.
+
 ## 2026-12-30: Planned time
 
 - **Draw it as what it already looks like.** Planned time has a start and an end, like a one-time event. Turned into one for the grid, it needed no layout of its own in the month, week or day.
@@ -634,6 +635,13 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A grid without columns is as wide as its longest line.** `grid lg:grid-cols-2` has no set column on phones, so text that doesn't wrap makes the page wider. `grid-cols-1` means `minmax(0, 1fr)` and lets it be shortened.
 - **`focus()` scrolls.** Handing the focus to something far away moves the page. The neighbour of what went away is where the student already looks.
 - **A check of every screen only sees the state it opens.** The wide form needed a chosen task, so that state is on the list now.
+
+## 2026-12-31: Leaving a note or an entry
+
+- **Leave out instead of deleting.** Deleting a blank note when its page closes races with autosave, other tabs and React's double effects. Leaving it out of the lists is one condition in the query.
+- **"Blank" on the server isn't blank in the browser.** Text typed offline is only in `localStorage`, so whatever hides rows must look there too.
+- **The server can't tell a blank row from one whose text is still on its way.** So it may not use one again, change its date or delete it. Three reviews found one form of this each. The row stays as it is now, and only the list leaves it out.
+- **Browsers restore the scroll position once, right on Back.** After a save the list has to load again and is too short at that moment. `KeepPlace` remembers the position by the key of the step in the history and sets it when the list is there.
 
 ## 2026-12-31: Text in other languages
 

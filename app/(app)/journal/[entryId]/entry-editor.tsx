@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { JournalDraft, JournalEntryType, OpenJournalEntry } from "@/db/queries/journal";
+import { backupKey } from "@/lib/autosave/backup-key";
 import { useAutosave } from "@/lib/autosave/use-autosave";
 import { formatLongDay, formatShortDay } from "@/lib/journal/day";
 import {
@@ -51,7 +52,7 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
   const { saver, ...state } = useAutosave<JournalDraft>({
     initial: entry,
     url: `/api/journal/${entry.id}`,
-    storageKey: `simply-study:journal:${entry.id}`,
+    storageKey: backupKey("journal entry", entry.id),
     parseDraft,
     isSame,
     onSaved: router.refresh,
