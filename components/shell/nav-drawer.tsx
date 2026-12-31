@@ -29,7 +29,7 @@ export function NavDrawer() {
         </Button>
       </SheetTrigger>
       <SheetContent side="left">
-        <SheetTitle>Simply Study</SheetTitle>
+        <SheetTitle translate="no">Simply Study</SheetTitle>
         <SheetDescription className="sr-only">Go to a section, reminders or settings, change the theme or sign out.</SheetDescription>
         {/* The layout stays mounted between pages, so the drawer has to be closed by hand. */}
         <NavLinks onNavigate={() => setOpen(false)} />

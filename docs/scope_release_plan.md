@@ -517,6 +517,12 @@ Three testers looked for UI, language and accessibility bugs, and Ryan picked wh
   - *Next.js doesn't hear about the form's step,* because it would load the page again. *Trade-off:* this relies on how Next.js keeps its data in the browser's history, so an update of it can break this. The tests in `back-with-a-form.e2e.ts` notice.
   - *Reloading or closing the tab asks too.* The browser words that question itself. *Trade-off:* Safari on iPhone never asks.
   - *Keeping a draft in the browser instead was considered.* It would survive a crash too, but each form would need rules for old drafts and for what stays on a shared computer.
+- **Pages crashed with the browser's translation on, and typed text was lost (high).** Ryan saw it on the live app, in a note and in Focus. A translator swaps pieces of text that React still holds, and React fails when it changes something beside one. `lib/translated-page.ts` remembers what an element held before, and puts that back right before React changes it. The translator then translates it again.
+  - *React's calls are wrapped, for the whole app.* That is five functions of the browser's `Node`. *Trade-off:* every change to a page takes a little longer, also without a translation, and an error in that file would show everywhere. A mistake in our own code still fails as before.
+  - *A `<span>` around each piece of text was considered.* It changes no browser function, but one forgotten place crashes again. Hiding the error, as a well-known snippet does, leaves old text on the screen, such as "Pause" after pausing.
+  - *The package `translation-resilience` was considered.* It does the same for Chrome, Edge and Firefox. It is half a year old, has one author and doesn't cover Safari.
+  - *Only the app's name isn't translated.* *Trade-off:* automatic translation still picks odd words, such as "magazine" for Journal. Only an interface in that language would fix that.
+  - *Not tried with a real translator yet.* The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
 
 ### v3.1 — Focus, Notes and Journal
 

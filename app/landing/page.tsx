@@ -48,7 +48,7 @@ export default function LandingPage() {
         <header className="mx-auto flex h-12 w-full max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
           <p className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
             <AppIcon />
-            Simply Study
+            <span translate="no">Simply Study</span>
           </p>
           <div className="flex items-center gap-6">
             <nav aria-label="Features" className="hidden items-center gap-6 lg:flex">
@@ -151,7 +151,9 @@ export default function LandingPage() {
       </main>
       <footer className="bg-desk-wood text-feature-foreground">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 py-3 md:px-8">
-          <p className="text-sm font-extrabold">Simply Study</p>
+          <p translate="no" className="text-sm font-extrabold">
+            Simply Study
+          </p>
           <TextLink href="/login" prefetch={false} className="min-h-11">
             Sign in
           </TextLink>
