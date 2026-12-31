@@ -528,6 +528,7 @@ Three testers looked for UI, language and accessibility bugs, and Ryan picked wh
   - *React's calls are wrapped, for the whole app.* That is five functions of the browser's `Node`. *Trade-off:* every change to a page takes a little longer, also without a translation, and an error in that file would show everywhere. A mistake in our own code still fails as before.
   - *A `<span>` around each piece of text was considered.* It changes no browser function, but one forgotten place crashes again. Hiding the error, as a well-known snippet does, leaves old text on the screen, such as "Pause" after pausing.
   - *The package `translation-resilience` was considered.* It does the same for Chrome, Edge and Firefox. It is half a year old, has one author and doesn't cover Safari.
+  - *A press can get lost if the page is translated before it has started.* React then draws the page again, and the button has to be pressed once more. *Trade-off:* only seen with the processor slowed down 8 times or more. The code of the app comes too late to prevent it.
   - *Only the app's name isn't translated.* *Trade-off:* automatic translation still picks odd words, such as "magazine" for Journal. Only an interface in that language would fix that.
   - *Not tried with a real translator yet.* The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
 
