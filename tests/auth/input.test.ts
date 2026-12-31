@@ -21,6 +21,12 @@ describe("usernameSchema", () => {
   );
 });
 
+it("says which letters a username can have, because é is a letter too", () => {
+  expect(usernameSchema.safeParse("josé").error?.issues[0].message).toBe(
+    "Use only the letters a to z, numbers and underscores.",
+  );
+});
+
 describe("signUpSchema", () => {
   const valid = {
     firstName: "Ada",

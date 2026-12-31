@@ -2,6 +2,7 @@
 
 import { Textarea } from "@/components/ui/textarea";
 import { useIsLoaded } from "@/lib/hooks/use-is-loaded";
+import { isComposing } from "@/lib/is-composing";
 import { MAX_TITLE_LENGTH } from "@/lib/notes/draft";
 
 /**
@@ -32,7 +33,7 @@ export function TitleField({
       maxLength={MAX_TITLE_LENGTH}
       onKeyDown={(event) => {
         // While a Japanese or Chinese word is being composed, Enter only accepts it.
-        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+        if (event.key !== "Enter" || isComposing(event)) return;
         event.preventDefault();
         onEnter();
       }}

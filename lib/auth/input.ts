@@ -26,7 +26,7 @@ export const usernameSchema = z
   .overwrite(normalizeUsername)
   .min(3, "Use at least 3 characters.")
   .max(30, "Use at most 30 characters.")
-  .regex(/^[a-z0-9_]+$/, "Use only letters, numbers and underscores.");
+  .regex(/^[a-z0-9_]+$/, "Use only the letters a to z, numbers and underscores.");
 
 export const emailSchema = z
   .string()
