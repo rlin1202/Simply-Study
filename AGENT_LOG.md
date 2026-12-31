@@ -585,6 +585,7 @@
 
 - **Don't tell people what they just typed.** A reminder for today without a time is due the moment it is saved, so its message popped up over the calendar right away.
 - **A default can be wrong on purpose.** The chosen day is right for an event, but a deadline in the past is not what anybody wants, so the form starts at today.
+
 ## 2026-12-30: Tests that notice real bugs
 
 - **One row hides a missing filter.** 103 of 259 filters and locks could be taken out of the queries without a red test. Two of everything, and a comparison of all rows, noticed most of them at once.
@@ -603,3 +604,11 @@
 - **A tool that hides its error costs more than the script that replaces it.** `drizzle-kit migrate` ends with "exit code 1" for a stopped database and for a failed statement alike. Its work is one exported function of Drizzle, so `db/migrate.ts` calls that and prints the error.
 - **Rows without `ORDER BY` have no order.** A test of the seed script compared two reads row by row and failed now and then on a busy computer, because the same tasks came back in another order. It sorts them now.
 - **A fallback can report success for the wrong database.** `db:migrate:live` used to take the local address from `.env` when `.env.deploy` had none. It reads only that one file now, and refuses a local address.
+
+## 2026-12-30: Planned time on task cards
+
+- **Send a few more than you show.** A card shows one planned time, but a tab can stay open past it. With the next five in hand it moves on by itself, without a refresh that could fail offline.
+
+## 2026-12-31: Tests that failed every evening
+
+- **A test has a timezone, also when it doesn't say so.** The browser was in New York and the test account in UTC. They agree on "today" for 19 hours of the day, so the checks were red only from 7 PM to midnight in New York.
