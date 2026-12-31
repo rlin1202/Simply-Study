@@ -77,14 +77,15 @@ test("the calendar shows moods and leads to the entry of a day", { tag: "@phone"
   user,
   pool,
 }) => {
-  await addEntries(pool, user.id, [["2029-10-31", 1], ["2030-01-02", null], ["2030-01-15", 3], ["2030-01-15", 5]]);
+  await addEntries(pool, user.id, [["2029-10-31", 1], ["2030-01-02", null], ["2030-01-15", 3], ["2030-01-15", 5], ["2030-01-15", null]]);
   await page.goto("/journal");
-  await expect(page.getByRole("heading", { name: "4 entries" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "5 entries" })).toBeVisible();
   const calendar = page.getByRole("table", { name: "January 2030" });
   await expect(calendar.getByRole("link")).toHaveCount(2);
   await expect(
-    calendar.getByRole("link", { name: "Tuesday, January 15, mood Great, newest of 2 entries" }),
+    calendar.getByRole("link", { name: "Tuesday, January 15, mood Great, newest of 3 entries" }),
   ).toBeVisible();
+  await expect(calendar.getByRole("link", { name: "Wednesday, January 2", exact: true })).toBeVisible();
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);
 

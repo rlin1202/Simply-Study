@@ -11,6 +11,7 @@ import { dueFromEvent } from "@/lib/ics/linked-task";
 import { truncate } from "@/lib/ics/text";
 import { TimeZones } from "@/lib/ics/time";
 import type { EventTiming } from "@/lib/ics/types";
+import { splitAtAddresses } from "@/lib/rich-text/inline";
 import { LIMITS } from "@/lib/tasks/limits";
 
 import { isFull } from "./storage";
@@ -223,7 +224,10 @@ export async function createTaskFromEvent(
     if (await isFull(userId, "tasks", tx)) return "full";
 
     const event = asTimed(row);
-    const description = [event.description, event.url].filter(Boolean).join("\n\n");
+    // Many calendars write the address into the description too.
+    const links = splitAtAddresses(event.description ?? "").map(({ href }) => href);
+    const url = event.url && links.includes(event.url) ? null : event.url;
+    const description = [event.description, url].filter(Boolean).join("\n\n");
     await insertTask(tx, userId, {
       sourceEventId: eventId,
       title: truncate(event.title, LIMITS.title),

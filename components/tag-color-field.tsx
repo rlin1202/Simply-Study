@@ -87,7 +87,7 @@ export function TagColorField({
           <span
             aria-hidden
             className={cn(
-              "size-4 shrink-0 rounded-full border",
+              "size-4 shrink-0 rounded-full border forced-color-adjust-none",
               isHex(color) ? "border-foreground/20" : SWATCHES[color],
             )}
             style={isHex(color) ? { backgroundColor: color } : undefined}
@@ -188,7 +188,7 @@ function Picker({
             <span
               aria-hidden
               className={cn(
-                "flex size-7 items-center justify-center rounded-full border-2",
+                "flex size-7 items-center justify-center rounded-full border-2 forced-color-adjust-none",
                 SWATCHES[name],
               )}
             >
@@ -306,7 +306,7 @@ function Square({
         // Screen readers read the slider that has the focus.
         sliders[arrow.axis].current?.focus();
       }}
-      className="relative h-36 cursor-crosshair touch-none rounded-md border border-input bg-(image:--picker-shades) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+      className="relative h-36 forced-color-adjust-none cursor-crosshair touch-none rounded-md border border-input bg-(image:--picker-shades) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
       style={{ backgroundColor: hsvToHex({ hue: hsv.hue, saturation: 100, value: 100 }) }}
     >
       {(["saturation", "value"] as const).map((axis) => (
