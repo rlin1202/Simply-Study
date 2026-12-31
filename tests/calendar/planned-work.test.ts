@@ -238,16 +238,23 @@ it("a card of the board has the next planned time of its own task, also while it
   expect(await starts("2027-03-10T15:00Z", userB)).toEqual({ Essay: "2027-03-10T18:00:00.000Z" });
 });
 
-it("the board loads the next five planned times of a task, in order", async () => {
+it("the board loads the planned times of the next two days and the first one later, in order", async () => {
   for (const hour of [15, 9, 14, 10, 13, 11, 12]) {
     await savePlanAction({ taskId }, { ...plan, day: "2027-03-10", time: `${String(hour).padStart(2, "0")}:00`, minutes: 60 });
   }
-  // Its times must not count for the five of the first task.
+  for (const day of ["2027-03-15", "2027-03-14", "2027-03-12"]) {
+    await savePlanAction({ taskId }, { ...plan, day, time: "09:00", minutes: 60 });
+  }
+  // Another task's time must not count as one of these.
   const other = await newTask(userA, "Lab");
-  await savePlanAction({ taskId: other }, { ...plan, day: "2027-03-10", time: "10:30", minutes: 60 });
+  await savePlanAction({ taskId: other }, { ...plan, day: "2027-03-13", time: "09:00", minutes: 60 });
   const board = await listBoardTasks(userA, new Date("2027-03-10T15:00Z"));
   const { planned } = board.find(({ id }) => id === taskId)!;
-  const hours = planned.map(({ startsAt }) => startsAt.getUTCHours() - 5);
   // The one at 9 has ended by now, which is 10 in New York.
-  expect(hours).toEqual([10, 11, 12, 13, 14]);
+  const today = [15, 16, 17, 18, 19, 20].map((hour) => `2027-03-10T${hour}:00:00.000Z`);
+  expect(planned.map(({ startsAt }) => startsAt.toISOString())).toEqual([
+    ...today,
+    "2027-03-12T14:00:00.000Z",
+    "2027-03-14T13:00:00.000Z",
+  ]);
 });
