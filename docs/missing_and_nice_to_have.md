@@ -58,3 +58,10 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 - **Storage limits by size.** Each user has a limit on how many tasks, notes, entries, tags and calendars they have, but not on their total size. Many very long notes, or many different files uploaded into one calendar, still take a lot of space.
 - **Notes and Journal: unsaved text of something deleted elsewhere.** It can be copied until the page is reloaded. After that the copy in the browser can't be opened.
 - **Calendar: faster checklist for huge files.** With 5,000 events in the preview, ticking one takes almost a second.
+- **Calendar: an exam behind homework.** A day in the month shows the most important things first, but two pieces of homework that are due all day can still hide an exam later that day.
+- **Tasks: Undo out of Complete** gives the task today as its finish date, not the day it had.
+- **Forms: Back after a reload.** If a form was open during the reload, the first press of Back does nothing.
+- **Dialogs without the protection against Back:** editing a tag, renaming a calendar and uploading a file. Back leaves the page and drops what was typed.
+- **Notes and Journal: small ones around leaving.** "Isn't saved yet" can show for a moment during a slow save, and a double click on "Back to Notes" can go back two pages.
+- **Notes on a phone: a message over the last line.** While it shows, it can cover the place where the student types.
+- **Times: "14 h 30" with spaces** isn't understood as a time.

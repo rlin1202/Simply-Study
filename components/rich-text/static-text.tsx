@@ -12,17 +12,14 @@ export function StaticText({ markdown }: { markdown: string }) {
 }
 
 function StaticBlock({ block }: { block: Block }) {
-  if (block.type === "paragraph") return <StaticParagraph {...block} dir="auto" />;
+  if (block.type === "paragraph") return <StaticParagraph {...block} />;
   if (block.type === "heading") {
-    return createElement(`h${block.attrs.level + 1}`, { dir: "auto" }, <Line content={block.content} />);
+    return createElement(`h${block.attrs.level + 1}`, null, <Line content={block.content} />);
   }
-  return <StaticList list={block} dir="auto" />;
+  return <StaticList list={block} />;
 }
 
-/** The first letter of a block decides where it starts. A list has one side for all its marks. */
-type Direction = { dir?: "auto" };
-
-function StaticList({ list, dir }: { list: List } & Direction) {
+function StaticList({ list }: { list: List }) {
   const items = list.content.map((item, i) => {
     const [first, ...lists] = item.content;
     const content = (
@@ -43,12 +40,12 @@ function StaticList({ list, dir }: { list: List } & Direction) {
       </li>
     );
   });
-  if (list.type === "orderedList") return <ol dir={dir} start={list.attrs.start}>{items}</ol>;
-  return <ul dir={dir} data-type={list.type === "taskList" ? "taskList" : undefined}>{items}</ul>;
+  if (list.type === "orderedList") return <ol dir="auto" start={list.attrs.start}>{items}</ol>;
+  return <ul dir="auto" data-type={list.type === "taskList" ? "taskList" : undefined}>{items}</ul>;
 }
 
-const StaticParagraph = ({ content, dir }: Pick<Paragraph, "content"> & Direction) => (
-  <p dir={dir}>
+const StaticParagraph = ({ content }: Pick<Paragraph, "content">) => (
+  <p>
     <Line content={content} />
   </p>
 );

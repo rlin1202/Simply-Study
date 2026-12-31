@@ -648,6 +648,7 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **"Blank" on the server isn't blank in the browser.** Text typed offline is only in `localStorage`, so whatever hides rows must look there too.
 - **The server can't tell a blank row from one whose text is still on its way.** So it may not use one again, change its date or delete it. Three reviews found one form of this each. The row stays as it is now, and only the list leaves it out.
 - **Browsers restore the scroll position once, right on Back.** After a save the list has to load again and is too short at that moment. `KeepPlace` remembers the position by the key of the step in the history and sets it when the list is there.
+- **Browsers also scroll by themselves when a list changes order.** They hold on to a card, and follow it to the top after a save. `overflow-anchor: none` on the list turns that off.
 
 ## 2026-12-31: Text in other languages
 
@@ -658,9 +659,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 
 ## 2026-12-31: Arabic and Hebrew
 
-- **`dir="auto"` skips what is inside an element with its own `dir`.** On a list and on its items at the same time, the list sees no letters and stays left to right. Set it only on the outer element.
+- **`dir="auto"` skips what is inside an element with its own `dir`.** On a list and on its paragraphs at the same time, the list sees no letters and stays left to right. Set it only on the lists, and use `unicode-bidi: plaintext` in the CSS for paragraphs and headings.
 - **`truncate` cuts at the end of the writing direction.** In a box that is left to right, a long Arabic title keeps its end and loses its start. The `dir` belongs on the element that cuts.
-- **A decoration in the editor changes the screen, not the text.** So the direction isn't saved, copied or taken back with Undo.
+- **One decoration for each block makes typing slow in long notes.** ProseMirror compares all of them with all blocks at every key, O(blocks²): 120 ms with 5,000 lines. A fixed attribute or a line of CSS does the same at no cost.
 
 ## 2026-12-31: Back with an open form
 

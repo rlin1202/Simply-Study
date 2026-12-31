@@ -10,26 +10,23 @@ import { parseMarkdown } from "@/lib/rich-text/markdown";
 
 const TEXT = "# שלום\nمرحبا\n- واحد\n  - اثنان\n\n1. one\n\n- [ ] שיעור";
 
-/** A list that sets `dir` further in can't see its own letters, and its marks stay on the left. */
+/** Only lists have a `dir`. One on their paragraphs would hide the letters from the list. */
 const directions = (parent: Element) =>
-  [...parent.querySelectorAll("[dir]")].map((block) => {
-    expect(block.parentElement!.closest("[dir]")).toBeNull();
-    return `${block.tagName} ${block.getAttribute("dir")}`;
-  });
-const EXPECTED = ["H2 auto", "P auto", "UL auto", "P auto", "OL auto", "P auto", "UL auto"];
+  [...parent.querySelectorAll("[dir]")].map((block) => `${block.tagName} ${block.getAttribute("dir")}`);
+const EXPECTED = ["UL auto", "UL auto", "OL auto", "UL auto"];
 
-it("lets each outer block of shown text start where its letters start", () => {
+it("lets each list of shown text start where its letters start", () => {
   const { container } = render(<StaticText markdown={TEXT} />);
   expect(directions(container)).toEqual(EXPECTED);
 });
 
-it("does the same in the editor, also for new blocks, and saves nothing of it", () => {
+it("does the same in the editor, also for new lists, and saves nothing of it", () => {
   const editor = new Editor({ extensions: extensions(""), content: parseMarkdown(TEXT), injectCSS: false });
   onTestFinished(() => editor.destroy());
   expect(directions(editor.view.dom)).toEqual(EXPECTED);
   expect(toMarkdown(editor.state.doc)).toBe(TEXT);
 
-  editor.commands.insertContentAt(0, { type: "paragraph", content: [{ type: "text", text: "עוד" }] });
-  expect(directions(editor.view.dom)).toEqual(["P auto", ...EXPECTED]);
-  expect(toMarkdown(editor.state.doc)).toBe(`עוד\n${TEXT}`);
+  editor.chain().insertContentAt(0, { type: "paragraph", content: [{ type: "text", text: "עוד" }] }).setTextSelection(1).toggleBulletList().run();
+  expect(directions(editor.view.dom)).toEqual(["UL auto", ...EXPECTED]);
+  expect(toMarkdown(editor.state.doc)).toBe(`- עוד\n${TEXT}`);
 });

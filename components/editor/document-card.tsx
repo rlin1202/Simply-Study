@@ -6,7 +6,8 @@ import { focusRing } from "@/components/ui/styles";
 /** The cards of a list of documents: one column on phones, a grid from 768px. */
 export function DocumentGrid({ children }: { children: React.ReactNode }) {
   return (
-    <ul className="grid gap-2 rounded-lg bg-muted p-2 md:grid-cols-2 md:gap-4 md:p-4 lg:grid-cols-3">
+    // A save moves its card to the top, and the browser would scroll after it.
+    <ul className="grid gap-2 [overflow-anchor:none] rounded-lg bg-muted p-2 md:grid-cols-2 md:gap-4 md:p-4 lg:grid-cols-3">
       {children}
     </ul>
   );

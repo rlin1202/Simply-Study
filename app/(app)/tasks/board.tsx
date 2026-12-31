@@ -89,7 +89,7 @@ export function Board({
   const [dragged, setDragged] = useState<BoardTask | null>(null);
   const [dropTarget, setDropTarget] = useState<Move | null>(null);
   /** The task that Undo is bringing back. */
-  const restored = useRef<{ id: string; focus: (id: string) => void } | null>(null);
+  const restored = useRef<{ id: string; focus: ReturnType<typeof followUndo> } | null>(null);
   const lastMove = useRef<{ taskId: string; hasFocused: boolean; neighbours: string[] } | null>(null);
   /** For Undo, which is pressed long after the render that its message comes from. */
   const latestTasks = useRef(tasks);
@@ -126,7 +126,7 @@ export function Board({
     const back = restored.current;
     if (back === null || !tasks.some((task) => task.id === back.id)) return;
     restored.current = null;
-    back.focus(cardMenuId(back.id));
+    back.focus(cardMenuId(back.id), tabId(openColumn));
   });
 
   useFocusFallback(shownTasks.length, NEW_TASK_ID);
@@ -280,7 +280,7 @@ export function Board({
   };
 
   /** The message stays when the student goes to another page. The focus is not taken from there. */
-  const willRestore = (task: BoardTask, page: string, focus: (id: string) => void) => {
+  const willRestore = (task: BoardTask, page: string, focus: ReturnType<typeof followUndo>) => {
     if (location.pathname === page) restored.current = { id: task.id, focus };
   };
 

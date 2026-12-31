@@ -15,7 +15,7 @@ import { AppPage } from "@/components/shell/app-page";
 import { KeepPlace } from "@/components/shell/keep-place";
 import { focusRing } from "@/components/ui/styles";
 import { listBlankEntries, listJournalEntries, type JournalListItem } from "@/db/queries/journal";
-import { isFull } from "@/db/queries/storage";
+import { isNearlyFull } from "@/db/queries/storage";
 import { requireUserId } from "@/lib/auth/session";
 import { formatDay, formatLongDay, formatMonth } from "@/lib/journal/day";
 import { ENTRY_TYPE_LABELS, moodText } from "@/lib/journal/draft";
@@ -46,12 +46,12 @@ export default function JournalPage() {
 
 async function EntryList() {
   const userId = await requireUserId();
-  const [blank, isAccountFull] = await Promise.all([
+  const [blank, isAccountNearlyFull] = await Promise.all([
     listBlankEntries(userId),
-    isFull(userId, "journal entries"),
+    isNearlyFull(userId, "journal entries"),
   ]);
   // Blank ones take room too, and only what is listed can be deleted.
-  const entries = await listJournalEntries(userId, undefined, isAccountFull);
+  const entries = await listJournalEntries(userId, undefined, isAccountNearlyFull);
   const unsaved = <UnsavedDrafts blank={blank} kind="journal entry" />;
   if (entries.length === 0) {
     return (
