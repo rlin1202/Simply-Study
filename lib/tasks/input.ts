@@ -80,9 +80,13 @@ export const changeDuesSchema = z
 /** What the browser sends for one deadline: `dueAt` is still text. */
 export type DueValues = z.input<typeof dueSchema>;
 
+const status = z.enum(["todo", "in_progress", "done"]);
+
 export const moveSchema = z.object({
-  status: z.enum(["todo", "in_progress", "done"]),
+  status,
   afterId: id.nullable(),
+  /** Only while the task is still in this column. */
+  from: status.optional(),
 });
 
 export const tickSchema = z.object({ stepId: id, isCompleted: z.boolean() });

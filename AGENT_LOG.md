@@ -628,3 +628,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A new table:** row level security is not in the TypeScript schema, so `pnpm db:generate` leaves it out. Add it in a custom migration, as in `drizzle/0010_reminders_rls.sql`.
 - **A test that adds a user and opens a page:** fill in `first_name`, `last_name` and `username`, or the layout leads to `/welcome`. Find a password field with `{ exact: true }`, because "Show password" matches "Password" too.
 - **What our checks can't see:** axe skips the contrast of shapes such as bars and icons, and Better Auth skips its check of the address in Vitest. Look at the first yourself, and test the second in the browser.
+
+## 2026-12-31: UI bugs from a tester round
+
+- **A grid without columns is as wide as its longest line.** `grid lg:grid-cols-2` has no set column on phones, so text that doesn't wrap makes the page wider. `grid-cols-1` means `minmax(0, 1fr)` and lets it be shortened.
+- **`focus()` scrolls.** Handing the focus to something far away moves the page. The neighbour of what went away is where the student already looks.
+- **A check of every screen only sees the state it opens.** The wide form needed a chosen task, so that state is on the list now.

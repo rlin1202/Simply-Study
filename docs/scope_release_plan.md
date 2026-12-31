@@ -24,7 +24,7 @@
     - *Trade-off:* Home now changes data, so it needs error messages, Undo and tests of its own.
     - *Trade-off:* a new date has no time. The old time belonged to the old deadline and could make "Today" past due again at once. Whoever needs a time sets it with Edit on the Taskboard.
     - *Trade-off:* a finished task goes to the top of Complete, and Undo puts it at the top of its old column, because its old place isn't kept.
-    - *Two open tabs:* the update only runs while the task is open and its deadline is still the one the student saw, and says so otherwise. *Trade-off:* Done and its Undo don't check what another tab did, so Undo can also take back a move made there.
+    - *Two open tabs:* the update only runs while the task is open and its deadline is still the one the student saw, and says so otherwise. *Trade-off:* Done doesn't check what another tab did. Its Undo does since 2026-12-31, and is refused if the task has left Complete.
 - **Taskboard:** Cards (title, Markdown description, color-token tags, optional `due_date`/`due_at`), `todo` → `in_progress` → `done` workflow, optional sub-task checklists.
 - **Calendar & `.ics` Upload:**
   - Pulls dated tasks + one-time `.ics` file upload with preview checklist.
@@ -500,6 +500,17 @@ Asked for by Ryan on 2026-12-30, after the release. Released on 2026-12-31 (UTC)
 - **Calendar: Upcoming is under the month in a wide window (built).** From 1440px it was one narrow column on the right, which Ryan called "just a strip" that "continues downward". Now the days stand side by side, three in a row, as on Home and in smaller windows. Chosen by Claude:
   - *It has the width of the month, not of the page,* so it stays in place when the chosen day has a lot on it. *Trade-off:* three days in a row instead of five.
   - *No scrolling inside the panel.* *Trade-off:* "Show more days" still makes the page longer, by about half as much as before.
+
+### Patch — UI Bugs From the Round of 2026-12-31
+Three testers looked for UI, language and accessibility bugs, and Ryan picked which ones to fix. The changes below were chosen by Claude.
+
+- **Focus was wider than the phone after choosing a task with a long title (high).** The form's column now has a set width, and the title is shortened. *Trade-off:* none.
+- **On a phone, moving a task by its menu jumped to the top and said nothing (medium).** The page stays where it is, and "Moved to Complete" has Undo for ten seconds.
+  - *The focus goes to the card that took its place,* instead of the tabs at the top. *Trade-off:* a keyboard user in a narrow window hears the next card after the move.
+  - *Only when the card is gone from the screen,* so a computer, where it is seen in its new column, shows no message. *Trade-off:* there, a wrong move is undone by moving the card back.
+  - *Undo puts it below the nearest card that was above it.* *Trade-off:* if cards were sorted meanwhile, that isn't exactly the old place.
+  - *Undo is refused if the task has moved on in another tab,* because it would take back that move too. The same goes for "Done" on Home. *Trade-off:* the student has to move the card by hand then.
+- **The month hid an open deadline behind things that are over (medium).** A day shows two things. The first open task is always one of them, a late one before others. Then comes what is still ahead by time, then what is over or done, then reminders. *Trade-off:* the first two things of a day aren't always the ones shown, although those two stay in order of time.
 
 ### v3.1 — Focus, Notes and Journal
 

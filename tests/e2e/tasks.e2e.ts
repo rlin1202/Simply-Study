@@ -87,6 +87,38 @@ test("one column at a time on a phone", { tag: "@phone" }, async ({ userPage: pa
   await expect(page.getByRole("heading", { level: 3, name: "Essay" })).toBeVisible();
 });
 
+test("moving a card away on a phone stays in place, and can be undone", { tag: "@phone" }, async ({
+  userPage: page,
+  isMobile,
+  user,
+  pool,
+}) => {
+  test.skip(!isMobile, "Larger screens show where the card went.");
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position) SELECT $1, 'Task ' || n, chr(64 + n) FROM generate_series(1, 20) n`,
+    [user.id],
+  );
+  const saved = async () =>
+    (await pool.query(`SELECT status FROM tasks WHERE user_id = $1 AND title = 'Task 20'`, [user.id])).rows[0].status;
+  await page.goto("/tasks");
+  const menu = page.getByRole("button", { name: "Actions for Task 20" });
+  await menu.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Move to Complete" }).click();
+
+  await expect(page.getByText("Moved to Complete", { exact: true })).toBeVisible();
+  // The card above is the last one now, and still where the student was looking.
+  await expect(page.getByRole("button", { name: "Actions for Task 19" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Actions for Task 19" })).toBeInViewport();
+  expect(await saved()).toBe("done");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(menu).toBeFocused();
+  await expect(page.getByRole("heading", { level: 3 }).filter({ visible: true }).last()).toHaveText("Task 20");
+  await expect.poll(saved).toBe("todo");
+});
+
 test("signing out in another tab does not take a new task away", async ({
   userPage: page,
   user,
