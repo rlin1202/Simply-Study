@@ -605,6 +605,10 @@
 - **Rows without `ORDER BY` have no order.** A test of the seed script compared two reads row by row and failed now and then on a busy computer, because the same tasks came back in another order. It sorts them now.
 - **A fallback can report success for the wrong database.** `db:migrate:live` used to take the local address from `.env` when `.env.deploy` had none. It reads only that one file now, and refuses a local address.
 
+## 2026-12-30: Upcoming under the month
+
+- **A column that grows needs something beside it that grows too.** The list was 860px high next to nothing. In the wide column its days share rows, and the short list of the chosen day keeps the narrow one.
+
 ## 2026-12-30: Planned time on task cards
 
 - **Send a few more than you show.** A card shows one planned time, but a tab can stay open past it. With the next five in hand it moves on by itself, without a refresh that could fail offline.

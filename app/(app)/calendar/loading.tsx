@@ -12,22 +12,20 @@ export default function CalendarLoading() {
       <p role="status" className="sr-only">
         Loading your calendar
       </p>
-      <div className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px]">
+      <div className="grid items-start gap-6 min-[1440px]:grid-cols-[1fr_320px] min-[1440px]:grid-rows-[auto_1fr]">
         <div className="flex flex-col gap-3">
           <Skeleton className="h-9 md:hidden touch:h-13" />
           <Skeleton className="h-9 touch:h-11" />
           <Skeleton className="h-80 md:h-[540px]" />
         </div>
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2 rounded-lg bg-muted p-2">
-            <Skeleton className="mx-2 mt-1 h-7 w-40" />
-            <Skeleton className="h-24" />
-          </div>
-          <div className="flex flex-col gap-2 rounded-lg bg-muted p-2">
-            <Skeleton className="mx-2 mt-1 h-7 w-28" />
-            <Skeleton className="h-24" />
-            <Skeleton className="h-24" />
-          </div>
+        <div className="flex flex-col gap-2 rounded-lg bg-muted p-2 min-[1440px]:row-span-2">
+          <Skeleton className="mx-2 mt-1 h-7 w-40" />
+          <Skeleton className="h-24" />
+        </div>
+        <div className="flex flex-col gap-2 rounded-lg bg-muted p-2">
+          <Skeleton className="mx-2 mt-1 h-7 w-28" />
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
         </div>
       </div>
     </AppPage>
