@@ -244,10 +244,15 @@ html:not(.dark) [data-scene="afternoon"] {
   }
 
   /* A message lies over the bottom of the page, for up to a minute, so whatever gets the focus stays
-     above it. Three reminders opened up are higher than this. */
+     above it. Three reminders opened up are higher than this. The room at the end of the page is only
+     for the keyboard, or the page would jump on a phone when a message goes. */
   :root:has([data-sonner-toast]) {
     :focus-visible { scroll-margin-bottom: 15rem; }
-    #main-content { padding-bottom: 12rem; }
+    #main-content:has(:focus-visible) {
+      /* Stronger than the padding in the class names. */
+      padding-bottom: 12rem !important;
+      @variant focus-mode { padding-bottom: 0 !important; }
+    }
   }
 }
 

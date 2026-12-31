@@ -7,7 +7,9 @@ test("a reminder's message never covers what has the keyboard focus", async ({ u
     [user.id],
   );
   await pool.query(
-    `INSERT INTO tasks (user_id, title, position, due_date) SELECT $1, 'Task ' || n, 'a' || n, current_date FROM generate_series(1, 8) n`,
+    `INSERT INTO tasks (user_id, title, position, status, completed_at)
+     SELECT $1, 'Task ' || n, 'V' || n || 'V', status, CASE status WHEN 'done' THEN now() END
+     FROM generate_series(1, 12) n, unnest(ARRAY['todo', 'done']) status`,
     [user.id],
   );
   for (const [width, height] of [[360, 660], [640, 400], [1280, 800]]) {
@@ -17,7 +19,7 @@ test("a reminder's message never covers what has the keyboard focus", async ({ u
     await expect(message).toBeVisible();
     const focused = page.locator("main :focus");
     await page.getByRole("button", { name: "New task" }).first().focus();
-    for (let i = 0; i < 24 && (await focused.count()) > 0; i++) {
+    for (let i = 0; i < 60 && (await focused.count()) > 0; i++) {
       const [a, b] = [await focused.boundingBox(), await message.boundingBox()];
       const isCovered =
         a && b && a.y >= b.y && a.y + a.height <= b.y + b.height && a.x >= b.x && a.x + a.width <= b.x + b.width;

@@ -505,7 +505,7 @@ Asked for by Ryan on 2026-12-30, after the release. Released on 2026-12-31 (UTC)
 Three testers looked for UI, language and accessibility bugs, and Ryan picked which ones to fix. The changes below were chosen by Claude.
 
 - **Focus was wider than the phone after choosing a task with a long title (high).** The form's column now has a set width, and the title is shortened. *Trade-off:* none.
-- **A message covered the button with the keyboard focus, for up to a minute (medium).** While a message is open, the page keeps what has the focus above it and gets the same room at its end. *Trade-off:* the page is a little longer while a message is open, and three reminders opened up are higher than that room.
+- **A message covered the button with the keyboard focus, for up to a minute (medium).** While a message is open, the page keeps what has the focus above it and gets the same room at its end. *Trade-off:* the page is a little longer while a message is open and the keyboard is used, so it can jump when the message goes. Three reminders opened up are higher than that room.
 - **"Move to Complete" put a task last, and "Done" on Home put it first (low).** Both put it first now, because the last things that were finished are the ones to look at. *Trade-off:* a student who sorted that column by hand sees the new one above it.
 - **A second entry without a mood took the day's face from the Journal's month (low).** The day shows the newest mood that was chosen, and still leads to the newest entry. *Trade-off:* the face can be from another entry than the one that opens.
 - **A task made from an event had the event's address twice (low).** It is left out if the description has a link to exactly that address. *Trade-off:* none.
