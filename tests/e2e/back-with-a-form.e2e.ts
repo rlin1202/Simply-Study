@@ -125,6 +125,26 @@ test("no form is in a dialog without this protection", () => {
   expect(files).toEqual([]);
 });
 
+/**
+ * Two quick presses, the second before the browser has done the first, as on a busy phone. Fails if
+ * the page before this one starts to load.
+ */
+async function pressBackTwice(page: Page) {
+  let isLeaving = false;
+  const leave = () => (isLeaving = true);
+  await page.exposeFunction("leaving", leave);
+  const currentStep = () => page.evaluate(() => (window as unknown as { navigation: { currentEntry: { key: string } } }).navigation.currentEntry.key);
+  const before = await currentStep();
+  await page.evaluate(() => {
+    window.addEventListener("beforeunload", () => (window as unknown as { leaving(): void }).leaving());
+    history.back();
+    history.back();
+  });
+  // Both presses are done when the browser is on the form's step again.
+  await expect.poll(currentStep).toBe(before);
+  expect(isLeaving).toBe(false);
+}
+
 const question = (page: Page) => page.getByRole("alertdialog", { name: "Discard your changes?" });
 
 for (const { name, path, sql, open, field, text, save } of FORMS) {
@@ -161,6 +181,12 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
       expect(page.url()).toBe(address);
     });
 
+    test("two quick presses of Back keep what was typed", async ({ userPage: page }) => {
+      await input(page).fill(text);
+      await pressBackTwice(page);
+      await expect(input(page)).toHaveValue(text);
+    });
+
     test("Back closes an untouched form, and the next one leaves", async ({ userPage: page }) => {
       const address = page.url();
       await expect(input(page)).toBeVisible();
@@ -173,10 +199,11 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
 
     test("saving leaves no extra step behind", async ({ userPage: page }) => {
       await input(page).fill(text);
-      const steps = await page.evaluate(() => history.length);
+      // The form has two steps, and the one that is added below takes the place of the first.
+      const steps = (await page.evaluate(() => history.length)) - 1;
       await form(page).getByRole("button", { name: save, exact: true }).click();
       await expect(form(page)).toBeHidden();
-      // The step is taken away a moment after the form.
+      // The steps are taken away a moment after the form.
       await expect
         .poll(async () => {
           await page.evaluate(() => history.pushState(null, ""));
@@ -200,6 +227,12 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
   });
 }
 
+const ICS = Buffer.from(
+  ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:essay", "SUMMARY:Essay"]
+    .concat("DTSTART;VALUE=DATE:20300115", "END:VEVENT", "END:VCALENDAR", "")
+    .join("\r\n"),
+);
+
 test("Back asks before it drops a chosen calendar file", { tag: "@phone" }, async ({ userPage: page }) => {
   await page.goto("/calendar");
   const openImport = page.getByRole("button", { name: "Import", exact: true });
@@ -213,10 +246,7 @@ test("Back asks before it drops a chosen calendar file", { tag: "@phone" }, asyn
   await expect(page).toHaveURL("/calendar");
 
   await openImport.click();
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:essay", "SUMMARY:Essay"];
-  lines.push("DTSTART;VALUE=DATE:20300115", "END:VEVENT", "END:VCALENDAR", "");
-  const buffer = Buffer.from(lines.join("\r\n"));
-  await page.getByLabel("Choose a file").setInputFiles({ name: "fall.ics", mimeType: "text/calendar", buffer });
+  await page.getByLabel("Choose a file").setInputFiles({ name: "fall.ics", mimeType: "text/calendar", buffer: ICS });
   await page.getByRole("button", { name: "Preview events" }).click();
   await page.getByLabel("Calendar name").fill("Fall classes");
   await page.goBack();
@@ -240,6 +270,51 @@ test("Back asks before it drops a chosen calendar file", { tag: "@phone" }, asyn
   await expect(form).toBeHidden();
   await expect(page.getByRole("button", { name: "Edit Fall classes" })).toBeVisible();
   await expect(page).toHaveURL("/calendar");
+});
+
+test("two quick presses of Back don't interrupt an import", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await page.goto("/notes");
+  await page.goto("/calendar");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.getByLabel("Choose a file").setInputFiles({ name: "fall.ics", mimeType: "text/calendar", buffer: ICS });
+  await page.getByRole("button", { name: "Preview events" }).click();
+  // The server is busy with it until the transaction ends.
+  const other = await pool.connect();
+  try {
+    await other.query("BEGIN");
+    await other.query("SELECT 1 FROM \"user\" WHERE id = $1 FOR UPDATE", [user.id]);
+    const sent = page.waitForRequest((request) => request.method() === "POST");
+    await page.getByRole("button", { name: "Import 1 event" }).click();
+    await sent;
+    await pressBackTwice(page);
+  } finally {
+    await other.query("ROLLBACK");
+    other.release();
+  }
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Edit fall" })).toBeVisible();
+  await expect(page).toHaveURL("/calendar");
+});
+
+test("an import whose answer got lost can be sent again without a second calendar", async ({ userPage: page }) => {
+  await page.goto("/calendar");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.getByLabel("Choose a file").setInputFiles({ name: "fall.ics", mimeType: "text/calendar", buffer: ICS });
+  await page.getByRole("button", { name: "Preview events" }).click();
+  const send = page.getByRole("button", { name: "Import 1 event" });
+  await page.route("/calendar", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    // The server gets it and saves, but the answer never arrives.
+    await route.fetch();
+    await route.abort();
+  });
+  await send.click();
+  await expect(page.getByRole("alert").filter({ hasText: "may already be saved" })).toBeVisible();
+  await expect(send).toBeFocused();
+  await page.unroute("/calendar");
+  await send.click();
+  await expect(page.getByText("Your earlier try had already saved this calendar")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit fall" })).toHaveCount(1);
 });
 
 test("Back keeps the notes for the end of a session", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {

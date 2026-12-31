@@ -35,8 +35,8 @@ const lecture = event("lecture", "20250303T140000Z", "RRULE:FREQ=WEEKLY");
 const moved = (occurrence: string) =>
   event("lecture", "20250312T140000Z", `RECURRENCE-ID:${occurrence}`);
 
-const upload = (userId: string, ...events: string[]) =>
-  importNewCalendar(userId, { name: "Canvas", colorToken: "info" }, parseOk(vcalendar(...events)).events);
+const upload = async (userId: string, ...events: string[]) =>
+  (await importNewCalendar(userId, { name: "Canvas", colorToken: "info" }, parseOk(vcalendar(...events)).events))!;
 
 /** Uploads a newer file and ticks everything, unless told otherwise. */
 async function reupload(
@@ -73,7 +73,7 @@ const taskOf = async (userId: string) =>
 describe("a new calendar", () => {
   it("saves every field and links a changed occurrence to its series", async () => {
     const file = parseOk(vcalendar(moved("20250310T140000Z"), lecture, event("exam", "20250320")));
-    const calendarId = await importNewCalendar(userA, { name: "Canvas", colorToken: "info" }, file.events);
+    const calendarId = (await importNewCalendar(userA, { name: "Canvas", colorToken: "info" }, file.events))!;
 
     // Nothing is different from the file, so everything survived the round trip.
     const existing = (await getImportedEvents(userA, calendarId))!;
