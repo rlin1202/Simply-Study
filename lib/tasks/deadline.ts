@@ -24,7 +24,7 @@ export function isOverdue({ dueDate, dueAt, status }: Dated, now: number, timeZo
  * a due date.
  */
 export function formatDeadline(
-  { dueDate, dueAt }: Dated,
+  { dueDate, dueAt }: Pick<Dated, "dueDate" | "dueAt">,
   now: number,
   timeZone: string,
   withWeekday = false,

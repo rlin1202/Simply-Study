@@ -9,6 +9,9 @@ import { daySchema } from "./input";
 /** Time set aside to work on a task: `task_do_blocks` in the database, "planned time" on screen. */
 export type PlannedWork = { id: string; startsAt: Date; endsAt: Date };
 
+/** No planned time is longer. The database checks it. */
+export const LONGEST_PLAN_MS = 24 * 3_600_000;
+
 /** What the form offers, in minutes. */
 export const PLAN_LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240] as const;
 

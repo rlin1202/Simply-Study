@@ -574,3 +574,46 @@
 - **Limit the work, not only the rows.** A limit on events says little when each can have 42 dates on a page.
 - **A layout is not rendered again when its pages change.** What it knows gets old, so a page that loads something newer has to hand it on.
 - **`map(...).find(...)` does all the work first.** A loop that returns early looked the same and was four times faster.
+
+## 2026-12-30: Reminders without a time, and in the calendar
+
+- **"No time" still needs a time.** A job and a message have to know when. A fixed hour plus a flag kept one clock for everything, and only the text on the screens differs. Midnight would have been wrong: some countries skip it when their clocks change.
+- **"Over" depends on what was chosen.** At 3 PM, "today" is not over, but "today at 9 AM" is. The check has to know which of the two the student meant.
+- **What repeats must not push out what doesn't.** A daily reminder would fill every day of a month and every row of a list of what is coming up.
+
+## 2026-12-30: One button for everything new in the calendar
+
+- **Don't tell people what they just typed.** A reminder for today without a time is due the moment it is saved, so its message popped up over the calendar right away.
+- **A default can be wrong on purpose.** The chosen day is right for an event, but a deadline in the past is not what anybody wants, so the form starts at today.
+
+## 2026-12-30: Tests that notice real bugs
+
+- **One row hides a missing filter.** 103 of 259 filters and locks could be taken out of the queries without a red test. Two of everything, and a comparison of all rows, noticed most of them at once.
+- **A bug in one place is a question about all others.** Codex found one form that lost what was typed while saving. A check that goes through every form found four more.
+- **Ask Postgres who waits.** `pg_blocking_pids` says when two requests have really collided, so the test needs no pause and fails if they didn't.
+- **Limits need a test at the limit.** Every slow page was quick with ten rows. A full account takes one SQL statement per table.
+
+## 2026-12-30: Test accounts for the local database
+
+- **A test with a neighbour can still be blind.** The check that other accounts stay as they are read the neighbour after the first run, so it passed when the seed deleted everyone. Read the "before" before anything runs.
+- **Roll back tests that touch shared accounts.** The tests use the same ids as `pnpm db:seed`, so committing them would reset what someone is trying in the browser.
+- **Check the address before importing `@/db`.** That file reads `DATABASE_URL` as soon as it is imported, and its error came before the one that explains what is wrong.
+
+## 2026-12-30: Say why a migration failed
+
+- **A tool that hides its error costs more than the script that replaces it.** `drizzle-kit migrate` ends with "exit code 1" for a stopped database and for a failed statement alike. Its work is one exported function of Drizzle, so `db/migrate.ts` calls that and prints the error.
+- **Rows without `ORDER BY` have no order.** A test of the seed script compared two reads row by row and failed now and then on a busy computer, because the same tasks came back in another order. It sorts them now.
+- **A fallback can report success for the wrong database.** `db:migrate:live` used to take the local address from `.env` when `.env.deploy` had none. It reads only that one file now, and refuses a local address.
+
+## 2026-12-30: Upcoming under the month
+
+- **A column that grows needs something beside it that grows too.** The list was 860px high next to nothing. In the wide column its days share rows, and the short list of the chosen day keeps the narrow one.
+
+## 2026-12-30: Planned time on task cards
+
+- **Send a little more than you show.** A card shows one planned time, but a tab can stay open past it. With all of the next two days in hand it moves on by itself.
+- **A fixed number is not a time.** The first version sent the next five, and a sixth one on the same day never showed. The page now loads again on each new day, so what it holds has to last for a day, however many that are.
+
+## 2026-12-31: Tests that failed every evening
+
+- **A test has a timezone, also when it doesn't say so.** The browser was in New York and the test account in UTC. They agree on "today" for 19 hours of the day, so the checks were red only from 7 PM to midnight in New York.

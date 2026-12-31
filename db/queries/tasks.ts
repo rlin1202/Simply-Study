@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, TransactionRollbackError } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql, TransactionRollbackError } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
-import { tags, tasks, taskSubtasks, taskTags } from "@/db/schema";
+import { taskDoBlocks, tags, tasks, taskSubtasks, taskTags } from "@/db/schema";
 import { versionOf } from "@/db/version";
+import { LONGEST_PLAN_MS, type PlannedWork } from "@/lib/calendar/planned";
 import { keyBetween } from "@/lib/tasks/position";
 
 export type Task = typeof tasks.$inferSelect;
@@ -22,6 +23,8 @@ export type BoardTask = Pick<
   tags: Tag[];
   checklistDone: number;
   checklistTotal: number;
+  /** The times planned for it in the next two days, one that is going on, and the first one later. */
+  planned: Pick<PlannedWork, "startsAt" | "endsAt">[];
 };
 
 export type TaskDetails = Pick<
@@ -46,12 +49,18 @@ const checklistPosition = sql`${taskSubtasks.position} COLLATE "C"`;
 const tagColumns = { id: tags.id, name: tags.name, colorToken: tags.colorToken };
 
 /**
+ * A card shows one planned time. The others are for a page that stays open until that one is over.
+ * It loads again on each new day, and a second day leaves time to try again after an outage.
+ */
+const PLANNED_AHEAD_MS = 48 * 3_600_000;
+
+/**
  * The user's unarchived tasks in board order.
  *
- * Two queries, whatever the number of tasks, instead of one more for each card. Matching tags to
- * tasks through a Map is O(tasks + tags).
+ * Three queries, whatever the number of tasks, instead of two more for each card. Matching tags and
+ * planned times to tasks through a Map is O(tasks + tags + planned times).
  */
-export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
+export async function listBoardTasks(userId: string, now = new Date()): Promise<BoardTask[]> {
   const checklist = db
     .select({
       taskId: taskSubtasks.taskId,
@@ -63,7 +72,27 @@ export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
     .groupBy(taskSubtasks.taskId)
     .as("checklist");
 
-  const [rows, links] = await Promise.all([
+  const upcoming = db
+    .select({
+      taskId: taskDoBlocks.taskId,
+      startsAt: taskDoBlocks.startsAt,
+      endsAt: taskDoBlocks.endsAt,
+      previous: sql`lag(${taskDoBlocks.startsAt}) over (partition by ${taskDoBlocks.taskId} order by ${taskDoBlocks.startsAt}, ${taskDoBlocks.id})`
+        .mapWith(taskDoBlocks.startsAt)
+        .as("previous"),
+    })
+    .from(taskDoBlocks)
+    .where(
+      and(
+        eq(taskDoBlocks.userId, userId),
+        // Says nothing new, but lets the index on the start skip the past.
+        gte(taskDoBlocks.startsAt, new Date(now.getTime() - LONGEST_PLAN_MS)),
+        gt(taskDoBlocks.endsAt, now),
+      ),
+    )
+    .as("upcoming");
+
+  const [rows, links, planned] = await Promise.all([
     db
       .select({
         id: tasks.id,
@@ -86,15 +115,21 @@ export async function listBoardTasks(userId: string): Promise<BoardTask[]> {
       .innerJoin(tags, and(eq(tags.userId, taskTags.userId), eq(tags.id, taskTags.tagId)))
       .where(eq(taskTags.userId, userId))
       .orderBy(asc(tags.name)),
+    db
+      .select({ taskId: upcoming.taskId, startsAt: upcoming.startsAt, endsAt: upcoming.endsAt })
+      .from(upcoming)
+      // All that start soon, and the first one after them.
+      .where(or(isNull(upcoming.previous), lt(upcoming.previous, new Date(now.getTime() + PLANNED_AHEAD_MS))))
+      .orderBy(asc(upcoming.startsAt)),
   ]);
 
-  const tagsByTask = new Map<string, Tag[]>();
-  for (const { taskId, ...tag } of links) {
-    const list = tagsByTask.get(taskId);
-    if (list) list.push(tag);
-    else tagsByTask.set(taskId, [tag]);
-  }
-  return rows.map((row) => ({ ...row, tags: tagsByTask.get(row.id) ?? [] }));
+  const tagsByTask = Map.groupBy(links, ({ taskId }) => taskId);
+  const plannedByTask = Map.groupBy(planned, ({ taskId }) => taskId);
+  return rows.map((row) => ({
+    ...row,
+    tags: (tagsByTask.get(row.id) ?? []).map(({ id, name, colorToken }) => ({ id, name, colorToken })),
+    planned: (plannedByTask.get(row.id) ?? []).map(({ startsAt, endsAt }) => ({ startsAt, endsAt })),
+  }));
 }
 
 /** Everything the view and the edit form need, or null if the user has no such task. */

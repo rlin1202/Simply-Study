@@ -382,7 +382,7 @@ Ryan: "color for tags should be custom colors", with "a color graph that we comm
 
 ---
 
-## v3 — Refined Core (3.0 in Progress)
+## v3 — Refined Core (3.0 Released)
 
 Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one. On 2026-12-30 Ryan left the open choices to Claude, as long as each is written down with its trade-offs.
 
@@ -390,7 +390,7 @@ Split on 2026-12-30 into three releases, because the list had grown too long for
 
 The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 exist already, those of 3.1 and 3.2 come with their release.
 
-### v3.0 — Planning Your Day
+### v3.0 — Planning Your Day (Released on 2026-12-30)
 
 - **Your own events:** add, edit and delete them by hand. One-time events first, then repeating ones with the same form.
   - *Why first:* without them the calendar only shows what an .ics file brought in, so a day can't really be planned.
@@ -421,7 +421,7 @@ The tables of all three releases, why they look like that and what each choice c
   - *Deadlines and events under half an hour are drawn as half an hour,* so that they can be read and pressed. *Trade-off:* two short ones right after each other stand side by side as if they overlapped.
   - *Nothing can be dragged yet.* *Trade-off:* a new time means opening the form. Dragging would need a second way for the keyboard.
 - **Your own reminders (built)** (asked for by Ryan on 2026-12-30): a title, a day and a time, once or repeating like an own event. They have a page of their own, and Home lists what is due and what comes later today.
-  - *A reminder is not an event.* It has no end, and it stays "due" until the student presses Done. *Trade-off:* one more kind of thing next to tasks and events, and it doesn't show in the calendar.
+  - *A reminder is not an event.* It has no end, and it stays "due" until the student presses Done. *Trade-off:* one more kind of thing next to tasks and events.
   - *An email can go out too,* unless the student unticks it. It is on for a new reminder, because a message only reaches someone who has the app open. *Trade-off:* the job runs every 15 minutes and can start 15 minutes late, so the email can come up to 30 minutes after the time. The form says so.
     - *At most 10 emails a day for one student with Gmail, and 3 with Resend.* What is due in the same run goes into one email. All students together get at most 200, or 40 with Resend, so that some of the daily cap is left for the morning email. Whoever got the fewest goes first. *Trade-off:* over the limit, a reminder only shows in the app, and with Resend that comes soon.
     - *The email has the times of the student's own clock,* like the app. *Trade-off:* after a move they differ from what was typed in.
@@ -469,13 +469,37 @@ The tables of all three releases, why they look like that and what each choice c
   - *Chosen by Claude:* a task can have several blocks, blocks may overlap, and one lasts at most 24 hours. Deleting the task deletes them. *Trade-off:* longer work has to be split.
   - *The form asks for a length, from 15 minutes to 4 hours,* instead of an end. *Trade-off:* other lengths can't be chosen, but no end can be before its start.
   - *It is planned from the task or from the deadline on the calendar,* and starts on today. *Trade-off:* nothing can be dragged on the week, which would need its own way for the keyboard.
-  - *Only the calendar and the task show it.* Upcoming, Home and the morning email still list deadlines and events. *Trade-off:* a student who never opens the calendar doesn't see the plan.
+  - *Only the calendar and the task show it,* and since 2026-12-30 the card on the board. Upcoming, Home and the morning email still list deadlines and events. *Trade-off:* a student who never opens the calendar doesn't see the plan.
   - *An archived task takes its planned time off the calendar,* and restoring it brings it back. A finished one stays, as a record of the work.
   - *With two tabs, the last change wins.* *Trade-off:* the other one is lost without a message, which is only a day, a time and a length.
 - **Small ones (built)** *(placed by Claude)*.
   - *Moving all late tasks at once,* from the Past due panel on Home. All of them move or none does, and one Undo takes everything back. *Trade-off:* if one was changed in another tab, none moves and the student has to look again. It moves at most 100 at a time.
   - *Renaming and recoloring an imported calendar.* A newer file keeps both. *Trade-off:* only four colors, not any color as for tags. Red is left out, because the whole calendar would look overdue. "My events" can't be changed yet.
   - *A colored bar at the current section* in the navigation, next to the bold text and grey fill. *Trade-off:* none.
+
+### After v3.0 — Changes From Using It
+Asked for by Ryan on 2026-12-30, after the release. In `dev`, and live with the next release. It needs migration 0011.
+
+- **Reminders: the time is optional (built).** The form starts with today and no time. How that works was chosen by Claude:
+  - *Without a time, it comes at 9 AM,* for the message in the app and for the email. No screen says 9 AM besides the form. *Trade-off:* the hour can't be changed. Someone who wants another one types a time.
+  - *Added for today after 9 AM, it is due right away,* until the student presses Done. No email goes out then, and the form says so. *Trade-off:* a new reminder can start as "due". Refusing it, or waiting until tomorrow, would be worse.
+  - *It belongs to a day, not to a moment.* After a move to another timezone it stays on the day that was chosen, but still comes when it is 9 AM where it was added. *Trade-off:* far away, that can be the evening before or the day after.
+- **Reminders: in the calendar (built),** in the month, week and day and under Upcoming. The page of their own stays, as Ryan wanted. Chosen by Claude:
+  - *In the month they only get the room that is left* after tasks and events, because a day shows two things and a daily reminder would hide an exam. *Trade-off:* on a full day, a reminder is only in the "+1 more".
+  - *Upcoming lists each reminder once, at its next time.* *Trade-off:* it doesn't show that a daily one comes on the other days too. The month does.
+  - *Home leaves out those of today,* since its panel for reminders already has them.
+  - *Done, Edit and Delete are in the list of the day.* Editing or deleting is always about the whole reminder. *Trade-off:* one date of a repeating reminder can't be changed on its own, as it can with an event.
+  - *A time that has passed says "Over",* whether it was marked as done or missed. The app saves no history of that.
+- **Calendar: "New" instead of "New event" (built),** a menu with Event, Task and Reminder. Ryan chose the three on 2026-12-30, after a mockup. *Trade-off:* one more click for an event.
+  - *Each opens the form that its own page has,* with the chosen day filled in. After saving, the calendar shows that day.
+  - *A task or a reminder starts today if the chosen day is over,* because a deadline that is late from the start is hardly ever meant. An event keeps the day, since writing down what already happened is fine. *Trade-off:* the day in the form can differ from the one that is chosen.
+  - *A task can still be saved without a due date.* It isn't in the calendar then, and a message says so.
+- **Task cards: planned time and due date (built).** Ryan wants both on the card for now, to find out by using it whether that is too much. Each has its own word and icon, "Planned" and "Due", and a card only shows what the task has.
+  - *Only the next planned time,* or the one that is going on. The others are in the view of the task. *Trade-off:* a card doesn't say that there are more. Planned time that is over goes away, also if nothing was done. In a tab that stays open, the card then shows the one after it. For that, the board loads all of the next two days and the first one after them, and loads again on each new day. *Trade-off:* a few rows more than a card shows.
+
+- **Calendar: Upcoming is under the month in a wide window (built).** From 1440px it was one narrow column on the right, which Ryan called "just a strip" that "continues downward". Now the days stand side by side, three in a row, as on Home and in smaller windows. Chosen by Claude:
+  - *It has the width of the month, not of the page,* so it stays in place when the chosen day has a lot on it. *Trade-off:* three days in a row instead of five.
+  - *No scrolling inside the panel.* *Trade-off:* "Show more days" still makes the page longer, by about half as much as before.
 
 ### v3.1 — Focus, Notes and Journal
 

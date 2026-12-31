@@ -29,7 +29,7 @@ import { COLUMNS } from "@/lib/tasks/board";
 import { isOverdue } from "@/lib/tasks/deadline";
 import type { Move } from "@/lib/tasks/input";
 
-import { Deadline } from "./deadline";
+import { Deadline, NextPlanned } from "./deadline";
 import { NewDateItems } from "./new-date-items";
 import { PriorityBadge } from "./priority-badge";
 import { taskHref } from "./use-task-in-address";
@@ -120,6 +120,7 @@ export function TaskCard({
             {task.checklistDone}/{task.checklistTotal}
           </span>
         )}
+        <NextPlanned planned={task.planned} timeZone={timeZone} />
         <Deadline task={task} timeZone={timeZone} />
         <PriorityBadge priority={task.priority} isShort />
       </div>

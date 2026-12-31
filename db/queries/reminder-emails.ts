@@ -173,7 +173,7 @@ export async function releaseReminderEmails(claimed: ClaimedReminders[]): Promis
   });
 }
 
-export type EmailedReminder = { title: string; time: Date };
+export type EmailedReminder = { title: string; time: Date; isAllDay: boolean; timezone: string };
 
 /** What the email says. Without those that were deleted, done or set to no email a moment ago. */
 export async function listEmailedReminders(
@@ -184,6 +184,8 @@ export async function listEmailedReminders(
     .select({
       id: reminders.id,
       title: reminders.title,
+      isAllDay: reminders.isAllDay,
+      timezone: reminders.timezone,
       doneUntil: reminders.doneUntil,
     })
     .from(reminders)
@@ -200,6 +202,8 @@ export async function listEmailedReminders(
   const byId = new Map(rows.map((row) => [row.id, row]));
   return items.flatMap(({ reminderId, time }) => {
     const row = byId.get(reminderId);
-    return row && time > row.doneUntil ? [{ title: row.title, time }] : [];
+    if (!row || time <= row.doneUntil) return [];
+    const { title, isAllDay, timezone } = row;
+    return [{ title, time, isAllDay, timezone }];
   });
 }

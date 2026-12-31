@@ -1,4 +1,5 @@
 import { dayIn } from "@/lib/journal/day";
+import type { ReminderEntry } from "@/lib/reminders/place";
 
 import { toDate, toDayNumber, weekdayOf } from "./days";
 import { formatterFor } from "./formatters";
@@ -9,19 +10,21 @@ export type DatedTask = { id: string; dueDate: string | null; dueAt: Date | null
 
 export type DayItem<Task extends DatedTask> =
   | { kind: "event"; key: string; entry: EventEntry }
-  | { kind: "task"; key: string; task: Task };
+  | { kind: "task"; key: string; task: Task }
+  | { kind: "reminder"; key: string; entry: ReminderEntry };
 
 /**
  * Lists what to show on each day: whole days first, then by time. `entries` and `tasks` must
- * already be in that order, so each day only merges two sorted lists.
+ * already be in that order. At the same time tasks come first and reminders last.
  *
- * O(entries × days they cover + tasks) time and space.
+ * O(entries × days they cover + tasks + reminders) time and space, plus the sort of each day.
  */
 export function groupByDay<Task extends DatedTask>(
   entries: EventEntry[],
   tasks: Task[],
   range: DayRange,
   timeZone: string,
+  reminders: ReminderEntry[] = [],
 ): Map<string, DayItem<Task>[]> {
   const byDay = new Map<string, DayItem<Task>[]>();
   const add = (day: string, item: DayItem<Task>) => {
@@ -33,6 +36,7 @@ export function groupByDay<Task extends DatedTask>(
   // An event that began before a day comes first on it, like an all-day one.
   const timeOn = (day: string, item: DayItem<Task>): number => {
     if (item.kind === "task") return item.task.dueAt?.getTime() ?? 0;
+    if (item.kind === "reminder") return item.entry.isAllDay ? 0 : item.entry.time.getTime();
     return item.entry.firstDay < day ? 0 : (item.entry.startsAt?.getTime() ?? 0);
   };
 
@@ -47,6 +51,7 @@ export function groupByDay<Task extends DatedTask>(
       add(toDate(day), { kind: "event", key: entry.key, entry });
     }
   }
+  for (const entry of reminders) add(entry.day, { kind: "reminder", key: entry.key, entry });
   // Sorting keeps the order of items with the same time, so tasks stay before events.
   for (const [day, items] of byDay) items.sort((a, b) => timeOn(day, a) - timeOn(day, b));
   return byDay;
@@ -57,6 +62,9 @@ export const formatTime = (moment: Date, timeZone: string): string =>
   formatterFor({ hour: "numeric", minute: "2-digit", timeZone })
     .format(moment)
     .replace(/\s/g, " ");
+
+export const reminderTime = ({ isAllDay, time }: ReminderEntry, timeZone: string): string =>
+  isAllDay ? "All day" : formatTime(time, timeZone);
 
 /** When an event takes place, as seen from one of the days it covers. */
 export function timeLabel(entry: EventEntry, day: string, timeZone: string): string {

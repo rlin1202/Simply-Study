@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as actions from "@/app/(app)/calendar/actions";
 import { CalendarScreen } from "@/app/(app)/calendar/calendar-screen";
 import type { CalendarEvent } from "@/app/(app)/calendar/day-agenda";
+import * as reminderActions from "@/app/(app)/reminders/actions";
 import * as taskActions from "@/app/(app)/tasks/actions";
+import type { Reminder } from "@/db/queries/own-reminders";
 import { monthGrid, type EventEntry } from "@/lib/calendar/month";
+import { NO_REPEAT } from "@/lib/calendar/repeat";
+import { placeReminders } from "@/lib/reminders/place";
 
 // The actions have their own tests against the database. Here only the screen is under test.
 vi.mock("@/app/(app)/calendar/actions", () => ({
@@ -17,10 +22,22 @@ vi.mock("@/app/(app)/calendar/actions", () => ({
   deleteCalendarAction: vi.fn(),
   editCalendarAction: vi.fn(),
 }));
-vi.mock("@/app/(app)/tasks/actions", () => ({ unarchiveTaskAction: vi.fn() }));
+vi.mock("@/app/(app)/reminders/actions", () => ({
+  createReminderAction: vi.fn(),
+  deleteReminderAction: vi.fn(),
+  finishReminderAction: vi.fn(),
+  unfinishReminderAction: vi.fn(),
+  updateReminderAction: vi.fn(),
+}));
+vi.mock("@/app/(app)/tasks/actions", () => ({ createTaskAction: vi.fn(), unarchiveTaskAction: vi.fn() }));
 // The page frame has the navigation, which needs a running Next.js router.
 vi.mock("@/components/shell/app-page", () => ({
-  AppPage: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
+  AppPage: ({ children, action }: { children: React.ReactNode; action: React.ReactNode }) => (
+    <main>
+      {action}
+      {children}
+    </main>
+  ),
 }));
 const router = vi.hoisted(() => ({ push: vi.fn(), search: "" }));
 vi.mock("next/navigation", async (original) => ({
@@ -54,6 +71,8 @@ const entry = (eventId: string, day = "2025-03-14"): EventEntry => ({
   endsAt: null,
 });
 
+const NO_REMINDERS = { reminders: [], loadedAt: new Date(0) };
+
 function show(events: CalendarEvent[] = [], extra: Partial<React.ComponentProps<typeof CalendarScreen>> = {}) {
   render(
     <CalendarScreen
@@ -63,6 +82,9 @@ function show(events: CalendarEvent[] = [], extra: Partial<React.ComponentProps<
       events={events}
       entries={events.map(({ id }) => entry(id))}
       tasks={[]}
+      tags={[]}
+      loaded={NO_REMINDERS}
+      reminderEntries={[]}
       calendars={[]}
       isCut={false} pastDueCount={0}
       upcoming={[]}
@@ -116,7 +138,7 @@ describe("the month grid", () => {
 
   it("focuses the day in the new month, also when the address changes before the month is here", async () => {
     const screenOf = (month: string) => (
-      <CalendarScreen days={monthGrid(month).days} today="2025-03-10" timeZone="America/New_York" events={[]} entries={[]} tasks={[]} calendars={[]} isCut={false} pastDueCount={0} upcoming={[]} />
+      <CalendarScreen days={monthGrid(month).days} today="2025-03-10" timeZone="America/New_York" events={[]} entries={[]} tasks={[]} tags={[]} loaded={NO_REMINDERS} reminderEntries={[]} calendars={[]} isCut={false} pastDueCount={0} upcoming={[]} />
     );
     const { rerender } = render(screenOf("2025-03-14"));
     day(/March 14/).focus();
@@ -444,5 +466,108 @@ describe("the imported calendars", () => {
     expect(actions.deleteCalendarAction).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(actions.deleteCalendarAction).toHaveBeenCalledExactlyOnceWith("2");
+  });
+});
+
+describe("reminders", () => {
+  const nine = new Date("2025-03-14T13:00:00Z");
+  const reminder = (extra: Partial<Reminder> = {}): Reminder => ({
+    id: "r",
+    title: "Call home",
+    startsAt: nine,
+    timezone: "America/New_York",
+    isAllDay: false,
+    rrule: null,
+    rruleUntilAt: null,
+    repeat: NO_REPEAT,
+    byEmail: false,
+    due: nine,
+    upcoming: [],
+    version: "",
+    ...extra,
+  });
+  const showReminder = (extra: Partial<Reminder> = {}, events: CalendarEvent[] = []) => {
+    const reminders = [reminder(extra)];
+    return show(events, {
+      loaded: { reminders, loadedAt: new Date(0) },
+      reminderEntries: placeReminders(reminders, monthGrid("2025-03-14"), "America/New_York"),
+    });
+  };
+
+  it("gives way to events and tasks in the month, but is counted", () => {
+    showReminder({ isAllDay: true }, [event("Exam"), event("Lab")]);
+    const cell = day(/Friday, March 14, 3 items/);
+    expect(within(cell).getByText("Exam")).toBeDefined();
+    expect(within(cell).getByText("Lab")).toBeDefined();
+    expect(within(cell).queryByText("Call home")).toBeNull();
+    expect(cell.textContent).toContain("+1 more");
+  });
+
+  it("can be marked as done on its day, and says so when that fails", async () => {
+    vi.mocked(reminderActions.finishReminderAction).mockRejectedValueOnce(new Error("Failed to fetch"));
+    const user = showReminder();
+    expect(agenda().getByText("9:00 AM")).toBeDefined();
+    expect(agenda().getByText("Reminder · Due")).toBeDefined();
+    await user.click(agenda().getByRole("button", { name: "Done: Call home" }));
+    expect((await agenda().findByRole("alert")).textContent).toContain("Check your connection");
+    vi.mocked(reminderActions.finishReminderAction).mockResolvedValue(ok);
+    await user.click(agenda().getByRole("button", { name: "Done: Call home" }));
+    await waitFor(() => expect(agenda().queryByRole("alert")).toBeNull());
+    expect(reminderActions.finishReminderAction).toHaveBeenLastCalledWith("r", nine);
+  });
+
+  it("offers no Done for a time that is over", () => {
+    showReminder({ due: null, isAllDay: true });
+    expect(agenda().getByText("All day · Over")).toBeDefined();
+    expect(agenda().queryByRole("button", { name: /^Done/ })).toBeNull();
+  });
+
+  it("deletes the whole reminder after asking", async () => {
+    vi.mocked(reminderActions.deleteReminderAction).mockResolvedValue(ok);
+    const repeat = { ...NO_REPEAT, kind: "daily" } as const;
+    const user = showReminder({ rrule: "FREQ=DAILY", repeat });
+    await user.click(agenda().getByRole("button", { name: "Delete Call home" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("on any date");
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(reminderActions.deleteReminderAction).toHaveBeenCalledWith("r"));
+  });
+});
+
+describe("the New menu", () => {
+  const choose = async (user: ReturnType<typeof show>, name: string) => {
+    await user.click(screen.getByRole("button", { name: "New" }));
+    await user.click(screen.getByRole("menuitem", { name }));
+  };
+
+  it("starts a task on the chosen day, and says where it is without one", async () => {
+    vi.mocked(taskActions.createTaskAction).mockResolvedValue(ok);
+    const success = vi.spyOn(toast, "success");
+    const user = show();
+    await choose(user, "Task");
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "Essay");
+    await user.click(screen.getByRole("button", { name: "Remove due date" }));
+    await user.click(screen.getByRole("button", { name: "Add task" }));
+    await waitFor(() => expect(success).toHaveBeenCalledWith(expect.stringContaining("only on the Tasks page")));
+
+    await choose(user, "Task");
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "Essay");
+    await user.click(screen.getByRole("button", { name: "Add task" }));
+    await waitFor(() => expect(success).toHaveBeenLastCalledWith("Task added"));
+    expect(taskActions.createTaskAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: "Essay", dueDate: "2025-03-14", dueAt: null }),
+    );
+  });
+
+  it("starts a reminder today when the chosen day is over", async () => {
+    vi.mocked(reminderActions.createReminderAction).mockResolvedValue({ ok: true, data: "an-id" });
+    router.search = "date=2025-03-03";
+    const user = show();
+    await choose(user, "Reminder");
+    await user.type(screen.getByRole("textbox", { name: "Remind me to" }), "Call home");
+    await user.click(screen.getByRole("button", { name: "Add reminder" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(reminderActions.createReminderAction).toHaveBeenCalledWith(
+      expect.objectContaining({ day: "2025-03-10", time: "" }),
+    );
   });
 });

@@ -1,6 +1,6 @@
 # Missing features and nice-to-haves
 
-What the app can't do yet, as of the first part of version 3.0, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
+What the app can't do yet, as of version 3.0, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings (Better Auth's `/change-password` is switched off until then, and must send the "Your password was changed" email), the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, "blocked by" links between tasks, checking off steps on the card (the view of a task does it), events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
@@ -49,7 +49,7 @@ What the app can't do yet, as of the first part of version 3.0, and ideas for la
 - **Search** by words in notes, and perhaps in the journal.
 - **Journal: jump to a date far back.** The month in the book goes one month at a time. Planned for v3.1.
 - **Reminders: notifications on the device,** also when the app is closed.
-- **Reminders: in the calendar,** and a button to be reminded again in ten minutes.
+- **Reminders: a button to be reminded again in ten minutes.**
 - **Undo** after deleting a note or entry.
 - **Merge two versions** of a note after a conflict, instead of choosing one.
 - **Paging** for very long lists of notes or entries.

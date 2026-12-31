@@ -12,11 +12,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Reminder } from "@/db/queries/own-reminders";
 import { actionError } from "@/lib/action-error";
-import { newEventWhen, toTiming, toWhen } from "@/lib/calendar/event-time";
-import { toDate, toDayNumber } from "@/lib/calendar/days";
+import { toTiming, toWhen } from "@/lib/calendar/event-time";
 import { movedDays, NO_REPEAT } from "@/lib/calendar/repeat";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
+import { useNow } from "@/lib/hooks/use-now";
 import { dayIn } from "@/lib/journal/day";
+import { noteSaved } from "@/lib/reminders/latest";
+import { ALL_DAY_TIME } from "@/lib/reminders/times";
 import { partsToText, readTime, toParts } from "@/lib/tasks/time-text";
 
 import { RepeatFields } from "../calendar/repeat-fields";
@@ -27,45 +29,54 @@ import { createReminderAction, updateReminderAction } from "./actions";
 
 const UNREACHABLE = "Couldn't save. Check your connection and try again. Your text is still here.";
 
-/** The day and the time in the form at first: as saved, or the next full hour. */
-function firstWhen(reminder: Reminder | null, timeZone: string) {
-  if (reminder) {
-    const { startsAt, timezone } = reminder;
-    const { startDay, startTime } = toWhen(
-      { isAllDay: false, startDate: null, endDate: null, startsAt, endsAt: startsAt, timezone },
+/** The day and the time in the form at first: as saved, or a day without a time. */
+function firstWhen(reminder: Reminder | null, day: string | undefined, timeZone: string) {
+  if (!reminder) return { day: day ?? dayIn(timeZone, new Date()), time: "" };
+  const { startsAt, timezone, isAllDay } = reminder;
+  const { startDay, startTime } = toWhen(
+    { isAllDay: false, startDate: null, endDate: null, startsAt, endsAt: startsAt, timezone },
+    timeZone,
+  );
+  return { day: startDay, time: isAllDay ? "" : partsToText(toParts(startTime)) };
+}
+
+/** What leaving the time empty means. `now` is null until the browser has told the time. */
+function allDayHint(day: string, timeZone: string, now: number | null): string {
+  if (now !== null) {
+    const nineAm = toTiming(
+      { isAllDay: false, startDay: day, startTime: ALL_DAY_TIME, endDay: day, endTime: ALL_DAY_TIME },
       timeZone,
     );
-    return { day: startDay, time: startTime };
+    const isToday = dayIn(timeZone, new Date(now)) === day;
+    if (isToday && nineAm.ok && nineAm.timing.startsAt!.getTime() <= now) {
+      return "Without a time, it is due right away today. An email only goes out at 9 AM, so not today.";
+    }
   }
-  const now = new Date();
-  const today = dayIn(timeZone, now);
-  const when = newEventWhen(today, now, timeZone);
-  const result = toTiming(when, timeZone);
-  if (result.ok && result.timing.startsAt! > now) return { day: today, time: when.startTime };
-  // After 11 PM there is no full hour left today.
-  return { day: toDate(toDayNumber(today) + 1), time: "09:00" };
+  return "Without a time, it comes up at 9 AM on that day.";
 }
 
 export function ReminderForm({
   reminder,
+  day,
   timeZone: profileZone,
   onDirty,
   onSaved,
 }: {
   reminder: Reminder | null;
+  /** The day that a new one starts with. Today if it is left out. */
+  day?: string;
   timeZone: string;
   onDirty: () => void;
-  onSaved: () => void;
+  /** Gets the day that was chosen. */
+  onSaved: (day: string) => void;
 }) {
   const id = useId();
   // It repeats on the clock and the weekdays of its own zone, so the form shows those. The profile
   // can have moved to another zone since.
   const timeZone = reminder?.timezone ?? profileZone;
   const [title, setTitle] = useState(reminder?.title ?? "");
-  const [when, setWhen] = useState(() => {
-    const { day, time } = firstWhen(reminder, timeZone);
-    return { day, time: partsToText(toParts(time)) };
-  });
+  const [when, setWhen] = useState(() => firstWhen(reminder, day, timeZone));
+  const now = useNow();
   const [repeat, setRepeat] = useState(reminder?.repeat ?? NO_REPEAT);
   const [byEmail, setByEmail] = useState(reminder?.byEmail ?? true);
   const [error, setError] = useState<ActionError | null>(null);
@@ -77,7 +88,7 @@ export function ReminderForm({
   function changeWhen(change: Partial<typeof when>) {
     onDirty();
     // The message was about the time as it was.
-    if (error?.field === "time" || error?.field === "until") setError(null);
+    if (["day", "time", "until"].includes(error?.field ?? "")) setError(null);
     if (change.day) {
       setRepeat({ ...repeat, days: movedDays(repeat.days, when.day, change.day) });
     }
@@ -87,10 +98,11 @@ export function ReminderForm({
   function save(submit: React.FormEvent) {
     submit.preventDefault();
     const typed = readTime(when.time);
-    if (!("time" in typed)) {
-      return setError({ ok: false, field: "time", error: typed.error ?? "Enter a time." });
+    if ("error" in typed && typed.error) {
+      return setError({ ok: false, field: "time", error: typed.error });
     }
-    const values = { title, day: when.day, time: typed.time, repeat, timeZone, byEmail };
+    const time = "time" in typed ? typed.time : "";
+    const values = { title, day: when.day, time, repeat, timeZone, byEmail };
     const refuse = (problem: ActionError) => {
       if (fields.current) setError(problem);
       // The student left the page, so the message goes where it can be seen.
@@ -104,8 +116,9 @@ export function ReminderForm({
           ? await updateReminderAction(reminder.id, values, reminder.version)
           : await createReminderAction(values);
         if (!result.ok) return refuse(result);
+        noteSaved(result.data);
         toast.success(reminder ? "Reminder saved" : "Reminder added");
-        onSaved();
+        onSaved(when.day);
       } catch (reason) {
         refuse({ ok: false, error: actionError(reason, UNREACHABLE) });
       }
@@ -157,7 +170,7 @@ export function ReminderForm({
             onChange={(day) => day !== null && changeWhen({ day })}
           />
           <TimeField
-            label="Time"
+            label="Time (optional)"
             buttonLabel="Choose a time"
             text={when.time}
             error={errorOf("time")}
@@ -165,6 +178,9 @@ export function ReminderForm({
             onChange={(time) => changeWhen({ time })}
           />
         </div>
+        {when.time.trim() === "" && (
+          <p className="text-sm text-muted-foreground">{allDayHint(when.day, timeZone, now)}</p>
+        )}
         {timeZone !== profileZone && (
           <p className="text-sm text-muted-foreground">
             Times are in {timeZone.replaceAll("_", " ")}, where this reminder was added.

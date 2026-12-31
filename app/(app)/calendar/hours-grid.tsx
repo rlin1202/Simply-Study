@@ -1,13 +1,14 @@
 "use client";
 
 import { cn } from "cn";
-import { CircleCheckIcon, CircleIcon, ClockIcon, HourglassIcon } from "lucide-react";
+import { BellIcon, CircleCheckIcon, CircleIcon, ClockIcon, HourglassIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { badgeVariants } from "@/components/ui/badge";
 import { focusRing, insetFocusRing } from "@/components/ui/styles";
 import type { CalendarTask } from "@/db/queries/calendar";
-import { formatDate, formatTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
+import type { Reminder } from "@/db/queries/own-reminders";
+import { formatDate, formatTime, reminderTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
 import {
   hoursToShow,
   placeSideBySide,
@@ -40,6 +41,7 @@ export function HoursGrid({
   selected,
   itemsByDay,
   eventsById,
+  remindersById,
   onSelect,
   onOpen,
 }: {
@@ -51,6 +53,7 @@ export function HoursGrid({
   selected: string;
   itemsByDay: Map<string, Item[]>;
   eventsById: Map<string, CalendarEvent>;
+  remindersById: Map<string, Reminder>;
   onSelect: (day: string) => void;
   /** Shows an item with everything that can be done about it. */
   onOpen: (day: string, itemKey: string) => void;
@@ -126,6 +129,7 @@ export function HoursGrid({
             now={now}
             timeZone={timeZone}
             eventsById={eventsById}
+            remindersById={remindersById}
             onSelect={onSelect}
             onOpen={onOpen}
           />
@@ -206,6 +210,7 @@ function DayColumn({
   now,
   timeZone,
   eventsById,
+  remindersById,
   onSelect,
   onOpen,
 }: {
@@ -220,18 +225,23 @@ function DayColumn({
   now: number | null;
   timeZone: string;
   eventsById: Map<string, CalendarEvent>;
+  remindersById: Map<string, Reminder>;
   onSelect: (day: string) => void;
   onOpen: (day: string, itemKey: string) => void;
 }) {
-  const itemProps = (item: Item) => ({
-    item,
-    day,
-    timeZone,
-    event: item.kind === "event" ? eventsById.get(item.entry.eventId) : undefined,
-    isLate: isLate(item, now, timeZone),
-    hasPassed: hasPassed(item, now, timeZone),
-    onOpen: () => onOpen(day, item.key),
-  });
+  const itemProps = (item: Item) => {
+    const reminder = item.kind === "reminder" ? remindersById.get(item.entry.reminderId) : undefined;
+    return {
+      item,
+      day,
+      timeZone,
+      event: item.kind === "event" ? eventsById.get(item.entry.eventId) : undefined,
+      reminder,
+      isLate: isLate(item, now, timeZone),
+      hasPassed: hasPassed(item, now, timeZone, reminder),
+      onOpen: () => onOpen(day, item.key),
+    };
+  };
   const firstMinute = hours[0] * 60;
   const lastMinute = firstMinute + hours.length * 60;
   const topOf = (minute: number) => `calc(var(--hour) * ${(minute - firstMinute) / 60})`;
@@ -305,12 +315,19 @@ function DayColumn({
   );
 }
 
-/** Events are filled and tasks have an icon, so that color isn't the only difference. */
+function timeOf(item: Item, day: string, timeZone: string): string {
+  if (item.kind === "event") return timeLabel(item.entry, day, timeZone);
+  if (item.kind === "reminder") return reminderTime(item.entry, timeZone);
+  return item.task.dueAt ? `Due ${formatTime(item.task.dueAt, timeZone)}` : "Due this day";
+}
+
+/** Events are filled, and tasks and reminders have an icon, so that color isn't the only difference. */
 function ItemButton({
   item,
   day,
   timeZone,
   event,
+  reminder,
   isLate,
   hasPassed,
   showsTime = false,
@@ -321,6 +338,7 @@ function ItemButton({
   day: string;
   timeZone: string;
   event: CalendarEvent | undefined;
+  reminder: Reminder | undefined;
   isLate: boolean;
   hasPassed: boolean;
   showsTime?: boolean;
@@ -328,20 +346,16 @@ function ItemButton({
   className?: string;
 }) {
   const task = item.kind === "task" ? item.task : undefined;
-  const title = event?.title ?? task?.title;
+  const title = (event ?? task ?? reminder)?.title;
+  const kind = task ? "task, " : reminder ? "reminder, " : event?.planned ? "planned time, " : "";
   const TaskIcon = isLate ? ClockIcon : task?.status === "done" ? CircleCheckIcon : CircleIcon;
-  const time =
-    item.kind === "event"
-      ? timeLabel(item.entry, day, timeZone)
-      : item.task.dueAt
-        ? `Due ${formatTime(item.task.dueAt, timeZone)}`
-        : "Due this day";
+  const time = timeOf(item, day, timeZone);
   const [start, end] = time.split(" to ");
   const state = isLate ? ", past due" : hasPassed ? ", over" : "";
   return (
     <button
       type="button"
-      aria-label={`${title}, ${task ? "task, " : event?.planned ? "planned time, " : ""}${time}${state}`}
+      aria-label={`${title}, ${kind}${time}${state}`}
       onClick={onOpen}
       className={cn(
         badgeVariants({ variant: event ? toTagColor(event.colorToken) : "neutral" }),
@@ -354,6 +368,7 @@ function ItemButton({
     >
       <span className="flex min-w-0 items-center gap-1">
         {event?.planned && <HourglassIcon aria-hidden className="size-3.5 shrink-0" />}
+        {reminder && <BellIcon aria-hidden className="size-3.5 shrink-0" />}
         {task && <TaskIcon aria-hidden className={cn("size-3.5 shrink-0", isLate && "text-status-danger")} />}
         <span className="truncate">{title}</span>
       </span>{" "}

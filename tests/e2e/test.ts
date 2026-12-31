@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
 import { Pool } from "pg";
 
+import { TIMEZONE_COOKIE } from "../../lib/auth/timezone";
 import { AUTH_SECRET, BASE_URL } from "./env";
 
 /** These tests write to the database, so refuse anything but a local one. */
@@ -26,6 +27,12 @@ export function sessionCookie(token: string) {
     httpOnly: true,
     sameSite: "Lax" as const,
   };
+}
+
+/** Opens the form for something new in the calendar. */
+export async function chooseNew(page: Page, what: "Event" | "Task" | "Reminder") {
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menuitem", { name: what }).click();
 }
 
 type TestUser = { id: string; sessionToken: string };
@@ -62,7 +69,12 @@ export const test = base.extend<{ user: TestUser; userPage: Page }, { pool: Pool
     await pool.query(`DELETE FROM "user" WHERE id = $1`, [id]);
   },
   userPage: async ({ page, user }, provide) => {
-    await page.context().addCookies([sessionCookie(user.sessionToken)]);
+    // The login page would have set the timezone. Without it the app is in UTC, where it is already
+    // tomorrow in the evening of New York, and tests about today would fail then.
+    await page.context().addCookies([
+      sessionCookie(user.sessionToken),
+      { name: TIMEZONE_COOKIE, value: encodeURIComponent("America/New_York"), url: BASE_URL },
+    ]);
     await provide(page);
   },
 });

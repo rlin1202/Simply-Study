@@ -1,0 +1,167 @@
+import { readdirSync, readFileSync } from "node:fs";
+import type { Locator, Page } from "@playwright/test";
+
+import { chooseNew, expect, test } from "./test";
+
+/**
+ * A form sends what was in it when the student pressed Save, and then closes. On a slow connection
+ * there is time to type more, which would be lost without a word. So every form is sent here while
+ * the server's answer is held back, and none of its fields may take a change until then.
+ */
+
+type Form = {
+  /** The file with its `<form>`. A new one fails the first test until it is listed here. */
+  file: string;
+  name?: string;
+  path: string;
+  sql?: string;
+  open: (page: Page) => Promise<void>;
+  button: string;
+  /** What is saved, if that isn't the whole form. */
+  part?: (form: Locator) => Locator;
+};
+
+const press = (name: string | RegExp) => (page: Page) => page.getByRole("button", { name }).first().click();
+const CALENDAR = `INSERT INTO calendar_sources (user_id, name, kind, color_token) VALUES ($1, 'Canvas', 'ics_upload', 'info')`;
+const TASK = `INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V')`;
+
+const FORMS: Form[] = [
+  {
+    file: "app/(app)/tasks/task-form.tsx",
+    path: "/tasks",
+    async open(page) {
+      await press("New task")(page);
+      await page.getByLabel("Title", { exact: true }).fill("Essay");
+    },
+    button: "Add task",
+  },
+  {
+    file: "app/(app)/tasks/task-form.tsx",
+    name: "new tag",
+    path: "/tasks",
+    async open(page) {
+      await press("New task")(page);
+      await press(/^Color/)(page);
+      await page.getByLabel("New tag").fill("Math");
+    },
+    button: "Add tag",
+    part: (form) => form.getByRole("group", { name: "Tags" }),
+  },
+  {
+    file: "app/(app)/tasks/plan-dialog.tsx",
+    path: "/tasks",
+    sql: TASK,
+    async open(page) {
+      await page.getByRole("link", { name: "Essay" }).filter({ visible: true }).click();
+      await press("Plan time")(page);
+    },
+    button: "Plan time",
+  },
+  {
+    file: "app/(app)/calendar/event-form.tsx",
+    path: "/calendar",
+    async open(page) {
+      await chooseNew(page, "Event");
+      await page.getByLabel("Title", { exact: true }).fill("Lecture");
+    },
+    button: "Add event",
+  },
+  {
+    file: "app/(app)/calendar/edit-calendar-dialog.tsx",
+    path: "/calendar",
+    sql: CALENDAR,
+    open: press("Edit Canvas"),
+    button: "Save",
+  },
+  {
+    file: "app/(app)/reminders/reminder-form.tsx",
+    path: "/reminders",
+    async open(page) {
+      await press("New reminder")(page);
+      await page.getByLabel("Remind me to").fill("Call home");
+    },
+    button: "Add reminder",
+  },
+  {
+    file: "app/(app)/settings/tags/edit-tag-dialog.tsx",
+    path: "/settings/tags",
+    sql: `INSERT INTO tags (user_id, name, color_token) VALUES ($1, 'Math', 'info')`,
+    async open(page) {
+      await press("Edit Math")(page);
+      await press(/^Color/)(page);
+    },
+    button: "Save",
+  },
+  { file: "app/(app)/settings/profile/profile-form.tsx", path: "/settings/profile", open: async () => {}, button: "Save" },
+  {
+    file: "app/(app)/focus/end-session-dialog.tsx",
+    path: "/focus",
+    sql: `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at)
+          VALUES ($1, 'pomodoro', 'running', 'work', now())`,
+    open: press("End session"),
+    button: "End session",
+  },
+];
+
+/** Forms that may stay open for changes, and why nothing is lost. */
+const EXCEPTIONS: Record<string, string> = {
+  "app/(app)/calendar/upload-form.tsx": "nothing is typed, and the next step shows which events were read",
+  "app/(app)/calendar/upload-checklist.tsx": "nothing is typed",
+  "app/(app)/focus/start-form.tsx": "nothing is typed but two numbers, and the timer shows them",
+  "app/(app)/settings/account/sign-out-all-button.tsx": "no fields",
+  "app/turn-off-email/turn-off-form.tsx": "no fields",
+  "components/editor/create-button.tsx": "no fields",
+  "components/shell/sign-out-button.tsx": "no fields",
+  "components/rich-text/link-dialog.tsx": "sends nothing",
+  "app/login/password-form.tsx": "leads to another page",
+  "app/sign-up/sign-up-form.tsx": "leads to another page",
+  "app/welcome/welcome-form.tsx": "leads to another page",
+  "app/forgot-password/forgot-password-form.tsx": "the message names the address it was sent to",
+  "app/reset-password/reset-password-form.tsx": "leads to another page",
+};
+
+test("every form is on the list", () => {
+  const files = ["app", "components"].flatMap((folder) =>
+    readdirSync(folder, { recursive: true, encoding: "utf8" }).map((file) => `${folder}/${file}`),
+  );
+  const forms = files.filter((file) => file.endsWith(".tsx") && /<form\b/.test(readFileSync(file, "utf8")));
+  const listed = new Set([...FORMS.map(({ file }) => file), ...Object.keys(EXCEPTIONS)]);
+  expect(forms.sort()).toEqual([...listed].sort());
+});
+
+/** The names of the fields that a student could still change. */
+const openFields = (form: Locator) =>
+  form.evaluate((element) =>
+    [...element.querySelectorAll<HTMLInputElement>("input, textarea, [role=combobox], [role=checkbox]")]
+      // Radix keeps a hidden copy of its fields for forms without JavaScript.
+      .filter((field) => field.ariaHidden !== "true" && field.checkVisibility())
+      .filter((field) => !field.matches(":disabled, [aria-disabled=true]") && !field.readOnly)
+      .map((field) => field.ariaLabel ?? field.labels?.[0]?.textContent ?? field.tagName),
+  );
+
+for (const { file, name, path, sql, open, button, part = (form: Locator) => form } of FORMS) {
+  test(`${file.split("/").at(-1)}${name ? ` (${name})` : ""} takes no change while it saves`, async ({
+    userPage: page,
+    user,
+    pool,
+  }) => {
+    if (sql) await pool.query(sql, [user.id]);
+    await page.goto(path);
+    await open(page);
+    const submit = page.getByRole("button", { name: button, exact: true });
+    const form = part(page.locator("form").filter({ has: submit }));
+    // Or the check below could pass because it finds no fields at all.
+    expect(await openFields(form)).not.toEqual([]);
+
+    const answer = Promise.withResolvers<void>();
+    await page.route("**", async (route) => {
+      if (route.request().method() === "POST") await answer.promise;
+      await route.continue();
+    });
+    const sent = page.waitForRequest((request) => request.method() === "POST");
+    await form.getByRole("button", { name: button, exact: true }).click();
+    await sent;
+    await expect.poll(() => openFields(form)).toEqual([]);
+    answer.resolve();
+  });
+}

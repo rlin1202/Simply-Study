@@ -76,6 +76,8 @@ export function EditTagDialog({
               id={`${id}-name`}
               value={name}
               onChange={(event) => setName(event.target.value)}
+              // What is typed now would be lost when the dialog closes. Disabled would lose the focus.
+              readOnly={isSaving}
               maxLength={LIMITS.tagName}
               autoComplete="off"
               aria-invalid={error !== null}
@@ -93,6 +95,7 @@ export function EditTagDialog({
               value={color}
               onChange={setColor}
               tagName={name}
+              disabled={isSaving}
             />
           </div>
           <DialogFooter>

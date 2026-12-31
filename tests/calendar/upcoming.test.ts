@@ -121,3 +121,25 @@ describe("the upcoming days", () => {
     ]);
   });
 });
+
+it("shows reminders with their time, or as a whole day", () => {
+  const remind = (id: string, isAllDay: boolean) => ({
+    key: id,
+    reminderId: id,
+    time: new Date("2026-01-03T14:00:00Z"),
+    day: "2026-01-03",
+    isAllDay,
+  });
+  const [{ items }] = buildUpcoming({
+    tasks: [],
+    entries: [],
+    reminders: [remind("Call", false), remind("Milk", true)],
+    titles: new Map([["Call", "Call home"], ["Milk", "Buy milk"]]),
+    now: NOW,
+    timeZone: "America/New_York",
+  });
+  expect(items.map(({ kind, title, when }) => [kind, title, when])).toEqual([
+    ["reminder", "Buy milk", "All day"],
+    ["reminder", "Call home", "9:00 AM"],
+  ]);
+});

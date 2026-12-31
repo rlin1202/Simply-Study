@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Pool } from "pg";
 
-import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
+import { chooseNew, expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
 /** Events in January 2030, in an uploaded calendar. */
 async function addEvents(pool: Pool, userId: string) {
@@ -224,8 +224,7 @@ test("a newer file moves the task made from its event", async ({ userPage: page 
 
 test("add, edit and delete an event of your own", { tag: "@phone" }, async ({ userPage: page }) => {
   await page.goto("/calendar?date=2030-01-15");
-  const add = page.getByRole("button", { name: "New event" });
-  await add.click();
+  await chooseNew(page, "Event");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Title")).toBeFocused();
   await dialog.getByLabel("Title").fill("Study group");
@@ -259,7 +258,7 @@ test("add, edit and delete an event of your own", { tag: "@phone" }, async ({ us
   await expect(february.getByText("Nothing on this day")).toBeVisible();
 });
 
-/** On January 15, 2030, in UTC as the test account: two events at once, one after them, and one over midnight. */
+/** On January 15, 2030, on the clock of the test account: two events at once, one after them, and one over midnight. */
 async function addTimedEvents(pool: Pool, userId: string) {
   await addEvents(pool, userId);
   const { rows } = await pool.query("SELECT id FROM calendar_sources WHERE user_id = $1", [userId]);
@@ -267,13 +266,13 @@ async function addTimedEvents(pool: Pool, userId: string) {
     pool.query(
       `INSERT INTO calendar_events
          (user_id, calendar_source_id, ics_uid, title, is_all_day, starts_at, ends_at, timezone)
-       VALUES ($1, $2, $3, $3, false, $4::timestamptz, $5::timestamptz, 'UTC')`,
+       VALUES ($1, $2, $3, $3, false, $4::timestamptz, $5::timestamptz, 'America/New_York')`,
       [userId, rows[0].id, title, start, end],
     );
-  await add("Physics lab", "2030-01-15 09:00Z", "2030-01-15 11:00Z");
-  await add("Study group", "2030-01-15 10:00Z", "2030-01-15 11:00Z");
-  await add("Lunch", "2030-01-15 12:00Z", "2030-01-15 12:30Z");
-  await add("Night shift", "2030-01-15 22:00Z", "2030-01-16 02:00Z");
+  await add("Physics lab", "2030-01-15 09:00 America/New_York", "2030-01-15 11:00 America/New_York");
+  await add("Study group", "2030-01-15 10:00 America/New_York", "2030-01-15 11:00 America/New_York");
+  await add("Lunch", "2030-01-15 12:00 America/New_York", "2030-01-15 12:30 America/New_York");
+  await add("Night shift", "2030-01-15 22:00 America/New_York", "2030-01-16 02:00 America/New_York");
 }
 
 test("plan a week and a day by their hours", async ({ userPage: page, user, pool }) => {
@@ -319,7 +318,7 @@ test("plan a week and a day by their hours", async ({ userPage: page, user, pool
 
 test("add an event in the week view and stay oriented", { tag: "@phone" }, async ({ userPage: page }) => {
   await page.goto("/calendar?date=2030-01-15&view=week");
-  await page.getByRole("button", { name: "New event" }).click();
+  await chooseNew(page, "Event");
   await page.getByRole("textbox", { name: "Title" }).fill("Office hours");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -351,7 +350,7 @@ test("see a week on a phone, one day at a time", async ({ userPage: page, user, 
 
 test("repeat an event, change one date and delete another", { tag: "@phone" }, async ({ userPage: page }) => {
   await page.goto("/calendar?date=2030-01-15");
-  await page.getByRole("button", { name: "New event" }).click();
+  await chooseNew(page, "Event");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Title").fill("Lab");
   await dialog.getByRole("combobox", { name: "Repeats" }).click();
@@ -423,4 +422,31 @@ test("plan time for a task, from the calendar and from the task", { tag: "@phone
   await dialog.getByRole("button", { name: "Remove" }).click();
   await expect(dialog.getByRole("button", { name: "Plan time" })).toBeVisible();
   await expect(dialog.getByText(/ to 7:00 PM$/)).toHaveCount(0);
+});
+
+test("add a task and a reminder on the chosen day", { tag: "@phone" }, async ({ userPage: page }) => {
+  await page.goto("/calendar?date=2030-01-15");
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "New", exact: true }).press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Event" })).toBeVisible();
+  await expectAccessible(page, "[role=menu]");
+  await page.keyboard.press("t");
+  await expect(page.getByRole("menuitem", { name: "Task" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByLabel("Title")).toBeFocused();
+  await dialog.getByLabel("Title").fill("Essay");
+  await dialog.getByRole("button", { name: "Add task" }).click();
+  const january = agenda(page, "Tuesday, January 15");
+  await expect(january.getByText("Due this day")).toBeVisible();
+  await expect(day(page, /January 15, 1 item/)).toBeFocused();
+
+  await chooseNew(page, "Reminder");
+  await dialog.getByLabel("Remind me to").fill("Call home");
+  await dialog.getByRole("button", { name: "Add reminder" }).click();
+  await expect(january.getByRole("button", { name: "Edit Call home" })).toBeVisible();
+  await expect(day(page, /January 15, 2 items/)).toBeFocused();
+
+  await chooseNew(page, "Task");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "New", exact: true })).toBeFocused();
 });

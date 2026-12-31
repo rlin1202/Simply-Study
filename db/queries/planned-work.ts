@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { taskDoBlocks, tasks } from "@/db/schema";
 import type { RefusedTiming } from "@/lib/calendar/event-time";
 import type { DayRange } from "@/lib/calendar/month";
-import { toPlannedTiming, type Plan, type PlannedWork } from "@/lib/calendar/planned";
+import { LONGEST_PLAN_MS, toPlannedTiming, type Plan, type PlannedWork } from "@/lib/calendar/planned";
 
 import { instantsOf } from "./calendar";
 import type { Task } from "./tasks";
@@ -16,9 +16,6 @@ const columns = {
 };
 
 export type CalendarPlannedWork = PlannedWork & Pick<Task, "title" | "status"> & { taskId: string };
-
-/** No planned time is longer. The database checks it. */
-const LONGEST = 24 * 3_600_000;
 
 /**
  * The time planned on these days, without that of archived tasks. O(log n + those in the range):
@@ -37,7 +34,7 @@ export async function listPlannedWork(
     .where(
       and(
         eq(taskDoBlocks.userId, userId),
-        gte(taskDoBlocks.startsAt, new Date(start.getTime() - LONGEST)),
+        gte(taskDoBlocks.startsAt, new Date(start.getTime() - LONGEST_PLAN_MS)),
         lt(taskDoBlocks.startsAt, end),
         gt(taskDoBlocks.endsAt, start),
         isNull(tasks.archivedAt),

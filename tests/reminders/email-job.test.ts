@@ -3,13 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/jobs/morning-email/route";
 import { db } from "@/db";
+import { lockForJob } from "@/db/locks";
 import { markEmailWorking } from "@/db/queries/email-status";
-import { createReminder, deleteReminder, listReminders, updateReminder } from "@/db/queries/own-reminders";
+import { createReminder, deleteReminder, finishReminder, listReminders, updateReminder } from "@/db/queries/own-reminders";
 import { claimReminderEmails, listEmailedReminders, releaseReminderEmails } from "@/db/queries/reminder-emails";
 import { reminderEmails, reminders, tasks, user, userProfiles } from "@/db/schema";
 import { EmailServiceDown, sendEmail } from "@/lib/email/send";
 import { runMorningEmails, runReminderEmails } from "@/lib/reminders/send";
 
+import { collide } from "../db/race";
 import { testUserFactory } from "../users";
 import { oneJobAtATime } from "./one-job-at-a-time";
 
@@ -44,7 +46,7 @@ async function student(isVerified = true) {
   await db.update(user).set({ emailVerified: isVerified }).where(eq(user.id, userId));
   return userId;
 }
-const timesAt = (startsAt: Date, rrule: string | null = null) => ({ startsAt, timezone: "UTC", rrule, rruleUntilAt: null });
+const timesAt = (startsAt: Date, rrule: string | null = null) => ({ isAllDay: false, startsAt, timezone: "UTC", rrule, rruleUntilAt: null });
 const add = async (userId: string, title: string, time = "09:00", { rrule = null as string | null, byEmail = true } = {}) =>
   (await createReminder(userId, title, timesAt(at(time), rrule), byEmail, EARLY))!;
 const inbox = () => sent.mock.calls.map(([{ to, subject }]) => [to.split("@")[0], subject]);
@@ -139,7 +141,11 @@ it("has the time of the student's own clock after a move", async () => {
 describe("limits and failures", () => {
   it("never claims a reminder twice, even in runs at the same time", async () => {
     for (const userId of [await student(), await student()]) await add(userId, "Call");
-    const runs = await Promise.all([1, 2, 3].map(() => claimReminderEmails(at("09:15"), LIMITS)));
+    const runs = await collide(
+      (tx) => lockForJob(tx, "morning-email"),
+      () => Promise.all([1, 2, 3].map(() => claimReminderEmails(at("09:15"), LIMITS))),
+      3,
+    );
     expect(runs.flat()).toHaveLength(2);
   });
 
@@ -229,6 +235,14 @@ describe("limits and failures", () => {
     expect(await listEmailedReminders(ada, items)).toEqual([]);
   });
 
+  it("leaves out what was marked as done after the claim, but not what came later", async () => {
+    const id = await add(await student(), "Take a break");
+    const [{ userId, items }] = await claimReminderEmails(at("09:15"), LIMITS);
+    const later = { reminderId: id, time: at("09:01") };
+    expect(await finishReminder(userId, id, items[0].time, at("09:15"))).toBe(true);
+    expect((await listEmailedReminders(userId, [...items, later])).map(({ time }) => time)).toEqual([later.time]);
+  });
+
   it("claims a student once a minute, so every email counts toward the limits", async () => {
     const ada = await student();
     await add(ada, "First");
@@ -236,6 +250,44 @@ describe("limits and failures", () => {
     const second = await add(ada, "Second");
     expect(await claimReminderEmails(at("09:00"), LIMITS)).toHaveLength(0);
     expect((await claimReminderEmails(at("09:15"), LIMITS))[0].items[0].reminderId).toBe(second);
+  });
+
+  it("has room again a day later", async () => {
+    for (const userId of [await student(), await student()]) await add(userId, "Daily", "09:00", { rrule: "FREQ=DAILY" });
+    const limits = { ...LIMITS, perDay: 1 };
+    expect(await claimReminderEmails(at("09:00"), limits)).toHaveLength(1);
+    expect(await claimReminderEmails(at("09:15"), limits)).toHaveLength(0);
+    expect(await claimReminderEmails(at("09:01", "2021-03-11"), limits)).toHaveLength(1);
+  });
+
+  it("sends at the same minute on the next day", async () => {
+    await add(await student(), "Daily", "09:00", { rrule: "FREQ=DAILY" });
+    expect(await claimReminderEmails(at("09:00"), LIMITS)).toHaveLength(1);
+    expect(await claimReminderEmails(at("09:00", "2021-03-11"), LIMITS)).toHaveLength(1);
+  });
+
+  it("gives back only what it is asked to", async () => {
+    const [ada, ben] = [await student(), await student()];
+    const others = [await add(ada, "Early"), await add(ben, "Call", "10:00"), await add(ada, "Done", "11:00")];
+    const daily = await add(ada, "Daily", "10:00", { rrule: "FREQ=DAILY" });
+    const turnedOff = await add(ada, "Off", "10:00");
+    for (const time of ["09:00", "10:00"]) await claimReminderEmails(at(time, "2021-03-10"), LIMITS);
+    const count = () => db.$count(reminderEmails);
+    const before = await count();
+
+    // One of the day before at the same minute, which still counts toward the limits.
+    await db.insert(reminderEmails).values({ userId: ada, localDate: "2021-03-09", slot: "10:00", createdAt: EARLY });
+    await db.update(reminders).set({ byEmail: false }).where(eq(reminders.id, turnedOff));
+    const next = at("10:00", "2021-03-11");
+    const items = [
+      { reminderId: daily, time: at("10:00"), next },
+      { reminderId: turnedOff, time: at("10:00"), next: null },
+    ];
+    await releaseReminderEmails([{ userId: ada, email: "", items, localDate: "2021-03-10", slot: "10:00" }]);
+
+    expect(await nextEmail(daily)).toEqual(at("10:00"));
+    expect(await Promise.all([...others, turnedOff].map(nextEmail))).toEqual([null, null, at("11:00"), null]);
+    expect(await count()).toBe(before);
   });
 
   it("puts nothing back over an edit", async () => {
@@ -257,6 +309,14 @@ it("keeps a line break in a title out of the subject, and says how many more the
   const emails = new Map(sent.mock.calls.map(([email]) => [email.to.split("@")[0], email]));
   expect(emails.get(ada)!.subject).toBe("Reminder: Call Bcc: someone@example.test");
   expect(emails.get(ben)!.text).toContain("- And 2 more");
+});
+
+it("names only the day of a reminder without a time, and is sent at 9 AM", async () => {
+  const ada = await student();
+  await createReminder(ada, "Buy milk", { ...timesAt(at("09:00")), isAllDay: true }, true, EARLY);
+  expect(await runReminderEmails(at("08:59"))).toEqual(NOTHING);
+  expect(await runReminderEmails(at("09:00"))).toMatchObject({ sent: 1 });
+  expect(sent.mock.calls[0][0].text).toContain("- Buy milk (Wed, Mar 10)");
 });
 
 it("the job runs both kinds, and tells nobody whose they are", async () => {

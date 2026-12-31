@@ -7,6 +7,7 @@ import * as actions from "@/app/(app)/reminders/actions";
 import { ReminderForm } from "@/app/(app)/reminders/reminder-form";
 import type { Reminder } from "@/db/queries/own-reminders";
 import { NO_REPEAT } from "@/lib/calendar/repeat";
+import { takeSaved } from "@/lib/reminders/latest";
 
 // The actions have their own tests against the database. Here only the form is under test.
 vi.mock("@/app/(app)/reminders/actions", () => ({
@@ -38,30 +39,42 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("starts at the next full hour and saves what was typed", async () => {
-  vi.mocked(actions.createReminderAction).mockResolvedValue({ ok: true, data: undefined });
-  const user = show();
-  expect(field("Time").value).toBe("4:00 PM");
-  await user.type(field("Remind me to"), "Call home");
-  await user.clear(field("Time"));
-  await user.type(field("Time"), "21:30");
-  await press("Add reminder");
-  await waitFor(() => expect(onSaved).toHaveBeenCalled());
-  expect(actions.createReminderAction).toHaveBeenCalledWith({
-    title: "Call home",
-    day: "2027-01-20",
-    time: "21:30",
-    repeat: NO_REPEAT,
-    timeZone: NEW_YORK,
-    byEmail: true,
-  });
+const added = (time: string, day = "2027-01-20") => ({
+  title: "Call home",
+  day,
+  time,
+  repeat: NO_REPEAT,
+  timeZone: NEW_YORK,
+  byEmail: true,
 });
 
-it("starts tomorrow when today has no full hour left", () => {
-  setNow("2027-01-21T04:30Z");
+it("needs no time, and says when it comes without one", async () => {
+  vi.mocked(actions.createReminderAction).mockResolvedValue({ ok: true, data: "an-id" });
+  setNow("2027-01-20T13:59Z");
+  const user = show();
+  expect(screen.getByText(/comes up at 9 AM/)).toBeTruthy();
+  await user.type(field("Remind me to"), "Call home");
+  await press("Add reminder");
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(actions.createReminderAction).toHaveBeenCalledWith(added(""));
+  expect(takeSaved("an-id")).toBe(true);
+});
+
+it("says that no email comes when 9 AM is already over", () => {
+  setNow("2027-01-20T14:00Z");
   show();
-  expect(field("Time").value).toBe("9:00 AM");
-  expect(screen.getByRole("button", { name: /^Day/ }).textContent).toContain("Jan 21");
+  expect(screen.getByText(/due right away today.*not today/)).toBeTruthy();
+});
+
+it("saves the time that was typed", async () => {
+  vi.mocked(actions.createReminderAction).mockResolvedValue({ ok: true, data: "an-id" });
+  const user = show();
+  await user.type(field("Remind me to"), "Call home");
+  await user.type(field("Time (optional)"), "21:30");
+  expect(screen.queryByText(/^Without a time/)).toBeNull();
+  await press("Add reminder");
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(actions.createReminderAction).toHaveBeenCalledWith(added("21:30"));
 });
 
 it("keeps the form and says so when the server can't be reached", async () => {
@@ -77,31 +90,34 @@ it("keeps the form and says so when the server can't be reached", async () => {
 it("points at the field that is wrong", async () => {
   vi.mocked(actions.createReminderAction).mockResolvedValue({ ok: false, field: "time", error: "This time is already over." });
   const user = show();
-  await user.clear(field("Time"));
-  await user.type(field("Time"), "later");
+  await user.clear(field("Time (optional)"));
+  await user.type(field("Time (optional)"), "later");
   await press("Add reminder");
   expect(actions.createReminderAction).not.toHaveBeenCalled();
-  await user.clear(field("Time"));
-  await user.type(field("Time"), "9 AM");
+  await user.clear(field("Time (optional)"));
+  await user.type(field("Time (optional)"), "9 AM");
   await press("Add reminder");
   expect((await screen.findByRole("alert")).textContent).toBe("This time is already over.");
-  await waitFor(() => expect(document.activeElement).toBe(field("Time")));
+  await waitFor(() => expect(document.activeElement).toBe(field("Time (optional)")));
 });
 
 it("edits a reminder on the clock where it was added", async () => {
-  vi.mocked(actions.updateReminderAction).mockResolvedValue({ ok: true, data: undefined });
+  vi.mocked(actions.updateReminderAction).mockResolvedValue({ ok: true, data: "an-id" });
   show({
     id: "an-id",
     title: "Call home",
     startsAt: new Date("2027-01-04T08:00Z"),
     timezone: "Europe/Berlin",
+    isAllDay: false,
+    rrule: "FREQ=WEEKLY;BYDAY=MO",
+    rruleUntilAt: null,
     repeat: { kind: "weekly", days: ["MO"], until: "" },
     byEmail: false,
     due: null,
     upcoming: [],
     version: "v1",
   });
-  expect(field("Time").value).toBe("9:00 AM");
+  expect(field("Time (optional)").value).toBe("9:00 AM");
   expect(screen.getByText(/^Times are in Europe\/Berlin/)).toBeTruthy();
   await press("Save");
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
@@ -110,4 +126,23 @@ it("edits a reminder on the clock where it was added", async () => {
     expect.objectContaining({ day: "2027-01-04", time: "09:00", timeZone: "Europe/Berlin" }),
     "v1",
   );
+});
+
+it("leaves the time empty for a saved reminder without one", () => {
+  show({
+    id: "an-id",
+    title: "Call home",
+    startsAt: new Date("2027-01-25T14:00Z"),
+    timezone: NEW_YORK,
+    isAllDay: true,
+    rrule: null,
+    rruleUntilAt: null,
+    repeat: NO_REPEAT,
+    byEmail: false,
+    due: null,
+    upcoming: [],
+    version: "v1",
+  });
+  expect(field("Time (optional)").value).toBe("");
+  expect(screen.getByRole("button", { name: /^Day/ }).textContent).toContain("Jan 25");
 });

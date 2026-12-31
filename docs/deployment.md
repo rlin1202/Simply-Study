@@ -39,9 +39,9 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    ...the whole content of prod-ca-2021.crt...
    -----END CERTIFICATE-----"
    ```
-3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 18 tables (15 before version 3.0). Always check there, because the command can mislead:
-   - **It says it worked, but there are no tables.** `DATABASE_URL` is missing from `.env.deploy`, so the command used the local database from `.env`.
-   - **It stops at "applying migrations..." without an error.** The connection failed, and drizzle-kit doesn't print why. Check the host, the port, the password and the certificate.
+3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 18 tables (15 before version 3.0). Check there too.
+   - The command reads its address only from `.env.deploy`, and refuses to run without one or with the local one.
+   - If it fails, it says why: the reason the connection failed, or the message of Postgres with the statement. It never shows the password, but a message can quote a row, so look at it before you share it.
 
 ### 3. Create the project on Vercel
 
@@ -56,7 +56,7 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    | `BETTER_AUTH_URL` | `https://<project name>.vercel.app`, corrected in step 4 if needed |
    | `ADMIN_EMAIL` | Your email |
    | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | The app's Gmail account, with a new app password for the live app |
-   | `CRON_SECRET` | For the morning email, since version 3.0. Made like `BETTER_AUTH_SECRET`: at least 16 characters, without a line break at the end. Vercel sends it along when it starts the job, and nobody else can start it |
+   | `CRON_SECRET` | For the morning email and the emails about reminders, since version 3.0. Made like `BETTER_AUTH_SECRET`: at least 16 characters, without a line break at the end. Vercel sends it along when it starts the job, and nobody else can start it |
    | `ENABLE_EXPERIMENTAL_COREPACK` | `1`, so that Vercel uses the pnpm version from `package.json` |
    | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Optional. A new secret, made like `BETTER_AUTH_SECRET`. It keeps the ids of the app's actions the same between builds, so a tab that is open during a release can usually go on saving |
 
@@ -83,7 +83,7 @@ Use the address from `BETTER_AUTH_URL`. Vercel's Visit button may open the addre
 
 ## Updating the live app
 
-Run the tester round in `testing.md` first. Merging `dev` into `main` deploys within minutes. If it contains new files in `drizzle/`:
+Run the tester round and the test sweep in `testing.md` first. Merging `dev` into `main` deploys within minutes. If it contains new files in `drizzle/`:
 
 1. Run `pnpm db:migrate:live` from the `dev` branch **before** merging. The old code keeps running against the new tables for a moment, so a migration may add things but not remove or rename what the old code uses.
 2. Merge.

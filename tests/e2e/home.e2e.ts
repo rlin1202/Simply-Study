@@ -196,7 +196,7 @@ test("move all past due tasks at once, and take it back", { tag: "@phone" }, asy
 
 test("a tab that stayed open overnight loads the new day once", async ({ userPage: page }) => {
   await page.clock.install();
-  for (const path of ["/", "/calendar", "/focus"]) {
+  for (const path of ["/", "/tasks", "/calendar", "/reminders", "/focus"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle");

@@ -1,11 +1,12 @@
 "use client";
 
 import { cn } from "cn";
-import { CircleCheckIcon, CircleIcon, ClockIcon, HourglassIcon } from "lucide-react";
+import { BellIcon, CircleCheckIcon, CircleIcon, ClockIcon, HourglassIcon } from "lucide-react";
 
 import { badgeVariants } from "@/components/ui/badge";
 import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarTask } from "@/db/queries/calendar";
+import type { Reminder } from "@/db/queries/own-reminders";
 import { dayAfterKey, formatDate, type DayItem } from "@/lib/calendar/agenda";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
@@ -29,6 +30,7 @@ export function MonthGrid({
   selected,
   itemsByDay,
   eventsById,
+  remindersById,
   onSelect,
 }: {
   labelledBy: string;
@@ -42,6 +44,7 @@ export function MonthGrid({
   selected: string;
   itemsByDay: Map<string, DayItem<CalendarTask>[]>;
   eventsById: Map<string, CalendarEvent>;
+  remindersById: Map<string, Reminder>;
   onSelect: (day: string) => void;
 }) {
   const weeks = Array.from({ length: days.length / DAYS_IN_WEEK }, (_, week) =>
@@ -74,6 +77,7 @@ export function MonthGrid({
               timeZone={timeZone}
               items={itemsByDay.get(day) ?? []}
               eventsById={eventsById}
+              remindersById={remindersById}
               onSelect={onSelect}
             />
           ))}
@@ -92,6 +96,7 @@ function DayCell({
   timeZone,
   items,
   eventsById,
+  remindersById,
   onSelect,
 }: {
   day: string;
@@ -102,9 +107,15 @@ function DayCell({
   timeZone: string;
   items: DayItem<CalendarTask>[];
   eventsById: Map<string, CalendarEvent>;
+  remindersById: Map<string, Reminder>;
   onSelect: (day: string) => void;
 }) {
   const hiddenCount = items.length - MAX_PILLS;
+  // Reminders only get the room that is left. A daily one would hide an exam otherwise.
+  const byWeight = [
+    ...items.filter(({ kind }) => kind !== "reminder"),
+    ...items.filter(({ kind }) => kind === "reminder"),
+  ];
   const lateCount = items.filter((item) => isLate(item, now, timeZone)).length;
   return (
     <div
@@ -146,13 +157,15 @@ function DayCell({
         {Number(day.slice(-2))}
       </span>
       {/* The agenda lists the same items in full, so a screen reader only hears how many. */}
-      {items.slice(0, MAX_PILLS).map((item) => (
+      {byWeight.slice(0, MAX_PILLS).map((item) => (
         <Pill
           key={item.key}
           item={item}
           eventsById={eventsById}
+          remindersById={remindersById}
           isLate={isLate(item, now, timeZone)}
-          hasPassed={hasPassed(item, now, timeZone)}
+          now={now}
+          timeZone={timeZone}
         />
       ))}
       {hiddenCount > 0 && (
@@ -168,22 +181,28 @@ function DayCell({
 /**
  * On a phone a cell has room for about four letters, so the pill is only a bar there. The bar takes
  * the text color, because a badge's fill and border are too faint to be seen without the text.
- * Events are solid and tasks are outlined, so that color isn't the only difference. For the same
+ * Events are solid, tasks are outlined and reminders are a dot, so that color isn't the only difference. For the same
  * reason a bar doesn't show that its task is past due: only the day's list has room to say it.
  */
 function Pill({
   item,
   eventsById,
+  remindersById,
   isLate,
-  hasPassed,
+  now,
+  timeZone,
 }: {
   item: DayItem<CalendarTask>;
   eventsById: Map<string, CalendarEvent>;
+  remindersById: Map<string, Reminder>;
   isLate: boolean;
-  hasPassed: boolean;
+  now: number | null;
+  timeZone: string;
 }) {
   const event = item.kind === "event" ? eventsById.get(item.entry.eventId) : undefined;
   const task = item.kind === "task" ? item.task : undefined;
+  const reminder = item.kind === "reminder" ? remindersById.get(item.entry.reminderId) : undefined;
+  const isOver = hasPassed(item, now, timeZone, reminder);
   const TaskIcon = isLate ? ClockIcon : task?.status === "done" ? CircleCheckIcon : CircleIcon;
   return (
     <span
@@ -191,13 +210,15 @@ function Pill({
       className={cn(
         badgeVariants({ variant: event ? toTagColor(event.colorToken) : "neutral" }),
         "w-full shrink max-md:h-1.5 max-md:border-current max-md:p-0",
-        hasPassed && "border-border bg-transparent text-muted-foreground",
-        event ? "max-md:bg-current max-md:forced-colors:bg-[CanvasText]" : "max-md:bg-transparent",
+        isOver && "border-border bg-transparent text-muted-foreground",
+        task ? "max-md:bg-transparent" : "max-md:bg-current max-md:forced-colors:bg-[CanvasText]",
+        item.kind === "reminder" && "max-md:w-1.5",
       )}
     >
       {event?.planned && <HourglassIcon className="max-md:hidden" />}
+      {reminder && <BellIcon className="max-md:hidden" />}
       {task && <TaskIcon className={cn("max-md:hidden", isLate && "text-status-danger")} />}
-      <span className="truncate max-md:hidden">{event?.title ?? task?.title}</span>
+      <span className="truncate max-md:hidden">{(event ?? task ?? reminder)?.title}</span>
     </span>
   );
 }

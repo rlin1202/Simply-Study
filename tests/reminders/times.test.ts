@@ -90,14 +90,23 @@ describe("on the page", () => {
     expect(dueAt({ due: nine, upcoming: [ten] }, nine.getTime())).toEqual(nine);
   });
 
+  const timed = { isAllDay: false, timezone: NEW_YORK };
   it("says when and how often", () => {
-    expect(timeText(nine, "2027-01-04", NEW_YORK)).toBe("Today, 4:00 AM");
-    expect(timeText(nine, "2026-12-30", NEW_YORK)).toBe("Mon, Jan 4, 2027, 4:00 AM");
+    expect(timeText(timed, nine, "2027-01-04", NEW_YORK)).toBe("Today, 4:00 AM");
+    expect(timeText(timed, nine, "2026-12-30", NEW_YORK)).toBe("Mon, Jan 4, 2027, 4:00 AM");
     const text = (repeat: Partial<Repeat>, viewer = NEW_YORK) =>
       repeatText({ repeat: { ...NO_REPEAT, ...repeat }, startsAt: nine, timezone: NEW_YORK }, viewer);
     expect(text({})).toBeNull();
     expect(text({ kind: "weekly", days: ["WE", "FR"] })).toBe("Every week on Mon, Wed, and Fri");
     expect(text({ kind: "monthly", until: "2027-03-03" })).toBe("Every month on day 4 until Mar 3, 2027");
     expect(text({ kind: "daily" }, "Asia/Tokyo")).toBe("Every day (New York time)");
+  });
+
+  it("shows no time for a reminder with only a day, and keeps its day after a move", () => {
+    const onlyDay = { isAllDay: true, timezone: NEW_YORK };
+    const nineInNewYork = new Date("2027-01-04T14:00Z");
+    expect(timeText(onlyDay, nineInNewYork, "2027-01-04", NEW_YORK)).toBe("Today");
+    // It is January 5 in Auckland by then.
+    expect(timeText(onlyDay, nineInNewYork, "2027-01-02", "Pacific/Auckland")).toBe("Mon, Jan 4");
   });
 });

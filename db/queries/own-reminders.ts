@@ -5,18 +5,16 @@ import { lockForUser, type Transaction } from "@/db/locks";
 import { reminders } from "@/db/schema";
 import { versionOf } from "@/db/version";
 import { toRepeat, type Repeat } from "@/lib/calendar/repeat";
-import { isOver, ReminderClock, type ReminderTimes } from "@/lib/reminders/times";
+import { isOver, overUntil, ReminderClock, type ReminderWhen } from "@/lib/reminders/times";
 
 import { isFull } from "./storage";
 
 /** Reminders that students make themselves. */
 
-export type Reminder = {
+export type Reminder = ReminderWhen & {
   id: string;
   title: string;
-  /** The first time, and the timezone on whose clock the others are. */
-  startsAt: Date;
-  timezone: string;
+  /** What the form shows for the rule. */
   repeat: Repeat;
   /** Whether an email goes out at each time too. */
   byEmail: boolean;
@@ -50,12 +48,12 @@ const compare = (a: number, b: number) => (a === b ? 0 : a - b);
 
 /**
  * Adds a reminder and returns its id, or null if there is no room for another one. Times that are
- * already over never become due.
+ * already over never become due, except that one with only a day is due on that whole day.
  */
 export async function createReminder(
   userId: string,
   title: string,
-  times: ReminderTimes,
+  times: ReminderWhen,
   byEmail: boolean,
   now: Date,
 ): Promise<string | null> {
@@ -65,7 +63,7 @@ export async function createReminder(
     if (await isFull(userId, "reminders", tx)) return null;
     const [{ id }] = await tx
       .insert(reminders)
-      .values({ ...times, title, userId, byEmail, nextEmailAt: nextEmailAt(times, byEmail, now), doneUntil: now })
+      .values({ ...times, title, userId, byEmail, nextEmailAt: nextEmailAt(times, byEmail, now), doneUntil: overUntil(times, now) })
       .returning({ id: reminders.id });
     return id;
   });
@@ -81,7 +79,7 @@ export async function updateReminder(
   reminderId: string,
   version: string,
   title: string,
-  times: ReminderTimes,
+  times: ReminderWhen,
   byEmail: boolean,
   now: Date,
 ): Promise<SavedReminder> {
@@ -93,9 +91,10 @@ export async function updateReminder(
     // The title of one that has already come can still be corrected.
     if (isMoved && isOver(times, now)) return "over";
     const clock = new ReminderClock();
-    const due = clock.latest(timesOf(row), now);
-    const staysDue =
-      due !== null && due > row.doneUntil && clock.latest(times, now)?.getTime() === due.getTime();
+    const latest = clock.latest(timesOf(row), now);
+    // Then it stays as it is, due or done.
+    const keepsLatest = latest !== null && clock.latest(times, now)?.getTime() === latest.getTime();
+    const staysDue = keepsLatest && latest > row.doneUntil;
     // An email that is about to go out still does, unless its time or the choice changed.
     const isAboutToGo = staysDue && row.nextEmailAt !== null && row.nextEmailAt <= now;
     const isEmailMoved = (isMoved && !isAboutToGo) || byEmail !== row.byEmail;
@@ -106,7 +105,7 @@ export async function updateReminder(
         title,
         byEmail,
         ...(isEmailMoved && { nextEmailAt: nextEmailAt(times, byEmail, now) }),
-        ...(isMoved && !staysDue && { doneUntil: now }),
+        ...(isMoved && !keepsLatest && { doneUntil: overUntil(times, now) }),
       })
       .where(reminderWith(userId, reminderId));
     return "saved";
@@ -152,7 +151,7 @@ export async function deleteReminder(userId: string, reminderId: string): Promis
   return rowCount === 1;
 }
 
-const nextEmailAt = (times: ReminderTimes, byEmail: boolean, now: Date): Date | null =>
+const nextEmailAt = (times: ReminderWhen, byEmail: boolean, now: Date): Date | null =>
   byEmail ? (new ReminderClock().upcoming(times, now, 1)[0] ?? null) : null;
 
 type Row = typeof reminders.$inferSelect;
@@ -167,7 +166,8 @@ async function readReminder(tx: Transaction, userId: string, reminderId: string)
 }
 
 /** Only the times of a row, always in the same order. */
-const timesOf = ({ startsAt, timezone, rrule, rruleUntilAt }: ReminderTimes): ReminderTimes => ({
+const timesOf = ({ isAllDay, startsAt, timezone, rrule, rruleUntilAt }: ReminderWhen): ReminderWhen => ({
+  isAllDay,
   startsAt,
   timezone,
   rrule,
@@ -180,16 +180,15 @@ const hasTime = (row: Row, moment: Date) =>
   new ReminderClock().latest(timesOf(row), moment)?.getTime() === moment.getTime();
 
 function toReminder(row: Row, clock: ReminderClock, now: Date): Reminder {
-  const { id, title, startsAt, timezone, rrule, byEmail, doneUntil } = row;
+  const { id, title, byEmail, doneUntil } = row;
   const latest = clock.latest(timesOf(row), now);
   // A device whose clock is ahead can have finished the next one already.
   const since = doneUntil > now ? doneUntil : now;
   return {
     id,
     title,
-    startsAt,
-    timezone,
-    repeat: toRepeat(rrule),
+    ...timesOf(row),
+    repeat: toRepeat(row.rrule),
     byEmail,
     due: latest && latest > doneUntil ? latest : null,
     upcoming: clock.upcoming(timesOf(row), since, UPCOMING_TIMES),

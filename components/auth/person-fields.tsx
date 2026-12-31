@@ -10,9 +10,11 @@ interface Person {
 export function PersonFields({
   errors,
   initial,
+  readOnly,
 }: {
   errors: Partial<Record<string, string>>;
   initial?: Person;
+  readOnly?: boolean;
 }) {
   return (
     <>
@@ -22,6 +24,7 @@ export function PersonFields({
           name="firstName"
           autoComplete="given-name"
           defaultValue={initial?.firstName}
+          readOnly={readOnly}
           error={errors.firstName}
         />
         <Field
@@ -29,6 +32,7 @@ export function PersonFields({
           name="lastName"
           autoComplete="family-name"
           defaultValue={initial?.lastName}
+          readOnly={readOnly}
           error={errors.lastName}
         />
       </div>
@@ -40,6 +44,7 @@ export function PersonFields({
         spellCheck={false}
         hint="3 to 30 letters, numbers or underscores. You can sign in with it."
         defaultValue={initial?.username}
+        readOnly={readOnly}
         error={errors.username}
       />
     </>

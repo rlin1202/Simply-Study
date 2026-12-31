@@ -1,4 +1,4 @@
-import { toDate } from "@/lib/calendar/days";
+import { dayOfWallTime, toDate, toWallTime } from "@/lib/calendar/days";
 import { listOccurrences, type Series } from "@/lib/calendar/occurrences";
 import { TimeZones } from "@/lib/ics/time";
 
@@ -9,6 +9,12 @@ export type ReminderTimes = {
   rrule: string | null;
   rruleUntilAt: Date | null;
 };
+
+/** `isAllDay` is for a reminder with only a day. It comes at ALL_DAY_TIME, and no screen says so. */
+export type ReminderWhen = ReminderTimes & { isAllDay: boolean };
+
+/** Late enough to be awake, and no clock in the world skips it, as some skip midnight. */
+export const ALL_DAY_TIME = "09:00";
 
 const DAY_MS = 86_400_000;
 /**
@@ -52,6 +58,13 @@ export class ReminderClock {
     return found.slice(0, count);
   }
 
+  /** All times from `from` to `to`, both included, the soonest first. O(days between them). */
+  during(times: ReminderTimes, from: Date, to: Date): Date[] {
+    const { startsAt, rrule } = times;
+    if (rrule === null) return startsAt >= from && startsAt <= to ? [startsAt] : [];
+    return this.between(times, from.getTime(), to.getTime());
+  }
+
   private nextFew(times: ReminderTimes, from: number): Date[] {
     for (const days of SEARCH_DAYS) {
       const found = this.between(times, from, from + days * DAY_MS);
@@ -81,8 +94,19 @@ export class ReminderClock {
   }
 }
 
-/** Whether it has no time after `now`. */
-export const isOver = (times: ReminderTimes, now: Date): boolean =>
-  new ReminderClock().upcoming(times, now, 1).length === 0;
+/**
+ * Times up to this moment are over for a reminder that is made now. One with only a day still counts
+ * on that whole day, also in the evening.
+ */
+export function overUntil({ isAllDay, timezone }: ReminderWhen, now: Date): Date {
+  if (!isAllDay) return now;
+  const zones = new TimeZones();
+  const today = dayOfWallTime(zones.toWallTime(now, timezone));
+  return zones.toInstant(toWallTime(today), timezone);
+}
+
+/** Whether it has no time left. */
+export const isOver = (when: ReminderWhen, now: Date): boolean =>
+  new ReminderClock().upcoming(when, overUntil(when, now), 1).length === 0;
 
 const dayOf = (moment: number) => toDate(Math.floor(moment / DAY_MS));

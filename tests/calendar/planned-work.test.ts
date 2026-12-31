@@ -6,7 +6,7 @@ import { loadTaskAction } from "@/app/(app)/tasks/actions";
 import { deletePlanAction, savePlanAction } from "@/app/(app)/tasks/plan-actions";
 import { db } from "@/db";
 import { listPlannedFor, listPlannedWork } from "@/db/queries/planned-work";
-import { archiveTask, createTask, deleteTask } from "@/db/queries/tasks";
+import { archiveTask, createTask, deleteTask, listBoardTasks } from "@/db/queries/tasks";
 import { taskDoBlocks } from "@/db/schema";
 import { lengthLabel, PLAN_LENGTHS, planFor } from "@/lib/calendar/planned";
 import { MAX_PER_USER } from "@/lib/storage-limits";
@@ -32,9 +32,9 @@ let userA: string;
 let userB: string;
 let taskId: string;
 
-const newTask = (userId: string) =>
+const newTask = (userId: string, title = "Essay") =>
   createTask(userId, {
-    title: "Essay",
+    title,
     descriptionMd: "",
     priority: "none",
     dueDate: null,
@@ -106,6 +106,17 @@ it("plans time, changes it and removes it", async () => {
   // A second tab that asks for the same gets no error.
   expect(await deletePlanAction(plannedId)).toMatchObject({ ok: true });
   expect(await listPlannedFor(userA, taskId)).toEqual([]);
+});
+
+it("keeps the planned time of two tasks apart", async () => {
+  await planned();
+  const other = await newTask(userA, "Quiz");
+  await savePlanAction({ taskId: other }, { ...plan, minutes: 30 });
+  expect((await on("2027-03-10")).map(({ title, taskId }) => [title, taskId]).sort()).toEqual([
+    ["Essay", taskId],
+    ["Quiz", other],
+  ]);
+  expect(await listPlannedFor(userA, other)).toMatchObject([{ endsAt: new Date("2027-03-10T19:30:00Z") }]);
 });
 
 it("shows work over midnight on both days, and on no other", async () => {
@@ -202,5 +213,48 @@ it("names the lengths", () => {
     "2 hours",
     "3 hours",
     "4 hours",
+  ]);
+});
+
+it("a card of the board has the next planned time of its own task, also while it goes on", async () => {
+  await newTask(userA, "Without a plan");
+  const other = await newTask(userA, "Lab");
+  const at = (time: string, day = "2027-03-10") => ({ ...plan, day, time, minutes: 60 });
+  // The later one first, so the order they were added in doesn't help.
+  for (const when of [at("16:00"), at("14:00"), at("09:00")]) await savePlanAction({ taskId }, when);
+  await savePlanAction({ taskId: other }, at("08:00", "2027-03-11"));
+  session.userId = userB;
+  await savePlanAction({ taskId: await newTask(userB) }, at("13:00"));
+
+  const starts = async (now: string, userId = userA) =>
+    Object.fromEntries(
+      (await listBoardTasks(userId, new Date(now))).map(({ title, planned }) => [title, planned[0]?.startsAt.toISOString()]),
+    );
+  const lab = { Lab: "2027-03-11T13:00:00.000Z", "Without a plan": undefined };
+  expect(await starts("2027-03-10T15:00Z")).toEqual({ ...lab, Essay: "2027-03-10T19:00:00.000Z" });
+  expect(await starts("2027-03-10T19:59Z")).toEqual({ ...lab, Essay: "2027-03-10T19:00:00.000Z" });
+  expect(await starts("2027-03-10T20:00Z")).toEqual({ ...lab, Essay: "2027-03-10T21:00:00.000Z" });
+  expect(await starts("2027-03-12T00:00Z")).toEqual({ Lab: undefined, "Without a plan": undefined, Essay: undefined });
+  expect(await starts("2027-03-10T15:00Z", userB)).toEqual({ Essay: "2027-03-10T18:00:00.000Z" });
+});
+
+it("the board loads the planned times of the next two days and the first one later, in order", async () => {
+  for (const hour of [15, 9, 14, 10, 13, 11, 12]) {
+    await savePlanAction({ taskId }, { ...plan, day: "2027-03-10", time: `${String(hour).padStart(2, "0")}:00`, minutes: 60 });
+  }
+  for (const day of ["2027-03-15", "2027-03-14", "2027-03-12"]) {
+    await savePlanAction({ taskId }, { ...plan, day, time: "09:00", minutes: 60 });
+  }
+  // Another task's time must not count as one of these.
+  const other = await newTask(userA, "Lab");
+  await savePlanAction({ taskId: other }, { ...plan, day: "2027-03-13", time: "09:00", minutes: 60 });
+  const board = await listBoardTasks(userA, new Date("2027-03-10T15:00Z"));
+  const { planned } = board.find(({ id }) => id === taskId)!;
+  // The one at 9 has ended by now, which is 10 in New York.
+  const today = [15, 16, 17, 18, 19, 20].map((hour) => `2027-03-10T${hour}:00:00.000Z`);
+  expect(planned.map(({ startsAt }) => startsAt.toISOString())).toEqual([
+    ...today,
+    "2027-03-12T14:00:00.000Z",
+    "2027-03-14T13:00:00.000Z",
   ]);
 });

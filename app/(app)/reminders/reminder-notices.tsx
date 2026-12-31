@@ -12,6 +12,7 @@ import { dueAt, timeText } from "@/lib/reminders/display";
 import {
   forgetReminders,
   setDueCount,
+  takeSaved,
   useLatestReminders,
   type LoadedReminders,
 } from "@/lib/reminders/latest";
@@ -76,6 +77,11 @@ export function ReminderNotices({ loaded, timeZone }: { loaded: LoadedReminders;
         if (reminder.due?.getTime() === time.getTime()) told.current.set(reminder.id, time.getTime());
       }
     }
+    // Saved a moment ago for today, without a time. Whoever just typed it needs no message. The open
+    // form holds messages back, so the new list may arrive before the form says what it saved.
+    for (const { id, isAllDay, due: listed } of reminders) {
+      if (takeSaved(id) && isAllDay && listed) told.current.set(id, listed.getTime());
+    }
     const fresh = due.filter(({ reminder, time }) => told.current.get(reminder.id) !== time.getTime());
     if (fresh.length === 0 || isBusy()) return;
     for (const { reminder, time } of fresh) told.current.set(reminder.id, time.getTime());
@@ -115,7 +121,7 @@ export function ReminderNotices({ loaded, timeZone }: { loaded: LoadedReminders;
         ...options,
         id: messageId(reminder.id),
         cancel: { label: label("Close", reminder.title), onClick: () => {} },
-        description: `Reminder · ${timeText(time, today, timeZone)}`,
+        description: `Reminder · ${timeText(reminder, time, today, timeZone)}`,
         action: {
           label: label("Done", reminder.title),
           onClick: async () => {

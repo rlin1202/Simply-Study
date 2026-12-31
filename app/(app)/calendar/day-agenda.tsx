@@ -2,6 +2,7 @@
 
 import { cn } from "cn";
 import {
+  BellIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   CircleIcon,
@@ -23,18 +24,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { insetFocusRing } from "@/components/ui/styles";
 import type { CalendarMonthEvent, CalendarTask } from "@/db/queries/calendar";
+import type { Reminder } from "@/db/queries/own-reminders";
 import { actionError } from "@/lib/action-error";
-import { formatDate, formatTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
+import { formatDate, formatTime, reminderTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
 import type { EventEntry } from "@/lib/calendar/month";
+import { repeatText } from "@/lib/reminders/display";
 import { COLUMNS } from "@/lib/tasks/board";
 import { isOverdue } from "@/lib/tasks/deadline";
 import { toTagColor } from "@/lib/tasks/tag-colors";
 
+import { deleteReminderAction } from "../reminders/actions";
+import { useFinish } from "../reminders/use-finish";
 import { unarchiveTaskAction, type ActionResult } from "../tasks/actions";
 import type { PlanTarget } from "../tasks/plan-dialog";
 import { taskHref } from "../tasks/use-task-in-address";
 import { createTaskFromEventAction, deleteEventAction } from "./actions";
-import { hasPassed } from "./item-state";
+import { hasPassed, isDue } from "./item-state";
 import { DeleteButton } from "@/components/delete-button";
 
 export const UNREACHABLE = "That didn't save. Check your connection and try again.";
@@ -44,6 +49,9 @@ export const editEventId = (itemKey: string) => `edit-event-${itemKey}`;
 
 /** The button that opens the form for planned time. */
 export const planId = (itemKey: string) => `plan-${itemKey}`;
+
+/** The button that opens the form for a reminder. */
+export const editReminderId = (itemKey: string) => `edit-${itemKey}`;
 
 /** The week and day views move the focus here, so that what can be done about the item is next. */
 export const agendaItem = (itemKey: string) => `[data-item=${JSON.stringify(itemKey)}]`;
@@ -75,7 +83,9 @@ export function DayAgenda({
   timeZone,
   items,
   eventsById,
+  remindersById,
   onEdit,
+  onEditReminder,
   onPlan,
 }: {
   day: string;
@@ -84,8 +94,10 @@ export function DayAgenda({
   timeZone: string;
   items: DayItem<CalendarTask>[];
   eventsById: Map<string, CalendarEvent>;
+  remindersById: Map<string, Reminder>;
   /** Only for events made in the app. */
   onEdit: (entry: EventEntry, event: CalendarEvent) => void;
+  onEditReminder: (reminder: Reminder, itemKey: string) => void;
   /** Plans time for a task, or changes the time that was chosen. */
   onPlan: (target: PlanTarget, itemKey: string) => void;
 }) {
@@ -95,24 +107,27 @@ export function DayAgenda({
   const [busyId, setBusyId] = useState<string | null>(null);
   // Shown here and not at the top of the page, which can be out of sight above a long week.
   const [error, setError] = useState<string | null>(null);
+  const { error: finishError, setError: setFinishError, savingId, finish } = useFinish();
+  const shownError = error ?? finishError;
   const alert = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Keep the braces: newer browsers return a promise, which React would take for a cleanup.
-    if (error) alert.current?.scrollIntoView?.({ block: "nearest" });
-  }, [error]);
+    if (shownError) alert.current?.scrollIntoView?.({ block: "nearest" });
+  }, [shownError]);
   const [, startTransition] = useTransition();
 
   // The button that was pressed can be gone once the change is in, and its focus with it.
   useEffect(() => {
-    if (!shouldKeepFocus.current || busyId !== null) return;
+    if (!shouldKeepFocus.current || busyId !== null || savingId !== null) return;
     shouldKeepFocus.current = false;
     if (document.activeElement === document.body) heading.current?.focus();
-  }, [items, busyId]);
+  }, [items, busyId, savingId]);
 
-  function run(event: CalendarEvent, action: () => Promise<ActionResult>, success: string) {
+  function run({ id }: { id: string }, action: () => Promise<ActionResult>, success: string) {
     if (busyId !== null) return;
     setError(null);
-    setBusyId(event.id);
+    setFinishError(null);
+    setBusyId(id);
     startTransition(async () => {
       try {
         const result = await action();
@@ -131,10 +146,10 @@ export function DayAgenda({
       <h2 id={headingId} ref={heading} tabIndex={-1} className="px-2 pt-1 text-lg font-extrabold">
         {formatDate(day, { weekday: "long", month: "long", day: "numeric" })}
       </h2>
-      {error && (
+      {shownError && (
         <Alert ref={alert} variant="destructive" className="scroll-m-28">
           <CircleAlertIcon aria-hidden />
-          {error}
+          {shownError}
         </Alert>
       )}
       {items.length === 0 ? (
@@ -154,6 +169,33 @@ export function DayAgenda({
                   timeZone={timeZone}
                   onPlan={() =>
                     onPlan({ taskId: item.task.id, title: item.task.title, planned: null }, item.key)
+                  }
+                />
+              );
+            }
+            if (item.kind === "reminder") {
+              const reminder = remindersById.get(item.entry.reminderId);
+              if (!reminder) return null;
+              const { time } = item.entry;
+              return (
+                <ReminderRow
+                  key={item.key}
+                  itemKey={item.key}
+                  reminder={reminder}
+                  time={reminderTime(item.entry, timeZone)}
+                  timeZone={timeZone}
+                  isDue={isDue(reminder, item.entry, now)}
+                  hasPassed={hasPassed(item, now, timeZone, reminder)}
+                  isBusy={busyId === reminder.id || savingId === reminder.id}
+                  onDone={(button) => {
+                    setError(null);
+                    // The button goes away once it is done.
+                    shouldKeepFocus.current = true;
+                    finish(reminder, time, button);
+                  }}
+                  onEdit={() => onEditReminder(reminder, item.key)}
+                  onDelete={() =>
+                    run(reminder, () => deleteReminderAction(reminder.id), "Reminder deleted")
                   }
                 />
               );
@@ -322,6 +364,95 @@ function TaskRow({
             Plan time
           </Button>
         )}
+      </div>
+    </li>
+  );
+}
+
+function ReminderRow({
+  itemKey,
+  reminder,
+  time,
+  timeZone,
+  isDue,
+  hasPassed,
+  isBusy,
+  onDone,
+  onEdit,
+  onDelete,
+}: {
+  itemKey: string;
+  reminder: Reminder;
+  time: string;
+  timeZone: string;
+  isDue: boolean;
+  hasPassed: boolean;
+  isBusy: boolean;
+  /** Gets the id of the button, for when it is undone. */
+  onDone: (button: string) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const { title } = reminder;
+  const repeat = repeatText(reminder, timeZone);
+  const doneId = `done-${itemKey}`;
+  return (
+    <li className={rowClasses}>
+      <h3
+        {...rowTitle(itemKey)}
+        className={cn("text-base font-bold break-words", hasPassed && "text-muted-foreground")}
+      >
+        {title}
+      </h3>
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {hasPassed ? `${time} · Over` : time}
+      </p>
+      {repeat && (
+        <p className="flex items-start gap-1.5 text-sm text-muted-foreground tabular-nums">
+          <RepeatIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {repeat}
+        </p>
+      )}
+      <Badge variant={isDue ? "info" : "neutral"}>
+        <BellIcon aria-hidden />
+        {isDue ? "Reminder · Due" : "Reminder"}
+      </Badge>
+      <div className="flex flex-wrap items-center gap-2">
+        {isDue && (
+          <Button
+            id={doneId}
+            variant="outline"
+            aria-label={`Done: ${title}`}
+            aria-busy={isBusy}
+            onClick={(event) => {
+              // The second click of a double click could land on something else.
+              if (event.detail <= 1) onDone(doneId);
+            }}
+          >
+            {isBusy && <Spinner />}
+            Done
+          </Button>
+        )}
+        <div className="ml-auto flex gap-2">
+          <Button
+            id={editReminderId(itemKey)}
+            variant="ghost"
+            size="icon"
+            aria-label={`Edit ${title}`}
+            onClick={onEdit}
+            disabled={isBusy}
+          >
+            <PencilIcon aria-hidden />
+          </Button>
+          <DeleteButton
+            className=""
+            name={title}
+            disabled={isBusy}
+            question="Delete this reminder?"
+            explanation={`“${title}” won't remind you anymore${repeat ? ", on any date" : ""}. This can't be undone.`}
+            onConfirm={onDelete}
+          />
+        </div>
       </div>
     </li>
   );

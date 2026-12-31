@@ -9,7 +9,11 @@ const NOW = new Date("2027-03-10T02:00:00Z");
 const task = (title: string, due: Partial<CalendarTask>): CalendarTask =>
   ({ id: title, title, dueDate: null, dueAt: null, ...due }) as CalendarTask;
 
-it("groups the tasks by the student's own days and leaves out empty ones", () => {
+it("shows no heading without tasks", () => {
+  expect(buildWeek([], NOW, "America/New_York")).toEqual([]);
+});
+
+it("groups the tasks by the student's own days", () => {
   const week = buildWeek(
     [
       task("Books", { dueDate: "2027-03-08" }),
