@@ -4,16 +4,10 @@ import { LoaderCircleIcon } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { FormDialog } from "@/components/form-dialog";
 import { focusHexField, TagColorField } from "@/components/tag-color-field";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Tag } from "@/db/queries/tasks";
@@ -35,9 +29,8 @@ export function EditTagDialog({
 }) {
   const id = useId();
   const [name, setName] = useState(tag.name);
-  const [color, setColor] = useState<string>(
-    isTagColor(tag.colorToken) ? tag.colorToken : "neutral",
-  );
+  const savedColor = isTagColor(tag.colorToken) ? tag.colorToken : "neutral";
+  const [color, setColor] = useState<string>(savedColor);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
 
@@ -63,52 +56,52 @@ export function EditTagDialog({
   }
 
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent onCloseAutoFocus={returnFocus}>
-        <DialogHeader>
-          <DialogTitle>Edit tag</DialogTitle>
-          <DialogDescription>Every task with this tag shows the change.</DialogDescription>
-        </DialogHeader>
-        <form noValidate onSubmit={save} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`${id}-name`}>Name</Label>
-            <Input
-              id={`${id}-name`}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              // What is typed now would be lost when the dialog closes. Disabled would lose the focus.
-              readOnly={isSaving}
-              maxLength={LIMITS.tagName}
-              autoComplete="off"
-              aria-invalid={error !== null}
-              aria-describedby={error ? `${id}-error` : undefined}
-            />
-            {error && (
-              <p id={`${id}-error`} role="alert" className="text-sm text-status-danger">
-                {error}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <TagColorField
-              id={`${id}-color`}
-              value={color}
-              onChange={setColor}
-              tagName={name}
-              disabled={isSaving}
-            />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" aria-busy={isSaving}>
-              {isSaving && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      title="Edit tag"
+      description="Every task with this tag shows the change."
+      isDirty={name !== tag.name || color !== savedColor}
+      onClose={onClose}
+      returnFocus={returnFocus}
+    >
+      <form noValidate onSubmit={save} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-name`}>Name</Label>
+          <Input
+            id={`${id}-name`}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            // What is typed now would be lost when the dialog closes. Disabled would lose the focus.
+            readOnly={isSaving}
+            maxLength={LIMITS.tagName}
+            autoComplete="off"
+            aria-invalid={error !== null}
+            aria-describedby={error ? `${id}-error` : undefined}
+          />
+          {error && (
+            <p id={`${id}-error`} role="alert" className="text-sm text-status-danger">
+              {error}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <TagColorField
+            id={`${id}-color`}
+            value={color}
+            onChange={setColor}
+            tagName={name}
+            disabled={isSaving}
+          />
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" aria-busy={isSaving}>
+            {isSaving && <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />}
+            Save
+          </Button>
+        </DialogFooter>
+      </form>
+    </FormDialog>
   );
 }
