@@ -629,6 +629,12 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A test that adds a user and opens a page:** fill in `first_name`, `last_name` and `username`, or the layout leads to `/welcome`. Find a password field with `{ exact: true }`, because "Show password" matches "Password" too.
 - **What our checks can't see:** axe skips the contrast of shapes such as bars and icons, and Better Auth skips its check of the address in Vitest. Look at the first yourself, and test the second in the browser.
 
+## 2026-12-31: Messages, errors and contrast
+
+- **What lies over the page needs `scroll-margin` for the focus.** WCAG 2.4.11 counts a message too. `:root:has([data-sonner-toast])` adds the room only while one is open.
+- **`focus()` on the field that has the focus says nothing.** An error under it must then be an alert. `FieldError` looks where the focus is when it appears, so show it with `flushSync` before the focus moves.
+- **Compare addresses as links, not as text.** `includes()` finds "/quiz/1" in "/quiz/12".
+
 ## 2026-12-31: UI bugs from a tester round
 
 - **A grid without columns is as wide as its longest line.** `grid lg:grid-cols-2` has no set column on phones, so text that doesn't wrap makes the page wider. `grid-cols-1` means `minmax(0, 1fr)` and lets it be shortened.

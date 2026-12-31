@@ -1,6 +1,8 @@
 import { LoaderCircleIcon, PlayIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { flushSync } from "react-dom";
 
+import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -42,12 +44,19 @@ export function StartForm({
   const workIsValid = isValidMinutes(plannedWorkMinutes, "work");
   const breakIsValid = isValidMinutes(plannedBreakMinutes, "break");
 
+  /** The error goes until the next try, or it would be read out at every digit. */
+  function change(set: (value: string) => void, value: string) {
+    set(value);
+    setShowErrors(false);
+  }
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
     // The button stays enabled, because disabling it would drop the keyboard focus.
     if (isPending) return;
     if (!workIsValid || !breakIsValid) {
-      setShowErrors(true);
+      // FieldError has to see where the focus was before it moves.
+      flushSync(() => setShowErrors(true));
       document.getElementById(workIsValid ? `${id}-break` : `${id}-work`)?.focus();
       return;
     }
@@ -87,7 +96,7 @@ export function StartForm({
                 label="Work minutes"
                 phase="work"
                 value={work}
-                onChange={setWork}
+                onChange={(value) => change(setWork, value)}
                 isInvalid={showErrors && !workIsValid}
               />
               <MinutesField
@@ -95,7 +104,7 @@ export function StartForm({
                 label="Break minutes"
                 phase="break"
                 value={rest}
-                onChange={setRest}
+                onChange={(value) => change(setRest, value)}
                 isInvalid={showErrors && !breakIsValid}
               />
             </div>
@@ -158,15 +167,16 @@ function MinutesField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={isInvalid}
-        aria-describedby={`${id}-help`}
+        aria-describedby={isInvalid ? `${id}-error` : `${id}-help`}
         className="tabular-nums"
       />
-      <p
-        id={`${id}-help`}
-        className={`text-xs font-medium ${isInvalid ? "text-status-danger" : "text-muted-foreground"}`}
-      >
-        {isInvalid ? `Enter a whole number from ${min} to ${max}.` : `${min} to ${max} minutes`}
-      </p>
+      {isInvalid ? (
+        <FieldError inputId={id}>{`Enter a whole number from ${min} to ${max}.`}</FieldError>
+      ) : (
+        <p id={`${id}-help`} className="text-xs font-medium text-muted-foreground">
+          {min} to {max} minutes
+        </p>
+      )}
     </div>
   );
 }

@@ -242,6 +242,13 @@ html:not(.dark) [data-scene="afternoon"] {
     scroll-margin-top: calc(var(--sticky-top) + var(--sticky-row));
     scroll-margin-bottom: 72px;
   }
+
+  /* A message lies over the bottom of the page, for up to a minute, so whatever gets the focus stays
+     above it. Three reminders opened up are higher than this. */
+  :root:has([data-sonner-toast]) {
+    :focus-visible { scroll-margin-bottom: 15rem; }
+    #main-content { padding-bottom: 12rem; }
+  }
 }
 
 /* A formatted text: the editor (components/rich-text) and what shows until it has loaded. */
@@ -290,7 +297,7 @@ html:not(.dark) [data-scene="afternoon"] {
   /* The hue in the tag color picker. Chrome and Safari need their own names for the parts, and one
      name that a browser doesn't know would drop the whole rule, so nothing can be shared. */
   .hue-slider {
-    @apply w-full cursor-pointer appearance-none bg-transparent;
+    @apply w-full cursor-pointer appearance-none bg-transparent forced-color-adjust-none;
 
     &::-webkit-slider-runnable-track {
       @apply h-3 rounded-full bg-(image:--picker-hues);

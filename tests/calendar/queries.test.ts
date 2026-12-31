@@ -170,6 +170,21 @@ describe("events of a month", () => {
   });
 });
 
+it("copies the address of an event into its task only if the description doesn't have it", async () => {
+  const about = async (uid: string, description: string) => {
+    const { idOf } = await insertCalendar(userA, [
+      vevent(`UID:${uid}`, "SUMMARY:Quiz", "DTSTART:20250312", "URL:https://school.example/quiz/1", description),
+    ]);
+    await createTaskFromEvent(userA, idOf(uid));
+    return (await taskOf(idOf(uid))).descriptionMd;
+  };
+  const address = "https://school.example/quiz/1";
+  expect(await about("both", `DESCRIPTION:Quiz: ${address}.`)).toBe(`Quiz: ${address}.`);
+  // Another address that only starts the same.
+  expect(await about("longer", `DESCRIPTION:${address}2`)).toBe(`${address}2\n\n${address}`);
+  expect(await about("none", "DESCRIPTION:Bring a pen")).toBe(`Bring a pen\n\n${address}`);
+});
+
 describe("the hide rule", () => {
   it("hides an event only while its task is on the board with the same deadline", async () => {
     const { idOf } = await insertCalendar(userA, [essay]);

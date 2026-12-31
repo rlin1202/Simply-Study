@@ -169,9 +169,13 @@ export function Board({
     });
   }
 
-  /** Below all cards of that column, hidden ones too. */
+  /**
+   * Below all cards of that column, hidden ones too. In Complete it goes to the top, where "Done" on
+   * Home puts it too, because the last things that were finished are the ones to look at.
+   */
   function moveToColumn(task: BoardTask, status: TaskStatus, onDone?: () => void) {
-    move(task, { status, afterId: tasks.findLast((other) => other.status === status)?.id ?? null }, onDone);
+    const last = tasks.findLast((other) => other.status === status)?.id ?? null;
+    move(task, { status, afterId: status === "done" ? null : last }, onDone);
   }
 
   const actions: CardActions = {

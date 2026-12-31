@@ -436,11 +436,12 @@ describe("many finished tasks", () => {
     expect(mocked.moveTaskAction).toHaveBeenCalledWith("F3", { status: "done", afterId: null });
   });
 
-  it("puts a card that is finished now at the end", async () => {
+  it("puts a card that is finished now at the top, as Done on Home does", async () => {
     mocked.moveTaskAction.mockReturnValue(new Promise(() => {}));
     show();
     await choose("A", "Move to Complete");
-    expect(column("Complete").at(-1)).toBe("A");
+    expect(column("Complete")[0]).toBe("A");
+    expect(mocked.moveTaskAction).toHaveBeenCalledWith("A", { status: "done", afterId: null });
     expect(column("Complete")).toHaveLength(50);
   });
 });

@@ -505,6 +505,13 @@ Asked for by Ryan on 2026-12-30, after the release. Released on 2026-12-31 (UTC)
 Three testers looked for UI, language and accessibility bugs, and Ryan picked which ones to fix. The changes below were chosen by Claude.
 
 - **Focus was wider than the phone after choosing a task with a long title (high).** The form's column now has a set width, and the title is shortened. *Trade-off:* none.
+- **A message covered the button with the keyboard focus, for up to a minute (medium).** While a message is open, the page keeps what has the focus above it and gets the same room at its end. *Trade-off:* the page is a little longer while a message is open, and three reminders opened up are higher than that room.
+- **"Move to Complete" put a task last, and "Done" on Home put it first (low).** Both put it first now, because the last things that were finished are the ones to look at. *Trade-off:* a student who sorted that column by hand sees the new one above it.
+- **A second entry without a mood took the day's face from the Journal's month (low).** The day shows the newest mood that was chosen, and still leads to the newest entry. *Trade-off:* the face can be from another entry than the one that opens.
+- **A task made from an event had the event's address twice (low).** It is left out if the description has a link to exactly that address. *Trade-off:* none.
+- **A wrong number of minutes in Focus was shown but not read out (low).** It is an alert if the focus is already in the field, as in the sign-in forms. The error goes as soon as something is typed, or it would be read at every digit. *Trade-off:* a number that is still wrong shows its error again only at the next "Start focusing".
+- **Messages stayed at 13px for students with larger text (low).** They are 14px now and grow with the browser's text. *Trade-off:* a long title wraps a little earlier.
+- **The color picker was empty in the high contrast of Windows (low).** Its colors stay, because there the color is the content. *Trade-off:* these parts don't follow the student's contrast theme. The names and the code beside them do.
 - **On a phone, moving a task by its menu jumped to the top and said nothing (medium).** The page stays where it is, and "Moved to Complete" has Undo for ten seconds.
   - *The focus goes to the card that took its place,* instead of the tabs at the top. *Trade-off:* a keyboard user in a narrow window hears the next card after the move.
   - *Only when the card is gone from the screen,* so a computer, where it is seen in its new column, shows no message. *Trade-off:* there, a wrong move is undone by moving the card back.
