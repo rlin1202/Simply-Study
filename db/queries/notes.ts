@@ -99,6 +99,11 @@ async function createNote(userId: string, noteId: string, draft: NoteDraft) {
  * one succeeds, without holding a lock while the student types. Of two that create it, the primary
  * key lets one through, and the other gets the same answer as after a change in another tab. A save
  * that knows a later version never creates, so a deleted note doesn't come back.
+ *
+ * One case is left on purpose: a tab that never heard of the note's first save, such as a copy of the
+ * tab, still creates it after it was deleted elsewhere. All it can send is its own text that isn't
+ * saved anywhere, and "missing" would throw that away. To tell the two apart, the server would have to
+ * remember every deleted id.
  */
 export async function saveNote(
   userId: string,

@@ -199,6 +199,15 @@ describe("the first save", () => {
     expect(await getNote(userA, id)).toBeNull();
   });
 
+  // Its text is saved nowhere else, so refusing it would lose what the student has just typed.
+  it("keeps new text from a copy of the tab, also if the note was deleted meanwhile", async () => {
+    const id = randomUUID();
+    await saveNote(userA, id, 0, before);
+    await deleteNote(userA, id);
+    expect(await saveNote(userA, id, 0, draft("Typed in the copy"))).toEqual({ status: "saved", version: 2 });
+    expect((await getNote(userA, id))?.draft).toEqual(draft("Typed in the copy"));
+  });
+
   it("with the id of User A's note gives User B nothing and changes nothing", async () => {
     const id = randomUUID();
     await saveNote(userA, id, 0, before);
