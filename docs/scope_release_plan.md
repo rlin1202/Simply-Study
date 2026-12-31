@@ -1,6 +1,6 @@
 # Simply Study — Scope & Release Plan
 
-**Goal:** Study web app that any student can sign up for, with no community features: everyone sees only their own data. Use it to track deadlines, manage tasks, focus, take notes, and journal.  
+**Goal:** Study web app that any student can sign up for, with no community features: everyone sees only their own data. Use it to track deadlines, plan days, manage tasks, set reminders, focus, take notes, and journal.  
 **Budget:** $0/month on permanent free tiers, plus a domain name if email moves to Resend.
 
 ## Hard Engineering Guardrails
@@ -19,7 +19,7 @@
   - Everyone has a first name, last name and unique username. Google and GitHub users choose theirs at `/welcome` after their first sign-in.
   - No account works before its email is verified. Unverified sign-ups are deleted after 24 hours or when the same email signs up again.
   - The answers to sign-up and "Forgot password?" are the same for every email, with or without an account. Attempts are limited per network, account and inbox, and counted in Postgres.
-- **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks, today and those of the next 7 days that have something on them, the 3 newest notes and the newest journal entry. It only reads, except for the "New entry" button and the two buttons on a late task.
+- **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks, today and those of the next 7 days that have something on them, the 3 newest notes and the newest journal entry. Since 3.0 it also lists the reminders of today. It only reads, except for Done on a reminder, and Done and New date on late tasks.
   - **Done and New date (added 2026-12-29):** each past due task has both. New date offers today, tomorrow, next week or any day from today on. The menu of a late card on the Taskboard has the three quick dates too. Everything can be undone for 10 seconds. The app never moves, archives or deletes a late task by itself.
     - *Trade-off:* Home now changes data, so it needs error messages, Undo and tests of its own.
     - *Trade-off:* a new date has no time. The old time belonged to the old deadline and could make "Today" past due again at once. Whoever needs a time sets it with Edit on the Taskboard.
@@ -61,7 +61,7 @@
    - A name that is taken in any letter case is refused. The unique index decides. Changing only the case of the tag's own name works.
    - Deleting first says how many tasks use the tag, then removes it from them, O(k) for k tasks. The tasks stay.
 3. **Preferences tab:** the timezone, used by both the Calendar and the Taskboard. Offer to switch when the device is in another one. A change never edits a deadline: `due_at` is a moment and is only shown differently, and `due_date` stays the same day.
-4. **Storage limits per user:** refuse a new task, note, journal entry, tag or calendar past a generous limit, because everyone shares one 500 MB database. Never delete existing data. Counting before the insert can let two requests at once go one over, which is harmless, so it needs no lock.
+4. **Storage limits per user:** refuse a new task, note, journal entry, tag or calendar past a generous limit, because everyone shares one 500 MB database. Never delete existing data. Counting before the insert can let two requests at once go one over, which is harmless, so it needs no lock. Since 3.0 there are limits for own events, planned times and reminders too. Own events and reminders do take a lock, because pages work through all of them. The numbers are in `lib/storage-limits.ts`.
 
 **Before sharing the app widely:** download all your data as one file, then delete your own account. Both go under Account.
 
@@ -501,8 +501,8 @@ Asked for by Ryan on 2026-12-30, after the release. Released on 2026-12-31 (UTC)
   - *It has the width of the month, not of the page,* so it stays in place when the chosen day has a lot on it. *Trade-off:* three days in a row instead of five.
   - *No scrolling inside the panel.* *Trade-off:* "Show more days" still makes the page longer, by about half as much as before.
 
-### Patch — UI Bugs From the Round of 2026-12-31
-Three testers looked for UI, language and accessibility bugs, and Ryan picked which ones to fix. The changes below were chosen by Claude.
+### Patch — UI Bugs From the Round of 2026-12-31 (Released)
+Released on 2026-12-31, without a migration. Three testers looked for UI, language and accessibility bugs, and Ryan picked which ones to fix. The two that were left for later are in `missing_and_nice_to_have.md`: the room of an imported event, and what a screen reader says when the month changes. The changes below were chosen by Claude.
 
 - **Focus was wider than the phone after choosing a task with a long title (high).** The form's column now has a set width, and the title is shortened. *Trade-off:* none.
 - **A message covered the button with the keyboard focus, for up to a minute (medium).** While a message is open, the page keeps what has the focus above it and gets the same room at its end. *Trade-off:* the page is a little longer while a message is open and the keyboard is used, so it can jump when the message goes. Three reminders opened up are higher than that room.
@@ -550,7 +550,7 @@ Three testers looked for UI, language and accessibility bugs, and Ryan picked wh
   - *A press can get lost if the page is translated before it has started.* React then draws the page again, and the button has to be pressed once more. *Trade-off:* only seen with the processor slowed down 8 times or more. The code of the app comes too late to prevent it.
   - *Only text that was taken out or replaced counts as translated.* What an extension adds beside our text stays, and so does everything in fields and in the editor. *Trade-off:* a translator that rewrites a piece in place, without replacing it, isn't noticed, and React's next change to that piece shows in the original language or beside the translation.
   - *Only the app's name isn't translated.* *Trade-off:* automatic translation still picks odd words, such as "magazine" for Journal. Only an interface in that language would fix that.
-  - *Not tried with a real translator yet.* The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
+  - *Tried by Ryan with a real translator before the release.* Notes saved and Focus didn't crash, but not all text was translated. The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
 
 ### v3.1 — Focus, Notes and Journal
 

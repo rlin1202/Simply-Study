@@ -681,3 +681,8 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **The browser's report of changes is enough to undo them.** Each record of a `MutationObserver` says what came, what went and where. Taking the records back from last to first gives what was there, no matter which translator it was. It costs O(changes × children) for each element that was translated.
 - **A translator doesn't run through functions that the page has wrapped.** So a test that calls those functions to act as one proves nothing. The browser test runs its translator in an isolated world, as Chrome does.
 - **Not every change from outside is a translation.** The first version also undid what a browser extension had put into the page, or into the editor. An element now counts as translated only if a piece of its text was taken out or replaced. Fields and the editor never count, because their text belongs to the student.
+
+## 2026-12-31: Docs against the app
+
+- **A new page is easy to leave out of a table of pages.** Reminders were in the plan and the schema, but not in the design spec, which lists what each screen shows. Compare that table with the routes in `app/`, not only with what changed lately.
+- **A "never" needs its exceptions beside it.** The spec forbade anything that interrupts a focus session, while reminders show there on purpose.

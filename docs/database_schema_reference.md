@@ -4,7 +4,7 @@
 1. **Tenant Isolation:** Every user-owned root table has `user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE` and `UNIQUE (user_id, id)`. Better Auth's own tables and `user_profiles` (keyed by `user_id` itself) don't need the second. Every child/link table uses composite FKs `(user_id, parent_id) -> parent(user_id, id)`.
 2. **RLS Lockdown:** Enable `ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;` with **0 public policies** on all `public` tables.
 3. **Nullable Composite FKs:** Declare `onDelete: "restrict"` in Drizzle TS, then patch to PG15+ `ON DELETE SET NULL (<col>)` in a custom SQL migration.
-4. **Advisory Locks (MVCC Rule):** Always run `SELECT pg_advisory_xact_lock(...)` as its **own separate statement** inside a transaction *before* `SELECT MAX(...)` or recursive CTEs. In code, call `lockForUser()` from `db/locks.ts`, with the scope `tasks`, `journal`, `calendar` or `reminders`.
+4. **Advisory Locks (MVCC Rule):** Always run `SELECT pg_advisory_xact_lock(...)` as its **own separate statement** inside a transaction *before* `SELECT MAX(...)` or recursive CTEs. In code, call `lockForUser()` from `db/locks.ts`, with the scope `tasks`, `journal`, `calendar` or `reminders`. The job that sends emails uses `lockForJob()`, one lock for all students together.
 5. **Enums & Ordering:** Use `text` + `CHECK (col IN (...))` (no `pgEnum`). Ordering uses Base-62 `position text NOT NULL` with `CHECK (length(position) > 0 AND right(position, 1) <> '0')`, sorted `ORDER BY position COLLATE "C", id ASC`.
 6. **Temporal:** `timestamptz` for instants, `date` for all-day spans/due dates, IANA strings for timezones. Never mix `timestamptz` with `is_all_day` for dates.
 7. **Pooling:** Vercel runtime uses Supabase transaction pooler (`pg.Pool max: 2`, local Docker `max: 10`). No session-level locks, `SET`, or `LISTEN/NOTIFY`.
@@ -44,12 +44,12 @@
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
 | `notes` | `id` uuid PK, `user_id` FK (cascade), `title`, `excerpt`, `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, `archived_at`, `last_edited_at`, timestamps · `UNIQUE(user_id, id)` | Flat Markdown notes. The first save creates the row, with an `id` from the page and `content_version` 2. Rows with version 1 and no text are blank ones from before that |
-| `journal_entries` | `id` uuid PK, `user_id` FK (cascade), `UNIQUE(user_id, id)`, `entry_number` int NOT NULL (`UNIQUE(user_id, entry_number)`), `entry_date` date NOT NULL, `entry_type` (`freeform`\|`daily_checkin`\|`pre_exam_dump`\|`session_reflection`), `mood_level` smallint (`1..5` nullable), `task_id` (**patch `SET NULL (task_id)`**), `focus_session_id` (**patch `SET NULL (focus_session_id)`**), `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, timestamps | Lock with `SELECT pg_advisory_xact_lock(hashtextextended('journal:' \|\| $user_id, 0));` as a separate statement before `MAX(entry_number) + 1`. |
+| `journal_entries` | `id` uuid PK, `user_id` FK (cascade), `UNIQUE(user_id, id)`, `entry_number` int NOT NULL (`UNIQUE(user_id, entry_number)`), `entry_date` date NOT NULL, `entry_type` (`freeform`\|`daily_checkin`\|`pre_exam_dump`\|`session_reflection`), `mood_level` smallint (`1..5` nullable), `task_id` (**patch `SET NULL (task_id)`**), `focus_session_id` (**patch `SET NULL (focus_session_id)`**), `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, timestamps | Lock with `SELECT pg_advisory_xact_lock(hashtextextended('journal:' \|\| $user_id, 0));` as a separate statement before `MAX(entry_number) + 1`. The first save creates the row and gives it its number, as in `notes`. |
 
 ### Focus Sessions (1)
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `focus_sessions` | `id` uuid PK, `user_id` FK (cascade), `task_id` (**patch `SET NULL (task_id)`**), `mode` (`pomodoro`\|`flowtime`\|`custom`), `status` (`running`\|`paused`\|`completed`\|`abandoned`), `current_phase` (`work`\|`break`), `phase_started_at` timestamptz, `paused_at` timestamptz, `planned_work_minutes` (default `25`, `CHECK` 5 to 90), `planned_break_minutes` (default `5`, `CHECK` 1 to 30), `actual_work_seconds`, `actual_break_seconds`, `scratchpad_md`, `stopping_point_note`, `next_action_note`, `started_at`, `ended_at` · `UNIQUE(user_id, id)` | `CHECK ((status = 'paused') = (paused_at IS NOT NULL))`, `CHECK (status NOT IN ('running','paused') OR (current_phase IS NOT NULL AND phase_started_at IS NOT NULL))`. Partial unique `(user_id) WHERE status IN ('running','paused')`. On resume: advance `phase_started_at` by `now() - paused_at`. |
+| `focus_sessions` | `id` uuid PK, `user_id` FK (cascade), `task_id` (**patch `SET NULL (task_id)`**), `mode` (`pomodoro`\|`flowtime`\|`custom`), `status` (`running`\|`paused`\|`completed`\|`abandoned`), `current_phase` (`work`\|`break`), `phase_started_at` timestamptz, `paused_at` timestamptz, `planned_work_minutes` (default `25`, `CHECK` 5 to 90), `planned_break_minutes` (default `5`, `CHECK` 1 to 30), `actual_work_seconds`, `actual_break_seconds`, `scratchpad_md`, `stopping_point_note`, `next_action_note`, `started_at`, `ended_at` · `UNIQUE(user_id, id)` | `CHECK ((status = 'paused') = (paused_at IS NOT NULL))`, `CHECK (status NOT IN ('running','paused') OR (current_phase IS NOT NULL AND phase_started_at IS NOT NULL))`. Partial unique `(user_id) WHERE status IN ('running','paused')`. The app saves `pomodoro` for 25/5 and `custom` for other lengths. Nothing uses `flowtime` yet. The planned minutes can be NULL, for a mode without a planned length. The actual seconds count completed phases only. On resume: advance `phase_started_at` by `now() - paused_at`. |
 
 ### Planning Your Day, v3.0 (3)
 | Table | Key Columns & Constraints | Notes |
@@ -61,7 +61,7 @@
 ---
 
 ## Companion SQL Checklist (Custom Migrations)
-Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate_limit` and `0008_v3_0_rls.sql` for the tables of v3.0. A new table needs its own.
+Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate_limit`, and `0008_v3_0_rls.sql` and `0010_reminders_rls.sql` for the tables of v3.0. A new table needs its own.
 1. Enable RLS on all 18 `public` tables (`ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;`) with 0 policies.
 2. Patch 4 nullable composite FKs to `ON DELETE SET NULL (<col>)`:
    - `tasks.source_event_id`
