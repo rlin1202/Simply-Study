@@ -62,6 +62,8 @@ The first three fail when a new query or form isn't listed, and the fourth when 
 
 11. **Never weaken a test to get a green check.** If a test is wrong, say why. A pull request that deletes, skips or loosens an existing test waits for Ryan and lists each one under "Weaker tests". This was added on 2026-12-30, because the same agent can write the code, change its tests and turn on the merge. The trade-off is that a few more pull requests wait.
 
+12. **Give "today" one timezone.** `userPage` is a student in New York, like its browser, so rows about today use `now() AT TIME ZONE 'America/New_York'`. Until 2026-12-31 the account was in UTC, and tests about today failed from 7 PM to midnight in New York.
+
 ### Taking out filters and locks
 
 Repeat this for new queries that are risky: replace one `eq(...)` in a `where` with `undefined`, or delete one lock, and run the tests that use the file. If they pass, a test is missing, or the condition isn't needed. Conditions on `user_id` stay even if nothing notices them, because they are the second lock on the door.
@@ -132,3 +134,11 @@ Many of them had a few causes in common, so check these for every new form or li
 - **Can the message be seen from where the button is?** An error at the top of a long page is as good as none, and a form that is gone can't show one.
 - **Does an old form know about everything it would overwrite?** The version it sends has to cover all of it, not only its own row.
 - **What happens on the two nights when the clocks change,** and in a time zone other than the event's?
+
+### The round for reminders in the calendar
+
+On 2026-12-31, before the release after 3.0, the round was small on purpose: one tester instead of three, and only the new parts. That is reminders in the calendar, the "New" menu, planned times on cards and the layout of Upcoming. *Trade-off:* nobody checked the findings a second time, but it used far less.
+
+- **Tried:** only the keyboard, a lost connection while saving, a change to something that another tab deleted, Back with an open form, titles of 160 letters, a phone of 320 pixels in the dark, axe on every new view, and accounts in two timezones. No bug in the app was found.
+- **The test sweep** found no test that became weaker. One check was missing: that a reminder marked as done just before its email goes out is left out.
+- **Not tried:** a real phone, a screen reader, Safari, Firefox and a real email.
