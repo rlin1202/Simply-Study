@@ -72,6 +72,16 @@ const SCREENS: Screen[] = [
   },
   {
     route: "/tasks",
+    name: "task form with a formatted description",
+    sql: `UPDATE tasks SET description_md = E'# Sources\\n- [ ] Ask the library\\n- [x] Read chapter 7\\n\\nhttps://example.org/a-very-long-address' WHERE user_id = $1`,
+    async open(page) {
+      await page.getByRole("link", { name: /Read chapter 7/ }).filter({ visible: true }).first().click();
+      await page.getByRole("button", { name: "Edit" }).click();
+      await page.getByRole("textbox", { name: "Description" }).and(page.locator("[contenteditable=true]")).click();
+    },
+  },
+  {
+    route: "/tasks",
     name: "filter",
     sql: `UPDATE tasks SET priority = 'medium' WHERE user_id = $1`,
     async open(page) {

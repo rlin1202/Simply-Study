@@ -32,6 +32,7 @@ const FORMS: Form[] = [
     async open(page) {
       await press("New task")(page);
       await page.getByLabel("Title", { exact: true }).fill("Essay");
+      await expect(page.getByRole("textbox", { name: "Description" })).toBeEditable();
     },
     button: "Add task",
   },
@@ -143,7 +144,7 @@ test("every form is on the list", () => {
 /** The names of the fields that a student could still change. */
 const openFields = (form: Locator) =>
   form.evaluate((element) =>
-    [...element.querySelectorAll<HTMLInputElement>("input, textarea, [role=combobox], [role=checkbox]")]
+    [...element.querySelectorAll<HTMLInputElement>("input, textarea, [role=combobox], [role=checkbox], [contenteditable=true]")]
       // Radix keeps a hidden copy of its fields for forms without JavaScript.
       .filter((field) => field.ariaHidden !== "true" && field.checkVisibility())
       .filter((field) => !field.matches(":disabled, [aria-disabled=true]") && !field.readOnly)
