@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import { actionError } from "@/lib/action-error";
+import { changedFields } from "@/lib/changed-fields";
 import { MAX_CALENDAR_NAME_LENGTH } from "@/lib/ics/limits";
 import { CALENDAR_COLORS, TAG_COLOR_NAMES, toTagColor } from "@/lib/tasks/tag-colors";
 
@@ -36,9 +37,10 @@ export function EditCalendarDialog({
   returnFocus: () => void;
 }) {
   const id = useId();
-  const [name, setName] = useState(calendar.name);
-  const savedColor = toTagColor(calendar.colorToken);
-  const [color, setColor] = useState<string>(savedColor);
+  // Kept as it was when the dialog opened, also if the list behind it loads again.
+  const [opened] = useState({ name: calendar.name, colorToken: toTagColor(calendar.colorToken) as string });
+  const [name, setName] = useState(opened.name);
+  const [color, setColor] = useState(opened.colorToken);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
 
@@ -48,7 +50,7 @@ export function EditCalendarDialog({
     setError(null);
     startSaving(async () => {
       try {
-        const result = await editCalendarAction(calendar.id, { name, colorToken: color });
+        const result = await editCalendarAction(calendar.id, changedFields(opened, { name, colorToken: color }));
         if (result.ok) {
           toast.success("Calendar saved");
           return onClose();
@@ -65,7 +67,7 @@ export function EditCalendarDialog({
     <FormDialog
       title="Edit calendar"
       description="All its events show the change. A newer file keeps this name and color."
-      isDirty={name !== calendar.name || color !== savedColor}
+      isDirty={name !== opened.name || color !== opened.colorToken}
       onClose={onClose}
       returnFocus={returnFocus}
     >
