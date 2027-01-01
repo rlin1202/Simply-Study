@@ -73,7 +73,7 @@ async function fill(userId: string) {
   for (const id of archivedIds) await tasks.archiveTask(userId, id);
   for (const id of [...taskIds, ...taskIds]) await plans.planWork(userId, id, plan("2027-01-05"));
 
-  const calendarIds = await each((n) => imports.importNewCalendar(userId, { name: `Calendar ${n}`, colorToken: "info" }, file(n).events));
+  const calendarIds = await each(async (n) => (await imports.importNewCalendar(userId, { name: `Calendar ${n}`, colorToken: "info" }, file(n).events))!);
   const essayIds = [await eventId("Essay 1"), await eventId("Essay 2")];
   for (const id of essayIds) await calendar.createTaskFromEvent(userId, id);
 

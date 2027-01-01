@@ -43,7 +43,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 ### Docs (Read Before Building)
 - `docs/scope_release_plan.md` — v1–v4 scope and feature rules
-- `docs/database_schema_reference.md` — 15-table v1 schema, constraints, and SQL invariants
+- `docs/database_schema_reference.md` — All tables, their constraints, and SQL invariants
 - `docs/design_system_specification.md` — WCAG 2.2 AA tokens, shadcn/ui contract, and layout rules
 - `docs/tech_stack_ops_reference.md` — Stack rationale and free-tier limits
 - `docs/deployment.md` — How the live app is set up and updated

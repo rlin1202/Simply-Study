@@ -156,6 +156,14 @@ it("still accepts a second click on an event whose task was the last that fits",
   expect(await createTaskFromEventAction(idOf("essay"))).toMatchObject({ ok: true });
 });
 
+it("still accepts another try of an import that was the last that fits", async () => {
+  const form = upload();
+  form.set("newId", randomUUID());
+  expect(await importUploadAction(form)).toMatchObject({ ok: true });
+  expect(await isFull(userA, "calendars")).toBe(true);
+  expect(await importUploadAction(form)).toEqual({ ok: true, data: "saved before" });
+});
+
 it("stops a new calendar at the preview but still updates the one that is there", async () => {
   const { calendarId } = await insertCalendar(userA, [essay]);
 

@@ -146,12 +146,12 @@ describe("Back", () => {
     history.pushState(null, "", "/notes");
     history.pushState(null, "", "/calendar");
   });
-  /** Presses Back, and waits until the browser has gone back and, for a form that stays, forward again. */
+  /** Presses Back, and waits until the browser has done it. */
   async function goBack() {
     const before = moves;
     await act(async () => {
       history.back();
-      await vi.waitFor(() => expect(moves).toBe(before + 2));
+      await vi.waitFor(() => expect(moves).toBe(before + 1));
     });
   }
 
@@ -181,6 +181,13 @@ describe("Back", () => {
     expect(box("essay")).toBeDefined();
     expect(location.pathname).toBe("/calendar");
 
+    // The next press would leave the page if the browser didn't go forward again by itself.
+    const before = moves;
+    history.back();
+    await vi.waitFor(() => expect(moves).toBe(before + 2));
+    await goBack();
+    expect(location.pathname).toBe("/calendar");
+
     await act(async () => answer({ ok: true, data: undefined }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(location.pathname).toBe("/calendar");
@@ -204,10 +211,13 @@ describe("choosing events", () => {
 
   it("sends nothing twice while it waits", async () => {
     const user = await preview([row("essay")]);
-    mocked.importUploadAction.mockReturnValue(new Promise(() => {}));
+    let answer!: (value: Awaited<ReturnType<typeof actions.importUploadAction>>) => void;
+    mocked.importUploadAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await user.click(button("Import 1 event"));
     await user.click(button("Import 1 event"));
     expect(mocked.importUploadAction).toHaveBeenCalledOnce();
+    // React keeps every later action waiting for this one, also in the next test.
+    await act(async () => answer({ ok: true, data: undefined }));
   });
 
   it("ticks and unticks everything except deleted events", async () => {
@@ -224,8 +234,21 @@ describe("choosing events", () => {
     const user = await preview([row("essay"), row("quiz")]);
     await user.click(box("quiz"));
     await user.click(button("Import 1 event"));
-    expect((await screen.findByRole("alert")).textContent).toContain("couldn't be saved");
+    expect((await screen.findByRole("alert")).textContent).toContain("may already be saved");
     expect(box("quiz").getAttribute("aria-checked")).toBe("false");
+
+    // Closing must not claim that nothing was saved.
+    await user.keyboard("{Escape}");
+    const question = screen.getByRole("alertdialog", { name: "Close this import?" });
+    expect(question.textContent).toContain("may already be saved");
+    await user.click(within(question).getByRole("button", { name: "Keep choosing" }));
+
+    // The same id tells the server that this is the same import.
+    mocked.importUploadAction.mockResolvedValue({ ok: true, data: "saved before" });
+    await user.click(button("Import 1 event"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const ids = mocked.importUploadAction.mock.calls.map(([data]) => (data as FormData).get("newId"));
+    expect(ids).toEqual([expect.stringMatching(/^[\da-f-]{36}$/), ids[0]]);
   });
 
   it("asks before it throws the choice away", async () => {
