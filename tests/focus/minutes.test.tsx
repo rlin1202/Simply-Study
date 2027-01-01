@@ -68,3 +68,25 @@ it("sends the long break only while its box is ticked", async () => {
   await start();
   expect(onStart.mock.lastCall![0]).toMatchObject({ plannedLongBreakMinutes: null });
 });
+
+it("takes over lengths that were changed in the settings meanwhile", async () => {
+  const form = (work: number) => (
+    <StartForm
+      note={null}
+      taskOptions={[]}
+      noteOptions={[]}
+      week={[]}
+      lengths={{ plannedWorkMinutes: work, plannedBreakMinutes: 5, plannedLongBreakMinutes: null }}
+      isPending={false}
+      onStart={() => {}}
+    />
+  );
+  const { rerender } = render(form(25));
+  const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+  await userEvent.type(field("Break minutes"), "{Backspace}7");
+  // Loading the page again without a change keeps what was typed.
+  rerender(form(25));
+  expect(field("Break minutes").value).toBe("7");
+  rerender(form(50));
+  expect(field("Work minutes").value).toBe("50");
+});

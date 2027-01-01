@@ -751,3 +751,12 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Take the library out to find whose bug it is.** The same text without ProseMirror's JavaScript selected correctly, which ruled out the CSS and the browser in one step.
 - **Test the other side of a fix.** 12px of padding fixed the start of a line and broke the end of list items. The test now drags both ways.
 - **`translate` on a dialog breaks dragging in its fields** in Chrome, once the pointer is outside. `inset-0 m-auto h-fit` centers without it. Popovers from Radix still have the problem.
+
+## 2027-01-01: What the testers found in Focus
+
+- **A page that promises a number has to say what it counted.** The End dialog calculates from what its tab knows. It now sends the start of that phase and whether it was paused, and the server refuses if that isn't true any more.
+- **"Running, and the same kind of phase" doesn't mean the same phase.** Compare the start. A tab stayed at 00:00 and asked every three seconds.
+- **`event.detail` is 0 for the keyboard.** A guard against double clicks doesn't see a held Enter. `event.repeat` on `keydown` does.
+- **Radix turns off the pointer for the whole page while a dialog is open.** What lies above the dialog, such as a message, has to turn it on again, or a tap goes through to what is behind it.
+- **Next.js writes the title again after every refresh.** Remembering the element isn't enough. A `MutationObserver` sees each time.
+- **`useState(props)` is old after the student has been on another page,** because Next.js keeps the page. Compare the props with the ones that filled the fields.

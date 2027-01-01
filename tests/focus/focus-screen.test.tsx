@@ -58,6 +58,7 @@ const page = (mode: "visible" | "hidden") => (
   <Activity mode={mode}>
     <FocusScreen
       lengths={LENGTHS}
+      timeZone="Asia/Tokyo"
       initialSession={null}
       initialNote={null}
       loadedAt={0}
@@ -122,6 +123,45 @@ it("alerts once at the end of a phase, also while the server can't be reached", 
   expect(alertPhaseEnd).toHaveBeenCalledExactlyOnceWith(session, null, expect.any(Date));
 });
 
+it("takes over the phase that another tab is in when its own countdown ends", async () => {
+  vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
+  // The other tab finished early and skipped the break, so both are in a work phase.
+  const newer = { ...session, phaseStartedAt: new Date(START.getTime() + 10 * MINUTE), completedWorkPhases: 1 };
+  vi.mocked(actions.completePhase).mockReset().mockResolvedValue(newer);
+  render(page("visible"));
+  fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+  await pass(25 * MINUTE + 1_000);
+  expect(screen.getByRole("timer").textContent).toBe("09:59");
+  expect(actions.completePhase).toHaveBeenCalledTimes(1);
+});
+
+it("waits for its own move to the break before it ends, and sends what was typed in the scratchpad", async () => {
+  const answer = Promise.withResolvers<ActiveFocusSession>();
+  vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
+  vi.mocked(actions.completePhase).mockReset().mockReturnValue(answer.promise);
+  vi.mocked(actions.saveScratchpad).mockResolvedValue("saved");
+  vi.mocked(actions.endSession).mockReset().mockResolvedValue({ ended: true, notes: { stoppingPointNote: null, nextActionNote: null } });
+  render(page("visible"));
+  fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+  await pass(0);
+  fireEvent.change(screen.getByRole("textbox", { name: "Scratchpad" }), { target: { value: "mean = 4.2" } });
+  fireEvent.click(screen.getByRole("button", { name: "End session" }));
+  // Running every tick of 25 minutes with the dialog open would take longer than the test may.
+  vi.setSystemTime(START.getTime() + 25 * MINUTE);
+  await pass(1_000);
+  fireEvent.submit(screen.getByLabelText("Where I stopped"));
+  await pass(0);
+  expect(actions.endSession).not.toHaveBeenCalled();
+
+  const phaseStartedAt = new Date();
+  answer.resolve({ ...session, currentPhase: "break", phaseStartedAt });
+  await pass(0);
+  expect(vi.mocked(actions.endSession).mock.lastCall![1]).toMatchObject({
+    scratchpad: "mean = 4.2",
+    seen: { isPaused: false, phaseStartedAt },
+  });
+});
+
 it("does not alert for a phase that ended while the student was on another page", async () => {
   vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
   const { rerender } = render(page("visible"));
@@ -183,6 +223,7 @@ describe("focus mode", () => {
     render(
       <FocusScreen
         lengths={LENGTHS}
+        timeZone="UTC"
         initialSession={initialSession}
         initialNote={null}
         loadedAt={0}
@@ -237,6 +278,19 @@ describe("focus mode", () => {
       expect(screen.getByRole("heading", { name: "Break" })).toBeDefined();
 
       fireEvent.click(screen.getByRole("button", { name: "Back to work" }), { detail: 2 });
+      await pass(0);
+      expect(actions.finishPhase).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes a held or doubled Enter as one press", async () => {
+      vi.mocked(actions.finishPhase).mockReset().mockResolvedValue({ ...session, currentPhase: "break" });
+      await showRunning();
+      expect(fireEvent.keyDown(finish(), { key: "Enter" })).toBe(true);
+      // The browser presses the button for each of these, unless they are refused.
+      expect(fireEvent.keyDown(finish(), { key: "Enter", repeat: true })).toBe(false);
+      fireEvent.click(finish());
+      await pass(0);
+      fireEvent.click(screen.getByRole("button", { name: "Back to work" }));
       await pass(0);
       expect(actions.finishPhase).toHaveBeenCalledTimes(1);
     });
@@ -363,7 +417,7 @@ describe("flowtime", () => {
     fireEvent.keyDown(document.body, { key: "a" });
     await jump(60 * MINUTE);
     press("End session");
-    const left = screen.getByRole("radio", { name: /^Until (?!now).*Saves 14 min/ });
+    const left = screen.getByRole("radio", { name: /^Until 9:14 PM.*Saves 14 min/ });
     expect(left).toHaveProperty("checked", true);
     expect(screen.getByRole("radio", { name: /^Until now.*Saves 1 h 14 min/ })).toBeDefined();
 
@@ -372,8 +426,9 @@ describe("flowtime", () => {
     expect(actions.endSession).toHaveBeenCalledWith("session", {
       stoppingPoint: "",
       nextAction: "",
-      scratchpad: "",
+      scratchpad: null,
       until: new Date(START.getTime() + 14 * MINUTE),
+      seen: { isPaused: false, phaseStartedAt: START },
     });
   });
 
@@ -436,8 +491,9 @@ describe("flowtime", () => {
     expect(actions.endSession).toHaveBeenLastCalledWith("session", {
       stoppingPoint: "Question 4",
       nextAction: "",
-      scratchpad: "",
+      scratchpad: null,
       until: null,
+      seen: { isPaused: false, phaseStartedAt },
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -525,6 +581,7 @@ describe("the start page", () => {
   const start = (loadedAt: number, stoppingPointNote: string | null) => (
     <FocusScreen
       lengths={LENGTHS}
+      timeZone="UTC"
       initialSession={null}
       initialNote={stoppingPointNote === null ? null : { stoppingPointNote, nextActionNote: null }}
       loadedAt={loadedAt}

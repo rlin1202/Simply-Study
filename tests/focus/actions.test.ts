@@ -122,6 +122,17 @@ describe("focus actions", () => {
     expect(await row(session.id)).toMatchObject({ status: "running" });
   });
 
+  it("return the session when it was paused in another tab, and keep its scratchpad", async () => {
+    const { session } = await start(PLAN);
+    const seen = { isPaused: false, phaseStartedAt: session.phaseStartedAt! };
+    await saveScratchpad(session.id, "from the phone");
+    await pauseSession(session.id);
+    const input = { ...NOTES, scratchpad: null };
+    expect(await endSession(session.id, { ...input, seen })).toMatchObject({ ended: false, changed: { status: "paused" } });
+    expect(await endSession(session.id, { ...input, seen: { ...seen, isPaused: true } })).toMatchObject({ ended: true });
+    expect((await row(session.id)).scratchpadMd).toBe("from the phone");
+  });
+
   it("create a note that only the signed-in user has", async () => {
     const result = await createFocusNote();
     if ("refusal" in result) throw new Error(result.refusal);

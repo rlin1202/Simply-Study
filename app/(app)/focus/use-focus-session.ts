@@ -16,7 +16,7 @@ const NOT_SAVED = "That didn't reach the server. Check your connection and try a
 
 const SIGNED_OUT = "You're signed out. Sign in again in another tab, then come back and try again.";
 const CHANGED =
-  "You went on with this session in another tab or on another device. Nothing was saved yet. Check the time below, then end it again.";
+  "You went on with this session in another tab or on another device. Nothing was saved yet. Check how much will be saved now, then end it again.";
 
 /** Why a session wasn't ended. `session` is there if it had changed: as it is now, or null if it is over. */
 export type EndProblem = { text: string; session?: ActiveFocusSession | null };
@@ -63,8 +63,16 @@ export function useFocusSession(
   const [error, setError] = useState<string | null>(null);
 
   /** Takes over the server's answer. Null means that the session is over. */
+  // For what has to know it before the next render.
+  const latest = useRef(initialSession);
+  const completing = useRef<Promise<unknown> | null>(null);
+  // A message about starting belongs to that button, which can be far below the top of the page.
+  const [isStarting, setIsStarting] = useState(false);
+
   const accept = useCallback((next: ActiveFocusSession | null, label: string) => {
+    latest.current = next;
     setSession(next);
+    setIsStarting(false);
     // An answer can arrive after the student has left the page.
     setIsReturning(!isShown.current);
     setEvent(next && timerEvent(label, next));
@@ -98,6 +106,7 @@ export function useFocusSession(
 
   const start = (plan: FocusPlan, noteId: string | null) => {
     prepareChime();
+    setIsStarting(true);
     return run(async () => {
       const result = await actions.startSession(plan);
       if ("refusal" in result) return setError(result.refusal);
@@ -131,17 +140,26 @@ export function useFocusSession(
     });
 
   /** Resolves to what went wrong, or null. */
-  async function end(id: string, input: EndSessionInput): Promise<EndProblem | null> {
+  async function end(id: string, input: Omit<EndSessionInput, "seen">): Promise<EndProblem | null> {
     let isSignedOut = false;
     let changed: ActiveFocusSession | null | undefined;
     const problem = await run(async () => {
-      const result = await actions.endSession(id, input);
+      // This tab may be moving on to the next phase by itself. That isn't a change from elsewhere.
+      await completing.current;
+      const current = latest.current;
+      const seen = current?.phaseStartedAt
+        ? { isPaused: current.status === "paused", phaseStartedAt: current.phaseStartedAt }
+        : null;
+      const result = await actions.endSession(id, { ...input, seen });
       isSignedOut = result === null;
       if (!result) return;
       const { ended, notes } = result;
       changed = result.changed;
       // Without one, it has just ended elsewhere, and the next try still saves the notes.
-      if (changed) setSession(changed);
+      if (changed) {
+        latest.current = changed;
+        setSession(changed);
+      }
       if (changed !== undefined) return;
       accept(null, "");
       if (!ended) return;
@@ -163,13 +181,20 @@ export function useFocusSession(
   /**
    * Asks the server to move on after the countdown reaches zero. Resolves to false if the phase
    * is not over by the server's clock, or if the server can't be reached, so the caller retries.
+   * Another tab can already be in a later phase of the same kind, or have paused for a while. Then
+   * this tab takes over what the server has.
    * After an update of the app a retry can't work, so that ends with a message instead.
    */
   const completePhase = useCallback(
     async (current: ActiveFocusSession): Promise<boolean> => {
       try {
-        const next = await actions.completePhase(current.id);
-        if (next?.status === "running" && next.currentPhase === current.currentPhase) return false;
+        const request = actions.completePhase(current.id);
+        completing.current = request.catch(() => {});
+        const next = await request;
+        const isSamePhase =
+          next?.currentPhase === current.currentPhase &&
+          next?.phaseStartedAt?.getTime() === current.phaseStartedAt?.getTime();
+        if (next?.status === "running" && isSamePhase) return false;
         accept(next, next ? phaseLabel(next) : "");
         return true;
       } catch (reason) {
@@ -188,6 +213,7 @@ export function useFocusSession(
     event,
     isPending,
     error,
+    isStarting,
     start,
     pause,
     resume,

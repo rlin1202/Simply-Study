@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { focusRing } from "@/components/ui/styles";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActiveFocusSession } from "@/db/queries/focus";
+import { formatTime } from "@/lib/calendar/agenda";
 import { AWAY_AFTER_MS } from "@/lib/focus/activity";
 import { durationText } from "@/lib/focus/display";
 import type { EndSessionInput } from "@/lib/focus/input";
@@ -24,16 +25,18 @@ import { useNow } from "./use-now";
 /** The Ready-to-Resume prompt. Both notes are optional, and closing it keeps the session going. */
 export function EndSessionDialog({
   session,
+  timeZone,
   activity: { awaySince, setAsking },
   isPending,
   onEnd,
 }: {
   session: ActiveFocusSession;
+  timeZone: string;
   /** Says if nothing happened on the page of a flowtime session for long. */
   activity: ActivityLog;
   isPending: boolean;
   /** Resolves to what went wrong, or null. */
-  onEnd: (input: Omit<EndSessionInput, "scratchpad">) => Promise<EndProblem | null>;
+  onEnd: (input: Omit<EndSessionInput, "scratchpad" | "seen">) => Promise<EndProblem | null>;
 }) {
   const id = useId();
   const [isOpen, setIsOpen] = useState(false);
@@ -116,14 +119,8 @@ export function EndSessionDialog({
           returnFocus={() => trigger.current?.focus()}
         >
           <form onSubmit={submit} className="flex flex-col gap-4">
-            {problem && (
-              <Alert variant="destructive">
-                <CircleAlertIcon aria-hidden />
-                {problem}
-              </Alert>
-            )}
             {away ? (
-              <AwayChoice session={session} away={away} until={until} onChange={setUntil} isSaving={isPending} />
+              <AwayChoice session={session} timeZone={timeZone} away={away} until={until} onChange={setUntil} isSaving={isPending} />
             ) : (
               <SavedTime session={session} />
             )}
@@ -148,6 +145,13 @@ export function EndSessionDialog({
                 readOnly={isPending}
               />
             </div>
+            {/* At the button, because in a low window the top of the form is out of view. */}
+            {problem && (
+              <Alert variant="destructive">
+                <CircleAlertIcon aria-hidden />
+                {problem}
+              </Alert>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>
                 Keep going
@@ -166,17 +170,18 @@ export function EndSessionDialog({
 
 type Away = { since: Date; now: Date };
 
-const timeOfDay = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
-
 /** Only the student knows whether they read on paper or went home. */
 function AwayChoice({
   session,
+  timeZone,
   away,
   until,
   onChange,
   isSaving,
 }: {
   session: ActiveFocusSession;
+  /** The same as in the history. */
+  timeZone: string;
   away: Away;
   /** Null for the whole time. */
   until: Date | null;
@@ -184,15 +189,16 @@ function AwayChoice({
   isSaving: boolean;
 }) {
   const name = useId();
+  const timeOfDay = (time: Date) => formatTime(time, timeZone);
   const options = [
-    { until: away.since, label: `Until ${timeOfDay.format(away.since)}` },
-    { until: null, label: `Until now, ${timeOfDay.format(away.now)}` },
+    { until: away.since, label: `Until ${timeOfDay(away.since)}` },
+    { until: null, label: `Until now, ${timeOfDay(away.now)}` },
   ];
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">How long did you work?</legend>
       <p className="text-sm text-muted-foreground">
-        Nothing has happened on this page since {timeOfDay.format(away.since)}.
+        Nothing has happened on this page since {timeOfDay(away.since)}.
       </p>
       {options.map((option) => (
         <label
@@ -203,8 +209,9 @@ function AwayChoice({
             type="radio"
             name={name}
             checked={until === option.until}
-            onChange={() => onChange(option.until)}
-            disabled={isSaving}
+            // Not disabled while saving: that would drop the keyboard focus.
+            onChange={() => !isSaving && onChange(option.until)}
+            aria-disabled={isSaving}
             className={cn(focusRing, "size-5 shrink-0 accent-primary")}
           />
           <span>

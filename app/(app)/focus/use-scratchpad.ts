@@ -30,6 +30,7 @@ export function useScratchpad(sessionId: string, initialText: string) {
   const [text, setTextState] = useState(initialText);
   const [state, setState] = useState<SaveState>("idle");
   const [isRestored, setIsRestored] = useState(false);
+  const [isTyped, setIsTyped] = useState(false);
   // Created once: the panel gets a new key, and so new state, for each session.
   const [backup] = useState(() => createScratchpadBackup(sessionId, initialText));
   const [saver] = useState(() =>
@@ -38,6 +39,7 @@ export function useScratchpad(sessionId: string, initialText: string) {
 
   function setText(next: string) {
     setTextState(next);
+    setIsTyped(true);
     backup.write(next);
     saver.change(next);
   }
@@ -71,5 +73,13 @@ export function useScratchpad(sessionId: string, initialText: string) {
     };
   }, [saver]);
 
-  return { text, setText, state, isRestored, forget: backup.remove };
+  return {
+    text,
+    setText,
+    state,
+    isRestored,
+    /** Whether this tab has anything to save. If not, another one can have a newer text. */
+    isChanged: isTyped || isRestored,
+    forget: backup.remove,
+  };
 }

@@ -404,6 +404,29 @@ describe("flowtime", () => {
     expect((await row(countdown)).lastActiveAt).toBeNull();
   });
 
+  it("saves nothing when the page showed an older phase or didn't know of a pause", async () => {
+    const id = await start(userA);
+    const notes = { ...NO_NOTES, stoppingPointNote: "typed" };
+    const first = { isPaused: false, phaseStartedAt: at(0) };
+    await pauseFocusSession(userA, id, at(2));
+    const paused = await row(id);
+    expect(await endFocusSession(userA, id, notes, at(20), null, first)).toBe("changed");
+    expect(await row(id)).toEqual(paused);
+
+    await resumeFocusSession(userA, id, at(12));
+    expect(await endFocusSession(userA, id, notes, at(20), null, first)).toBe("changed");
+    const now = { isPaused: false, phaseStartedAt: at(10) };
+    expect(await endFocusSession(userA, id, notes, at(20), null, now)).toBe(true);
+    expect(await row(id)).toMatchObject({ status: "completed", actualWorkSeconds: 10 * 60 });
+  });
+
+  it("is abandoned after 12 hours whatever the page showed", async () => {
+    const id = await start(userA);
+    const seen = { isPaused: true, phaseStartedAt: at(3) };
+    expect(await endFocusSession(userA, id, NO_NOTES, at(14 * HOUR), null, seen)).toBe(true);
+    expect((await row(id)).status).toBe("abandoned");
+  });
+
   it("ends when the student left", async () => {
     const { id } = await startFlowtime(userA);
     const notes = { stoppingPointNote: null, nextActionNote: null, scratchpadMd: "" };

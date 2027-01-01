@@ -339,6 +339,83 @@ test("the tab shows the time left, and its own title again afterwards", async ({
   await expect(page).toHaveTitle("Focus | Simply Study");
 });
 
+test("the tab keeps its time when the page loads the week, and gets its own title back", async ({ userPage: page }) => {
+  await page.clock.install();
+  await startSession(page);
+  const loaded = page.waitForResponse((response) => response.request().headers()["rsc"] === "1");
+  await page.getByRole("button", { name: "Finish early" }).click();
+  await loaded;
+  await page.clock.fastForward(2_000);
+  await expect(page).toHaveTitle("Break time · 5 min");
+  await page.clock.fastForward("02:00");
+  await expect(page).toHaveTitle("Break time · 3 min");
+  await page.getByRole("button", { name: "End session" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  await expect(page).toHaveTitle("Focus | Simply Study");
+});
+
+test("new lengths from the settings are there on the way back to Focus", async ({ userPage: page }) => {
+  await page.goto("/focus");
+  await expect(page.getByLabel("Work minutes")).toHaveValue("25");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Preferences" }).click();
+  // By role, because Next.js keeps the page that was left, and its hidden fields too.
+  await page.getByRole("spinbutton", { name: "Work minutes" }).fill("50");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Focus lengths saved")).toBeVisible();
+  await page.getByRole("link", { name: "Focus", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Start a session" })).toBeVisible();
+  await expect(page.getByRole("spinbutton", { name: "Work minutes" })).toHaveValue("50");
+});
+
+test("without a connection, the message is in view at the button that was pressed", async ({ userPage: page, user, pool }) => {
+  await page.setViewportSize({ width: 640, height: 400 });
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, started_at, ended_at, stopping_point_note)
+     VALUES ($1, 'pomodoro', 'completed', now(), now(), 'Page 4')`,
+    [user.id],
+  );
+  await page.goto("/focus");
+  const alert = page.getByRole("alert").filter({ hasText: /connection/ });
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: "Start focusing" }).press("Enter");
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await page.context().setOffline(false);
+
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at, last_active_at, planned_work_minutes, planned_break_minutes)
+     VALUES ($1, 'flowtime', 'running', 'work', now() - interval '80 minutes', now() - interval '40 minutes', NULL, NULL)`,
+    [user.id],
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "End session" }).click();
+  const radio = page.getByRole("radio").first();
+  await expect(radio).toBeFocused();
+  await page.context().setOffline(true);
+  await radio.press("Enter");
+  const inDialog = page.getByRole("dialog").getByRole("alert");
+  await expect(inDialog).toBeVisible();
+  await expect(radio).toBeFocused();
+  await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
+  await expect(inDialog).toBeInViewport({ ratio: 1 });
+});
+
+test("the bar fits a small phone after eleven hours of flowtime", async ({ userPage: page, user, pool }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at, paused_at, last_active_at, planned_work_minutes, planned_break_minutes)
+     VALUES ($1, 'flowtime', 'paused', 'work', now() - interval '11 hours 5 minutes', now(), now(), NULL, NULL)`,
+    [user.id],
+  );
+  await page.goto("/focus");
+  await page.addStyleTag({ content: "main { padding-bottom: 1000px }" });
+  await page.mouse.wheel(0, 900);
+  const week = page.locator("header").getByRole("button", { name: "This week" });
+  await expect(page.locator("header").getByText("11:05:")).toBeVisible();
+  await expect(week).toBeInViewport({ ratio: 1 });
+});
+
 test("the end of a phase comes with a chime and a notification", async ({
   userPage: page,
   user,

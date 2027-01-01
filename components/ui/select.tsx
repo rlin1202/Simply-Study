@@ -26,7 +26,8 @@ function SelectTrigger({
       )}
       {...props}
     >
-      <span className="truncate">{children}</span>
+      {/* A text with a direction of its own is cut at its own end, or an Arabic title would lose its start. */}
+      <span className="truncate [&_[dir]]:block [&_[dir]]:truncate">{children}</span>
       <SelectPrimitive.Icon asChild>
         <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </SelectPrimitive.Icon>

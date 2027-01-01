@@ -50,6 +50,7 @@ export function SessionPanel({
   taskOptions,
   noteOptions,
   time,
+  timeZone,
   week,
 }: {
   session: ActiveFocusSession;
@@ -60,6 +61,7 @@ export function SessionPanel({
   noteOptions: FocusNoteOption[];
   /** Which sky the view above the timer shows. */
   time: PartOfDay;
+  timeZone: string;
   week: WeekGroup[];
 }) {
   const id = useId();
@@ -112,9 +114,12 @@ export function SessionPanel({
     setIsWeekOpen(!isWeekOpen);
     setChosenView(isWeekOpen ? null : "week");
   }
-  async function end(notes: Omit<EndSessionInput, "scratchpad">) {
+  async function end(notes: Omit<EndSessionInput, "scratchpad" | "seen">) {
     if (scratchpad.state === "too-long") return { text: "The scratchpad is too long to save. Shorten it first." };
-    const problem = await focus.end(session.id, { ...notes, scratchpad: scratchpad.text });
+    const problem = await focus.end(session.id, {
+      ...notes,
+      scratchpad: scratchpad.isChanged ? scratchpad.text : null,
+    });
     if (!problem) scratchpad.forget();
     return problem;
   }
@@ -191,6 +196,7 @@ export function SessionPanel({
             session={session}
             taskTitle={taskOptions.find(({ id }) => id === session.taskId)?.title ?? null}
             focus={focus}
+            timeZone={timeZone}
             view={
               <StudyView
                 time={time}

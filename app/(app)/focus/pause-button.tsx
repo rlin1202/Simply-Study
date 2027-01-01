@@ -4,6 +4,7 @@ import { useLayoutEffect } from "react";
 import { Button } from "@/components/ui/button";
 import type { ActiveFocusSession } from "@/db/queries/focus";
 
+import { ignoreHeldKey } from "./held-key";
 import type { useFocusSession } from "./use-focus-session";
 
 type PauseButtonProps = {
@@ -20,6 +21,7 @@ export function PauseButton({ session, focus, ...props }: PauseButtonProps) {
     <Button
       // Not disabled while saving: that would drop keyboard focus from the button.
       aria-busy={isPending}
+      onKeyDown={ignoreHeldKey}
       onClick={() => {
         if (isPending) return;
         if (showResume) focus.resume(session);

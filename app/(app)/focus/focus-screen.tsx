@@ -29,6 +29,7 @@ export function FocusScreen({
   taskOptions,
   noteOptions,
   time,
+  timeZone,
   week,
   lengths,
 }: {
@@ -39,6 +40,8 @@ export function FocusScreen({
   taskOptions: FocusTaskOption[];
   noteOptions: FocusNoteOption[];
   time: PartOfDay;
+  /** The student's, which can differ from the one of the device. */
+  timeZone: string;
   week: WeekGroup[];
   lengths: FocusLengths;
 }) {
@@ -86,12 +89,14 @@ export function FocusScreen({
             taskOptions={taskOptions}
             noteOptions={noteOptions}
             time={time}
+            timeZone={timeZone}
             week={week}
           />
         ) : (
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-            {alert}
+            {!focus.isStarting && alert}
             <StartForm
+              problem={focus.isStarting && alert}
               note={focus.note}
               taskOptions={taskOptions}
               noteOptions={noteOptions}
