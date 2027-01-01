@@ -68,4 +68,16 @@ describe("createActivityLog", () => {
     expect(awaySince(minutes(86))).toBeNull();
     expect(report).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    { name: "moves the start of a silence", time: 30, since: minutes(30) },
+    { name: "ends a silence that was short", time: 50, since: null },
+    { name: "changes nothing if it is older", time: 2, since: minutes(4) },
+  ])("$name when the server knows of an activity", ({ time, since }) => {
+    const { seen, noted, awaySince } = setUp();
+    seen(minutes(4));
+    seen(minutes(60));
+    noted(minutes(time));
+    expect(awaySince(minutes(61))).toBe(since);
+  });
 });
