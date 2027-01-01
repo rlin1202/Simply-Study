@@ -28,7 +28,7 @@
 ### Taskboard (4)
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `tasks` | `id` uuid PK, `user_id` FK (cascade), `source_event_id` (nullable FK→`calendar_events`, **patch `SET NULL (source_event_id)`**, partial unique `(user_id, source_event_id) WHERE source_event_id IS NOT NULL`), `title`, `description_md`, `status` (`todo`\|`in_progress`\|`done`), `priority` text NOT NULL DEFAULT `'none'` (`none`\|`low`\|`medium`\|`high`), `position`, `due_date` date, `due_at` timestamptz (`CHECK (num_nonnulls(due_date, due_at) <= 1)`), `completed_at`, `archived_at`, timestamps · `UNIQUE(user_id, id)` | Core Kanban cards |
+| `tasks` | `id` uuid PK, `user_id` FK (cascade), `source_event_id` (nullable FK→`calendar_events`, **patch `SET NULL (source_event_id)`**, partial unique `(user_id, source_event_id, source_occurrence_key) WHERE source_event_id IS NOT NULL`), `source_occurrence_key` text NOT NULL DEFAULT `''` (which date of a repeating event, as in `recurrence_id`), `title`, `description_md`, `status` (`todo`\|`in_progress`\|`done`), `priority` text NOT NULL DEFAULT `'none'` (`none`\|`low`\|`medium`\|`high`), `position`, `due_date` date, `due_at` timestamptz (`CHECK (num_nonnulls(due_date, due_at) <= 1)`), `completed_at`, `archived_at`, timestamps · `UNIQUE(user_id, id)` | Core Kanban cards |
 | `task_subtasks` | `id` uuid PK, `user_id`, `task_id`, `title`, `is_completed`, `position` · composite FK `(user_id, task_id)` cascade | Optional checklists |
 | `tags` | `id` uuid PK, `user_id` FK (cascade), `name`, `color_token` · `UNIQUE(user_id, lower(name))`, `UNIQUE(user_id, id)` | `color_token` is the name of a badge style (`neutral`, `info`, `success`, `warning`, `danger`) or a hex code in lower case (`#7c3aed`). The server checks it, not the database |
 | `task_tags` | PK `(user_id, task_id, tag_id)` · composite FKs to `tasks` & `tags` (cascade) | Many-to-many |
@@ -83,7 +83,7 @@ Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate
 
 ## Version 3 Schema Plan
 
-Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated, and so are the Focus columns (`0012`), the folders of notes (`0013`, `0014`) and `deleted_at` for Undo (`0015`) of 3.1. The rest of 3.1 and 3.2 is only written down,** and gets its migration when it is built. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
+Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated, and so are the Focus columns (`0012`), the folders of notes (`0013`, `0014`), `deleted_at` for Undo (`0015`) and tasks from repeating events (`0016`) of 3.1. 3.2 is only written down,** and gets its migration when it is built. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
 
 Every new table follows the invariants at the top: `user_id`, composite foreign keys, RLS without policies. The ones named "clears the link" need the hand-written `ON DELETE SET NULL (<column>)`.
 
@@ -100,9 +100,9 @@ Every new table follows the invariants at the top: `user_id`, composite foreign 
 
 Filters, priority on the card, week and day views, assignments as tasks, renaming a calendar and moving all late tasks need no change.
 
-### 3.1: Focus released, the rest in progress (+1 table)
+### 3.1: Focus released, Notes and Journal built (+1 table)
 
-✅ marks what has its migration: Focus in `0012`, folders in `0013` and `0014`, Undo in `0015`.
+✅ marks what has its migration: Focus in `0012`, folders in `0013` and `0014`, Undo in `0015`, tasks from repeating events in `0016`.
 
 | Change | For | Details |
 | :--- | :--- | :--- |
@@ -113,7 +113,7 @@ Filters, priority on the card, week and day views, assignments as tasks, renamin
 | ✅ `focus_sessions`: `last_active_at` | Flowtime | NULL for the other modes |
 | ✅ `focus_sessions`: index `(user_id, started_at, id)` | History | `id` settles two sessions with the same start when paging |
 | ✅ `user_profiles`: default work, break and long break minutes | Preferences | Same ranges as in a session |
-| `tasks`: `source_occurrence_key` text `NOT NULL DEFAULT ''`, in the unique index with `source_event_id` | Tasks from repeating events | `source_event_id` always names the series, never a changed date, so changing that date later doesn't lose the task. `''` and not NULL, because NULLs count as different. No `CHECK` that ties the two together: deleting the event clears only the link, so the check would refuse the delete |
+| ✅ `tasks`: `source_occurrence_key` text `NOT NULL DEFAULT ''`, in the unique index with `source_event_id` | Tasks from repeating events | `source_event_id` always names the series, never a changed date, so changing that date later doesn't lose the task. The only exception is a changed date whose series is not in the file: it names itself until the series comes back. `withLinkedTasks` keeps both columns right when events change. `''` and not NULL, because NULLs count as different. No `CHECK` that ties the two together: deleting the event clears only the link, so the check would refuse the delete |
 
 ### 3.2: planned (+6 tables)
 

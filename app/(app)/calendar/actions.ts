@@ -67,13 +67,20 @@ const DONE = { ok: true, data: undefined } as const;
  */
 type ImportOutcome = "saved before" | undefined;
 
-/** If the event already has a task, that is a success: a second click asked for the same thing. */
-export async function createTaskFromEventAction(eventId: unknown): Promise<ActionResult> {
+/**
+ * If the event already has a task, that is a success: a second click asked for the same thing. With
+ * `occurrence`, the task is for that date of the series.
+ */
+export async function createTaskFromEventAction(
+  eventId: unknown,
+  occurrence: unknown = null,
+): Promise<ActionResult> {
   const userId = await requireUserId();
   const id = eventIdSchema.safeParse(eventId);
-  if (!id.success) return NOT_FOUND;
+  const date = occurrenceSchema.nullable().safeParse(occurrence);
+  if (!id.success || !date.success) return NOT_FOUND;
 
-  const outcome = await createTaskFromEvent(userId, id.data);
+  const outcome = await createTaskFromEvent(userId, id.data, date.data ?? undefined);
   refresh();
   if (outcome === "full") return fail(fullMessage("tasks"));
   return outcome === "unavailable" ? NOT_FOUND : DONE;

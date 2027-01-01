@@ -113,6 +113,13 @@
       "when": 1798824705489,
       "tag": "0015_v3_1_undo_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798828041914,
+      "tag": "0016_tasks_from_repeating_events",
+      "breakpoints": true
     }
   ]
 }

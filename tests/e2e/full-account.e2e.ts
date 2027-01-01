@@ -41,6 +41,14 @@ const IMPORTED = `INSERT INTO calendar_events (user_id, calendar_source_id, ics_
   SELECT $1, id, 'uid-' || n, 'Class ' || n, false, '2025-01-01T14:00Z', '2025-01-01T15:00Z', 'America/New_York', 'FREQ=DAILY'
   FROM calendar_sources, generate_series(1, $2::int) n WHERE user_id = $1 AND kind = 'ics_upload'`;
 
+/** Every task is for another date of one series, so that one series has as many as there can be. */
+const FROM_DATES = `UPDATE tasks SET due_date = NULL, due_at = at, source_event_id = series,
+    source_occurrence_key = to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  FROM (SELECT id AS series FROM calendar_events WHERE user_id = $1 AND ics_uid = 'uid-1') event,
+    (SELECT id AS task, (timestamp '2025-01-01 09:00' + row_number() OVER () * interval '1 day') AT TIME ZONE 'America/New_York' AS at
+     FROM tasks WHERE user_id = $1) dates
+  WHERE id = task`;
+
 /** What `ID` in an address stands for. */
 const FOLDER = `SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1'`;
 const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=ID", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags"];
@@ -51,6 +59,7 @@ test("no page takes long for a student with a full account", async ({ userPage: 
   test.setTimeout(120_000);
   for (const [kind, sql] of Object.entries(FILL)) await pool.query(sql, [user.id, MAX_PER_USER[kind as Limited]]);
   await pool.query(IMPORTED, [user.id, MAX_SERIES]);
+  await pool.query(FROM_DATES, [user.id]);
 
   const { rows } = await pool.query(FOLDER, [user.id]);
   const pages = PAGES.map((path) => path.replace("ID", rows[0].id));

@@ -55,7 +55,6 @@ const event = (id: string, extra: Partial<CalendarEvent> = {}): CalendarEvent =>
   repeats: false,
   calendarName: "Canvas",
   colorToken: "info",
-  canBecomeTask: true,
   seriesId: null,
   isOwn: false,
   linkedTask: null,
@@ -222,13 +221,44 @@ describe("the agenda", () => {
     expect(document.activeElement).toBe(agenda().getByRole("button", { name: "Add to tasks: Essay" }));
   });
 
+  it("adds one date of a repeating event, and says that it is only that one", async () => {
+    const success = vi.spyOn(toast, "success");
+    vi.mocked(actions.createTaskFromEventAction).mockResolvedValue(ok);
+    const user = show([event("Lecture", { repeats: true, seriesId: "Lecture" })], {
+      entries: [{ ...entry("Lecture"), occurrence: "2025-03-14" }],
+    });
+    await user.click(agenda().getByRole("button", { name: "Add to tasks: Lecture" }));
+    expect(actions.createTaskFromEventAction).toHaveBeenCalledExactlyOnceWith("Lecture", "2025-03-14");
+    expect(success).toHaveBeenCalledExactlyOnceWith("This date was added to your tasks");
+  });
+
+  it("shows only the date that was pressed as busy, of two on one day", async () => {
+    const answer = Promise.withResolvers<typeof ok>();
+    vi.mocked(actions.createTaskFromEventAction).mockReturnValue(answer.promise);
+    const date = (day: string) => ({ ...entry("Trip", day), lastDay: "2025-03-14", occurrence: day });
+    const user = show([event("Trip", { repeats: true, seriesId: "Trip" })], { entries: [date("2025-03-13"), date("2025-03-14")] });
+    const buttons = agenda().getAllByRole("button", { name: "Add to tasks: Trip" });
+    await user.click(buttons[1]);
+    expect(buttons.map((button) => button.getAttribute("aria-busy"))).toEqual(["false", "true"]);
+    answer.resolve(ok);
+    await waitFor(() => expect(buttons[1].getAttribute("aria-busy")).toBe("false"));
+  });
+
   it("offers what fits the linked task", async () => {
     vi.mocked(taskActions.unarchiveTaskAction).mockResolvedValue(ok);
     const user = show([
-      event("Lecture", { repeats: true, seriesId: "Lecture", canBecomeTask: false }),
+      event("Lecture", { repeats: true, seriesId: "Lecture" }),
       event("Quiz", { linkedTask: { id: "quiz-task", isArchived: true } }),
       event("Lab", { linkedTask: { id: "lab-task", isArchived: false } }),
-    ]);
+    ], {
+      entries: [
+        // A series has a task for each of its dates, so it comes with the date.
+        { ...entry("Lecture"), occurrence: "2025-03-14", linkedTask: { id: "lecture-task", isArchived: false } },
+        entry("Quiz"),
+        entry("Lab"),
+      ],
+    });
+    expect(agenda().getByRole("link", { name: "In your tasks: Lecture" }).getAttribute("href")).toContain("lecture-task");
     expect(screen.queryByRole("button", { name: /^Add to tasks/ })).toBeNull();
     expect(agenda().getByText("Repeats")).toBeDefined();
     expect(agenda().getByRole("link", { name: "In your tasks: Lab" })).toBeDefined();

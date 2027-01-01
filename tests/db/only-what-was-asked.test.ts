@@ -89,6 +89,9 @@ async function fill(userId: string) {
   for (const id of eventIds) await calendar.createTaskFromEvent(userId, id);
 
   const folderIds = (await each((n) => folders.createNoteFolder(userId, `Folder ${n}`))).map((folder) => folder!.id);
+  const lectureIds = [await eventId("Lecture 1"), await eventId("Lecture 2")];
+  for (const id of [...seriesIds, ...lectureIds]) await calendar.createTaskFromEvent(userId, id, "2027-01-08T10:00:00.000Z");
+
   const noteIds = await each(() => blankNote(userId));
   for (const [index, id] of noteIds.entries()) await notes.saveNote(userId, id, 1, { title: `Note ${index + 1}`, bodyMd: "" });
   for (const [index, id] of noteIds.entries()) await notes.organizeNote(userId, id, { folderId: folderIds[index] });
@@ -99,7 +102,7 @@ async function fill(userId: string) {
     if (n === 1) await focus.endFocusSession(userId, session.id, { stoppingPointNote: "Page 4", nextActionNote: null, scratchpadMd: "" }, NOON);
     return session.id;
   });
-  const [quizId, lectureId] = [await eventId("Quiz 1"), await eventId("Lecture 1")];
+  const [quizId, lectureId] = [await eventId("Quiz 1"), lectureIds[0]];
   return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, folderIds, noteIds, entryIds, reminderIds, ended, active };
 }
 type Account = Awaited<ReturnType<typeof fill>>;
@@ -262,6 +265,17 @@ const WRITES: Record<string, Write> = {
       "~ tasks Essay 1: dueDate",
     ],
   },
+  "updateCalendar, with a series at another hour": {
+    run: (caller) => {
+      const { events, ...rest } = file(1);
+      const later = new Date("2027-01-04T12:00:00Z");
+      return upload(caller, { ...rest, events: events.map((event) => (event.rrule ? { ...event, startsAt: later, endsAt: later } as typeof event : event)) }, "lecture");
+    },
+    changes: [
+      "~ calendar_events Lecture 1: startsAt, endsAt",
+      "~ tasks Lecture 1: sourceOccurrenceKey, dueAt",
+    ],
+  },
   "updateCalendar, without an event": {
     run: (caller) => upload(caller, { ...file(1), events: [] }, "essay"),
     changes: [
@@ -274,6 +288,7 @@ const WRITES: Record<string, Write> = {
     changes: [
       "- calendar_events Lecture 1",
       "~ calendar_events Lecture 1 moved: masterEventId",
+      "~ tasks Lecture 1: sourceEventId",
     ],
   },
   setCalendarVisible: {
@@ -293,11 +308,16 @@ const WRITES: Record<string, Write> = {
       "- calendar_events Quiz 1",
       "- calendar_sources Calendar 1",
       "~ tasks Essay 1: sourceEventId",
+      "~ tasks Lecture 1: sourceEventId",
     ],
   },
   createTaskFromEvent: {
     run: (caller) => calendar.createTaskFromEvent(caller, a.quizId),
     changes: ["+ tasks Quiz 1"],
+  },
+  "createTaskFromEvent, one date of a series": {
+    run: (caller) => calendar.createTaskFromEvent(caller, a.lectureId, "2027-01-07T10:00:00.000Z"),
+    changes: ["+ tasks Lecture 1"],
   },
   deleteEvent: {
     run: (caller) => calendar.deleteEvent(caller, a.eventIds[0]),
@@ -311,6 +331,7 @@ const WRITES: Record<string, Write> = {
     changes: [
       "- calendar_events Series 1",
       "- calendar_events Series 1 moved",
+      "~ tasks Series 1: sourceEventId",
     ],
   },
   "deleteEvent, an imported series": {
@@ -338,6 +359,7 @@ const WRITES: Record<string, Write> = {
     changes: [
       "- calendar_events Series 1 moved",
       "~ calendar_events Series 1: startsAt, endsAt",
+      "~ tasks Series 1: sourceOccurrenceKey, dueAt",
     ],
   },
   updateOwnOccurrence: {
@@ -345,7 +367,7 @@ const WRITES: Record<string, Write> = {
       const date = "2027-01-08T10:00:00.000Z";
       return ownEvents.updateOwnOccurrence(caller, a.seriesIds[0], date, await version(a.seriesIds[0], date), texts("Once"), at("2027-01-08", "15:00", "16:00"), "UTC");
     },
-    changes: ["+ calendar_events Once"],
+    changes: ["+ calendar_events Once", "~ tasks Series 1: dueAt"],
   },
   saveNote: {
     run: (caller) => notes.saveNote(caller, a.noteIds[0], 2, { title: "New title", bodyMd: "Text" }),
@@ -503,7 +525,6 @@ const EXCEPTIONS: Record<string, string> = {
   getImportedEvents: "only reads",
   searchNotes: "only reads, in a transaction that can't write",
   getActiveFocusSession: "only ends a session that is too old, tests/focus/queries.test.ts",
-  moveLinkedTasks: "a part of updateCalendar and updateOwnEvent",
   insertTask: "only adds, a part of createTask",
   createTask: "only adds",
   createTag: "only adds",

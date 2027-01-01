@@ -62,9 +62,6 @@ test("turn an event into a task, and delete another", async ({ userPage: page, u
   await expect(list.getByText("Task · To-Do")).toBeVisible();
   await expect(list.getByRole("heading", { name: "Essay due" })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Tuesday, January 15" })).toBeFocused();
-  // An event that repeats can't become a task in version 1.
-  await expect(list.getByRole("button", { name: "Add to tasks: Lecture" })).toHaveCount(0);
-
   await list.getByRole("button", { name: "Delete Reading group" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(list.getByText("Reading group")).toHaveCount(0);
@@ -72,6 +69,36 @@ test("turn an event into a task, and delete another", async ({ userPage: page, u
 
   await list.getByRole("link", { name: /Open task/ }).click();
   await expect(page.getByRole("dialog", { name: "Essay due" })).toBeVisible();
+});
+
+test("turn one date of a repeating event into a task, and take it back out", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await addEvents(pool, user.id);
+  await page.goto("/calendar?date=2030-01-15");
+  const list = agenda(page, "Tuesday, January 15");
+  await list.getByRole("button", { name: "Add to tasks: Lecture" }).click();
+  await expect(page.getByText("This date was added to your tasks")).toBeVisible();
+  // The task takes the place of this date only.
+  await expect(list.getByRole("heading", { name: "Lecture" })).toHaveCount(1);
+  await expect(list.getByRole("link", { name: "Open task: Lecture" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tuesday, January 15" })).toBeFocused();
+  await expectAccessible(page);
+  await day(page, /January 22/).click();
+  await expect(agenda(page, "Tuesday, January 22").getByRole("button", { name: "Add to tasks: Lecture" })).toBeVisible();
+
+  // The week and the day agree with the month.
+  for (const view of ["week", "day"]) {
+    await page.goto(`/calendar?date=2030-01-15&view=${view}`);
+    await expect(page.getByRole("button", { name: /^Lecture, / })).toHaveCount(1);
+  }
+
+  await pool.query("UPDATE tasks SET due_date = '2030-01-16' WHERE user_id = $1", [user.id]);
+  await page.goto("/calendar?date=2030-01-15");
+  await expect(list.getByRole("link", { name: "In your tasks: Lecture" })).toBeVisible();
+  await pool.query("UPDATE tasks SET archived_at = now() WHERE user_id = $1", [user.id]);
+  await page.reload();
+  await list.getByRole("button", { name: "Restore task: Lecture" }).click();
+  await expect(list.getByRole("link", { name: "In your tasks: Lecture" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
 });
 
 test("open a day from the upcoming ones", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {

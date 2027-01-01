@@ -814,3 +814,11 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A link must never cost the text.** A foreign key refuses the whole save when its target was just deleted. `(SELECT id … FOR KEY SHARE)` inside the save turns a missing target into `NULL`, and makes a delete at the same moment wait.
 - **A new field in an autosaved draft meets old tabs and old backups,** which don't know it. Missing means "leave it as it is", and only `null` clears it.
 - **What the first save needs has to be in the backup too.** The session is kept there beside the day, or a draft that comes back after a reload would lose its link.
+
+## 2027-01-01: Tasks from repeating events
+
+- **A key that stands for a time changes with the time.** A class that moves to another hour gets new keys for all its dates, so the links of its tasks have to move too, not only their deadlines. `followDates` decides that in one place for edits and uploads.
+- **Compare before and after instead of following each write.** An upload can move the series, take away a changed date and bring another, all at once. `withLinkedTasks` reads the events before and after, and doesn't need to know what happened in between.
+- **Postgres can misjudge a join until its statistics are new.** With a full account, the calendar took 0.5 s in most runs and 15 s in others, because every event was compared with every task. Saving moved tasks did the same with a JSON list. Both now look things up by key instead, which takes the same time in every run.
+- **One green run of a test for speed proves little.** The test with the full account passed first, and then failed in two of four runs.
+- **Two planted bugs that no test could see were code that wasn't needed.** Two tasks can never swap dates, so the step that guarded against it is gone.

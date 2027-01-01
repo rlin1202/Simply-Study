@@ -1,4 +1,5 @@
 import { TimeZones } from "@/lib/ics/time";
+import { dueFromEvent, isSameDue, type TaskDue } from "@/lib/ics/linked-task";
 import type { EventTiming, IcsEvent } from "@/lib/ics/types";
 import { dayIn } from "@/lib/journal/day";
 
@@ -34,7 +35,18 @@ export type MonthEvent = EventTiming &
     id: string;
     /** Original times of occurrences that were changed, so they aren't shown twice. */
     replacedKeys: string[];
+    /** The tasks made from single dates of a series, by the key of the date. */
+    dateTasks?: ReadonlyMap<string, DateTask>;
+    /** Made in the app, and not from a file. */
+    isOwn?: boolean;
   };
+
+export type LinkedTask = { id: string; isArchived: boolean };
+export type DateTask = LinkedTask & { due: TaskDue };
+
+/** Whether the task stands for the event in the calendar. `listMonthEvents` says why. */
+export const isHiddenBy = (task: DateTask, timing: EventTiming, isOwn = false): boolean =>
+  !isOwn && !task.isArchived && isSameDue(task.due, dueFromEvent(timing));
 
 /** One bar on the grid. An event that repeats has several, with the same `eventId`. */
 export type EventEntry = {
@@ -48,6 +60,8 @@ export type EventEntry = {
   /** Null for an all-day event. */
   startsAt: Date | null;
   endsAt: Date | null;
+  /** The task made from this date of a series. Any other event has its task itself. */
+  linkedTask?: LinkedTask;
 };
 
 /**
@@ -59,6 +73,7 @@ export const MAX_ENTRIES = 3_000;
 /**
  * Places events on the viewer's days, in the order a day shows them: all-day events first, then
  * by start time. O(events × days in the range) at most, plus the sort.
+ * A date whose task stands for it is left out, see `listMonthEvents`.
  * It stops at MAX_ENTRIES, so events at the end of the list can be missing then.
  */
 export function placeEvents(events: MonthEvent[], range: DayRange, timeZone: string): EventEntry[] {
@@ -72,9 +87,13 @@ export function placeEvents(events: MonthEvent[], range: DayRange, timeZone: str
       const days = daysOf(timing, timeZone);
       // The query and the series both look a little too far, because time zones differ.
       if (days.lastDay < range.from || days.firstDay > range.to) continue;
+      const task = event.dateTasks?.get(key);
+      if (task && isHiddenBy(task, timing, event.isOwn)) continue;
       if (entries.length === MAX_ENTRIES) break place;
       const { startsAt, endsAt } = timing;
-      entries.push({ eventId: event.id, key: `${event.id}/${key}`, occurrence: key, ...days, startsAt, endsAt });
+      const entry: EventEntry = { eventId: event.id, key: `${event.id}/${key}`, occurrence: key, ...days, startsAt, endsAt };
+      if (task) entry.linkedTask = { id: task.id, isArchived: task.isArchived };
+      entries.push(entry);
     }
   }
   return entries.sort(byStart);

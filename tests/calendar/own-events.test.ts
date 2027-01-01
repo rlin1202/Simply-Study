@@ -78,7 +78,6 @@ it("adds an event to the calendar", async () => {
       endsAt: new Date("2027-03-10T21:00:00Z"),
       calendarName: "My events",
       isOwn: true,
-      canBecomeTask: true,
     },
   ]);
 });

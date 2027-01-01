@@ -17,7 +17,7 @@ import {
 import type { EventTiming } from "@/lib/ics/types";
 
 import { asTimed, isOwnEvent } from "./calendar";
-import { moveLinkedTasks } from "./calendar-import";
+import { withLinkedTasks } from "./linked-tasks";
 import { isFull } from "./storage";
 
 /** Events that students add themselves. They are in the user's one `native` calendar. */
@@ -82,7 +82,7 @@ export async function getOwnEvent(
  * Dates of a series that were changed on their own stay changed while the series still has them.
  * With new times or another rule, those it no longer has are removed.
  *
- * A task made from the event moves along, unless the student gave it another date.
+ * A task made from the event or one of its dates moves along, unless the student gave it another date.
  */
 export async function updateOwnEvent(
   userId: string,
@@ -105,22 +105,24 @@ export async function updateOwnEvent(
     if (!rule.ok) return rule;
 
     const { rrule, rruleUntilAt } = rule;
-    await tx
-      .update(calendarEvents)
-      .set({ ...texts, ...result.timing, rrule, rruleUntilAt })
-      .where(ownEventWith(userId, eventId));
-    if (row.rrule !== null) {
-      const series = rrule === null ? null : { ...result.timing, rrule, rruleUntilAt, exdates: [] };
-      await removeLostDates(tx, userId, eventId, series);
-    }
-    await moveLinkedTasks(tx, userId, [
-      { id: eventId, before: timingOf(row), after: result.timing },
-    ]);
+    await withLinkedTasks(tx, userId, { eventId: row.masterEventId ?? eventId }, async () => {
+      await tx
+        .update(calendarEvents)
+        .set({ ...texts, ...result.timing, rrule, rruleUntilAt })
+        .where(ownEventWith(userId, eventId));
+      if (row.rrule !== null) {
+        const series = rrule === null ? null : { ...result.timing, rrule, rruleUntilAt, exdates: [] };
+        await removeLostDates(tx, userId, eventId, series);
+      }
+    });
     return "saved";
   });
 }
 
-/** Saves the form of one date. From then on, that date is an event of its own within the series. */
+/**
+ * Saves the form of one date. From then on, that date is an event of its own within the series. A task
+ * made from it moves along, unless the student gave it another date.
+ */
 export async function updateOwnOccurrence(
   userId: string,
   seriesId: string,
@@ -141,14 +143,15 @@ export async function updateOwnOccurrence(
     const result = toTiming(when, timeZone, found.timing);
     if (!result.ok) return result;
     if (await isFull(userId, "events", tx)) return "full";
-    await tx.insert(calendarEvents).values({
+    const date = {
       ...texts,
       ...result.timing,
       userId,
       calendarSourceId: row.calendarSourceId,
       masterEventId: seriesId,
       recurrenceId: occurrence,
-    });
+    };
+    await withLinkedTasks(tx, userId, { eventId: seriesId }, () => tx.insert(calendarEvents).values(date));
     return "saved";
   });
 }
