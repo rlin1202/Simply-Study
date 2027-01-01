@@ -43,7 +43,7 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **Focus: a scratchpad whose session ended meanwhile.** Text typed without a connection is only brought back while its session is open. After that it stays hidden in the browser for a day and is then deleted.
 - **Focus: remember the last work and break lengths.** The form starts with the lengths from Preferences.
 - **Focus: change the lengths during a session.**
-- **Focus: history of past sessions** with their notes and total study time. The data is saved, but only the latest note is shown.
+- **Focus: the scratchpad of a past session.** It stays saved, but the history shows only the two notes from the end.
 - **Focus: correct the display when the device's clock is wrong.** Saved times are right either way.
 - **Search** by words in notes, and perhaps in the journal.
 - **Journal: jump to a date far back.** The month in the book goes one month at a time. Planned for v3.1.

@@ -737,3 +737,10 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A background save has to update the page too.** The reports of an activity changed `last_active_at` on the server only. The dialog then used the 12-hour rule with an old time, and promised something else than the server saved. The action now returns what it saved.
 - **Going back to a page runs its effects again, with the old state.** Next.js hides a page instead of removing it. An effect that fills a ref from props then throws away what the ref has learned since, so it has to check if the props are new.
 - **Fake timers run every tick.** An hour with a tick of 250 ms is 14,400 renders. Move the clock with `vi.setSystemTime` and let only the last second pass.
+
+## 2026-12-31: Focus history
+
+- **A page that Next.js keeps also keeps what it remembers.** The Focus page held the last note in its state, so a note that was deleted on the History page was still there on the way back. The server now sends when it read the note, and the newer one wins. The object itself can't tell: twice `null` looks the same.
+- **Count the week from two instants, not from seven times 24 hours.** `instantsOf` gives the start and end in the student's timezone, so the week with the clock change is an hour shorter.
+- **Add up what is on the screen.** The total and the bars come from the same list as the rows, in the browser, so a deleted session leaves all of them at once, and comes back to all of them if that fails.
+- **Say what went wrong beside the row.** An alert above a long list is out of view from the button that was pressed.

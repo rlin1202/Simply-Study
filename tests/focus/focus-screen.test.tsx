@@ -60,6 +60,7 @@ const page = (mode: "visible" | "hidden") => (
       lengths={LENGTHS}
       initialSession={null}
       initialNote={null}
+      loadedAt={0}
       taskOptions={[]}
       noteOptions={[]}
       time="evening"
@@ -184,6 +185,7 @@ describe("focus mode", () => {
         lengths={LENGTHS}
         initialSession={initialSession}
         initialNote={null}
+        loadedAt={0}
         taskOptions={[{ id: "t1", title: "Essay" }]}
         noteOptions={[{ id: "n1", title: "Chapter 4" }]}
         time="evening"
@@ -516,5 +518,33 @@ describe("flowtime", () => {
     press("End session");
     expect(screen.getByRole("radio", { name: /^Until (?!now).*Saves 2 h/ })).toHaveProperty("checked", true);
     expect(screen.getByRole("radio", { name: /^Until now.*Saves 13 h/ })).toBeDefined();
+  });
+});
+
+describe("the start page", () => {
+  const start = (loadedAt: number, stoppingPointNote: string | null) => (
+    <FocusScreen
+      lengths={LENGTHS}
+      initialSession={null}
+      initialNote={stoppingPointNote === null ? null : { stoppingPointNote, nextActionNote: null }}
+      loadedAt={loadedAt}
+      taskOptions={[]}
+      noteOptions={[]}
+      time="evening"
+      week={[]}
+    />
+  );
+
+  it("says why there is no room for another session", async () => {
+    vi.mocked(actions.startSession).mockResolvedValue({ refusal: "You have reached the limit." });
+    render(start(1, null));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start focusing" })));
+    expect(screen.getByRole("alert").textContent).toBe("You have reached the limit.");
+  });
+
+  it("drops the last note once its session was deleted from the history", () => {
+    const { rerender } = render(start(1, "Page 4"));
+    rerender(start(2, null));
+    expect(screen.queryByText("Page 4")).toBeNull();
   });
 });

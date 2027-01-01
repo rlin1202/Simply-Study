@@ -6,6 +6,7 @@ import {
   importUploadAction,
   previewUploadAction,
 } from "@/app/(app)/calendar/actions";
+import { endSession, startSession } from "@/app/(app)/focus/actions";
 import { createJournalEntryAction } from "@/app/(app)/journal/actions";
 import { createNoteAction } from "@/app/(app)/notes/actions";
 import { createReminderAction } from "@/app/(app)/reminders/actions";
@@ -81,6 +82,12 @@ const ENTRY = { bodyMd: "Text", entryType: "freeform", moodLevel: null } as cons
 let tagNumber = 0;
 const newTag = () => createTagAction({ name: `Tag ${++tagNumber}`, colorToken: "info" });
 
+async function newSession() {
+  const result = await startSession({ taskId: null, isFlowtime: true });
+  if ("refusal" in result) return result.refusal;
+  await endSession(result.session.id, { stoppingPoint: "", nextAction: "", scratchpad: "" });
+}
+
 function upload(calendarId = "") {
   const form = new FormData();
   form.set("file", new File([vcalendar(essay)], "Fall.ics"));
@@ -97,6 +104,7 @@ it.each<[Limited, () => Promise<unknown>]>([
   ["notes", newNote],
   ["journal entries", newEntry],
   ["reminders", newReminder],
+  ["focus sessions", newSession],
   ["calendars", () => importUploadAction(upload())],
 ])("refuses more %s than the limit, counting only the user's own", async (kind, create) => {
   const refusal = expect.stringContaining(`You have reached the limit of 1 ${kind}.`);
@@ -138,6 +146,12 @@ it("counts changed dates of an imported series only once the student deletes the
   expect(await isFull(userA, "events")).toBe(false);
   await deleteEvent(userA, idOf("lecture", "2025-03-11T14:00:00.000Z"));
   expect(await isFull(userA, "events")).toBe(true);
+});
+
+it("still opens the focus session that is there already", async () => {
+  const first = await startSession({ taskId: null, isFlowtime: true });
+  expect(await isFull(userA, "focus sessions")).toBe(true);
+  expect(await startSession({ taskId: null, isFlowtime: true })).toEqual({ ...first, started: false });
 });
 
 it("counts a task made from an event", async () => {

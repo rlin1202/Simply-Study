@@ -9,6 +9,9 @@ export const MINUTE_RANGES = {
 /** A long break comes after this many work phases. */
 export const PHASES_PER_ROUND = 4;
 
+/** What the history shows of one week, about 28 a day. */
+export const MAX_WEEK_SESSIONS = 200;
+
 export const MAX_NOTE_LENGTH = 2_000;
 export const MAX_SCRATCHPAD_LENGTH = 100_000;
 

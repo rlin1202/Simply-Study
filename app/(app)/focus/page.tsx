@@ -20,12 +20,14 @@ import { dayIn } from "@/lib/journal/day";
 
 import { FocusScreen } from "./focus-screen";
 import { FocusSkeleton } from "./focus-skeleton";
+import { FocusTabs } from "./focus-tabs";
 
 export const metadata: Metadata = { title: "Focus" };
 
 export default function FocusPage() {
   return (
     <AppPage title="Focus">
+      <FocusTabs />
       <Suspense fallback={<FocusSkeleton />}>
         <FocusContent />
       </Suspense>
@@ -51,6 +53,7 @@ async function FocusContent() {
       <FocusScreen
         initialSession={session}
         initialNote={note}
+        loadedAt={now.getTime()}
         taskOptions={taskOptions}
         noteOptions={toNoteOptions(notes)}
         time={partOfDay(now, timezone)}

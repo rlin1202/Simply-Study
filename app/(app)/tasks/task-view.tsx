@@ -27,9 +27,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { focusRing } from "@/components/ui/styles";
+import type { StudyTime } from "@/db/queries/focus-history";
 import type { BoardTask, SavedStep, Tag, TaskStatus } from "@/db/queries/tasks";
 import { formatDate, formatTime } from "@/lib/calendar/agenda";
 import type { PlannedWork } from "@/lib/calendar/planned";
+import { sessionCount, studyTimeText } from "@/lib/focus/history";
 import { dayIn } from "@/lib/journal/day";
 import { splitAtAddresses } from "@/lib/rich-text/inline";
 import { COLUMNS } from "@/lib/tasks/board";
@@ -170,6 +172,7 @@ export function TaskView({
               canAdd={task !== undefined && task.status !== "done"}
               onPlan={task && ((planned) => actions.onPlan(task, planned))}
             />
+            {details.studied && <Studied studied={details.studied} timeZone={timeZone} />}
             <Steps
               saved={details.checklist}
               isReadOnly={!task}
@@ -298,6 +301,30 @@ function PlannedTimes({
           Plan time
         </Button>
       )}
+    </section>
+  );
+}
+
+/** The time of the focus sessions that were linked to it. */
+function Studied({ studied, timeZone }: { studied: StudyTime; timeZone: string }) {
+  const { seconds, sessions, lastStartedAt } = studied;
+  const day = formatDate(dayIn(timeZone, lastStartedAt), {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  return (
+    <section className="flex flex-col gap-1.5 text-sm tabular-nums">
+      <SectionTitle>Study time</SectionTitle>
+      <p>
+        <span>
+          {studyTimeText(seconds)} in {sessionCount(sessions)}
+        </span>
+        <span className="block text-muted-foreground">
+          Last one {day}, {formatTime(lastStartedAt, timeZone)}
+        </span>
+      </p>
     </section>
   );
 }

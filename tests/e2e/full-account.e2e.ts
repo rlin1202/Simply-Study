@@ -27,13 +27,17 @@ const FILL: Record<Limited, string> = {
     FROM generate_series(1, $2::int) n`,
   reminders: `INSERT INTO reminders (user_id, title, starts_at, timezone, rrule)
     SELECT $1, 'Reminder ' || n, '2025-01-01T14:00Z', 'America/New_York', 'FREQ=DAILY' FROM generate_series(1, $2::int) n`,
+  // Most of them in this week, which the history shows, and all with one task.
+  "focus sessions": `INSERT INTO focus_sessions (user_id, task_id, mode, status, started_at, ended_at, actual_work_seconds, stopping_point_note)
+    SELECT $1, (SELECT id FROM tasks WHERE user_id = $1 LIMIT 1), 'pomodoro', 'completed', now() - n * interval '20 seconds', now(), 1500, 'Page ' || n
+    FROM generate_series(1, $2::int) n`,
 };
 /** Every imported file has its own limit, and all of them count for the page. */
 const IMPORTED = `INSERT INTO calendar_events (user_id, calendar_source_id, ics_uid, title, is_all_day, starts_at, ends_at, timezone, rrule)
   SELECT $1, id, 'uid-' || n, 'Class ' || n, false, '2025-01-01T14:00Z', '2025-01-01T15:00Z', 'America/New_York', 'FREQ=DAILY'
   FROM calendar_sources, generate_series(1, $2::int) n WHERE user_id = $1 AND kind = 'ics_upload'`;
 
-const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/journal", "/focus", "/settings/tags"];
+const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/journal", "/focus", "/focus/history", "/settings/tags"];
 /** Far above what a page needs, even on a busy test computer. The bugs this is for took 10 to 99 seconds. */
 const MAX_MS = 5_000;
 

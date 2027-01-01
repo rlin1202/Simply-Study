@@ -34,6 +34,7 @@ const saved: LoadedTask = {
   checklist: [{ id: "step-1", title: "Outline", isCompleted: true }],
   version: "v1",
   planned: [],
+  studied: null,
 };
 
 /** A promise that the test settles by hand, to stand in for a slow server. */

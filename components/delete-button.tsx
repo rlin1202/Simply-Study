@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 
 /** A delete button that asks before it deletes. */
 export function DeleteButton({
+  id,
   name,
   question,
   explanation,
@@ -27,6 +28,7 @@ export function DeleteButton({
   onConfirm,
   alternative,
 }: {
+  id?: string;
   /** What it deletes, for a screen reader. */
   name: string;
   question: string;
@@ -46,6 +48,7 @@ export function DeleteButton({
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
       <AlertDialogTrigger asChild>
         <Button
+          id={id}
           variant="ghost"
           size="icon"
           aria-label={`Delete ${name}`}

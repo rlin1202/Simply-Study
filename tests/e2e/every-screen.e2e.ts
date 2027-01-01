@@ -39,6 +39,10 @@ const SESSION = (phase: string, minutesAgo: number) =>
   `INSERT INTO focus_sessions (user_id, task_id, mode, status, current_phase, phase_started_at)
    SELECT $1, id, 'pomodoro', 'running', '${phase}', now() - interval '${minutesAgo} minutes'
    FROM tasks WHERE user_id = $1 AND archived_at IS NULL ORDER BY length(title) DESC LIMIT 1`;
+const WEEK_OF_SESSIONS = `INSERT INTO focus_sessions (user_id, task_id, mode, status, started_at, ended_at, actual_work_seconds, stopping_point_note, next_action_note)
+  SELECT $1, t.id, 'custom', 'completed', now() - n * interval '1 minute', now(), n * 9000, repeat('Page 112, collisions. ', 8), 'Redo example 4.3 without looking'
+  FROM generate_series(1, 4) n
+  LEFT JOIN (SELECT id FROM tasks WHERE user_id = $1 ORDER BY length(title) DESC LIMIT 1) t ON n < 3`;
 /** Without it, their messages would cover something on every other page for a minute. */
 const REMINDERS_DUE = `UPDATE reminders SET done_until = now() - interval '1 day' WHERE user_id = $1`;
 const showWeek = (page: Page) =>
@@ -227,6 +231,21 @@ const SCREENS: Screen[] = [
     async open(page) {
       await page.getByRole("button", { name: "End session" }).click();
       await page.getByRole("radio").first().waitFor();
+    },
+  },
+  { route: "/focus/history" },
+  {
+    route: "/focus/history",
+    name: "a week with sessions",
+    sql: WEEK_OF_SESSIONS,
+  },
+  {
+    route: "/focus/history",
+    name: "delete",
+    sql: WEEK_OF_SESSIONS,
+    async open(page) {
+      await page.getByRole("button", { name: /^Delete session/ }).first().click();
+      await page.getByRole("alertdialog").waitFor();
     },
   },
   { route: "/settings/profile" },

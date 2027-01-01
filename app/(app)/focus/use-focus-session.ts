@@ -35,9 +35,18 @@ function phaseLabel(session: ActiveFocusSession): string {
 export function useFocusSession(
   initialSession: ActiveFocusSession | null,
   initialNote: ReadyToResumeNote | null,
+  /** When the server read that note. */
+  loadedAt: number,
 ) {
   const [session, setSession] = useState(initialSession);
   const [note, setNote] = useState(initialNote);
+  // Next.js keeps this page while the student is on another one. They may have deleted the session of
+  // this note from the history there, so what the server read last counts.
+  const [noteLoadedAt, setNoteLoadedAt] = useState(loadedAt);
+  if (loadedAt > noteLoadedAt) {
+    setNoteLoadedAt(loadedAt);
+    setNote(initialNote);
+  }
   // A session that was already there when the student opened the page waits for "Resume or end?".
   const [isReturning, setIsReturning] = useState(initialSession !== null);
   // Next.js hides a page that was left and keeps its state, so coming back has to ask again.
@@ -91,6 +100,7 @@ export function useFocusSession(
     prepareChime();
     return run(async () => {
       const result = await actions.startSession(plan);
+      if ("refusal" in result) return setError(result.refusal);
       if (result.started) rememberOpenNote(result.session.id, noteId);
       accept(result.session, result.started ? "Work phase started" : "A session is already open");
       // Another tab or device was first. Ask about that session as if the page had just loaded.

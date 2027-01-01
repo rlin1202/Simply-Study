@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import {
   completePhase,
   createFocusNote,
+  deleteSession,
   endSession,
   finishPhase,
   linkTask,
@@ -28,6 +29,9 @@ vi.mock("@/lib/auth/session", () => ({
   getUserId: async () => signedIn.userId || null,
 }));
 
+// It only works inside a request to Next.js.
+vi.mock("next/cache", () => ({ refresh: () => {} }));
+
 const createUser = testUserFactory();
 let userA: string;
 let userB: string;
@@ -40,12 +44,19 @@ beforeEach(async () => {
 const PLAN = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5, plannedLongBreakMinutes: null };
 const NOTES = { stoppingPoint: "", nextAction: "", scratchpad: "" };
 
+/** For a student with room for another session. */
+async function start(plan: Parameters<typeof startSession>[0]) {
+  const result = await startSession(plan);
+  if ("refusal" in result) throw new Error(result.refusal);
+  return result;
+}
+
 const row = async (id: string) =>
   (await db.select().from(focusSessions).where(eq(focusSessions.id, id)))[0];
 
 describe("focus actions", () => {
   it("run a session for the signed-in user", async () => {
-    const { session } = await startSession(PLAN);
+    const { session } = await start(PLAN);
     expect((await row(session.id)).userId).toBe(userA);
 
     expect(await pauseSession(session.id)).toMatchObject({ status: "paused" });
@@ -61,7 +72,7 @@ describe("focus actions", () => {
   });
 
   it("do not let User B read or change User A's session", async () => {
-    const { session } = await startSession(PLAN);
+    const { session } = await start(PLAN);
     const before = await row(session.id);
 
     signedIn.userId = userB;
@@ -77,7 +88,7 @@ describe("focus actions", () => {
   });
 
   it("note the activity only for the student whose session it is", async () => {
-    const { session } = await startSession({ taskId: null, isFlowtime: true });
+    const { session } = await start({ taskId: null, isFlowtime: true });
     const before = await row(session.id);
     signedIn.userId = userB;
     await reportActivity(session.id);
@@ -94,7 +105,7 @@ describe("focus actions", () => {
   });
 
   it("answer a signed-out student instead of leaving the page with their text", async () => {
-    const { session } = await startSession(PLAN);
+    const { session } = await start(PLAN);
     const before = await row(session.id);
 
     signedIn.userId = "";
@@ -105,7 +116,7 @@ describe("focus actions", () => {
   });
 
   it("return the session as it is now when an old tab would cut off newer work", async () => {
-    const { session } = await startSession({ taskId: null, isFlowtime: true });
+    const { session } = await start({ taskId: null, isFlowtime: true });
     const until = new Date(session.phaseStartedAt!.getTime() - 10 * 60_000);
     expect(await endSession(session.id, { ...NOTES, until })).toMatchObject({ ended: false, changed: { id: session.id } });
     expect(await row(session.id)).toMatchObject({ status: "running" });
@@ -133,7 +144,7 @@ describe("focus actions", () => {
     });
 
     signedIn.userId = userB;
-    const { session } = await startSession({ ...PLAN, taskId });
+    const { session } = await start({ ...PLAN, taskId });
     expect(session.taskId).toBeNull();
     expect(await linkTask(session.id, taskId)).toBe(false);
   });
@@ -165,4 +176,15 @@ describe("focus actions", () => {
   ])("reject %s", async (_name, call) => {
     await expect(call()).rejects.toThrow(ZodError);
   });
+});
+
+it("deletes a session of the signed-in user only", async () => {
+  const { session } = await start(PLAN);
+  await endSession(session.id, NOTES);
+  signedIn.userId = userB;
+  await deleteSession(session.id);
+  expect(await row(session.id)).toBeDefined();
+  signedIn.userId = userA;
+  await deleteSession(session.id);
+  expect(await row(session.id)).toBeUndefined();
 });
