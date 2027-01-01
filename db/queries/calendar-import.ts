@@ -168,11 +168,12 @@ export async function setCalendarVisible(
 export async function editCalendar(
   userId: string,
   calendarId: string,
-  { name, colorToken }: Pick<UploadedCalendar, "name" | "colorToken">,
+  { name, colorToken }: Partial<Pick<UploadedCalendar, "name" | "colorToken">>,
 ): Promise<boolean> {
   const result = await db
     .update(calendarSources)
-    .set({ name, colorToken })
+    // The id changes nothing, but an update without any column is an error.
+    .set({ id: calendarId, name, colorToken })
     .where(ownUpload(userId, calendarId));
   return result.rowCount === 1;
 }

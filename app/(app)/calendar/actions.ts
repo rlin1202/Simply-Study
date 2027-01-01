@@ -285,6 +285,7 @@ export async function setCalendarVisibleAction(
 }
 
 /** Changes the name and the color. */
+/** `values` has only what was changed: the name, the color or both. */
 export async function editCalendarAction(
   calendarId: unknown,
   values: unknown,
@@ -293,7 +294,7 @@ export async function editCalendarAction(
   if (!userId) return SIGNED_OUT;
   const id = calendarIdSchema.safeParse(calendarId);
   if (!id.success) return CALENDAR_GONE;
-  const input = editCalendarSchema.safeParse(values);
+  const input = editCalendarSchema.partial().safeParse(values);
   if (!input.success) return fail(input.error.issues[0].message);
 
   const isSaved = await editCalendar(userId, id.data, input.data);

@@ -13,11 +13,12 @@ export type TagActionResult = { ok: true } | { ok: false; error: string };
 const fail = (error: string): TagActionResult => ({ ok: false, error });
 const GONE = "This tag is no longer there. It may have been deleted in another tab.";
 
+/** `values` has only what was changed: the name, the color or both. */
 export async function updateTagAction(tagId: unknown, values: unknown): Promise<TagActionResult> {
   const userId = await requireUserId();
   const id = tagIdSchema.safeParse(tagId);
   if (!id.success) return fail(GONE);
-  const input = tagInputSchema.safeParse(values);
+  const input = tagInputSchema.partial().safeParse(values);
   if (!input.success) return fail(input.error.issues[0].message);
 
   const outcome = await updateTag(userId, id.data, input.data);

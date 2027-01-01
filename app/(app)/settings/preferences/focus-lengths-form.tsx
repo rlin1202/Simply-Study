@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { FormError, SubmitButton } from "@/components/auth/form-parts";
 import { FocusLengthFields, useLengthFields } from "@/components/focus-length-fields";
 import { actionError } from "@/lib/action-error";
-import { changedLengths, type FocusLengths } from "@/lib/focus/lengths";
+import { changedFields } from "@/lib/changed-fields";
+import type { FocusLengths } from "@/lib/focus/lengths";
 
 import { setFocusLengthsAction } from "./actions";
 
@@ -25,7 +26,7 @@ export function FocusLengthsForm({ saved }: { saved: FocusLengths }) {
     setError(null);
     setIsSaving(true);
     try {
-      const result = await setFocusLengthsAction(changedLengths(known, lengths));
+      const result = await setFocusLengthsAction(changedFields(known, lengths));
       if (!result.ok) return setError(result.error);
       // Another tab may have changed one that wasn't touched here.
       setKnown(result.lengths);

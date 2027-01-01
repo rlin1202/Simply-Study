@@ -75,3 +75,10 @@ it("explains a name that is taken and an id that is not one", async () => {
   expect(await updateTagAction("not-an-id", values)).toMatchObject({ ok: false });
   expect(await deleteTagAction({ id: tag.id })).toMatchObject({ ok: false });
 });
+
+it("changes only what was sent, so an old tab can't undo another", async () => {
+  expect(await updateTagAction(tag.id, { colorToken: "danger" })).toEqual({ ok: true });
+  expect(await updateTagAction(tag.id, { name: "Algebra" })).toEqual({ ok: true });
+  expect(await updateTagAction(tag.id, {})).toEqual({ ok: true });
+  expect(await listTags(userA)).toEqual([{ id: tag.id, ...values }]);
+});
