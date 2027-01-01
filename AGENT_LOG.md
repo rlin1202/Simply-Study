@@ -713,3 +713,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Sound needs a press first.** `prepareChime()` runs inside the click on Start or Resume, because Safari doesn't accept it later. `resume()` waits instead of failing when the browser refuses, so the chime would come with the next click. It gives up after two seconds.
 - **Two tabs are one student.** A lock from `navigator.locks`, named after the phase, lets one tab play. Two tabs can both read a note in `localStorage` before either has written it.
 - **Change the `<title>` element, not `document.title`.** On the way to another page there can be two of them for a moment, and `document.title` then changes the new one.
+
+## 2027-01-01: Long breaks
+
+- **Count what is finished, and work out the rest.** One number, `completed_work_phases`, says whether a break is long and which dot is filled. A column for "this break is long" could disagree with it.
+- **One migration for three pieces.** Long breaks, Flowtime and the history change the same table. Each `ALTER TABLE` locks it for a moment, and the live database has to be migrated by hand, so one file is less to go wrong.
+- **NULL means "none" only where old rows need it.** A session from before has no long break and keeps its rules, without a backfill.

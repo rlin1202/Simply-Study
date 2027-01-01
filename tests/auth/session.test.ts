@@ -114,6 +114,9 @@ describe("requireProfile", () => {
       displayName: null,
       morningEmail: false,
       unsubscribeToken: expect.any(String),
+      focusWorkMinutes: 25,
+      focusBreakMinutes: 5,
+      focusLongBreakMinutes: 15,
     });
   });
 

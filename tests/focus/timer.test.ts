@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countedMs, getPhaseTiming } from "@/lib/focus/timer";
+import { countedMs, getPhaseTiming, phaseOfRound } from "@/lib/focus/timer";
 
 import { at, minutes, newSession } from "./helpers";
 
@@ -22,6 +22,19 @@ describe("getPhaseTiming", () => {
       plannedMs: minutes(5),
       remainingMs: minutes(3),
     });
+  });
+
+  it("uses the long break after every fourth work phase, also after eight", () => {
+    const lengthAfter = (completedWorkPhases: number, plannedLongBreakMinutes: number | null = 20) =>
+      getPhaseTiming(
+        newSession({ currentPhase: "break", completedWorkPhases, plannedLongBreakMinutes }),
+        at(0),
+      ).plannedMs! / minutes(1);
+    expect([1, 2, 3, 4, 5, 7, 8].map((count) => lengthAfter(count))).toEqual([5, 5, 5, 20, 5, 5, 20]);
+    expect(lengthAfter(4, null)).toBe(5);
+    // The fifth work phase is as long as the others.
+    const work = newSession({ completedWorkPhases: 4, plannedLongBreakMinutes: 20 });
+    expect(getPhaseTiming(work, at(0)).plannedMs).toBe(minutes(25));
   });
 
   it.each([
@@ -86,4 +99,11 @@ describe("countedMs", () => {
   it("counts all of a phase without a planned length", () => {
     expect(counted(at(200), { plannedWorkMinutes: null })).toBe(minutes(200));
   });
+});
+
+it("phaseOfRound counts a break to the work before it", () => {
+  const of = (currentPhase: "work" | "break", completedWorkPhases: number) =>
+    phaseOfRound({ currentPhase, completedWorkPhases });
+  expect([of("work", 0), of("break", 1), of("work", 1)]).toEqual([1, 1, 2]);
+  expect([of("work", 3), of("break", 4), of("work", 4)]).toEqual([4, 4, 1]);
 });

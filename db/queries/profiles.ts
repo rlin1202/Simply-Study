@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { userProfiles } from "@/db/schema";
+import type { FocusLengths } from "@/lib/focus/lengths";
 
 export type Profile = typeof userProfiles.$inferSelect;
 export type NewProfile = Pick<Profile, "role" | "timezone">;
@@ -40,4 +41,16 @@ export async function getTimezone(userId: string): Promise<string> {
 /** One O(log n) update. Deadlines and events are stored without it, so nothing else changes. */
 export async function updateTimezone(userId: string, timezone: string): Promise<void> {
   await db.update(userProfiles).set({ timezone }).where(eq(userProfiles.userId, userId));
+}
+
+/** One O(log n) update. Sessions keep the lengths that they started with. */
+export async function updateFocusLengths(userId: string, lengths: FocusLengths): Promise<void> {
+  await db
+    .update(userProfiles)
+    .set({
+      focusWorkMinutes: lengths.plannedWorkMinutes,
+      focusBreakMinutes: lengths.plannedBreakMinutes,
+      focusLongBreakMinutes: lengths.plannedLongBreakMinutes,
+    })
+    .where(eq(userProfiles.userId, userId));
 }

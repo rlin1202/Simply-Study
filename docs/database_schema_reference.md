@@ -23,7 +23,7 @@
 | `account` | `id` text PK, `user_id` FK→`user.id` (cascade), `provider_id`, `account_id`, `UNIQUE(provider_id, account_id)` | Google, GitHub, or `credential` with a scrypt hash in `password` |
 | `verification` | `id` text PK, `identifier`, `value`, `expires_at` | Better Auth |
 | `rate_limit` | `id` text PK, `key` text unique, `count` int, `last_request` bigint (ms) | No owner. Better Auth counts per network and path, `db/queries/rate-limits.ts` per account and inbox (hashed) |
-| `user_profiles` | `user_id` PK FK→`user.id` (cascade), `role` (`student`\|`admin`), `timezone`, `display_name`, `morning_email` boolean (default `false`), `unsubscribe_token` uuid unique (random) | Lazy upsert via `ON CONFLICT DO NOTHING`. The last two are for the morning email of v3.0. Never send the token to the browser |
+| `user_profiles` | `user_id` PK FK→`user.id` (cascade), `role` (`student`\|`admin`), `timezone`, `display_name`, `morning_email` boolean (default `false`), `unsubscribe_token` uuid unique (random), `focus_work_minutes` (default `25`), `focus_break_minutes` (default `5`), `focus_long_break_minutes` (default `15`, NULL = no long breaks) | Lazy upsert via `ON CONFLICT DO NOTHING`. `morning_email` and the token are for the morning email of v3.0, the three lengths are what a new focus session starts with, with the same `CHECK` ranges. Never send the token to the browser |
 
 ### Taskboard (4)
 | Table | Key Columns & Constraints | Notes |
@@ -49,7 +49,7 @@
 ### Focus Sessions (1)
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `focus_sessions` | `id` uuid PK, `user_id` FK (cascade), `task_id` (**patch `SET NULL (task_id)`**), `mode` (`pomodoro`\|`flowtime`\|`custom`), `status` (`running`\|`paused`\|`completed`\|`abandoned`), `current_phase` (`work`\|`break`), `phase_started_at` timestamptz, `paused_at` timestamptz, `planned_work_minutes` (default `25`, `CHECK` 5 to 90), `planned_break_minutes` (default `5`, `CHECK` 1 to 30), `actual_work_seconds`, `actual_break_seconds`, `scratchpad_md`, `stopping_point_note`, `next_action_note`, `started_at`, `ended_at` · `UNIQUE(user_id, id)` | `CHECK ((status = 'paused') = (paused_at IS NOT NULL))`, `CHECK (status NOT IN ('running','paused') OR (current_phase IS NOT NULL AND phase_started_at IS NOT NULL))`. Partial unique `(user_id) WHERE status IN ('running','paused')`. The app saves `pomodoro` for 25/5 and `custom` for other lengths. Nothing uses `flowtime` yet. The planned minutes can be NULL, for a mode without a planned length. The actual seconds count completed phases only. On resume: advance `phase_started_at` by `now() - paused_at`. |
+| `focus_sessions` | `id` uuid PK, `user_id` FK (cascade), `task_id` (**patch `SET NULL (task_id)`**), `mode` (`pomodoro`\|`flowtime`\|`custom`), `status` (`running`\|`paused`\|`completed`\|`abandoned`), `current_phase` (`work`\|`break`), `phase_started_at` timestamptz, `paused_at` timestamptz, `planned_work_minutes` (default `25`, `CHECK` 5 to 90), `planned_break_minutes` (default `5`, `CHECK` 1 to 30), `planned_long_break_minutes` (`CHECK` 5 to 60, NULL = no long breaks), `completed_work_phases` (default `0`), `last_active_at` (only for `flowtime`), `actual_work_seconds`, `actual_break_seconds`, `scratchpad_md`, `stopping_point_note`, `next_action_note`, `started_at`, `ended_at` · `UNIQUE(user_id, id)` | `CHECK ((status = 'paused') = (paused_at IS NOT NULL))`, `CHECK (status NOT IN ('running','paused') OR (current_phase IS NOT NULL AND phase_started_at IS NOT NULL))`. Partial unique `(user_id) WHERE status IN ('running','paused')`. Index `(user_id, started_at, id)` for the history. `CHECK ((mode = 'flowtime') = (last_active_at IS NOT NULL))`, and `flowtime` has no planned minutes. Every fourth break is long: `completed_work_phases % 4 = 0`. The app saves `pomodoro` for 25/5 and `custom` for other lengths. Nothing uses `flowtime` yet. The planned minutes can be NULL, for a mode without a planned length. The actual seconds count each phase as far as it got, up to its planned length. On resume: advance `phase_started_at` by `now() - paused_at`. |
 
 ### Planning Your Day, v3.0 (3)
 | Table | Key Columns & Constraints | Notes |
@@ -81,7 +81,7 @@ Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate
 
 ## Version 3 Schema Plan
 
-Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated. 3.1 and 3.2 are only written down,** and each gets its migration with its release. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
+Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated, and so are the Focus columns of 3.1 (`0012`). The rest of 3.1 and 3.2 is only written down,** and gets its migration when it is built. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
 
 Every new table follows the invariants at the top: `user_id`, composite foreign keys, RLS without policies. The ones named "clears the link" need the hand-written `ON DELETE SET NULL (<column>)`.
 
@@ -105,10 +105,10 @@ Filters, priority on the card, week and day views, assignments as tasks, renamin
 | `note_folders`: `id`, `user_id`, `name`, unique `(user_id, lower(name))` | Flat folders | As `tags` |
 | `notes`: `folder_id`, `pinned_at` | Folders, pinning | Deleting a folder clears the link. `archived_at` exists |
 | `notes`, `journal_entries`: `deleted_at` | Undo | Every query must leave these rows out, the limit counts them, and `MAX(entry_number)` must include them, or Undo could bring back a number that is taken |
-| `focus_sessions`: `planned_long_break_minutes` (5 to 60), `completed_work_phases` (default 0) | Long breaks | NULL means no long break, so old and running sessions keep their rules |
-| `focus_sessions`: `last_active_at` | Flowtime | NULL for the other modes |
-| `focus_sessions`: index `(user_id, started_at, id)` | History | `id` settles two sessions with the same start when paging |
-| `user_profiles`: default work, break and long break minutes | Preferences | Same ranges as in a session |
+| ✅ `focus_sessions`: `planned_long_break_minutes` (5 to 60), `completed_work_phases` (default 0) | Long breaks | NULL means no long break, so old and running sessions keep their rules |
+| ✅ `focus_sessions`: `last_active_at` | Flowtime | NULL for the other modes |
+| ✅ `focus_sessions`: index `(user_id, started_at, id)` | History | `id` settles two sessions with the same start when paging |
+| ✅ `user_profiles`: default work, break and long break minutes | Preferences | Same ranges as in a session |
 | `tasks`: `source_occurrence_key` text `NOT NULL DEFAULT ''`, in the unique index with `source_event_id` | Tasks from repeating events | `source_event_id` always names the series, never a changed date, so changing that date later doesn't lose the task. `''` and not NULL, because NULLs count as different. No `CHECK` that ties the two together: deleting the event clears only the link, so the check would refuse the delete |
 
 ### 3.2: planned (+6 tables)

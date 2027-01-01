@@ -201,6 +201,12 @@ const SCREENS: Screen[] = [
   { route: "/focus", name: "working", sql: SESSION("work", 1) },
   {
     route: "/focus",
+    name: "long break",
+    sql: `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at, paused_at, planned_long_break_minutes, completed_work_phases)
+          VALUES ($1, 'pomodoro', 'paused', 'break', now(), now(), 20, 4)`,
+  },
+  {
+    route: "/focus",
     name: "break",
     sql: SESSION("break", 1),
     async open(page) {

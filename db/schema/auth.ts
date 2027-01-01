@@ -115,6 +115,19 @@ export const userProfiles = pgTable(
     morningEmail: boolean("morning_email").notNull().default(false),
     // For the link that turns the email off without signing in. Never send it to the browser.
     unsubscribeToken: uuid("unsubscribe_token").notNull().unique().defaultRandom(),
+    // What a new focus session starts with. The ranges are those of focus_sessions.
+    focusWorkMinutes: integer("focus_work_minutes").notNull().default(25),
+    focusBreakMinutes: integer("focus_break_minutes").notNull().default(5),
+    /** NULL means no long breaks. */
+    focusLongBreakMinutes: integer("focus_long_break_minutes").default(15),
   },
-  (t) => [check("user_profiles_role_check", isOneOf(t.role, USER_ROLES))],
+  (t) => [
+    check("user_profiles_role_check", isOneOf(t.role, USER_ROLES)),
+    check("user_profiles_focus_work_minutes_check", sql`${t.focusWorkMinutes} BETWEEN 5 AND 90`),
+    check("user_profiles_focus_break_minutes_check", sql`${t.focusBreakMinutes} BETWEEN 1 AND 30`),
+    check(
+      "user_profiles_focus_long_break_minutes_check",
+      sql`${t.focusLongBreakMinutes} BETWEEN 5 AND 60`,
+    ),
+  ],
 );

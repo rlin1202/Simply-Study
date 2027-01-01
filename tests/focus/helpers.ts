@@ -14,6 +14,8 @@ export const newSession = (extra: Partial<FocusSession> = {}): FocusSession => (
   pausedAt: null,
   plannedWorkMinutes: 25,
   plannedBreakMinutes: 5,
+  plannedLongBreakMinutes: null,
+  completedWorkPhases: 0,
   actualWorkSeconds: 0,
   actualBreakSeconds: 0,
   ...extra,

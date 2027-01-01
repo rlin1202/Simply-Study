@@ -175,7 +175,7 @@ describe("while another tab", () => {
   });
 
   it("ends the focus session, the notes written here are still saved", async () => {
-    const plan = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5 };
+    const plan = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5, plannedLongBreakMinutes: null };
     const { id } = (await startFocusSession(userId, plan, START)).session;
     await collide(
       (tx) => tx.update(focusSessions).set({ status: "completed", endedAt: START }).where(eq(focusSessions.id, id)),

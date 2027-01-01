@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ActiveFocusSession, FocusPlan, ReadyToResumeNote } from "@/db/queries/focus";
 import { actionError, APP_UPDATED, isAppUpdated } from "@/lib/action-error";
 import { prepareChime } from "@/lib/focus/chime";
-import type { TimerEvent } from "@/lib/focus/display";
+import { phaseName, type TimerEvent } from "@/lib/focus/display";
 import type { EndSessionInput } from "@/lib/focus/input";
 import { rememberOpenNote } from "@/lib/focus/open-note";
 import { getPhaseTiming } from "@/lib/focus/timer";
@@ -21,7 +21,7 @@ const timerEvent = (label: string, session: ActiveFocusSession): TimerEvent => (
 
 function phaseLabel(session: ActiveFocusSession): string {
   if (session.status === "paused") return "Timer paused";
-  return session.currentPhase === "break" ? "Break started" : "Work phase started";
+  return session.currentPhase === "break" ? `${phaseName(session)} started` : "Work phase started";
 }
 
 /** Holds the session as the server last returned it, and every way to change it. */

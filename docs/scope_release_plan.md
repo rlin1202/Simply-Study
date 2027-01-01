@@ -569,7 +569,11 @@ Released on 2026-12-31, without a migration. Three testers looked for UI, langua
   - *Chosen by Claude:* a session that was paused and forgotten counts until the pause, because the student was there to press it. One left running still loses its unfinished phase. *Trade-off:* two rules instead of one.
   - *Chosen by Claude:* the button sends the start of the phase that the student saw, so a press in an old tab can't finish the phase after it. *Trade-off:* a press right after a pause in another tab does nothing and has to be repeated.
   - *Chosen by Claude:* no shortest length. *Trade-off:* a phase finished after seconds is a phase too.
-- **Long breaks,** default lengths under Preferences, and a local backup of the scratchpad as in Notes. *Trade-off:* more settings for a timer that is simple today.
+- **Long breaks,** default lengths under Preferences, and a local backup of the scratchpad as in Notes **(built).** *Trade-off:* more settings for a timer that is simple today.
+  - *Chosen by Claude:* a long break comes after every fourth work phase, and the four can't be changed. *Trade-off:* some people want two or three, but it is one field less in a form that has grown already.
+  - *Chosen by Claude:* long breaks start turned on, with 15 minutes, also for students who have an account already. *Trade-off:* their fourth break is longer than before, but the start form shows it, and one click turns it off.
+  - *Chosen by Claude:* a work phase that was finished early counts as one of the four. *Trade-off:* four very short ones also lead to a long break.
+  - *Chosen by Claude:* the lengths belong to the account, unlike the chime, so they are the same on every device. Changing them for one session doesn't change them for the next. *Trade-off:* whoever always changes them has to go to Preferences once.
   - *Backup of the scratchpad (built), chosen by Claude:* if the text changed here and on another device, both texts stay, one below the other. *Trade-off:* the student has to tidy up, but nothing is lost. Notes ask instead, which is too much for quick thoughts.
   - *Chosen by Claude:* it compares texts and needs no version number in the database. *Trade-off:* it can show a passage twice when the answer to a save got lost and the text was then changed in the middle.
 - **Notes** *(placed by Claude)*: flat folders (no nesting), pinning, archiving, search by words, and undo after deleting. *Trade-off:* 3.0 is already full, so search comes later than it could.
