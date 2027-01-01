@@ -555,6 +555,16 @@ Released on 2026-12-31, without a migration. Three testers looked for UI, langua
   - *Only the app's name isn't translated.* *Trade-off:* automatic translation still picks odd words, such as "magazine" for Journal. Only an interface in that language would fix that.
   - *Tried by Ryan with a real translator before the release.* Notes saved and Focus didn't crash, but not all text was translated. The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
 
+### Patch — Selecting Text With the Mouse
+Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "ntel". Two testers then looked at every screen with text. The fixes were chosen by Claude.
+
+- **A drag to the left out of a line missed a narrow first letter,** such as "I" or "l", in Notes, in the Journal and in a note beside the timer. ProseMirror, the library under the editor, reads a pointer outside the text as 3px inside its edge, and that is already past the middle of such a letter. The editor is now 2px wider on each side, and nothing moves. *Trade-off:* it relies on a number inside the library. `text-selection.e2e.ts` notices when that changes.
+  - *12px were tried first.* A drag could then start beside the text too, but one to the right out of an item of a list selected nothing. A tester found that.
+  - *An older ProseMirror was considered.* Since 1.43 it handles drags itself. Going back would also take its other fixes away.
+- **In a dialog, a drag to the right out of a field selected the wrong half.** From the middle of "Intel lilac" it took "Intel", so Delete removed the wrong words. Chrome loses track of the pointer when a dialog is centered with `translate`. All dialogs are now centered with margins and look the same. *Trade-off:* none found.
+- **Not fixed: the search for a timezone does the same to the left.** Radix places lists like that with a `transform`, and the app can't change that. It is in `missing_and_nice_to_have.md`.
+- **Text never got highlighted by itself while typing.** The testers typed with pauses for saving, after a double click, after the formatting buttons and after coming back to the window. *Not tried:* Safari, Firefox, and extensions such as Grammarly.
+
 ### v3.1 — Focus, Notes and Journal
 
 - **Alert when a phase ends,** and the time left in the tab's title **(built).** *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.

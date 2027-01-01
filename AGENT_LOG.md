@@ -744,3 +744,10 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Count the week from two instants, not from seven times 24 hours.** `instantsOf` gives the start and end in the student's timezone, so the week with the clock change is an hour shorter.
 - **Add up what is on the screen.** The total and the bars come from the same list as the rows, in the browser, so a deleted session leaves all of them at once, and comes back to all of them if that fails.
 - **Say what went wrong beside the row.** An alert above a long list is out of view from the button that was pressed.
+
+## 2027-01-01: Selecting text with the mouse
+
+- **Reproduce with the same letters.** "Intel" failed and a word with a wide first letter did not, because the bug was 3px against half the width of a letter.
+- **Take the library out to find whose bug it is.** The same text without ProseMirror's JavaScript selected correctly, which ruled out the CSS and the browser in one step.
+- **Test the other side of a fix.** 12px of padding fixed the start of a line and broke the end of list items. The test now drags both ways.
+- **`translate` on a dialog breaks dragging in its fields** in Chrome, once the pointer is outside. `inset-0 m-auto h-fit` centers without it. Popovers from Radix still have the problem.

@@ -47,6 +47,7 @@ To see what the tests miss, all 259 filters and locks in `db/queries` were taken
 | **`tests/e2e/back-with-a-form.e2e.ts`** (2026-12-31) presses Back in every form in a dialog, untouched, filled in and twice in a row, and reloads. | Back is how a phone closes things, and it dropped what was typed. | Five tests per form. |
 | **`tests/e2e/translated.e2e.ts`** (2026-12-31) translates a page the way Chrome does, then types a note, runs a session and moves a task. | The live app crashed as soon as something was typed on a translated page. | Three tests. It copies the translator, so try a real one before a release that changes `lib/translated-page.ts` or React. |
 | **`tests/e2e/messages.e2e.ts`** (2026-12-31) goes through a page with Tab while a reminder's message is open, and checks larger text and high contrast. | The message hid the focused button, and axe doesn't see that. | Three tests. The contrast is Chromium's imitation. |
+| **`tests/e2e/text-selection.e2e.ts`** (2027-01-01) drags out of the text in every editor, to both sides, and out of a field in a dialog. | "Intel" lost its "I", and the first fix broke lists. | Four tests, with Chromium's mouse only. |
 | **Weak tests went away or became strict.** Tests that repeat what the types or another test say are deleted. Those that waited a tenth of a second now wait until the other request is blocked. | A test that can't fail costs time and looks like safety. | None found. |
 
 The first three and the one for Back fail when a new query or form isn't listed, and the fourth when a new limit has no rows.

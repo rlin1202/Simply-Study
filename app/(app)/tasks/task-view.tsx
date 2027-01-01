@@ -100,7 +100,7 @@ export function TaskView({
     <Dialog open onOpenChange={onClose}>
       <DialogContent
         // The margin keeps what has the focus clear of the row of buttons, which is 77px high.
-        className="pb-0 outline-none max-md:inset-0 [&_:focus-visible]:scroll-mb-24 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-none max-md:rounded-none max-md:border-0 max-md:px-4 max-md:pt-4"
+        className="pb-0 outline-none [&_:focus-visible]:scroll-mb-24 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:px-4 max-md:pt-4"
         // The first button is at the end, so a screen reader would skip the task itself.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
