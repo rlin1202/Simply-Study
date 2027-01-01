@@ -382,13 +382,13 @@ Ryan: "color for tags should be custom colors", with "a color graph that we comm
 
 ---
 
-## v3 — Refined Core (3.0 Released)
+## v3 — Refined Core (3.0 and the Focus Part of 3.1 Released)
 
 Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one. On 2026-12-30 Ryan left the open choices to Claude, as long as each is written down with its trade-offs.
 
 *Trade-off:* something useful arrives sooner and each release is easier to test, but every release costs its own tester round and migration, and flashcards come later.
 
-The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 exist already, those of 3.1 and 3.2 come with their release.
+The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 and the Focus columns of 3.1 exist already, the rest comes with its release.
 
 ### v3.0 — Planning Your Day (Released on 2026-12-30)
 
@@ -565,7 +565,8 @@ Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "n
 - **Not fixed: the search for a timezone does the same to the left.** Radix places lists like that with a `transform`, and the app can't change that. It is in `missing_and_nice_to_have.md`.
 - **Text never got highlighted by itself while typing.** The testers typed with pauses for saving, after a double click, after the formatting buttons and after coming back to the window. *Not tried:* Safari, Firefox, and extensions such as Grammarly.
 
-### v3.1 — Focus, Notes and Journal
+### v3.1 — Focus, Notes and Journal (Focus Released)
+The Focus features were released on 2027-01-01, with migration 0012. Notes and Journal are planned. *Trade-off:* 3.1 comes in two releases, so it needs two tester rounds, but Focus didn't have to wait.
 
 - **Alert when a phase ends,** and the time left in the tab's title **(built).** *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
   - *Chosen by Claude:* a soft chime is on from the start, and notifications are off until the student turns them on. *Trade-off:* the first chime can surprise someone in a library, but an alert that nobody finds would be no alert.
