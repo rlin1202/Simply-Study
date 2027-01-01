@@ -114,6 +114,13 @@ describe("focus actions", () => {
     expect(await row(session.id)).toEqual(before);
   });
 
+  it("return the session as it is now when an old tab would cut off newer work", async () => {
+    const { session } = await startSession({ taskId: null, isFlowtime: true });
+    const until = new Date(session.phaseStartedAt!.getTime() - 10 * 60_000);
+    expect(await endSession(session.id, { ...NOTES, until })).toMatchObject({ ended: false, changed: { id: session.id } });
+    expect(await row(session.id)).toMatchObject({ status: "running" });
+  });
+
   it("create a note that only the signed-in user has", async () => {
     const result = await createFocusNote();
     if ("refusal" in result) throw new Error(result.refusal);

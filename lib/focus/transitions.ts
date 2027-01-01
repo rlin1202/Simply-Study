@@ -153,6 +153,16 @@ export function abandonIfStale(session: FocusSession, now: Date) {
   } as const;
 }
 
+/** A report of an activity takes a moment to arrive, and the clock of the browser can be a bit off. */
+const REPORT_DELAY_MS = 60_000;
+
+/**
+ * Whether the student was at work in a flowtime session after `until`. A new phase, a pause and every
+ * report of an activity move `lastActiveAt`, so an old tab can't cut off what came after it was left.
+ */
+export const isActiveAfter = (session: Pick<FocusSession, "lastActiveAt">, until: Date): boolean =>
+  session.lastActiveAt !== null && session.lastActiveAt.getTime() - until.getTime() > REPORT_DELAY_MS;
+
 /**
  * What "End session" saves: a session past the 12-hour limit is abandoned instead of completed.
  *

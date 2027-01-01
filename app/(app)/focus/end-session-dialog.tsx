@@ -10,12 +10,14 @@ import { Label } from "@/components/ui/label";
 import { focusRing } from "@/components/ui/styles";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActiveFocusSession } from "@/db/queries/focus";
+import { AWAY_AFTER_MS } from "@/lib/focus/activity";
 import { durationText } from "@/lib/focus/display";
 import type { EndSessionInput } from "@/lib/focus/input";
 import { MAX_NOTE_LENGTH } from "@/lib/focus/limits";
 import { abandonIfStale, closeSession } from "@/lib/focus/transitions";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 
+import type { EndProblem } from "./use-focus-session";
 import { useNow } from "./use-now";
 
 /** The Ready-to-Resume prompt. Both notes are optional, and closing it keeps the session going. */
@@ -30,7 +32,7 @@ export function EndSessionDialog({
   awaySince: (now: number) => number | null;
   isPending: boolean;
   /** Resolves to what went wrong, or null. */
-  onEnd: (input: Omit<EndSessionInput, "scratchpad">) => Promise<string | null>;
+  onEnd: (input: Omit<EndSessionInput, "scratchpad">) => Promise<EndProblem | null>;
 }) {
   const id = useId();
   const [isOpen, setIsOpen] = useState(false);
@@ -46,14 +48,18 @@ export function EndSessionDialog({
   // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
   useLayoutEffect(() => () => setIsOpen(false), []);
 
-  function open() {
-    const now = new Date();
-    const since = awaySince(now.getTime());
+  /** Asks how long the student worked, if nothing happened since `since`. */
+  function ask(current: ActiveFocusSession, since: number | null, now: Date) {
     // A break has no work to cut, and after 12 hours the app decides by itself.
-    const canAsk = since !== null && session.currentPhase === "work" && !abandonIfStale(session, now);
+    const canAsk = since !== null && current.currentPhase === "work" && !abandonIfStale(current, now);
     const next = canAsk ? { since: new Date(since), now } : null;
     setAway(next);
     setUntil(next?.since ?? null);
+  }
+
+  function open() {
+    const now = new Date();
+    ask(session, awaySince(now.getTime()), now);
     setIsOpen(true);
   }
 
@@ -62,7 +68,16 @@ export function EndSessionDialog({
     // The button stays enabled, because disabling it would drop the keyboard focus.
     if (isPending) return;
     setProblem(null);
-    setProblem(await onEnd({ stoppingPoint, nextAction, until }));
+    const result = await onEnd({ stoppingPoint, nextAction, until });
+    setProblem(result?.text ?? null);
+    if (result?.session === undefined) return;
+    // The old choice doesn't fit any more. The server knows when something last happened anywhere.
+    setAway(null);
+    setUntil(null);
+    if (result.session?.status !== "running") return;
+    const now = new Date();
+    const last = result.session.lastActiveAt?.getTime() ?? now.getTime();
+    ask(result.session, now.getTime() - last > AWAY_AFTER_MS ? last : null, now);
   }
 
   return (

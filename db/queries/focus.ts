@@ -9,6 +9,7 @@ import {
   ABANDON_AFTER_MS,
   abandonIfStale,
   closeSession,
+  isActiveAfter,
   completePhase,
   finishPhase,
   pauseSession,
@@ -203,7 +204,8 @@ export function finishFocusPhase(
  * Ends the session and saves what the student wrote. A session past the 12-hour limit is saved as
  * abandoned, but still keeps the notes. If it already ended in another tab, only what was written
  * here is saved. Returns false if the user has no such session. `until` is when the student really
- * stopped, if they were away from a flowtime session.
+ * stopped, if they were away from a flowtime session. Returns "changed", and saves nothing, if they
+ * did something after that in another tab or on another device.
  */
 export async function endFocusSession(
   userId: string,
@@ -211,7 +213,7 @@ export async function endFocusSession(
   notes: ReadyToResumeNote & Pick<FocusSessionRow, "scratchpadMd">,
   now = new Date(),
   until: Date | null = null,
-): Promise<boolean> {
+): Promise<boolean | "changed"> {
   return db.transaction(async (tx) => {
     const own = ownActiveSession(userId, sessionId);
     const [session] = await tx.select(sessionColumns).from(focusSessions).where(own).for("update");
@@ -231,6 +233,7 @@ export async function endFocusSession(
       return saved.rowCount === 1;
     }
 
+    if (until && !abandonIfStale(session, now) && isActiveAfter(session, until)) return "changed";
     const ended = closeSession(session, now, until);
     await tx
       .update(focusSessions)
