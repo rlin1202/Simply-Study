@@ -68,6 +68,6 @@ test("focus moves to a nearby control when its card is gone", async ({ userPage:
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Delete Essay" })).toBeFocused();
   await page.getByRole("button", { name: "Restore Essay" }).press("Enter");
-  await expect(page.getByText("No archived tasks")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No archived tasks" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to tasks" })).toBeFocused();
 });

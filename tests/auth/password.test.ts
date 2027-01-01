@@ -18,6 +18,7 @@ import {
   newProviderUser,
   signIn,
 } from "./oauth-harness";
+import { oneJobAtATime } from "../reminders/one-job-at-a-time";
 
 const server = vi.hoisted(() => ({
   outbox: [] as { to: string; subject: string; text: string; html: string }[],
@@ -475,6 +476,8 @@ describe("tenant isolation", () => {
 });
 
 describe("while emails can't be sent", () => {
+  // The app remembers that in one row for everyone, and the tests of the job change it too.
+  oneJobAtATime();
   beforeEach(markEmailWorking);
   afterEach(markEmailWorking);
 

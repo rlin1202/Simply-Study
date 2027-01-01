@@ -752,6 +752,15 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Test the other side of a fix.** 12px of padding fixed the start of a line and broke the end of list items. The test now drags both ways.
 - **`translate` on a dialog breaks dragging in its fields** in Chrome, once the pointer is outside. `inset-0 m-auto h-fit` centers without it. Popovers from Radix still have the problem.
 
+## 2027-01-01: Tests that failed at random
+
+- **A test that moves the history can be the second press of Back.** It added a step and went back while the app was on its way back too, and ended up one page too far. It now only looks until the app has arrived.
+- **"The message is there" is not "the save is over".** React shows an error before the transition ends. A press on "Save" in that moment does nothing, so the test typed into a form that wasn't saving.
+- **One row for everyone is shared by all test files.** The tests for failed emails now take the same lock as the tests of the job.
+- **Measure two things at the same moment,** in one `evaluate`. Between two calls the page can move.
+- **`getByText` also finds the page that Next.js keeps hidden.** For a moment after Back, "No notes yet" was there twice. `getByRole` only sees the page on the screen.
+- **Chromium hears of a new `beforeunload` listener a moment later.** On a page without any of our code, a reload right after typing asked nothing in 5 of 131 tries, and in 0 of 130 after one more frame. Take the app out to find whose bug it is.
+
 ## 2027-01-01: What the testers found in Focus
 
 - **A page that promises a number has to say what it counted.** The End dialog calculates from what its tab knows. It now sends the start of that phase and whether it was paused, and the server refuses if that isn't true any more.

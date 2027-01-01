@@ -23,10 +23,10 @@ test("a link inside a page leads the keyboard into the next page", { tag: "@phon
 
   await page.goto("/tasks");
   await page.getByRole("link", { name: "Archived tasks" }).press("Enter");
-  await expect(page.getByText("No archived tasks")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No archived tasks" })).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
   await page.getByRole("link", { name: "Back to tasks" }).press("Enter");
-  await expect(page.getByText("No tasks yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No tasks yet" })).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
 
   if (!isMobile) return;
@@ -45,7 +45,7 @@ test("going back from a note keeps the keyboard in the page", { tag: "@phone" },
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
   await page.getByRole("link", { name: "Back" }).press("Enter");
   // Nothing was typed, so the note isn't kept.
-  await expect(page.getByText("No notes yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No notes yet" })).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
 });
 
