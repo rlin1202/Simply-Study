@@ -164,3 +164,11 @@ On 2027-01-01 three testers tried everything new since the last release and repo
 - **What the checks had missed:** two tabs of the same session, where only one knows of a pause or a new phase. Every test had one tab, or an answer that said "changed" by itself. For a dialog that promises a number, test that the number is what gets saved when another tab was faster.
 - **The test sweep** found no test that became weaker. Of 20 bugs planted in the new queries and rules, 18 were noticed. One was harmless, and the other now has a test.
 - **Not tried:** a real phone, a screen reader, Safari, Firefox, and a real notification.
+
+### The round for Notes and Journal of 3.1
+
+On 2027-01-01 three testers tried everything new since the last release, all of it together before it was merged, and reported 23 findings, none of them serious. No saved text was lost, and no student could reach another one's rows. 20 were fixed, each with a test that failed before. The rest is small and in `missing_and_nice_to_have.md`.
+
+- **What the checks had missed:** the keyboard focus after something failed or was undone away from the list, answers that got lost after the server had done the work, and a page that Next.js builds again from old data on the way back. `tests/e2e/focus-back.e2e.ts` and `tests/e2e/undo-delete.e2e.ts` go through these now, and `tests/lint/menu-names.test.ts` checks the name of every menu.
+- **Codex found one that the testers had missed:** the answer to a save closed a form that had been opened again meanwhile. It was the same in every form in a dialog, so `forms-while-saving.e2e.ts` now opens each of them again while it saves.
+- **Not tried:** a real phone, a screen reader, Safari and Firefox.

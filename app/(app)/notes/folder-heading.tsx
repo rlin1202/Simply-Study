@@ -54,7 +54,7 @@ export function FolderHeading({ id, folder }: { id: string; folder: NoteFolderWi
   return (
     <div className="mb-3 flex flex-col gap-2">
       <div className="flex items-center">
-        <h2 id={id} dir="auto" className="min-w-0 truncate text-lg font-extrabold">
+        <h2 id={id} dir="auto" className="min-w-0 text-lg wrap-anywhere font-extrabold">
           {folder.name}
         </h2>
         <Button

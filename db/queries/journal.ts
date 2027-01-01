@@ -63,8 +63,8 @@ const ownSessionId = (userId: string, id: string | null): SQL | null =>
     ? null
     : sql`(SELECT ${focusSessions.id} FROM ${focusSessions} WHERE ${focusSessions.userId} = ${userId} AND ${focusSessions.id} = ${id} FOR KEY SHARE)`;
 
-const hasTask = async (userId: string, taskId: string | null) =>
-  taskId !== null && (await db.$count(tasks, and(eq(tasks.userId, userId), eq(tasks.id, taskId)))) > 0;
+const hasTask = async (userId: string, taskId: string) =>
+  (await db.$count(tasks, and(eq(tasks.userId, userId), eq(tasks.id, taskId)))) > 0;
 
 /** Opened with "New entry" when that still created one at once, and nothing was ever saved in it. */
 const blank = (entries: Record<"contentVersion" | "bodyMd" | "moodLevel", AnyPgColumn>) =>
@@ -301,12 +301,14 @@ export async function saveJournalEntry(
   const current = await getJournalEntry(userId, entryId);
   if (!current) return { status: "missing" };
   const { version, draft: theirs } = current;
+  // A task that is gone is no change either: the browser compares `theirs` with its earlier tries too.
+  if (taskId && theirs.taskId === null && !(await hasTask(userId, taskId))) theirs.taskId = taskId;
   // The same content is already there: an earlier try was saved, but its answer never arrived.
   const isSame =
     theirs.bodyMd === bodyMd &&
     theirs.entryType === entryType &&
     theirs.moodLevel === moodLevel &&
-    (taskId === undefined || theirs.taskId === taskId || (theirs.taskId === null && !(await hasTask(userId, taskId))));
+    (taskId === undefined || theirs.taskId === taskId);
   return isSame ? { status: "saved", version } : { status: "conflict", version, draft: theirs };
 }
 

@@ -21,9 +21,12 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 - **Focus: the four dots in high contrast** are hard to see. The text beside them says which work phase it is.
 - **Notes: moving or archiving several at once.** Each one has its own menu.
 - **Notes: folders in another order.** They are sorted by name.
+- **Notes: two folders whose names begin the same** can look the same in the row above the cards. The heading and the list to move to show the whole name.
+- **Formatting buttons at 320 pixels** are 39 pixels wide instead of 44, so that all of them fit. On a phone on its side, the last one is on a second line.
 - **Journal: the view of a task doesn't list the entries about it,** and the session of an entry can't be changed or taken off.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
 - **Calendar: tasks for all dates of a repeating event at once.** Each date has its own "Add to tasks".
+- **Calendar: the focus after "Add to tasks" on an imported event** goes to the heading of the day, which can be out of view on a long day. The page doesn't move, but the next Tab scrolls up.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.

@@ -167,3 +167,41 @@ test("a search that fails says so, keeps the words and can be tried again", { ta
   await expect(cards(page)).toHaveText(["Cells"]);
   await expect(alert).toBeHidden();
 });
+
+test("a new search doesn't start with the result of one that was cleared", async ({ userPage: page }) => {
+  const searches = await watchSearches(page);
+  await page.goto("/notes");
+  await field(page).fill("zzzz");
+  await count(page, "0 notes found");
+  await field(page).press("Escape");
+  await expect(cards(page)).toHaveText(["Cells", "Essay"]);
+  searches.hold();
+  await field(page).fill("revolution");
+  await expect.poll(() => searches.asked).toEqual(["zzzz", "revolution"]);
+  await expect(page.getByRole("status").filter({ hasText: "found" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "No notes found" })).toBeHidden();
+  searches.release();
+  await expect(cards(page)).toHaveText(["Essay"]);
+});
+
+test("coming back from a note shows what was found at once", async ({ userPage: page }) => {
+  const searches = await watchSearches(page);
+  await page.goto("/notes");
+  await field(page).fill("revolution");
+  await found(page).first().click();
+  await expect(page.getByLabel("Text", { exact: true })).toBeVisible();
+  searches.hold();
+  await page.goBack();
+  await expect.poll(() => searches.asked).toEqual(["revolution", "revolution"]);
+  await expect(cards(page)).toHaveText(["Essay"]);
+  searches.release();
+});
+
+test("a screen reader hears each search, also with as many results as before", async ({ userPage: page }) => {
+  await page.goto("/notes");
+  await field(page).fill("revolution");
+  await count(page, "1 note found for “revolution”");
+  await field(page).fill("atp");
+  await count(page, "1 note found for “atp”");
+  await expect(cards(page)).toHaveText(["Cells"]);
+});

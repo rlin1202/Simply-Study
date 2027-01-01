@@ -101,6 +101,37 @@ test("turn one date of a repeating event into a task, and take it back out", { t
   await expectNoSidewaysScroll(page);
 });
 
+for (const kind of ["native", "ics_upload"]) {
+  test(`adding the last event of a long day to the tasks doesn't move the page (${kind})`, { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+    await pool.query(
+      `WITH source AS (
+         INSERT INTO calendar_sources (user_id, name, kind, color_token) VALUES ($1, 'Classes', $2::text, 'info') RETURNING id
+       )
+       INSERT INTO calendar_events (user_id, calendar_source_id, ics_uid, title, description, is_all_day, starts_at, ends_at, timezone)
+       SELECT $1, id, CASE WHEN $2 = 'native' THEN NULL ELSE 'class-' || n END, 'Class ' || n, repeat('What to bring. ', 40), false,
+         '2030-01-15 15:00Z'::timestamptz + n * interval '1 hour', '2030-01-15 16:00Z'::timestamptz + n * interval '1 hour', 'UTC'
+       FROM source, generate_series(1, 6) n`,
+      [user.id, kind],
+    );
+    await page.goto("/calendar?date=2030-01-15");
+    const list = agenda(page, "Tuesday, January 15");
+    await list.getByRole("button", { name: "Add to tasks: Class 6" }).press("Enter");
+    const added = list.getByRole("link", { name: kind === "native" ? "In your tasks: Class 6" : "Open task: Class 6" });
+    await expect(added).toBeVisible();
+    await expect(list.getByRole("button", { name: "Add to tasks: Class 6" })).toHaveCount(0);
+    // An imported event makes room for its task, and the focus goes to the day.
+    await expect(kind === "native" ? added : list.getByRole("heading", { name: "Tuesday, January 15" })).toBeFocused();
+    await expect(added).toBeInViewport();
+
+    if (kind !== "native") return;
+    await pool.query("UPDATE tasks SET archived_at = now() WHERE user_id = $1", [user.id]);
+    await page.reload();
+    await list.getByRole("button", { name: "Restore task: Class 6" }).press("Enter");
+    await expect(added).toBeFocused();
+    await expect(added).toBeInViewport();
+  });
+}
+
 test("open a day from the upcoming ones", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
   // More than a month of distance in the address: the list counts from today, not from there.
   await pool.query(

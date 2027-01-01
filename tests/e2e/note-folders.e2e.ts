@@ -73,6 +73,7 @@ test("pin, move, archive and delete a note from its card", { tag: "@phone" }, as
 
   await menuOf(page, "Lab").focus();
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "Actions for Lab" })).toBeVisible();
   await expectAccessible(page, "[role=menu]");
   await page.getByRole("menuitem", { name: "Pin" }).press("Enter");
   await expect(cards(page)).toHaveText(["Lab", "Cells", "Essay"]);
@@ -238,4 +239,101 @@ test("the folders stay on one line on a phone, and the open one is in sight", { 
   const { height } = (await views(page).boundingBox())!;
   if (isMobile) expect(height).toBeLessThan(70);
   else expect(height).toBeGreaterThan(70);
+});
+
+test("Undo after archiving gives the focus to the open note, and leaves it alone later", async ({ userPage: page, user, pool }) => {
+  for (const [index, title] of ["Cells", "Essay", "Lab"].entries()) await pool.query(NOTE, [user.id, title, index, null]);
+  await page.goto("/notes");
+  await page.getByRole("link", { name: /^Cells/ }).click();
+  await expect(text(page)).toBeVisible();
+  await choose(page, "Cells", "Archive");
+  const notice = page.getByText("This note is archived.");
+  await expect(notice).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).press("Enter");
+  await expect(notice).toBeHidden();
+  await expect(page.getByText("Note archived")).toBeHidden();
+  await expect(menuOf(page, "Cells")).toBeFocused();
+
+  await page.getByRole("link", { name: "Back to Notes" }).click();
+  await choose(page, "Essay", "Archive");
+  await expect(cards(page)).toHaveText(["Cells", "Lab"]);
+  await expect(current(page)).toBeFocused();
+});
+
+test("Undo during a search gives the focus back to the search, and leaves it alone later", async ({ userPage: page, user, pool }) => {
+  for (const [index, title] of ["Cells", "Essay", "Lab"].entries()) await pool.query(NOTE, [user.id, title, index, null]);
+  await page.goto("/notes");
+  await choose(page, "Cells", "Archive");
+  await expect(cards(page)).toHaveText(["Essay", "Lab"]);
+  const search = page.getByRole("textbox", { name: "Search all notes" });
+  await search.fill("lab");
+  await expect(cards(page)).toHaveText(["Lab"]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Note restored")).toBeVisible();
+  await expect(page.getByText("Note archived")).toBeHidden();
+  await expect(search).toBeFocused();
+
+  await search.press("Escape");
+  await expect(cards(page)).toHaveText(["Cells", "Essay", "Lab"]);
+  await choose(page, "Lab", "Archive");
+  await expect(cards(page)).toHaveText(["Cells", "Essay"]);
+  await expect(current(page)).toBeFocused();
+});
+
+test("each folder has its own title, and a screen reader hears it", async ({ userPage: page, user, pool }) => {
+  await pool.query(FOLDER, [user.id, "Biology"]);
+  await page.goto("/notes");
+  await expect(page).toHaveTitle("Notes | Simply Study");
+  // Next.js announces some of them correctly by itself, and the app then stays silent.
+  const heard = () =>
+    page.evaluate(
+      () =>
+        document.querySelector("p[role=status][aria-live=polite]:not(main *)")?.textContent ||
+        document.querySelector("next-route-announcer")?.shadowRoot?.textContent,
+    );
+  for (const [link, title] of [["Biology", "Notes in Biology"], ["Archived", "Archived notes"], ["Biology", "Notes in Biology"], ["All notes", "Notes"]]) {
+    await openView(page, link);
+    await expect(page).toHaveTitle(`${title} | Simply Study`);
+    await expect.poll(heard).toBe(`${title} | Simply Study`);
+  }
+
+  await page.getByRole("button", { name: "New folder" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("History");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Folder added")).toBeVisible();
+  await expect(page).toHaveTitle("Notes in History | Simply Study");
+  await expect.poll(heard).toBe("Notes in History | Simply Study");
+});
+
+test("the name of a folder is whole in its heading and in the list to move to", async ({ userPage: page, user, pool }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const name = "Introduction to Comparative Literature 2";
+  await pool.query(FOLDER, [user.id, name]);
+  await pool.query(NOTE, [user.id, "Cells", 0, name]);
+  await page.goto("/notes");
+  await openView(page, name);
+  const isCut = (element: HTMLElement) => element.scrollWidth > element.clientWidth;
+  const heading = page.getByRole("heading", { level: 2, name });
+  await expect(heading).toBeVisible();
+  expect(await heading.evaluate(isCut)).toBe(false);
+  await expectNoSidewaysScroll(page);
+  await choose(page, "Cells", "Move to folder");
+  expect(await page.getByRole("dialog").getByText(name).evaluate(isCut)).toBe(false);
+});
+
+test("fifty folders leave room for the notes, and the open one is in sight", async ({ userPage: page, user, pool }) => {
+  await page.setViewportSize({ width: 780, height: 300 });
+  await pool.query(`INSERT INTO note_folders (user_id, name) SELECT $1, 'Introduction to the subject ' || n FROM generate_series(10, 59) n`, [user.id]);
+  await pool.query(NOTE, [user.id, "Cells", 0, "Introduction to the subject 58"]);
+  await page.goto("/notes");
+  await expect(cards(page)).toHaveText(["Cells"]);
+  expect((await cards(page).boundingBox())!.y).toBeLessThan(600);
+
+  const folder = views(page).getByRole("link", { name: "Introduction to the subject 58" });
+  await folder.press("Enter");
+  await expect(current(page)).toHaveText("Introduction to the subject 58");
+  await expect(current(page)).toBeInViewport({ ratio: 1 });
+  await page.reload();
+  await expect(current(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

@@ -241,6 +241,17 @@ describe("a newer file", () => {
     expect(await links()).toEqual(["2027-03-08", "2027-03-10"]);
   });
 
+  it("starts the class on its second date, which moves no task", async () => {
+    const twice = (start: string) => vevent("UID:lab", "SUMMARY:Lab", LAB.replace("0303", start), "DURATION:PT1H", "RRULE:FREQ=WEEKLY;BYDAY=WE,FR");
+    const calendarId = await upload(twice("0303"));
+    for (const key of [THE_3RD, THE_10TH]) await createTaskFromEvent(userA, await seriesOf(), key);
+    await reupload(calendarId, twice("0305"));
+    expect(await dues()).toEqual([THE_3RD, THE_10TH]);
+    await reupload(calendarId, twice("0303"));
+    expect(await dues()).toEqual([THE_3RD, THE_10TH]);
+    expect(await links()).toEqual([THE_3RD, THE_10TH]);
+  });
+
   it("starts the class two weeks later, which moves no task", async () => {
     const calendarId = await withTasks(THE_10TH, THE_17TH);
     await reupload(calendarId, lab(LAB.replace("0303", "0317")));
@@ -326,6 +337,17 @@ describe("an own series", () => {
     expect(await edit(id, friday)).toMatchObject({ ok: true });
     expect(await dues()).toEqual(["2027-03-12T19:00:00.000Z", "2027-03-19T18:00:00.000Z"]);
     expect((await shown()).filter((text) => text.includes("tasks"))).toEqual(["2027-03-12 in tasks", "2027-03-19 in tasks"]);
+  });
+
+  it("keeps the tasks where they are when it only starts on a later date", async () => {
+    const days = { repeat: { kind: "weekly", days: ["MO", "WE", "FR"], until: "" } };
+    const id = await addOwn(days);
+    for (const key of [THE_3RD, THE_10TH]) await createTaskFromEvent(userA, id, key);
+    expect(await edit(id, { ...days, startDay: "2027-03-05", endDay: "2027-03-05" })).toMatchObject({ ok: true });
+    expect(await dues()).toEqual([THE_3RD, THE_10TH]);
+    // Its date is back, with its task.
+    expect(await edit(id, days)).toMatchObject({ ok: true });
+    expect((await shown()).filter((text) => text.includes("tasks"))).toEqual(["2027-03-03 in tasks", "2027-03-10 in tasks"]);
   });
 
   it("takes the task along when one date moves, also a second time", async () => {

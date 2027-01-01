@@ -1,6 +1,6 @@
 import { ArchiveIcon, FolderIcon, PinIcon, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 
 import { DocumentCard, DocumentGrid } from "@/components/editor/document-card";
 import { ListFocus } from "@/components/editor/list-focus";
@@ -16,7 +16,7 @@ import { removeOldDeleted } from "@/db/queries/deleted";
 import { listNoteFolders } from "@/db/queries/note-folders";
 import { listBlankNotes, listNotesIn, type NoteView } from "@/db/queries/notes";
 import { isNearlyFull } from "@/db/queries/storage";
-import { requireProfile } from "@/lib/auth/session";
+import { getUserId, requireProfile } from "@/lib/auth/session";
 
 import { FolderHeading } from "./folder-heading";
 import { FolderRow } from "./folder-row";
@@ -25,9 +25,21 @@ import { NoteMenu } from "./note-menu";
 import { NoteSearch } from "./note-search";
 import { CURRENT_VIEW_ID, readView, viewHref } from "./view";
 
-export const metadata: Metadata = { title: "Notes" };
-
 type Props = PageProps<"/notes">;
+
+/** `cache` makes the page and its title share one query. */
+const loadFolders = cache(listNoteFolders);
+
+const TITLES = { all: "Notes", archived: "Archived notes" };
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const params = await searchParams;
+  const userId = params.folder === undefined ? null : await getUserId();
+  const folders = userId ? await loadFolders(userId) : [];
+  const { view } = readView(params, folders);
+  if (view.kind !== "folder") return { title: TITLES[view.kind] };
+  return { title: `Notes in ${folders.find(({ id }) => id === view.folderId)!.name}` };
+}
 
 /** The notes as cards, all of them or those of one folder. An open note is a page of its own. */
 export default function NotesPage({ searchParams }: Props) {
@@ -72,7 +84,7 @@ async function NoteList({ searchParams }: Pick<Props, "searchParams">) {
   const { userId, timezone } = await requireProfile();
   const [params, folders, blank, isAccountNearlyFull] = await Promise.all([
     searchParams,
-    listNoteFolders(userId),
+    loadFolders(userId),
     listBlankNotes(userId),
     isNearlyFull(userId, "notes"),
     removeOldDeleted(userId, "notes"),

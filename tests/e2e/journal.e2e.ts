@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 
 import { NO_DATABASE_URL } from "./env";
+import { cutOffText, outsideWindow } from "./screen-checks";
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
 test("write an entry, set its type and mood, and delete it", async ({ userPage: page }) => {
@@ -347,4 +348,54 @@ test("choose the task of an entry, and keep writing after it was deleted", async
   await expect.poll(saved).toEqual([{ title: null, body_md: "Without it" }]);
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Task No task" })).toBeVisible();
+});
+
+test("the task list of an entry can be read on a small phone, and opens at the chosen task", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await addEntries(pool, user.id, [["2030-01-15", null]]);
+  await pool.query(`UPDATE journal_entries SET entry_type = 'session_reflection' WHERE user_id = $1`, [user.id]);
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position)
+     SELECT $1, 'Problem set ' || n || ' for introduction to statistics', 'V' || n || 'V' FROM generate_series(101, 140) n`,
+    [user.id],
+  );
+  await pool.query(
+    `UPDATE journal_entries SET task_id = (SELECT id FROM tasks WHERE user_id = $1 ORDER BY position DESC LIMIT 1) WHERE user_id = $1`,
+    [user.id],
+  );
+  const { rows } = await pool.query(`SELECT id FROM journal_entries WHERE user_id = $1`, [user.id]);
+  await page.goto(`/journal/${rows[0].id}`);
+  for (const width of [320, 412, 1024]) {
+    await page.setViewportSize({ width, height: 660 });
+    await expect(page.getByLabel("Text", { exact: true })).toBeEditable();
+    expect(await cutOffText(page, ["Problem set 140 for introduction to statistics"])).toEqual([]);
+    await page.getByRole("button", { name: /^Task Problem set 140/ }).click();
+    const list = page.getByRole("listbox", { name: "Task" });
+    await expect(list.getByRole("option", { selected: true })).toHaveText(/Problem set 140/);
+    await expect(list.getByRole("option", { selected: true })).toBeInViewport({ ratio: 0.99 });
+    expect((await list.boundingBox())!.width).toBeGreaterThan(240);
+    await expect.poll(() => outsideWindow(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(list).toHaveCount(0);
+  }
+});
+
+test("the focus ring of an entry under the month isn't cut off", async ({ userPage: page, user, pool }) => {
+  await addEntries(pool, user.id, [["2030-01-15", 3], ["2030-01-15", 5]]);
+  await page.goto("/journal");
+  await page.getByRole("button", { name: /^Tuesday, January 15/ }).press("Enter");
+  const found = page.getByRole("link", { name: /Entry #2/ }).first();
+  await expect(found).toBeFocused();
+  /** The smallest room beside it, up to the next box that cuts off what is outside. */
+  const room = await found.evaluate((link) => {
+    const ring = link.getBoundingClientRect();
+    let box = link.parentElement!;
+    while (getComputedStyle(box).overflowX === "visible") box = box.parentElement!;
+    const { left } = box.getBoundingClientRect();
+    return Math.min(ring.left - left, left + box.clientWidth - ring.right);
+  });
+  expect(room).toBeGreaterThanOrEqual(4);
 });

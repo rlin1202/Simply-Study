@@ -5,6 +5,9 @@ import type { EventTiming } from "@/lib/ics/types";
 import { dayOfWallTime, toDate, toDayNumber, weekdayOf } from "./days";
 import { listOccurrences, MAX_LOOKBACK_DAYS, type Occurrence, type Series } from "./occurrences";
 
+const DAY_MS = 86_400_000;
+type TimedEvent = Extract<EventTiming, { isAllDay: false }>;
+
 export const REPEAT_KINDS = ["none", "daily", "weekly", "biweekly", "monthly"] as const;
 export type RepeatKind = (typeof REPEAT_KINDS)[number];
 
@@ -34,6 +37,31 @@ export const weekdayCodeOf = (day: string): WeekdayCode => WEEKDAY_CODES[weekday
 export function startDayOf(timing: EventTiming, zones: TimeZones): string {
   if (timing.isAllDay) return timing.startDate;
   return toDate(dayOfWallTime(zones.toWallTime(timing.startsAt, timing.timezone)));
+}
+
+/**
+ * Ways to tell the day of a date of an event, before and after the event was changed, that can be
+ * compared with each other.
+ *
+ * A file can write the same class in UTC and later in its own timezone. At 8 PM in New York it is
+ * already the next day in UTC, so both are then told by one clock. It is not the one of UTC, where no
+ * class takes place. In winter the class can be on the other side of midnight than in summer there, so
+ * the other event counts whole days from its first date.
+ *
+ * With the same time on the clock in both timezones, the class itself moved, and each has its own clock.
+ */
+export function comparableDays(before: EventTiming, after: EventTiming, zones: TimeZones) {
+  const ownClock = (timing: EventTiming) => startDayOf(timing, zones);
+  if (before.isAllDay || after.isAllDay || before.timezone === after.timezone) return { before: ownClock, after: ownClock };
+  const wallTimeOf = (timing: TimedEvent, zone = timing.timezone) => zones.toWallTime(timing.startsAt, zone);
+  if ((wallTimeOf(before) - wallTimeOf(after)) % DAY_MS === 0) return { before: ownClock, after: ownClock };
+  const clock = before.timezone === "UTC" ? after.timezone : before.timezone;
+  const daysOf = (event: TimedEvent) => (timing: EventTiming) => {
+    if (event.timezone === clock || timing.isAllDay) return ownClock(timing);
+    const first = wallTimeOf(event, clock);
+    return toDate(dayOfWallTime(first) + Math.round((wallTimeOf(timing, clock) - first) / DAY_MS));
+  };
+  return { before: daysOf(before), after: daysOf(after) };
 }
 
 /**
@@ -102,17 +130,23 @@ export function findOccurrence(series: Series, key: string, zones = new TimeZone
   return found.find((occurrence) => occurrence.key === key) ?? null;
 }
 
+/** The key of the date on this day, or null. `dayOf` says on which day a date is. O(1). */
+export function keyOnDay(series: Series, day: string, dayOf: (timing: EventTiming) => string, zones: TimeZones): string | null {
+  // For timed events this includes days around it, so a day by another clock is found too.
+  const dates = listOccurrences(series, new Set(), { from: day, to: day }, zones);
+  return dates.find(({ timing }) => dayOf(timing) === day)?.key ?? null;
+}
+
 /**
  * The key of the date that stands on the same day after the series got other times, or null if it has
- * no date on that day anymore. Both days are on the clock of the series.
+ * no date on that day anymore.
  */
 export function movedKey(before: Series, after: Series, key: string): string | null {
   const zones = new TimeZones();
   const old = findOccurrence(before, key);
   if (!old) return null;
-  const day = startDayOf(old.timing, zones);
-  const found = listOccurrences(after, new Set(), { from: day, to: day }, zones);
-  return found.find(({ timing }) => startDayOf(timing, zones) === day)?.key ?? null;
+  const dayOf = comparableDays(before, after, zones);
+  return keyOnDay(after, dayOf.before(old.timing), dayOf.after, zones);
 }
 
 /**
@@ -128,4 +162,4 @@ export function movedDays(days: WeekdayCode[], before: string, after: string): W
 const lengthInDays = (timing: EventTiming): number =>
   timing.isAllDay
     ? toDayNumber(timing.endDate) - toDayNumber(timing.startDate)
-    : (timing.endsAt.getTime() - timing.startsAt.getTime()) / 86_400_000;
+    : (timing.endsAt.getTime() - timing.startsAt.getTime()) / DAY_MS;

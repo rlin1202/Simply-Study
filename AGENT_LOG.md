@@ -822,3 +822,12 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Postgres can misjudge a join until its statistics are new.** With a full account, the calendar took 0.5 s in most runs and 15 s in others, because every event was compared with every task. Saving moved tasks did the same with a JSON list. Both now look things up by key instead, which takes the same time in every run.
 - **One green run of a test for speed proves little.** The test with the full account passed first, and then failed in two of four runs.
 - **Two planted bugs that no test could see were code that wasn't needed.** Two tasks can never swap dates, so the step that guarded against it is gone.
+
+## 2027-01-01: What the testers found in Notes and Journal
+
+- **Next.js can build a page again from what the server sent before.** Back did it after an action had led to another page, and an ended focus session looked open. What a tab has done since is kept above the pages, in `FocusMemoryProvider`.
+- **An answer can get lost after the work is done.** Deleting and restoring say "done" the second time too, as saving the same text does. Otherwise Undo disappears just when it is needed.
+- **Two days are only comparable on one clock.** A file that changes from UTC to a timezone puts an evening class on another day. `comparableDays` picks the clock for both.
+- **A list measures its options before the popover has its width.** Scrolling to the chosen one has to happen again when the width changes, with a `ResizeObserver`.
+- **A disabled button loses the keyboard focus for good,** also when what it started fails. `aria-disabled` keeps it.
+- **A test that fails once in twenty runs had found a real bug.** The date on a card came after the page, pushed the cards below down, and a click between press and release missed. The room kept for it was too narrow since New Year, when last year's dates began to show their year. The server now sends the real text, hidden.

@@ -245,7 +245,7 @@ export function PastDuePanel({
                     New date
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" aria-labelledby={dateButton(task.id)}>
                   <NewDateItems timeZone={timeZone} onChoose={(day) => postpone(task, day)} />
                   <DropdownMenuItem 
                     onSelect={() => {
@@ -278,7 +278,7 @@ export function PastDuePanel({
                   New date for {tasks.length === movable.length ? "all" : "the first"} {movable.length}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" aria-labelledby={allButton}>
                 <NewDateItems timeZone={timeZone} onChoose={postponeAll} />
               </DropdownMenuContent>
             </DropdownMenu>
