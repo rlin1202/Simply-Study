@@ -215,7 +215,7 @@ Compose exclusively from these `shadcn/ui` primitives (no custom modals, menus, 
 - **`Tabs`:** Mobile Taskboard column switcher (`To-Do`, `In-Progress`, `Complete`). Settings tabs look the same but are links in a `<nav>` with `aria-current="page"`, because each one opens its own address.
 - **`Skeleton`:** Co-located `loading.tsx` matching exact final geometry.
 - **`Alert`:** Inline persistent errors (`variant="destructive"`, `role="alert"`) and offline backup notices (`role="status"`).
-- **`Sonner`:** Single `<Toaster position="bottom-right" />` in `app/layout.tsx` for transient confirmations only (never blocking errors). It stays above the bottom nav below 768px (`--toast-bottom`), its button looks like an outline `Button`, with the normal focus ring, and a message with `Undo` stays 10 seconds, one about a reminder a minute. Its text is `text-sm` and grows with the browser's text. While a message is open, whatever gets the keyboard focus stays above it.
+- **`Sonner`:** Single `<Toaster position="bottom-right" />` in `app/layout.tsx` for transient confirmations only (never blocking errors). It stays above the bottom nav below 768px (`--toast-bottom`), its button looks like an outline `Button`, with the normal focus ring, and a message with `Undo` stays 10 seconds, one about a reminder a minute. Its text is `text-sm` and grows with the browser's text. While a message is open, whatever gets the keyboard focus stays above it, and below 1280px a dialog and the menu have `15rem` of room at their end, so that no button is under it.
 - **`Separator` / `Tooltip`:** Essential labels must never live solely inside a `Tooltip`.
 
 ---

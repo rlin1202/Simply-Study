@@ -29,7 +29,6 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **Translation by the browser:** pages keep working, but some text stays in English, and so does what is written in a note.
 - **Saving on a bad connection (found by a tester):** if the answer gets lost after the server has saved, trying again adds a new event or planned time twice. An imported calendar no longer has this problem, because the browser picks its id. The same would work here, without another column. "Discard" while something is being saved closes the form, but doesn't take the save back.
 - **Selecting in the search for a timezone:** in Chrome, a drag to the left out of its list selects the wrong half of what was typed. The keyboard and a double click work.
-- **A message over an open form on phones:** the short messages at the bottom can cover the last button of a dialog until they close.
 
 ## Nice to have
 
