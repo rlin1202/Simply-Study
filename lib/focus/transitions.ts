@@ -178,3 +178,17 @@ export function closeSession(session: FocusSession, now: Date, until: Date | nul
   const start = requireActivePhase(session).phaseStartedAt.getTime();
   return endSession(session, new Date(Math.min(Math.max(until.getTime(), start), now.getTime())));
 }
+
+/** How much more than the page said may be saved without asking again. It shows whole minutes. */
+const UNSAID_SECONDS = 60;
+
+/**
+ * Whether "End session" still saves the work that the page promised for `shown`, although the session
+ * is `current` by now. A tab that moves on when the time is up changes nothing or adds a few seconds.
+ * A pause, a phase that was finished early or more work on another device does.
+ */
+export function keepsPromise(shown: FocusSession, current: FocusSession, now: Date): boolean {
+  const workSeconds = (session: FocusSession) => closeSession(session, now).actualWorkSeconds;
+  const more = workSeconds(current) - workSeconds(shown);
+  return more >= 0 && more <= UNSAID_SECONDS;
+}

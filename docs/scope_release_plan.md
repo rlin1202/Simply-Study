@@ -575,7 +575,7 @@ Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "n
   - *Chosen by Claude:* notifications use a small service worker, because Chrome on Android shows no others. It never answers requests or keeps pages, so it can't show an old version of the app. *Trade-off:* one more file that lives in the browser.
   - *Chosen by Claude:* nothing comes more than two minutes late, for example when a laptop is opened again. "Resume or end?" and the screen still say it. *Trade-off:* a device that was asleep at the end stays silent.
 - **Changes after the tester round of 2027-01-01 (built, chosen by Claude).**
-  - *"End session" saves nothing if the page showed an older phase, or didn't know of a pause in another tab.* The dialog then shows the session as it is now and keeps the notes. *Trade-off:* a second press, but before, the dialog could promise 40 minutes and save one.
+  - *"End session" saves nothing if the page showed an older phase, or didn't know of a pause in another tab.* The dialog then shows the session as it is now and keeps the notes. *Trade-off:* a second press, but before, the dialog could promise 40 minutes and save one. The tab's own move to the next phase doesn't count as a change, if at most a minute more is saved than it said.
   - *A tab whose countdown ends takes over the phase that another tab is in.* *Trade-off:* it may still chime at its own old end.
   - *A tab where nothing was typed in the scratchpad leaves the saved text alone when it ends the session.* *Trade-off:* none. Two tabs that both typed still overwrite each other.
   - *Two presses of Enter within half a second finish one phase.* *Trade-off:* someone who means both has to wait that long.

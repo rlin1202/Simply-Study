@@ -135,30 +135,40 @@ it("takes over the phase that another tab is in when its own countdown ends", as
   expect(actions.completePhase).toHaveBeenCalledTimes(1);
 });
 
-it("waits for its own move to the break before it ends, and sends what was typed in the scratchpad", async () => {
-  const answer = Promise.withResolvers<ActiveFocusSession>();
-  vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
-  vi.mocked(actions.completePhase).mockReset().mockReturnValue(answer.promise);
-  vi.mocked(actions.saveScratchpad).mockResolvedValue("saved");
-  vi.mocked(actions.endSession).mockReset().mockResolvedValue({ ended: true, notes: { stoppingPointNote: null, nextActionNote: null } });
-  render(page("visible"));
-  fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
-  await pass(0);
-  fireEvent.change(screen.getByRole("textbox", { name: "Scratchpad" }), { target: { value: "mean = 4.2" } });
-  fireEvent.click(screen.getByRole("button", { name: "End session" }));
-  // Running every tick of 25 minutes with the dialog open would take longer than the test may.
-  vi.setSystemTime(START.getTime() + 25 * MINUTE);
-  await pass(1_000);
-  fireEvent.submit(screen.getByLabelText("Where I stopped"));
-  await pass(0);
-  expect(actions.endSession).not.toHaveBeenCalled();
+describe("ending while the tab asks the server for the next phase", () => {
+  /** Presses "End session" when the countdown is over, and lets the server answer after that. */
+  async function endDuring(next: () => ActiveFocusSession) {
+    const answer = Promise.withResolvers<ActiveFocusSession>();
+    vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
+    vi.mocked(actions.completePhase).mockReset().mockReturnValue(answer.promise);
+    vi.mocked(actions.saveScratchpad).mockResolvedValue("saved");
+    vi.mocked(actions.endSession).mockReset().mockResolvedValue({ ended: true, notes: { stoppingPointNote: null, nextActionNote: null } });
+    render(page("visible"));
+    fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+    await pass(0);
+    fireEvent.change(screen.getByRole("textbox", { name: "Scratchpad" }), { target: { value: "mean = 4.2" } });
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    // Running every tick of 25 minutes with the dialog open would take longer than the test may.
+    vi.setSystemTime(START.getTime() + 25 * MINUTE);
+    await pass(1_000);
+    fireEvent.submit(screen.getByLabelText("Where I stopped"));
+    await pass(0);
+    expect(actions.endSession).not.toHaveBeenCalled();
+    answer.resolve(next());
+    await pass(0);
+    return vi.mocked(actions.endSession).mock.lastCall![1];
+  }
 
-  const phaseStartedAt = new Date();
-  answer.resolve({ ...session, currentPhase: "break", phaseStartedAt });
-  await pass(0);
-  expect(vi.mocked(actions.endSession).mock.lastCall![1]).toMatchObject({
-    scratchpad: "mean = 4.2",
-    seen: { isPaused: false, phaseStartedAt },
+  it("waits for its own move to the break, and sends what was typed in the scratchpad", async () => {
+    const phaseStartedAt = new Date(START.getTime() + 25 * MINUTE + 1_000);
+    const sent = await endDuring(() => ({ ...session, currentPhase: "break", phaseStartedAt, actualWorkSeconds: 25 * 60 }));
+    expect(sent).toMatchObject({ scratchpad: "mean = 4.2", seen: { isPaused: false, phaseStartedAt } });
+  });
+
+  it("names the phase it showed if the answer brings a pause from another tab", async () => {
+    const pausedAt = new Date(START.getTime() + MINUTE);
+    const sent = await endDuring(() => ({ ...session, status: "paused", pausedAt }));
+    expect(sent).toMatchObject({ seen: { isPaused: false, phaseStartedAt: START } });
   });
 });
 

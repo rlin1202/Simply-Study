@@ -7,6 +7,7 @@ import {
   completePhase,
   endSession,
   finishPhase,
+  keepsPromise,
   pauseSession,
   resumeSession,
   type FocusSession,
@@ -260,5 +261,22 @@ describe("flowtime", () => {
     expect(closeSession(newSession(), at(20), at(5))).toMatchObject({ actualWorkSeconds: 20 * 60 });
     const paused = newFlowtime({ status: "paused", pausedAt: at(30) });
     expect(closeSession(paused, at(60), at(5))).toMatchObject({ actualWorkSeconds: 30 * 60 });
+  });
+});
+
+describe("keepsPromise", () => {
+  const work = newSession();
+  const afterWork = { ...work, ...completePhase(work, at(25)) };
+  const afterBreak = { ...afterWork, ...completePhase(afterWork, at(30)) };
+
+  it.each([
+    { name: "nothing happened", shown: work, current: work, minute: 25, keeps: true },
+    { name: "the break started", shown: work, current: afterWork, minute: 26, keeps: true },
+    { name: "the break ended just now", shown: afterWork, current: afterBreak, minute: 30.1, keeps: true },
+    { name: "the break ended a while ago", shown: afterWork, current: afterBreak, minute: 40, keeps: false },
+    { name: "there was a pause elsewhere", shown: work, current: pausedAt(1), minute: 25, keeps: false },
+    { name: "the phase was finished early elsewhere", shown: work, current: { ...work, ...finishPhase(work, at(24)) }, minute: 25, keeps: false },
+  ])("says $keeps if $name", ({ shown, current, minute, keeps }) => {
+    expect(keepsPromise(shown, current, at(minute))).toBe(keeps);
   });
 });

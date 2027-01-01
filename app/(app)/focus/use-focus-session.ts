@@ -7,6 +7,7 @@ import { phaseName, type TimerEvent } from "@/lib/focus/display";
 import type { EndSessionInput } from "@/lib/focus/input";
 import { rememberOpenNote } from "@/lib/focus/open-note";
 import { getPhaseTiming } from "@/lib/focus/timer";
+import { keepsPromise } from "@/lib/focus/transitions";
 
 import * as actions from "./actions";
 
@@ -144,9 +145,12 @@ export function useFocusSession(
     let isSignedOut = false;
     let changed: ActiveFocusSession | null | undefined;
     const problem = await run(async () => {
-      // This tab may be moving on to the next phase by itself. That isn't a change from elsewhere.
+      // This tab may be moving on to the next phase by itself, which isn't a change from elsewhere. But
+      // the answer can also bring one, such as a pause. Then the server has to hear of the old phase.
+      const shown = latest.current;
       await completing.current;
-      const current = latest.current;
+      const isOwnStep = shown && latest.current && keepsPromise(shown, latest.current, new Date());
+      const current = isOwnStep ? latest.current : shown;
       const seen = current?.phaseStartedAt
         ? { isPaused: current.status === "paused", phaseStartedAt: current.phaseStartedAt }
         : null;
