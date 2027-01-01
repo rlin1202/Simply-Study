@@ -581,7 +581,7 @@ Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "n
   - *Two presses of Enter within half a second finish one phase.* *Trade-off:* someone who means both has to wait that long.
   - *"How long did you work?" uses the account's timezone,* like the history. *Trade-off:* it can differ from the clock of the device.
   - *New lengths from Preferences replace what was typed in the start form,* if the student left it open meanwhile. *Trade-off:* typed lengths that were never used are lost.
-  - *A tap on a message works while a dialog is open.* It went through to what was behind it, and could end a session. *Trade-off:* none. The message can still cover a button for a moment.
+  - *A tap on a message works while a dialog is open.* It went through to what was behind it, and could end a session. *Trade-off:* since then the message also held off taps on a dialog's last button under it, such as `Save`, for up to a minute on a phone. Fixed the same day, after the release: a dialog and the menu get room at their end while a message is open. *Trade-off:* a short dialog looks emptier and moves a little when the message goes.
   - *Left as they are:* text at 200% on a phone makes the three timer buttons overlap, and in high contrast only the text says which work phase it is, not the dots.
 - **Session history** with notes and total study time, and the study time of a task in its view **(built).** *Trade-off:* sessions from before partial work counted show less time than was really worked.
   - *Chosen by Ryan (2026-12-31):* one week at a time, with a bar for each day, the total and the time of each task. No total of all time. *Trade-off:* finding an old session means going back week by week.

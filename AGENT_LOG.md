@@ -769,3 +769,8 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Radix turns off the pointer for the whole page while a dialog is open.** What lies above the dialog, such as a message, has to turn it on again, or a tap goes through to what is behind it.
 - **Next.js writes the title again after every refresh.** Remembering the element isn't enough. A `MutationObserver` sees each time.
 - **`useState(props)` is old after the student has been on another page,** because Next.js keeps the page. Compare the props with the ones that filled the fields.
+
+## 2027-01-01: A message over the last button
+
+- **A test can depend on the time of day.** A reminder without a time is due at 9 AM, so its message only shows in tests that run after that. The release was checked at night, and the same test failed in the afternoon. Insert a row that is due already to see the message at any hour.
+- **Making something on top clickable takes the clicks from what is below.** Before, a tap on a message pressed what was behind it, which also hid that `Save` was covered. When a layer starts to take the pointer, check what it lies over.

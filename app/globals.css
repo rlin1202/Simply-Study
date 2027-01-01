@@ -254,6 +254,18 @@ html:not(.dark) [data-scene="afternoon"] {
       @variant focus-mode { padding-bottom: 0 !important; }
     }
   }
+
+  /* In a dialog or the menu it can lie over the last button, so there is the same room at the end.
+     From 80rem a dialog ends beside the message. */
+  @media (width < 80rem) {
+    :root:has([data-sonner-toast]) :is(
+      [data-slot=dialog-content],
+      [data-slot=alert-dialog-content],
+      [data-slot=sheet-content]
+    ) {
+      padding-bottom: 15rem !important;
+    }
+  }
 }
 
 /* A formatted text: the editor (components/rich-text) and what shows until it has loaded. */
