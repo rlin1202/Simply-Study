@@ -689,7 +689,7 @@ These rules were only in private notes. The reasons are in the comments of each 
 
 ## 2026-12-31: Back while an import is saved
 
-- **Never move the browser's history while a press of Back is on its way.** `history.forward()` right in the `popstate` of the first press met the second press, and Chrome then dropped every request the page was waiting for. Without app code: 12 of 12 answers were lost that way, and none with two presses alone, or with a forward 50 ms later. `lib/back-step.ts` now waits a moment first.
+- **Never move the browser's history while a press of Back is on its way.** `history.forward()` right in the `popstate` of the first press met the second press, and Chrome then dropped every request the page was waiting for. Without app code: 12 of 12 answers were lost that way, and none with two presses alone, or with a forward 50 ms later. Waiting 30 ms first wasn't enough: a press in the moment the wait ended got lost, which CI found and hundreds of local runs didn't. `lib/back-step.ts` now waits for a click or a key, because someone who does that isn't pressing Back.
 - **A test that fails 2 times in 24 was right again.** The test pressed Back twice within a few milliseconds, which a quick double press on a busy phone does too. Calling `history.back()` twice in one go makes it fail every time.
 - **Let the browser pick the id of something new.** The primary key then stops a second copy when an answer got lost, without another column. Check for the id before the limit, or the last calendar that fits is refused on its second try.
 - **An action that never ends keeps all others waiting.** React joins async transitions, also across tests in one file. End every promise that a test holds back.

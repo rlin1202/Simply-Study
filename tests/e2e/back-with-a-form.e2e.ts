@@ -133,15 +133,16 @@ async function pressBackTwice(page: Page) {
   let isLeaving = false;
   const leave = () => (isLeaving = true);
   await page.exposeFunction("leaving", leave);
-  const currentStep = () => page.evaluate(() => (window as unknown as { navigation: { currentEntry: { key: string } } }).navigation.currentEntry.key);
+  const currentStep = () =>
+    page.evaluate(() => (window as unknown as { navigation: { currentEntry: { index: number } } }).navigation.currentEntry.index);
   const before = await currentStep();
   await page.evaluate(() => {
     window.addEventListener("beforeunload", () => (window as unknown as { leaving(): void }).leaving());
     history.back();
     history.back();
   });
-  // Both presses are done when the browser is on the form's step again.
-  await expect.poll(currentStep).toBe(before);
+  // Neither press got lost.
+  await expect.poll(currentStep).toBe(before - 2);
   expect(isLeaving).toBe(false);
 }
 
@@ -199,8 +200,8 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
 
     test("saving leaves no extra step behind", async ({ userPage: page }) => {
       await input(page).fill(text);
-      // The form has two steps, and the one that is added below takes the place of the first.
-      const steps = (await page.evaluate(() => history.length)) - 1;
+      // The form has three steps, and the one that is added below takes the place of the first.
+      const steps = (await page.evaluate(() => history.length)) - 2;
       await form(page).getByRole("button", { name: save, exact: true }).click();
       await expect(form(page)).toBeHidden();
       // The steps are taken away a moment after the form.

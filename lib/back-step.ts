@@ -1,15 +1,15 @@
 /**
- * An open form gets two steps of its own in the browser's history, so the Back button and a swipe
- * close the form instead of leaving the page. Both have the address of the page.
+ * An open form gets steps of its own in the browser's history, so the Back button and a swipe close
+ * the form instead of leaving the page. They all have the address of the page.
  *
- *     Notes → Calendar → [spare] → [form]
+ *     Notes → Calendar → [spare] → [spare] → [form]
  *
- * Back goes to the spare step. If the form stays open, the browser goes forward again a moment
- * later, otherwise it goes on to the page's own step.
+ * Back goes to a spare step. If the form closes, the browser goes on to the page's own step. If it
+ * stays open, the browser stays there, and goes forward again on the next click, touch or key.
  *
- * The moment matters: Chrome drops every answer that the page waits for, also that of a save, when a
- * page moves the browser while another press of Back is still on its way. The spare step is for that
- * press. Without it, the browser would start to load the page before this one.
+ * It doesn't go forward right away, because a second press of Back can be on its way. If a page moves
+ * the browser at that moment, the press gets lost, and Chrome drops every answer that the page waits
+ * for, also that of a save. Someone who clicks or types isn't pressing Back.
  *
  * Going forward is better than adding a step anew: Chrome skips a page that adds steps without a
  * click, so a second Back would leave the page after all.
@@ -20,10 +20,12 @@
  * and then load all of it anew.
  */
 const PAGE = 0;
-const SPARE = 1;
-const FORM = 2;
+const FORM = 3;
 
-/** Longer than a press of Back takes, and too short for three of them. */
+/**
+ * With the spare steps used up, the next press would leave the page, so then the browser goes forward
+ * without a click. Longer than a press of Back takes, and shorter than the time between two.
+ */
 const RETURN_AFTER_MS = 30;
 
 type Step = {
@@ -36,7 +38,7 @@ type Step = {
   onBack: () => boolean;
   /** Whether the form is closed, and the browser on its way to the page's own step. */
   isLeaving: boolean;
-  /** Set while the browser waits below the form's step before it goes forward again. */
+  /** Set while the browser waits on the page's own step before it goes forward again. */
   returning: ReturnType<typeof setTimeout> | null;
   /** Whether it is on its way forward right now. */
   isMoving: boolean;
@@ -48,7 +50,7 @@ type Step = {
 /** Only one form can be open at a time. */
 let step: Step | null = null;
 
-/** Written into the form's two steps, because all three have the same address. */
+/** Written into the form's steps, because they have the same address as the page's own. */
 type Mark = { formStep?: { id: string; place: number } };
 
 function placeOf(state: unknown): number {
@@ -104,19 +106,25 @@ function onPopState(event: PopStateEvent) {
   event.stopImmediatePropagation();
   if (!step.isLeaving) {
     if (step.onBack()) {
-      step.returning ??= setTimeout(goForward, RETURN_AFTER_MS);
+      if (place === PAGE) step.returning ??= setTimeout(goForward, RETURN_AFTER_MS);
       return;
     }
   }
   leave();
 }
 
+/** Also called on every click and key, and then mostly has nothing to do. */
 function goForward() {
-  if (!step) return;
-  step.returning = null;
+  if (!step || step.isLeaving) return;
+  stopReturning();
+  const place = placeOf(history.state);
+  // `go(0)` would load the page again.
+  if (place === FORM || location.href !== step.latest.address) return;
   step.isMoving = true;
-  history.go(FORM - placeOf(history.state));
+  history.go(FORM - place);
 }
+
+const INPUT = ["pointerdown", "keydown"] as const;
 
 function stopReturning() {
   if (step?.returning) clearTimeout(step.returning);
@@ -127,10 +135,12 @@ function stopReturning() {
 function leave() {
   if (!step) return;
   step.isLeaving = true;
-  if (step.isMoving) return;
-  stopReturning();
-  const { latest } = step;
+  const { latest, isMoving } = step;
   const place = placeOf(history.state);
+  // On its way forward, and `onPopState` hears when it is there. Only from the page's own step can
+  // another press have stopped it.
+  if (isMoving && place !== PAGE) return;
+  stopReturning();
   if (place !== PAGE) return history.go(-place);
   finish();
   history.replaceState(latest.state, "", latest.address);
@@ -142,6 +152,7 @@ function finish() {
   const { waiting, closing, stopFollowing } = step;
   if (closing) clearTimeout(closing);
   step = null;
+  INPUT.forEach((type) => window.removeEventListener(type, goForward, true));
   stopFollowing();
   waiting.forEach((resolve) => resolve());
 }
@@ -157,7 +168,10 @@ export function addBackStep(onBack: () => boolean): () => void {
     finish();
     const id = crypto.randomUUID();
     const address = location.href;
-    for (const place of [SPARE, FORM]) history.pushState({ formStep: { id, place } } satisfies Mark, "");
+    for (let place = PAGE + 1; place <= FORM; place++) {
+      history.pushState({ formStep: { id, place } } satisfies Mark, "");
+    }
+    INPUT.forEach((type) => window.addEventListener(type, goForward, true));
     step = {
       id,
       address,

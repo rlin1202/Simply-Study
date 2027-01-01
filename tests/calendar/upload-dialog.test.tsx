@@ -146,12 +146,12 @@ describe("Back", () => {
     history.pushState(null, "", "/notes");
     history.pushState(null, "", "/calendar");
   });
-  /** Presses Back, and waits until the browser has gone back and, for a form that stays, forward again. */
+  /** Presses Back, and waits until the browser has done it. */
   async function goBack() {
     const before = moves;
     await act(async () => {
       history.back();
-      await vi.waitFor(() => expect(moves).toBe(before + 2));
+      await vi.waitFor(() => expect(moves).toBe(before + 1));
     });
   }
 
@@ -179,6 +179,13 @@ describe("Back", () => {
     await goBack();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(box("essay")).toBeDefined();
+    expect(location.pathname).toBe("/calendar");
+
+    // The next press would leave the page if the browser didn't go forward again by itself.
+    const before = moves;
+    history.back();
+    await vi.waitFor(() => expect(moves).toBe(before + 2));
+    await goBack();
     expect(location.pathname).toBe("/calendar");
 
     await act(async () => answer({ ok: true, data: undefined }));
