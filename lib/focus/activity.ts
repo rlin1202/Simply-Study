@@ -1,6 +1,8 @@
 const MINUTE = 60_000;
 /** Each report is a request, so they come at most this often. */
 export const REPORT_EVERY_MS = 5 * MINUTE;
+/** After a failed one sooner, but not with every key that is pressed without a connection. */
+export const RETRY_AFTER_MS = MINUTE;
 /** Reading a page on paper takes a while, so a shorter silence says nothing. */
 export const AWAY_AFTER_MS = 15 * MINUTE;
 /** Whoever comes back to end the session may scroll first. Later than this they are at work again. */
@@ -26,10 +28,8 @@ export function createActivityLog(start: number, report: () => Promise<unknown>)
       if (now - last > AWAY_AFTER_MS) silence = { from: last, to: now };
       last = now;
       if (isFresh(now) || now - reported < REPORT_EVERY_MS) return;
-      const before = reported;
       reported = now;
-      // The next activity tries again.
-      report().catch(() => (reported = before));
+      report().catch(() => (reported = now - REPORT_EVERY_MS + RETRY_AFTER_MS));
     },
     /** The student was asked how long they worked, and went on without an answer. So it is still open. */
     wentOn(now: number) {

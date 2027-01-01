@@ -16,13 +16,15 @@ describe("createActivityLog", () => {
     expect(report).toHaveBeenCalledTimes(2);
   });
 
-  it("tries again with the next activity when a report fails", async () => {
+  it("tries again after a minute when a report fails, not with every key", async () => {
     const { report, seen } = setUp();
     report.mockRejectedValueOnce(new Error("offline"));
     seen(minutes(6));
     await Promise.resolve();
     await Promise.resolve();
     seen(minutes(6) + 1);
+    expect(report).toHaveBeenCalledTimes(1);
+    seen(minutes(7));
     expect(report).toHaveBeenCalledTimes(2);
   });
 

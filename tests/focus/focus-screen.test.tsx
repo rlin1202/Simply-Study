@@ -22,7 +22,7 @@ vi.mock("@/app/(app)/focus/actions", () => ({
   linkTask: vi.fn(),
   createFocusNote: vi.fn(),
   saveScratchpad: vi.fn(),
-  reportActivity: vi.fn(async () => {}),
+  reportActivity: vi.fn(async () => true),
 }));
 
 vi.mock("@/lib/focus/phase-alert", () => ({ alertPhaseEnd: vi.fn() }));
@@ -478,6 +478,33 @@ describe("flowtime", () => {
     press("End session");
     await pass(0);
     expect(actions.endSession).toHaveBeenCalledOnce();
+  });
+
+  it("says that the server can't be reached, loses nothing typed, and stops saying it", async () => {
+    await begin();
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    fireEvent.change(screen.getByLabelText("Where I stopped"), { target: { value: "Question 4" } });
+    press("Keep going");
+
+    vi.mocked(actions.reportActivity).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await jump(6 * MINUTE);
+    fireEvent.keyDown(document.body, { key: "a" });
+    await pass(0);
+    expect(screen.getByRole("alert").textContent).toContain("can't reach the server");
+    expect(screen.getByRole("timer").textContent).toBe("06:00");
+
+    vi.mocked(actions.reportActivity).mockResolvedValueOnce(false);
+    await jump(MINUTE);
+    fireEvent.keyDown(document.body, { key: "a" });
+    await pass(0);
+    expect(screen.getByRole("alert").textContent).toContain("You're signed out");
+
+    await jump(MINUTE);
+    fireEvent.keyDown(document.body, { key: "a" });
+    await pass(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+    press("End session");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Where I stopped").value).toBe("Question 4");
   });
 });
 
