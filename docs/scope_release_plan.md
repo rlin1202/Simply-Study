@@ -46,7 +46,7 @@
   - Note in UI: raw Canvas `.ics` feeds can lag up to 24h and omit ungraded To-Do items.
 - **Notes (Minimal):** Flat notes, stored as Markdown and written with formatting buttons (headings, bold, italic, underline, lists, checklists, links), with debounced autosave ("Saving…" / "Saved") and `localStorage` backup (`content_version` optimistic concurrency).
 - **Journal (Minimal):** Auto-dated, auto-numbered entries (`Entry #1, #2, …`), total count via `COUNT(*)`, optional `entry_type` and `1–5` mood tag, reusing Notes' autosave + `localStorage` backup.
-- **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). A running session is a distraction-free mode without the app's navigation: the timer, an optional task, an optional page from Notes that can be edited, and the scratchpad. Tasks due within 7 days show before starting and on breaks, and stay behind a button during work. Returning to an active session prompts **"Resume or end?"**. "Finish early" and "Back to work" move on before the time is up. A phase counts as far as it got, up to its planned length, and the End dialog says how much is saved. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`): a phase that was left running is discarded, and a paused one counts until the pause.
+- **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). A running session is a distraction-free mode without the app's navigation: the timer, an optional task, an optional page from Notes that can be edited, and the scratchpad. Tasks due within 7 days show before starting and on breaks, and stay behind a button during work. Returning to an active session prompts **"Resume or end?"**. "Finish early" and "Back to work" move on before the time is up. A phase counts as far as it got, up to its planned length, and the End dialog says how much is saved. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`): a phase that was left running is discarded, and a paused one counts until the pause. Since the Focus part of 3.1 there are also Flowtime, long breaks, an alert at the end of a phase and a history by week.
 
 ---
 
@@ -382,13 +382,21 @@ Ryan: "color for tags should be custom colors", with "a color graph that we comm
 
 ---
 
-## v3 — Refined Core (3.0 Released)
+## v3 — Refined Core (3.0 and the Focus Part of 3.1 Released)
 
 Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one. On 2026-12-30 Ryan left the open choices to Claude, as long as each is written down with its trade-offs.
 
 *Trade-off:* something useful arrives sooner and each release is easier to test, but every release costs its own tester round and migration, and flashcards come later.
 
-The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 exist already, those of 3.1 and 3.2 come with their release.
+The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 and the Focus columns of 3.1 exist already. The rest comes with its release.
+
+**What comes next** (Ryan, 2027-01-01):
+
+1. **v3.2,** flashcards and quizzes.
+2. **A round of improving the workflow,** meaning how the app is planned, built, reviewed and tested. What it contains isn't decided yet. Ryan wants it because Claude's doubled usage over the holidays is ending. *Trade-off:* nothing new for students during that time, but version 4 should then take less usage.
+3. **v4.**
+
+*Still open:* whether the Notes and Journal part of 3.1 comes before 3.2. Neither needs the other. *Trade-off:* doing it first finishes 3.1 and brings search and folders sooner, but flashcards and the workflow round come later.
 
 ### v3.0 — Planning Your Day (Released on 2026-12-30)
 
@@ -555,8 +563,8 @@ Released on 2026-12-31, without a migration. Three testers looked for UI, langua
   - *Only the app's name isn't translated.* *Trade-off:* automatic translation still picks odd words, such as "magazine" for Journal. Only an interface in that language would fix that.
   - *Tried by Ryan with a real translator before the release.* Notes saved and Focus didn't crash, but not all text was translated. The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
 
-### Patch — Selecting Text With the Mouse
-Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "ntel". Two testers then looked at every screen with text. The fixes were chosen by Claude.
+### Patch — Selecting Text With the Mouse (Released)
+Released on 2027-01-01, together with the Focus part of 3.1. Reported by Ryan the same day: dragging over "Intel" in a note selected only "ntel". Two testers then looked at every screen with text. The fixes were chosen by Claude.
 
 - **A drag to the left out of a line missed a narrow first letter,** such as "I" or "l", in Notes, in the Journal and in a note beside the timer. ProseMirror, the library under the editor, reads a pointer outside the text as 3px inside its edge, and that is already past the middle of such a letter. The editor is now 2px wider on each side, and nothing moves. *Trade-off:* it relies on a number inside the library. `text-selection.e2e.ts` notices when that changes.
   - *12px were tried first.* A drag could then start beside the text too, but one to the right out of an item of a list selected nothing. A tester found that.
@@ -565,7 +573,8 @@ Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "n
 - **Not fixed: the search for a timezone does the same to the left.** Radix places lists like that with a `transform`, and the app can't change that. It is in `missing_and_nice_to_have.md`.
 - **Text never got highlighted by itself while typing.** The testers typed with pauses for saving, after a double click, after the formatting buttons and after coming back to the window. *Not tried:* Safari, Firefox, and extensions such as Grammarly.
 
-### v3.1 — Focus, Notes and Journal
+### v3.1 — Focus, Notes and Journal (Focus Released)
+The Focus part was released on 2027-01-01, with migration 0012. Those are the items marked "built". The others, from "Notes" on, are planned and not started.
 
 - **Alert when a phase ends,** and the time left in the tab's title **(built).** *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
   - *Chosen by Claude:* a soft chime is on from the start, and notifications are off until the student turns them on. *Trade-off:* the first chime can surprise someone in a library, but an alert that nobody finds would be no alert.
