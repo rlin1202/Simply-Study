@@ -7,6 +7,7 @@ import { setMorningEmail } from "@/db/queries/reminders";
 import { requireProfile } from "@/lib/auth/session";
 import { readTimezone } from "@/lib/auth/timezone";
 import { lengthsSchema } from "@/lib/focus/input";
+import type { FocusLengths } from "@/lib/focus/lengths";
 
 export type PreferenceResult = { ok: true } | { ok: false; error: string };
 
@@ -31,12 +32,15 @@ export async function setMorningEmailAction(isOn: unknown): Promise<PreferenceRe
   return { ok: true };
 }
 
-export async function setFocusLengthsAction(input: unknown): Promise<PreferenceResult> {
+/** `input` has only the lengths that were changed. Returns all of them as they are now. */
+export async function setFocusLengthsAction(
+  input: unknown,
+): Promise<{ ok: true; lengths: FocusLengths } | { ok: false; error: string }> {
   const { userId } = await requireProfile();
-  const lengths = lengthsSchema.safeParse(input);
+  const lengths = lengthsSchema.partial().safeParse(input);
   if (!lengths.success) return { ok: false, error: "Check the lengths and try again." };
 
-  await updateFocusLengths(userId, lengths.data);
+  const saved = await updateFocusLengths(userId, lengths.data);
   refresh();
-  return { ok: true };
+  return { ok: true, lengths: saved };
 }

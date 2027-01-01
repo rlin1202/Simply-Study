@@ -74,7 +74,7 @@ it("saves the focus lengths only for the user who asks, and only valid ones", as
   const saved = { focusWorkMinutes: 50, focusBreakMinutes: 10, focusLongBreakMinutes: null };
   const before = await profileOf(userB);
 
-  expect(await setFocusLengthsAction({ ...lengths, userId: userB })).toEqual({ ok: true });
+  expect(await setFocusLengthsAction({ ...lengths, userId: userB })).toEqual({ ok: true, lengths });
   expect(await profileOf(userA)).toMatchObject(saved);
   expect(await profileOf(userB)).toEqual(before);
 
@@ -83,4 +83,11 @@ it("saves the focus lengths only for the user who asks, and only valid ones", as
   }
   expect(await setFocusLengthsAction(null)).toMatchObject({ ok: false });
   expect(await profileOf(userA)).toMatchObject(saved);
+});
+
+it("changes only the focus lengths that were sent, so an old tab can't undo another", async () => {
+  await setFocusLengthsAction({ plannedBreakMinutes: 10, plannedLongBreakMinutes: null });
+  const lengths = { plannedWorkMinutes: 50, plannedBreakMinutes: 10, plannedLongBreakMinutes: null };
+  expect(await setFocusLengthsAction({ plannedWorkMinutes: 50 })).toEqual({ ok: true, lengths });
+  expect(await setFocusLengthsAction({})).toEqual({ ok: true, lengths });
 });

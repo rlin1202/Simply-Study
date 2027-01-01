@@ -6,12 +6,14 @@ import { toast } from "sonner";
 import { FormError, SubmitButton } from "@/components/auth/form-parts";
 import { FocusLengthFields, useLengthFields } from "@/components/focus-length-fields";
 import { actionError } from "@/lib/action-error";
-import type { FocusLengths } from "@/lib/focus/lengths";
+import { changedLengths, type FocusLengths } from "@/lib/focus/lengths";
 
 import { setFocusLengthsAction } from "./actions";
 
 export function FocusLengthsForm({ saved }: { saved: FocusLengths }) {
   const fields = useLengthFields(saved);
+  /** What the server had when the fields were last filled in. */
+  const [known, setKnown] = useState(saved);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,9 +25,12 @@ export function FocusLengthsForm({ saved }: { saved: FocusLengths }) {
     setError(null);
     setIsSaving(true);
     try {
-      const result = await setFocusLengthsAction(lengths);
-      if (result.ok) toast.success("Focus lengths saved");
-      else setError(result.error);
+      const result = await setFocusLengthsAction(changedLengths(known, lengths));
+      if (!result.ok) return setError(result.error);
+      // Another tab may have changed one that wasn't touched here.
+      setKnown(result.lengths);
+      fields.fill(result.lengths);
+      toast.success("Focus lengths saved");
     } catch (reason) {
       setError(actionError(reason, "That didn't save. Check your connection and try again."));
     } finally {
