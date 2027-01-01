@@ -204,15 +204,14 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
       const steps = (await page.evaluate(() => history.length)) - 2;
       await form(page).getByRole("button", { name: save, exact: true }).click();
       await expect(form(page)).toBeHidden();
-      // The steps are taken away a moment after the form.
-      await expect
-        .poll(async () => {
-          await page.evaluate(() => history.pushState(null, ""));
-          const length = await page.evaluate(() => history.length);
-          await page.evaluate(() => history.back());
-          return length;
-        })
-        .toBe(steps);
+      // The steps are taken away a moment after the form. Until then this only looks: a step that is
+      // added while the browser is on its way back would change where it ends up.
+      await expect.poll(() => page.evaluate(() => "formStep" in (history.state ?? {}))).toBe(false);
+      const length = await page.evaluate(() => {
+        history.pushState(null, "");
+        return history.length;
+      });
+      expect(length).toBe(steps);
     });
 
     test("a reload asks first", async ({ userPage: page }) => {
