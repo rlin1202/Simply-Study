@@ -392,11 +392,12 @@ The tables of all three releases, why they look like that and what each choice c
 
 **What comes next** (Ryan, 2027-01-01):
 
-1. **v3.2,** flashcards and quizzes.
-2. **A round of improving the workflow,** meaning how the app is planned, built, reviewed and tested. What it contains isn't decided yet. Ryan wants it because Claude's doubled usage over the holidays is ending. *Trade-off:* nothing new for students during that time, but version 4 should then take less usage.
-3. **v4.**
+1. **The rest of v3.1,** Notes and Journal.
+2. **v3.2,** flashcards and quizzes, which completes version 3.
+3. **A round of improving the workflow,** meaning how the app is planned, built, reviewed and tested. What it contains isn't decided yet. Ryan wants it because Claude's doubled usage over the holidays is ending. *Trade-off:* nothing new for students during that time, but version 4 should then take less usage.
+4. **v4.**
 
-*Still open:* whether the Notes and Journal part of 3.1 comes before 3.2. Neither needs the other. *Trade-off:* doing it first finishes 3.1 and brings search and folders sooner, but flashcards and the workflow round come later.
+*Trade-off:* Notes and Journal first finishes 3.1 and brings search and folders sooner, but flashcards and the workflow round come later.
 
 ### v3.0 — Planning Your Day (Released on 2026-12-30)
 
@@ -574,7 +575,7 @@ Released on 2027-01-01, together with the Focus part of 3.1. Reported by Ryan th
 - **Text never got highlighted by itself while typing.** The testers typed with pauses for saving, after a double click, after the formatting buttons and after coming back to the window. *Not tried:* Safari, Firefox, and extensions such as Grammarly.
 
 ### v3.1 — Focus, Notes and Journal (Focus Released)
-The Focus part was released on 2027-01-01, with migration 0012. Those are the items marked "built". The others, from "Notes" on, are planned and not started.
+The Focus part was released on 2027-01-01, with migration 0012. Those are the items marked "built". The others, from "Notes" on, come next.
 
 - **Alert when a phase ends,** and the time left in the tab's title **(built).** *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
   - *Chosen by Claude:* a soft chime is on from the start, and notifications are off until the student turns them on. *Trade-off:* the first chime can surprise someone in a library, but an alert that nobody finds would be no alert.
