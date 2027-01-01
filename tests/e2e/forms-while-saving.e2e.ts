@@ -92,7 +92,12 @@ const FORMS: Form[] = [
     },
     button: "Save",
   },
-  { file: "app/(app)/settings/profile/profile-form.tsx", path: "/settings/profile", open: async () => {}, button: "Save" },
+  {
+    file: "app/(app)/settings/profile/profile-form.tsx",
+    path: "/settings/profile",
+    open: (page) => page.getByLabel("First name").fill("Grace"),
+    button: "Save",
+  },
   {
     file: "app/(app)/focus/end-session-dialog.tsx",
     path: "/focus",

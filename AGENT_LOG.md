@@ -713,3 +713,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Sound needs a press first.** `prepareChime()` runs inside the click on Start or Resume, because Safari doesn't accept it later. `resume()` waits instead of failing when the browser refuses, so the chime would come with the next click. It gives up after two seconds.
 - **Two tabs are one student.** A lock from `navigator.locks`, named after the phase, lets one tab play. Two tabs can both read a note in `localStorage` before either has written it.
 - **Change the `<title>` element, not `document.title`.** On the way to another page there can be two of them for a moment, and `document.title` then changes the new one.
+
+## 2027-01-01: Old tabs and small forms
+
+- **A form that sends all its fields also sends the old ones.** Renaming a tag in an old tab brought back the color from before. Tags, calendars and the profile now send only what was changed (`changedFields`), so no version number is needed.
+- **Fields that the server combines go together.** The full name is made of the first and last name, so a changed first name sends both.
+- **Compare with the values from when the form opened,** not with the props. The list behind a dialog can load again, and the old text would then look like a change.

@@ -468,7 +468,7 @@ describe("the imported calendars", () => {
     expect(screen.getByRole("combobox", { name: "Color" }).hasAttribute("disabled")).toBe(true);
     answer.resolve(ok);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(actions.editCalendarAction).toHaveBeenLastCalledWith("2", { name: "Swimming", colorToken: "success" });
+    expect(actions.editCalendarAction).toHaveBeenLastCalledWith("2", { name: "Swimming" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Sports" }));
   });
 

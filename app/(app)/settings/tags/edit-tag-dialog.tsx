@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Tag } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
+import { changedFields } from "@/lib/changed-fields";
 import { LIMITS } from "@/lib/tasks/limits";
 import { isTagColor } from "@/lib/tasks/tag-colors";
 
@@ -28,9 +29,13 @@ export function EditTagDialog({
   returnFocus: () => void;
 }) {
   const id = useId();
-  const [name, setName] = useState(tag.name);
-  const savedColor = isTagColor(tag.colorToken) ? tag.colorToken : "neutral";
-  const [color, setColor] = useState<string>(savedColor);
+  // Kept as it was when the dialog opened, also if the list behind it loads again.
+  const [opened] = useState({
+    name: tag.name,
+    colorToken: isTagColor(tag.colorToken) ? tag.colorToken : "neutral",
+  });
+  const [name, setName] = useState(opened.name);
+  const [color, setColor] = useState<string>(opened.colorToken);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
 
@@ -42,7 +47,7 @@ export function EditTagDialog({
     setError(null);
     startSaving(async () => {
       try {
-        const result = await updateTagAction(tag.id, { name, colorToken: color });
+        const result = await updateTagAction(tag.id, changedFields(opened, { name, colorToken: color }));
         if (result.ok) {
           toast.success("Tag saved");
           return onClose();
@@ -59,7 +64,7 @@ export function EditTagDialog({
     <FormDialog
       title="Edit tag"
       description="Every task with this tag shows the change."
-      isDirty={name !== tag.name || color !== savedColor}
+      isDirty={name !== opened.name || color !== opened.colorToken}
       onClose={onClose}
       returnFocus={returnFocus}
     >

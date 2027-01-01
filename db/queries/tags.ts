@@ -50,19 +50,20 @@ export async function createTag(
 const UNIQUE_VIOLATION = "23505";
 
 /**
- * Renames and recolors a tag. Tasks refer to its id, so this changes one row however many use it.
+ * Renames or recolors a tag, and leaves alone what is not in `input`. Tasks refer to its id, so this changes one row however many use it.
  * As in createTag, the unique index decides whether the name is free. A SELECT first could miss a
  * tag that another request is adding.
  */
 export async function updateTag(
   userId: string,
   tagId: string,
-  input: Pick<Tag, "name" | "colorToken">,
+  input: Partial<Pick<Tag, "name" | "colorToken">>,
 ): Promise<"saved" | "name-taken" | "not-found"> {
   try {
     const result = await db
       .update(tags)
-      .set({ name: input.name, colorToken: input.colorToken })
+      // The id changes nothing, but an update without any column is an error.
+      .set({ id: tagId, name: input.name, colorToken: input.colorToken })
       .where(and(eq(tags.userId, userId), eq(tags.id, tagId)));
     return result.rowCount === 1 ? "saved" : "not-found";
   } catch (error) {
