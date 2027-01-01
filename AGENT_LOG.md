@@ -751,3 +751,10 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Take the library out to find whose bug it is.** The same text without ProseMirror's JavaScript selected correctly, which ruled out the CSS and the browser in one step.
 - **Test the other side of a fix.** 12px of padding fixed the start of a line and broke the end of list items. The test now drags both ways.
 - **`translate` on a dialog breaks dragging in its fields** in Chrome, once the pointer is outside. `inset-0 m-auto h-fit` centers without it. Popovers from Radix still have the problem.
+
+## 2027-01-01: Tests that failed at random
+
+- **A test that moves the history can be the second press of Back.** It added a step and went back while the app was on its way back too, and ended up one page too far. It now only looks until the app has arrived.
+- **"The message is there" is not "the save is over".** React shows an error before the transition ends. A press on "Save" in that moment does nothing, so the test typed into a form that wasn't saving.
+- **One row for everyone is shared by all test files.** The tests for failed emails now take the same lock as the tests of the job.
+- **Measure two things at the same moment,** in one `evaluate`. Between two calls the page can move.

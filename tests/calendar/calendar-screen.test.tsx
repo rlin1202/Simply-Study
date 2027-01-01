@@ -458,6 +458,8 @@ describe("the imported calendars", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/connection/);
     expect(name.value).toBe("Swimming");
+    // The message is there a moment before the first save is over, and until then "Save" does nothing.
+    await waitFor(() => expect(name.readOnly).toBe(false));
 
     const answer = Promise.withResolvers<typeof ok>();
     vi.mocked(actions.editCalendarAction).mockReturnValue(answer.promise);
