@@ -156,3 +156,11 @@ Later on 2026-12-31, three testers looked at the whole app instead of what was n
 - **Why the checks had missed them:** they only see the state that they open, in English, without a translation and without a message over the page. The checks from 2026-12-31 in the table above now open such pages too.
 - **Before the release,** three reviewers read all changes together, and a fourth checked the fixes of what they found. Ryan tried a real translator.
 - **Not tried:** a real phone, a screen reader, Safari and Firefox.
+
+### The round for the Focus features of 3.1
+
+On 2027-01-01 three testers tried everything new since the last release and reported 16 findings, one of them serious: a tap on a reminder's message went through it while a dialog was open, and ended a session. 13 were fixed, one is only in the docs (a device whose clock is wrong), and two are left: larger text on a phone, and the dots in high contrast.
+
+- **What the checks had missed:** two tabs of the same session, where only one knows of a pause or a new phase. Every test had one tab, or an answer that said "changed" by itself. For a dialog that promises a number, test that the number is what gets saved when another tab was faster.
+- **The test sweep** found no test that became weaker. Of 20 bugs planted in the new queries and rules, 18 were noticed. One was harmless, and the other now has a test.
+- **Not tried:** a real phone, a screen reader, Safari, Firefox, and a real notification.

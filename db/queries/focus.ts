@@ -200,19 +200,27 @@ export function finishFocusPhase(
   );
 }
 
+type SeenPhase = { isPaused: boolean; phaseStartedAt: Date };
+
+/** Resuming moves the start, so this also notices a pause that is over. */
+const isSamePhase = (session: ActiveFocusSession, seen: SeenPhase) =>
+  (session.status === "paused") === seen.isPaused && session.phaseStartedAt?.getTime() === seen.phaseStartedAt.getTime();
+
 /**
  * Ends the session and saves what the student wrote. A session past the 12-hour limit is saved as
  * abandoned, but still keeps the notes. If it already ended in another tab, only what was written
  * here is saved. Returns false if the user has no such session. `until` is when the student really
- * stopped, if they were away from a flowtime session. Returns "changed", and saves nothing, if they
- * did something after that in another tab or on another device.
+ * stopped, if they were away from a flowtime session. `seen` is the phase that the page showed.
+ * Returns "changed", and saves nothing, if they paused, went on or did something after `until` in
+ * another tab or on another device, because the page then promised another time than this would save.
  */
 export async function endFocusSession(
   userId: string,
   sessionId: string,
-  notes: ReadyToResumeNote & Pick<FocusSessionRow, "scratchpadMd">,
+  notes: ReadyToResumeNote & Partial<Pick<FocusSessionRow, "scratchpadMd">>,
   now = new Date(),
   until: Date | null = null,
+  seen: SeenPhase | null = null,
 ): Promise<boolean | "changed"> {
   return db.transaction(async (tx) => {
     const own = ownActiveSession(userId, sessionId);
@@ -233,7 +241,9 @@ export async function endFocusSession(
       return saved.rowCount === 1;
     }
 
-    if (until && !abandonIfStale(session, now) && isActiveAfter(session, until)) return "changed";
+    const isOutdated =
+      (until !== null && isActiveAfter(session, until)) || (seen !== null && !isSamePhase(session, seen));
+    if (isOutdated && !abandonIfStale(session, now)) return "changed";
     const ended = closeSession(session, now, until);
     await tx
       .update(focusSessions)

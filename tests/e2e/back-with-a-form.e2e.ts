@@ -154,7 +154,7 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
       await pool.query(TASK, [user.id]);
       if (sql) await pool.query(sql, [user.id]);
       await page.goto("/notes");
-      await expect(page.getByText("No notes yet")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "No notes yet" })).toBeVisible();
       await page.goto(path);
       await open(page);
     });
@@ -216,6 +216,9 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
 
     test("a reload asks first", async ({ userPage: page }) => {
       await input(page).fill(text);
+      // Chromium hears of a new `beforeunload` listener a moment later, and a reload before that asks
+      // nothing. A person never is that fast: they have seen the letters first.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
       const asked = page.waitForEvent("dialog");
       const reload = page.reload({ timeout: 5_000 }).catch(() => null);
       const dialog = await asked;

@@ -26,8 +26,9 @@ function Toaster() {
       offset={{ bottom: "var(--toast-bottom)" }}
       mobileOffset={{ bottom: "var(--toast-bottom)" }}
       toastOptions={{
-        // Sonner's own styles are outside Tailwind's layers, so these have to be important.
-        classNames: { toast: `${ring} font-sans! text-sm!`, actionButton: `${ring} ${action}`, cancelButton: `${ring} ${action}` },
+        // An open dialog turns off the pointer for the rest of the page, and a tap on a message would
+        // press what is behind it. Sonner's own styles are outside Tailwind's layers, so these have to be important.
+        classNames: { toast: `${ring} pointer-events-auto! font-sans! text-sm!`, actionButton: `${ring} ${action}`, cancelButton: `${ring} ${action}` },
       }}
       style={
         {

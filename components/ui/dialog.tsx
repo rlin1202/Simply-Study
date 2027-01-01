@@ -25,6 +25,12 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(modalPanel, fadeMotion, className)}
         {...props}
+        onInteractOutside={(event) => {
+          // A message lies above the dialog. Pressing one of its buttons must not close the dialog.
+          const { target } = event.detail.originalEvent;
+          if (target instanceof Element && target.closest("[data-sonner-toast]")) event.preventDefault();
+          props.onInteractOutside?.(event);
+        }}
       >
         {children}
         <DialogPrimitive.Close asChild>

@@ -37,6 +37,7 @@ export function TimerCard({
   session,
   taskTitle,
   focus,
+  timeZone,
   view,
   timeRef,
   pauseId,
@@ -46,6 +47,7 @@ export function TimerCard({
   session: ActiveFocusSession;
   taskTitle: string | null;
   focus: ReturnType<typeof useFocusSession>;
+  timeZone: string;
   /** The illustration at the top of the card. */
   view: React.ReactNode;
   timeRef: React.Ref<HTMLDivElement>;
@@ -119,6 +121,7 @@ export function TimerCard({
           {!isReturning && <FinishPhaseButton session={session} focus={focus} />}
           <EndSessionDialog
             session={session}
+            timeZone={timeZone}
             activity={activity}
             isPending={focus.isPending}
             onEnd={onEnd}

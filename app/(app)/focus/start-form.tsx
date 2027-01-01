@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import type { FocusPlan, FocusTaskOption, ReadyToResumeNote } from "@/db/queries/focus";
+import { changedFields } from "@/lib/changed-fields";
 import type { FocusLengths } from "@/lib/focus/lengths";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
 import type { WeekGroup } from "@/lib/focus/week";
@@ -21,6 +22,7 @@ const KINDS: { value: Kind; label: string }[] = [
 ];
 
 export function StartForm({
+  problem,
   note,
   taskOptions,
   noteOptions,
@@ -29,6 +31,8 @@ export function StartForm({
   isPending,
   onStart,
 }: {
+  /** Why the session didn't start. It is shown at the button, because the top can be out of view. */
+  problem?: React.ReactNode;
   note: ReadyToResumeNote | null;
   taskOptions: FocusTaskOption[];
   noteOptions: FocusNoteOption[];
@@ -43,6 +47,12 @@ export function StartForm({
   const [noteId, setNoteId] = useState<string | null>(null);
   const [kind, setKind] = useState<Kind>("countdown");
   const lengthFields = useLengthFields(lengths);
+  // Next.js keeps this page while the student changes the lengths in the settings.
+  const [filledWith, setFilledWith] = useState(lengths);
+  if (Object.keys(changedFields(filledWith, lengths)).length > 0) {
+    setFilledWith(lengths);
+    lengthFields.fill(lengths);
+  }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -84,6 +94,7 @@ export function StartForm({
                 onChange={setNoteId}
               />
               {kind === "countdown" && <FocusLengthFields state={lengthFields} />}
+              {problem}
               <Button type="submit" size="lg" aria-busy={isPending}>
                 {isPending ? (
                   <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />

@@ -52,3 +52,39 @@ test("the color picker shows its colors in high contrast", async ({ userPage: pa
   await expect(page.locator("[data-color-square]")).toHaveCSS("forced-color-adjust", "none");
   await expect(form.getByRole("slider", { name: "Hue" })).toHaveCSS("forced-color-adjust", "none");
 });
+
+test("a message over an open dialog can be used, and presses nothing behind it", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(
+    `INSERT INTO reminders (user_id, title, starts_at, timezone, done_until)
+     VALUES ($1, 'Pay rent', now() - interval '1 minute', 'UTC', now() - interval '1 hour')`,
+    [user.id],
+  );
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at, last_active_at, planned_work_minutes, planned_break_minutes)
+     VALUES ($1, 'flowtime', 'running', 'work', now() - interval '80 minutes', now() - interval '40 minutes', NULL, NULL)`,
+    [user.id],
+  );
+  await page.goto("/focus");
+  const message = page.locator("[data-sonner-toast]");
+  await expect(message).toBeVisible();
+  await page.getByRole("button", { name: "End session" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Where I stopped").fill("Question 4");
+
+  await message.getByRole("button", { name: /Done/, includeHidden: true }).click();
+  await expect(message.filter({ hasText: "Done: Pay rent" })).toBeVisible();
+  await expect(dialog.getByLabel("Where I stopped")).toHaveValue("Question 4");
+  const saved = async () => {
+    const { rows } = await pool.query(
+      `SELECT status, (SELECT done_until > now() - interval '5 minutes' FROM reminders WHERE user_id = $1) AS done
+       FROM focus_sessions WHERE user_id = $1`,
+      [user.id],
+    );
+    return rows;
+  };
+  await expect.poll(saved).toEqual([{ status: "running", done: true }]);
+});

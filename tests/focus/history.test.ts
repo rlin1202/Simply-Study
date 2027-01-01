@@ -123,7 +123,9 @@ describe("in the database", () => {
   });
 
   it("knows whether there is an older session", async () => {
-    await db.insert(focusSessions).values([ended(userA, "2027-03-10T12:00Z"), ended(userB, "2027-01-10T12:00Z")]);
+    await db.insert(focusSessions).values([ended(userA, "2027-03-10T12:00Z"), ended(userB, "2027-01-10T12:00Z"),
+      // One that is still open is not in the history, so there is nothing to go back to.
+      { userId: userA, mode: "pomodoro", status: "running", currentPhase: "work", phaseStartedAt: new Date("2027-03-01T12:00Z"), startedAt: new Date("2027-03-01T12:00Z") }]);
     expect((await listFocusHistory(userA, week, NEW_YORK)).hasEarlier).toBe(false);
     await db.insert(focusSessions).values(ended(userA, "2027-03-08T04:59Z"));
     expect((await listFocusHistory(userA, week, NEW_YORK)).hasEarlier).toBe(true);

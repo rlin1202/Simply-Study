@@ -5,7 +5,7 @@ import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
 test("write an entry, set its type and mood, and delete it", async ({ userPage: page }) => {
   await page.goto("/journal");
-  await expect(page.getByText("No entries yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
   // An empty list offers the same button a second time, in its guidance.
   await page.getByRole("button", { name: "New entry" }).first().click();
   const text = page.getByLabel("Text", { exact: true });
@@ -30,7 +30,7 @@ test("write an entry, set its type and mood, and delete it", async ({ userPage: 
 
   await page.getByRole("button", { name: "Delete journal entry" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText("No entries yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
 });
 
 test("deleting an older entry does not renumber the others", async ({ userPage: page }) => {

@@ -57,6 +57,7 @@ async function FocusContent() {
         taskOptions={taskOptions}
         noteOptions={toNoteOptions(notes)}
         time={partOfDay(now, timezone)}
+        timeZone={timezone}
         week={buildWeek(dueTasks, now, timezone)}
         lengths={defaultLengths(profile)}
       />

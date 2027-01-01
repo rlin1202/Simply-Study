@@ -758,3 +758,14 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **"The message is there" is not "the save is over".** React shows an error before the transition ends. A press on "Save" in that moment does nothing, so the test typed into a form that wasn't saving.
 - **One row for everyone is shared by all test files.** The tests for failed emails now take the same lock as the tests of the job.
 - **Measure two things at the same moment,** in one `evaluate`. Between two calls the page can move.
+- **`getByText` also finds the page that Next.js keeps hidden.** For a moment after Back, "No notes yet" was there twice. `getByRole` only sees the page on the screen.
+- **Chromium hears of a new `beforeunload` listener a moment later.** On a page without any of our code, a reload right after typing asked nothing in 5 of 131 tries, and in 0 of 130 after one more frame. Take the app out to find whose bug it is.
+
+## 2027-01-01: What the testers found in Focus
+
+- **A page that promises a number has to say what it counted.** The End dialog calculates from what its tab knows. It now sends the start of that phase and whether it was paused, and the server refuses if that isn't true any more.
+- **"Running, and the same kind of phase" doesn't mean the same phase.** Compare the start. A tab stayed at 00:00 and asked every three seconds.
+- **`event.detail` is 0 for the keyboard.** A guard against double clicks doesn't see a held Enter. `event.repeat` on `keydown` does.
+- **Radix turns off the pointer for the whole page while a dialog is open.** What lies above the dialog, such as a message, has to turn it on again, or a tap goes through to what is behind it.
+- **Next.js writes the title again after every refresh.** Remembering the element isn't enough. A `MutationObserver` sees each time.
+- **`useState(props)` is old after the student has been on another page,** because Next.js keeps the page. Compare the props with the ones that filled the fields.

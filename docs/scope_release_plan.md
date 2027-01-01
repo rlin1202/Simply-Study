@@ -574,6 +574,15 @@ Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "n
   - *Chosen by Claude:* only an open Focus page alerts, not another page of the app or a closed tab. *Trade-off:* alerts for a closed tab need push messages from a server at the right second, which the free plans don't offer.
   - *Chosen by Claude:* notifications use a small service worker, because Chrome on Android shows no others. It never answers requests or keeps pages, so it can't show an old version of the app. *Trade-off:* one more file that lives in the browser.
   - *Chosen by Claude:* nothing comes more than two minutes late, for example when a laptop is opened again. "Resume or end?" and the screen still say it. *Trade-off:* a device that was asleep at the end stays silent.
+- **Changes after the tester round of 2027-01-01 (built, chosen by Claude).**
+  - *"End session" saves nothing if the page showed an older phase, or didn't know of a pause in another tab.* The dialog then shows the session as it is now and keeps the notes. *Trade-off:* a second press, but before, the dialog could promise 40 minutes and save one. The tab's own move to the next phase doesn't count as a change, if at most a minute more is saved than it said.
+  - *A tab whose countdown ends takes over the phase that another tab is in.* *Trade-off:* it may still chime at its own old end.
+  - *A tab where nothing was typed in the scratchpad leaves the saved text alone when it ends the session.* *Trade-off:* none. Two tabs that both typed still overwrite each other.
+  - *Two presses of Enter within half a second finish one phase.* *Trade-off:* someone who means both has to wait that long.
+  - *"How long did you work?" uses the account's timezone,* like the history. *Trade-off:* it can differ from the clock of the device.
+  - *New lengths from Preferences replace what was typed in the start form,* if the student left it open meanwhile. *Trade-off:* typed lengths that were never used are lost.
+  - *A tap on a message works while a dialog is open.* It went through to what was behind it, and could end a session. *Trade-off:* none. The message can still cover a button for a moment.
+  - *Left as they are:* text at 200% on a phone makes the three timer buttons overlap, and in high contrast only the text says which work phase it is, not the dots.
 - **Session history** with notes and total study time, and the study time of a task in its view **(built).** *Trade-off:* sessions from before partial work counted show less time than was really worked.
   - *Chosen by Ryan (2026-12-31):* one week at a time, with a bar for each day, the total and the time of each task. No total of all time. *Trade-off:* finding an old session means going back week by week.
   - *Chosen by Claude:* the week goes from Monday to Sunday, as in the drawing, although the months in the app start on Sunday. *Trade-off:* two starts of a week, but a weekend of studying stays in one piece.

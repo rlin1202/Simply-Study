@@ -48,3 +48,19 @@ test("Hebrew in a note starts on the right, with the marks of its lists", async 
   await expect(list).toHaveCSS("padding-right", "24px");
   await expect(list).toHaveCSS("padding-left", "0px");
 });
+
+test("a long Arabic title is cut at its end in a select", async ({ userPage: page, user, pool }) => {
+  await pool.query(`INSERT INTO tasks (user_id, title, position) VALUES ($1, $2, 'V')`, [user.id, "اكتب مقالة عن تاريخ الأندلس ".repeat(4).trim()]);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/focus");
+  const task = page.getByRole("combobox", { name: "Task (optional)" });
+  await task.click();
+  await page.getByRole("option").last().click();
+  // The element that is too long for its place is the one that reads from the right.
+  const cut = await task.evaluate((button) =>
+    [...button.querySelectorAll("span")]
+      .filter((el) => getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth)
+      .map((el) => getComputedStyle(el).direction),
+  );
+  expect(cut).toEqual(["rtl"]);
+});

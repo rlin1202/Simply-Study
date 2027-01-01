@@ -68,19 +68,20 @@ export async function finishPhase(sessionId: string, phaseStartedAt: Date) {
 
 /**
  * Null for a signed-out student. Sending them to the login page would drop what they wrote. With
- * `changed`, nothing was saved: the student worked elsewhere after `until`, and this is the session now.
+ * `changed`, nothing was saved: the student went on elsewhere, and this is the session now.
  */
 export async function endSession(sessionId: string, input: EndSessionInput) {
   const userId = await getUserId();
   if (!userId) return null;
-  const { stoppingPoint, nextAction, scratchpad, until } = endSessionSchema.parse(input);
+  const { stoppingPoint, nextAction, scratchpad, until, seen } = endSessionSchema.parse(input);
   const notes = { stoppingPointNote: stoppingPoint, nextActionNote: nextAction };
   const ended = await endFocusSession(
     userId,
     idSchema.parse(sessionId),
-    { ...notes, scratchpadMd: scratchpad },
+    { ...notes, scratchpadMd: scratchpad ?? undefined },
     new Date(),
     until,
+    seen,
   );
   if (ended === "changed") return { ended: false, notes, changed: await getActiveFocusSession(userId) };
   return { ended, notes };
