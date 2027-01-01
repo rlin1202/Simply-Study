@@ -102,9 +102,16 @@ const HISTORY: Tool[] = [
 /**
  * The formatting buttons. From 768px they are a row above the text. On a phone they lie over the
  * bottom bar while someone writes, just above the on-screen keyboard. For that, the text and the
- * toolbar need a parent with the class `group/writing`.
+ * toolbar need a parent with the class `group/writing`. In a form in a dialog they stay above the
+ * text on a phone too, because there the bottom of the window belongs to the form.
  */
-export function TextToolbar({ editor, className }: { editor: Editor | null; className?: string }) {
+export function TextToolbar({
+  editor,
+  isInForm = false,
+}: {
+  editor: Editor | null;
+  isInForm?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useKeyboardHeight(ref);
   const [isLinking, setIsLinking] = useState(false);
@@ -145,10 +152,15 @@ export function TextToolbar({ editor, className }: { editor: Editor | null; clas
         aria-label="Formatting"
         data-text-toolbar
         className={cn(
-          "flex items-center gap-1 bg-background md:flex-wrap",
-          "max-md:fixed max-md:inset-x-0 max-md:bottom-(--keyboard-height,0px) max-md:z-50 max-md:min-h-14 max-md:justify-evenly max-md:pb-[env(safe-area-inset-bottom)] max-md:gap-0 max-md:border-t max-md:border-border",
-          "max-md:not-focus-within:not-group-has-[[data-text-area]:focus-within]/writing:hidden",
-          className,
+          "flex items-center md:flex-wrap",
+          isInForm
+            ? // All twelve just fit into the dialog, and the seven of a phone need more than its padding leaves.
+              "[&_[role=separator]]:mx-0.5 max-md:-mx-4 max-md:justify-between max-md:touch:[&_button]:min-w-0 max-md:touch:[&_button]:flex-1"
+            : [
+                "gap-1 bg-background",
+                "max-md:fixed max-md:inset-x-0 max-md:bottom-(--keyboard-height,0px) max-md:z-50 max-md:min-h-14 max-md:justify-evenly max-md:pb-[env(safe-area-inset-bottom)] max-md:gap-0 max-md:border-t max-md:border-border",
+                "max-md:not-focus-within:not-group-has-[[data-text-area]:focus-within]/writing:hidden",
+              ],
         )}
       >
         {GROUPS.map((group, i) => (

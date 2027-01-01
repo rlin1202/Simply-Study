@@ -3,6 +3,7 @@
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 
+import type { TextHandle } from "@/components/rich-text/use-text-editor";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -15,7 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import type { Tag, TaskDetails } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { dueToForm, formToDue } from "@/lib/tasks/deadline";
@@ -25,6 +25,7 @@ import { readTime } from "@/lib/tasks/time-text";
 
 import { createTaskAction, updateTaskAction, type ActionError } from "./actions";
 import { ChecklistField, toDrafts, type ChecklistDraft } from "./checklist-field";
+import { DescriptionField } from "./description-field";
 import { DueField } from "./due-field";
 import { TagsField } from "./tags-field";
 
@@ -70,6 +71,7 @@ export function TaskForm({
   const [isSaving, startSaving] = useTransition();
   useLeaveWarning(isSaving);
   const timeField = useRef<HTMLInputElement>(null);
+  const description = useRef<TextHandle>(null);
   const submittedFrom = useRef<HTMLElement>(null);
   const [isAddingTag, startAddingTag] = useTransition();
 
@@ -129,6 +131,7 @@ export function TaskForm({
   }
 
   const titleError = error?.field === "title" ? error.error : null;
+  const descriptionError = error?.field === "descriptionMd" ? error.error : null;
   const isTimeRefused = error?.field === TIME;
   const newTagError = error?.field === NEW_TAG ? error.error : null;
 
@@ -136,9 +139,10 @@ export function TaskForm({
     // A disabled field cannot take focus, so wait until saving has ended.
     if (!error || isSaving) return;
     if (titleError) document.getElementById(`${id}-title`)?.focus();
+    else if (descriptionError) description.current?.focus();
     // Disabling the fields took the focus from the button, or from the field where Enter was pressed.
     else if (document.activeElement === document.body) submittedFrom.current?.focus();
-  }, [error, titleError, isSaving, id]);
+  }, [error, titleError, descriptionError, isSaving, id]);
 
   return (
     // noValidate: the server's messages are shown instead of the browser's own popups.
@@ -164,19 +168,13 @@ export function TaskForm({
           )}
         </div>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-description`}>Description</Label>
-          <Textarea
-            id={`${id}-description`}
-            value={descriptionMd}
-            onChange={(event) => edit(setDescriptionMd)(event.target.value)}
-            className="max-h-60"
-            aria-describedby={`${id}-description-help`}
-          />
-          <p id={`${id}-description-help`} className="text-xs text-muted-foreground">
-            You can use Markdown.
-          </p>
-        </div>
+        <DescriptionField
+          ref={description}
+          value={descriptionMd}
+          onChange={edit(setDescriptionMd)}
+          error={descriptionError}
+          disabled={isSaving}
+        />
 
         <DueField
           value={due}
@@ -218,7 +216,7 @@ export function TaskForm({
         />
         <ChecklistField items={checklist} onChange={edit(setChecklist)} />
 
-        {error && !titleError && !isTimeRefused && !newTagError && (
+        {error && !titleError && !descriptionError && !isTimeRefused && !newTagError && (
           <Alert variant="destructive">
             <CircleAlertIcon aria-hidden />
             {error.error}

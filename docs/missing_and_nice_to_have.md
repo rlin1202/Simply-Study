@@ -8,14 +8,14 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 ## Missing today
 
 - **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
-- **Markdown in task descriptions:** the view of a task shows it formatted, but the form has no buttons for it and shows the signs.
+- **Task descriptions: indenting a list.** Tab leads to the next field there. Typed Markdown with an indent from before stays.
 - **.ics: the room of a class (`LOCATION`):** left out of the import without a word, and an own event has no field for a place.
 - **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
 - **.ics: "this and all later occurrences" changes:** skipped and reported.
 - **.ics: custom time zones:** zones that only the file defines are skipped and reported. IANA and common Windows names work.
 - **.ics: events without a UID:** skipped, because a re-upload couldn't match them.
 - **.ics: events that repeat more than once a day:** refused on purpose, because expanding them could take too long.
-- **Notes and Journal: tables, images, quotes and code** have no button. Typed or pasted Markdown for them stays as plain text.
+- **Notes, Journal and task descriptions: tables, images, quotes and code** have no button. Typed or pasted Markdown for them stays as plain text.
 - **Focus: the scratchpad in two tabs:** the last save wins, without a warning, and the browser keeps only the newest unsaved text. Notes and Journal do warn.
 - **Focus: larger text on a phone.** With the browser's text at 200%, the three buttons of the timer overlap.
 - **Focus: the four dots in high contrast** are hard to see. The text beside them says which work phase it is.

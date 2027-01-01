@@ -774,3 +774,10 @@ These rules were only in private notes. The reasons are in the comments of each 
 
 - **A test can depend on the time of day.** A reminder without a time is due at 9 AM, so its message only shows in tests that run after that. The release was checked at night, and the same test failed in the afternoon. Insert a row that is due already to see the message at any hour.
 - **Making something on top clickable takes the clicks from what is below.** Before, a tap on a message pressed what was behind it, which also hid that `Save` was covered. When a layer starts to take the pointer, check what it lies over.
+
+## 2027-01-01: Formatting buttons for task descriptions
+
+- **Tiptap's `setEditable` counts as an edit.** It sends an update, and the form then wrote the Markdown of an untouched task anew. Pass `false` as the second argument.
+- **One form over another took its Back step.** After the link dialog closed, Back no longer closed the task form, and a few more presses left the page with what was typed. Now only the lowest form has a step, and closes those above it first.
+- **Load on use needs a time limit too, not only a `catch`.** On a bad connection an `import()` neither works nor fails.
+- **The board was carrying the editor already.** Next.js loads the code of Notes ahead for the link in the menu. So the first form costs 1 KB more on most visits, and the board 2 KB.

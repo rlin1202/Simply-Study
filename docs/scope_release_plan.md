@@ -630,7 +630,12 @@ The Focus part was released on 2027-01-01, with migration 0012. Those are the it
   - *To settle, a day without one:* today it can't be clicked. *Suggested:* a typed date without an entry says so and offers the nearest one before and after. *Trade-off:* it can't offer to write one for that day, because entries get today's date by themselves.
 - **Journal: link an entry to a task or focus session, and undo after deleting** *(placed by Claude)*. *Trade-off:* the columns for the link exist, but the page of an entry gets one more thing to fill in.
 - **Optional extra: search the Journal by words,** with the search from Notes. Ryan only asked for dates. *Trade-off:* little extra work once Notes has it, but one more control in a book that is meant to be calm.
-- **Formatting buttons for task descriptions** *(placed by Claude)*. The view of a task already shows the formatting, and the editor from Notes can be reused. *Trade-off:* the task form gets heavier to load.
+- **Formatting buttons for task descriptions** *(placed by Claude)* **(built).** The view of a task already showed the formatting, and the editor from Notes is reused. *Trade-off:* the task form gets heavier to load.
+  - *Chosen by Claude:* the editor loads when the first form opens, not with the board. Until then the description can be read but not changed. *Trade-off:* on a slow connection, the description has to be waited for while the other fields work already.
+  - *Chosen by Claude:* if it can't load within six seconds, a plain field that takes Markdown stands there until the form closes. *Trade-off:* the buttons don't come back in that form, but nobody loses their cursor in the middle of a word.
+  - *Chosen by Claude:* opening and saving a task leaves its description exactly as it was. Once the text is changed, all of it is written anew, for example with `-` in place of `*` for a list. *Trade-off:* the Markdown can look different from what was typed years ago, but shows the same.
+  - *Chosen by Claude:* Tab always leaves the description, also in a list, because Escape closes the form and can't free the keyboard as in Notes. *Trade-off:* a list can't be indented here. One that is indented already stays so.
+  - *Chosen by Claude:* on phones the seven buttons stand above the text and not over the keyboard, because the form scrolls by itself there. *Trade-off:* in a long form they can be out of view while someone writes.
 - **Tasks from repeating events** *(placed by Claude)*. *Trade-off:* it lifts a rule from v1 and must decide which date the task belongs to, so it waits until repeating events can be edited.
 
 ### v3.2 — Flashcards & Quizzes
