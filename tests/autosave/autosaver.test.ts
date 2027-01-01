@@ -396,6 +396,42 @@ describe("leaving", () => {
     expect(readBackup(storage)).toEqual({ version: 0, draft: "ab" });
   });
 
+  it("goes on after Undo, with what the server never got", async () => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change("a");
+    await pause();
+    await calls[0].answer({ status: "saved", version: 2 });
+    saver.change("ab");
+    const { hasUnsaved, putBack } = await saver.delete(async () => {});
+    saver.stop();
+    expect(hasUnsaved).toBe(true);
+    expect(readBackup(storage)).toBeNull();
+
+    putBack();
+    expect(readBackup(storage)).toEqual({ version: 2, draft: "ab" });
+    await pause(60_000);
+    expect(calls).toHaveLength(1);
+    // The page that Next.js kept is opened again.
+    saver.start();
+    expect(calls[1]).toMatchObject({ version: 2, draft: "ab" });
+    await calls[1].answer({ status: "saved", version: 3 });
+    expect(saver.getState()).toMatchObject({ status: "saved", draft: "ab" });
+  });
+
+  it("has nothing for Undo to put back if everything was saved, and can be typed in again", async () => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    const { hasUnsaved, putBack } = await saver.delete(async () => {});
+    putBack();
+    expect(hasUnsaved).toBe(false);
+    expect(readBackup(storage)).toBeNull();
+    expect(saver.getState().status).toBe("saved");
+    saver.change("a");
+    await pause();
+    expect(calls).toMatchObject([{ version: 1, draft: "a" }]);
+  });
+
   it("does not remove a backup that another tab has written since", async () => {
     const { saver, calls, storage } = setup();
     saver.start();

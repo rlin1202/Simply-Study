@@ -12,6 +12,7 @@ import { NotesArt, type SectionIcon } from "@/components/illustrations/section-i
 import { AppPage } from "@/components/shell/app-page";
 import { KeepPlace } from "@/components/shell/keep-place";
 import { Alert } from "@/components/ui/alert";
+import { removeOldDeleted } from "@/db/queries/deleted";
 import { listNoteFolders } from "@/db/queries/note-folders";
 import { listBlankNotes, listNotesIn, type NoteView } from "@/db/queries/notes";
 import { isNearlyFull } from "@/db/queries/storage";
@@ -73,6 +74,7 @@ async function NoteList({ searchParams }: Pick<Props, "searchParams">) {
     listNoteFolders(userId),
     listBlankNotes(userId),
     isNearlyFull(userId, "notes"),
+    removeOldDeleted(userId, "notes"),
   ]);
   const { view, isMissing } = readView(params, folders);
   // Blank ones take room too, and only what is listed can be deleted.

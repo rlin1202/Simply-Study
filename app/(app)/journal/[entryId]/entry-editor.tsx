@@ -9,6 +9,7 @@ import { DeleteButton } from "@/components/editor/delete-button";
 import { DocumentFrame, PAPER_TEXT } from "@/components/editor/document-page";
 import { SaveProblem } from "@/components/editor/save-problem";
 import { SaveState } from "@/components/editor/status-bar";
+import { offerUndo } from "@/components/editor/undo-delete";
 import { Book } from "@/components/journal/book";
 import { MoodPicker } from "@/components/journal/mood-picker";
 import { TextArea } from "@/components/rich-text/text-area";
@@ -37,7 +38,8 @@ import {
 import { monthOf } from "@/lib/journal/month";
 
 import { deleteJournalEntryAction } from "../actions";
-import { JOURNAL } from "./section";
+import { restoreJournalEntryAction } from "../restore-action";
+import { entryLinkId, JOURNAL } from "./section";
 
 const isSame = (a: JournalDraft, b: JournalDraft) =>
   a.bodyMd === b.bodyMd && a.entryType === b.entryType && a.moodLevel === b.moodLevel;
@@ -85,7 +87,17 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
           <DeleteButton
             noun="journal entry"
             onDelete={async () => {
-              await saver.delete(() => deleteJournalEntryAction(entry.id));
+              let wasSaved = false;
+              const editor = await saver.delete(async () => {
+                wasSaved = await deleteJournalEntryAction(entry.id);
+              });
+              offerUndo({
+                name: "Entry",
+                wasSaved,
+                editor,
+                restore: () => restoreJournalEntryAction(entry.id),
+                focusId: entryLinkId(entry.id),
+              });
               router.replace(JOURNAL.href);
               router.refresh();
             }}

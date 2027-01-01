@@ -30,6 +30,13 @@ export type AutosaveState<Draft> = {
   hasBackup: boolean;
 };
 
+export type UndoDelete = {
+  /** Whether there was text that the server never got. */
+  hasUnsaved: boolean;
+  /** Lets the editor go on, and puts such text back into this browser. */
+  putBack: () => void;
+};
+
 export type AutosaverOptions<Draft> = {
   initial: Versioned<Draft>;
   /** Unique for this text. The backup is stored under it. */
@@ -154,8 +161,11 @@ export class Autosaver<Draft> {
   /**
    * Deletes the text with `onServer`. If that works, its backup goes too and nothing more is saved.
    * It waits for a running save first, which could otherwise create the text right after.
+   *
+   * Returns what Undo has to call once the server has the text again. Next.js can keep this editor
+   * for the next visit, and it would go on saying that the text was deleted.
    */
-  async delete(onServer: () => Promise<void>): Promise<void> {
+  async delete(onServer: () => Promise<void>): Promise<UndoDelete> {
     this.#isDeleting = true;
     this.#clearTimer();
     try {
@@ -168,8 +178,20 @@ export class Autosaver<Draft> {
     }
     this.#isDiscarded = true;
     this.#clearTimer();
+    const before = this.#state;
+    const hasUnsaved = before.status !== "saved";
     this.#removeBackup();
     this.#update({ status: "missing", theirs: null });
+    const putBack = () => {
+      this.#isDeleting = false;
+      this.#isDiscarded = false;
+      this.#update(before);
+      if (!hasUnsaved) return;
+      // For a page that isn't kept. Opening the text again saves it, as after a reload.
+      this.#writeBackup(before.draft);
+      if (this.#isActive) this.flush();
+    };
+    return { hasUnsaved, putBack };
   }
 
   /** The page was loaded again. Takes newer text from the server unless there are own changes. */

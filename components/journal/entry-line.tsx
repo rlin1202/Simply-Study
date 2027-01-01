@@ -10,9 +10,12 @@ import { MoodFace } from "./mood-face";
 
 /** One entry in a list, as a link to it. */
 export function EntryLine({
+  id,
   entry,
   withYear = false,
 }: {
+  /** For the focus after Undo. An entry can be on the page twice, so only one of the two has it. */
+  id?: string;
   entry: JournalListItem;
   /** For a list that no heading says the year of. */
   withYear?: boolean;
@@ -20,6 +23,7 @@ export function EntryLine({
   return (
     <li className="border-b border-journal-line">
       <Link
+        id={id}
         href={`/journal/${entry.id}`}
         className={cn("-mx-2 flex flex-col gap-1 rounded-md px-2 py-3 hover:bg-journal-soft", focusRing)}
       >

@@ -52,7 +52,7 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 - **The app in other languages.** A large change: the text is in about 140 files, and dates are always in US English.
 - **Reminders: notifications on the device,** also when the app is closed.
 - **Reminders: a button to be reminded again in ten minutes.**
-- **Undo** after deleting a note or entry.
+- **Recently deleted:** a place to find notes and entries after the 10 seconds of Undo. Their rows stay for a day, but nothing shows them.
 - **Merge two versions** of a note after a conflict, instead of choosing one.
 - **Paging** for very long lists of notes or entries.
 - **Calendar: jump to the first imported event** after an import.

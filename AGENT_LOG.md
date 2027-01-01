@@ -796,3 +796,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Next.js shows a kept page again, with its state, also after a click on a link.** A month passed from the server as the first state was ignored the second time. With the month in the address, read by `useSearchParams`, both always agree.
 - **A date field reports half-typed years.** Typing 2026 goes through 0002, 0020 and 0202. Keep what was typed as it is, and only look for a day that `daySchema` accepts.
 - **A sticky column that can grow needs its own scrolling.** Otherwise its end stays out of view until the page ends.
+
+## 2027-01-01: Undo after deleting notes and entries
+
+- **Next.js keeps the page that was deleted.** After Undo, the same link opened the old editor, which still said that the note was deleted and saved nothing. `Autosaver.delete` now returns what Undo has to call to let it go on. Only the browser test found this.
+- **One condition for "not deleted", and a test that lists every query.** `notesOf` and `entriesOf` have it, and a new query fails the test until someone says what it returns for a deleted row.
+- **Count for the limit, but don't block with it.** `isFull` counts what the student sees. `makeRoom` keeps the number of rows under the limit, and only when a place is really needed, so opening an empty page doesn't cost the Undo.

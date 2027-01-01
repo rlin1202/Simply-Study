@@ -1,0 +1,124 @@
+import type { Page } from "@playwright/test";
+
+import { expect, expectAccessible, test } from "./test";
+
+const SECTIONS = [
+  {
+    path: "/notes",
+    name: "Note",
+    newOne: "New note",
+    noneYet: "No notes yet",
+    insert: `INSERT INTO notes (user_id, title, body_md, excerpt, content_version) VALUES ($1, 'Cells', 'Text', 'Text', 2)`,
+    link: /^Cells/,
+    /** What Undo gives the focus to. */
+    focused: (page: Page) => page.getByRole("button", { name: "Actions for Cells" }),
+    table: "notes",
+  },
+  {
+    path: "/journal",
+    name: "Entry",
+    newOne: "New entry",
+    noneYet: "No entries yet",
+    insert: `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md, content_version) VALUES ($1, 7, '2027-01-04', 'Text', 2)`,
+    link: /Entry #7/,
+    focused: (page: Page) => page.getByRole("link", { name: /Entry #7/ }),
+    table: "journal_entries",
+  },
+];
+
+const text = (page: Page) => page.getByLabel("Text", { exact: true });
+/** The message that was pressed is still fading out when the next one comes. */
+const undo = (page: Page, message: string) =>
+  page.getByRole("listitem").filter({ hasText: message }).getByRole("button", { name: "Undo" });
+/** On a phone it is in the menu of a note. */
+async function deleteOpen(page: Page) {
+  const button = page.getByRole("button", { name: /^Delete (note|journal entry)$/ });
+  if (await button.isVisible()) await button.click();
+  else {
+    await page.getByRole("button", { name: /^Actions for/ }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+  }
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("You can undo this right after.");
+  await question.getByRole("button", { name: "Delete" }).click();
+}
+
+for (const { path, name, newOne, noneYet, insert, link, focused, table } of SECTIONS) {
+  test(`${path}: Undo after deleting brings it back to the list`, { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+    await pool.query(insert, [user.id]);
+    await page.goto(path);
+    await page.getByRole("link", { name: link }).click();
+    await expect(text(page)).toHaveText("Text");
+    await deleteOpen(page);
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    await expect(page.getByText(`${name} deleted`)).toBeVisible();
+    await expectAccessible(page);
+
+    await undo(page, `${name} deleted`).click();
+    await expect(page.getByText(`${name} restored`)).toBeVisible();
+    await expect(focused(page)).toBeFocused();
+    await page.getByRole("link", { name: link }).click();
+    await text(page).fill("Text after Undo");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  });
+
+  test(`${path}: Undo that fails says so, and works once the connection is back`, async ({ userPage: page, user, pool }) => {
+    await pool.query(insert, [user.id]);
+    await page.goto(path);
+    await page.getByRole("link", { name: link }).click();
+    await expect(text(page)).toBeVisible();
+    await deleteOpen(page);
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    const isAction = (method: string) => method === "POST";
+    await page.route("**/*", (route) => (isAction(route.request().method()) ? route.abort() : route.continue()));
+    await undo(page, `${name} deleted`).click();
+    await expect(page.getByText(`The ${name.toLowerCase()} is still deleted. Check your connection`)).toBeVisible();
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    await page.unroute("**/*");
+    await undo(page, "is still deleted").click();
+    await expect(page.getByRole("link", { name: link })).toBeVisible();
+
+    // Really gone, as on a full account.
+    await page.getByRole("link", { name: link }).click();
+    await expect(text(page)).toBeVisible();
+    await deleteOpen(page);
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    await pool.query(`DELETE FROM ${table} WHERE user_id = $1`, [user.id]);
+    await undo(page, `${name} deleted`).click();
+    await expect(page.getByText("It can't be brought back any more.")).toBeVisible();
+  });
+
+  test(`${path}: Undo brings back text that was never saved`, async ({ userPage: page }) => {
+    await page.goto(path);
+    await page.getByRole("button", { name: newOne }).first().click();
+    await expect(text(page)).toBeVisible();
+    await page.route("**/api/**", (route) => route.abort());
+    await text(page).fill("Written on the train");
+    await expect(page.getByText("Saved locally")).toBeVisible();
+    await deleteOpen(page);
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open and save it" })).toHaveCount(0);
+    await page.unroute("**/api/**");
+    await undo(page, `${name} deleted`).click();
+    await page.getByRole("link", { name: "Open and save it" }).click();
+    await expect(text(page)).toHaveText("Written on the train");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  });
+
+  // A prefetch of the list removes nothing, because it never reaches the database: prefetch.e2e.ts.
+  test(`${path}: opening the list removes what was deleted more than a day ago`, async ({ userPage: page, user, pool }) => {
+    await pool.query(insert, [user.id]);
+    const rows = async () => (await pool.query(`SELECT 1 FROM ${table} WHERE user_id = $1`, [user.id])).rows.length;
+    const deletedSince = (hours: number) =>
+      pool.query(`UPDATE ${table} SET deleted_at = now() - $2 * interval '1 hour' WHERE user_id = $1`, [user.id, hours]);
+    await deletedSince(23);
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    expect(await rows()).toBe(1);
+
+    await deletedSince(25);
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    expect(await rows()).toBe(0);
+  });
+}

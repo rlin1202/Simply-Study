@@ -6,6 +6,7 @@ import { beforeEach, expect, it } from "vitest";
 import { db } from "@/db";
 import * as calendar from "@/db/queries/calendar";
 import * as imports from "@/db/queries/calendar-import";
+import * as deleted from "@/db/queries/deleted";
 import * as focus from "@/db/queries/focus";
 import * as focusHistory from "@/db/queries/focus-history";
 import * as journal from "@/db/queries/journal";
@@ -371,7 +372,12 @@ const WRITES: Record<string, Write> = {
   },
   deleteNote: {
     run: (caller) => notes.deleteNote(caller, a.noteIds[0]),
-    changes: ["- notes Note 1"],
+    changes: ["~ notes Note 1: deletedAt"],
+  },
+  restoreNote: {
+    before: () => notes.deleteNote(userA, a.noteIds[0]),
+    run: (caller) => notes.restoreNote(caller, a.noteIds[0]),
+    changes: ["~ notes Note 1: deletedAt"],
   },
   saveJournalEntry: {
     run: (caller) => journal.saveJournalEntry(caller, a.entryIds[0], 1, { bodyMd: "Text", entryType: "freeform", moodLevel: 3 }),
@@ -379,7 +385,12 @@ const WRITES: Record<string, Write> = {
   },
   deleteJournalEntry: {
     run: (caller) => journal.deleteJournalEntry(caller, a.entryIds[0]),
-    changes: ["- journal_entries Entry 1"],
+    changes: ["~ journal_entries Entry 1: deletedAt"],
+  },
+  restoreJournalEntry: {
+    before: () => journal.deleteJournalEntry(userA, a.entryIds[0]),
+    run: (caller) => journal.restoreJournalEntry(caller, a.entryIds[0]),
+    changes: ["~ journal_entries Entry 1: deletedAt"],
   },
   updateReminder: {
     run: async (caller) =>
@@ -460,6 +471,21 @@ it("a setting changes for one student", async () => {
   expect(await changesOf(() => morning.setMorningEmail(userA, false))).toEqual(["~ user_profiles: morningEmail"]);
 });
 
+it("only the student's own rows that were deleted more than a day ago are removed", async () => {
+  const theirs = async () => (await db.select().from(schema.notes).where(inArray(schema.notes.userId, [userB])))[0].id;
+  await notes.deleteNote(userA, a.noteIds[0]);
+  await notes.deleteNote(userB, await theirs());
+  await journal.deleteJournalEntry(userA, a.entryIds[1]);
+
+  const hours = (n: number) => new Date(Date.now() + n * 60 * 60 * 1000);
+  expect(await changesOf(() => deleted.removeOldDeleted(userA, "notes", hours(23)))).toEqual([]);
+  expect(await changesOf(() => deleted.makeRoom(userA, "notes"))).toEqual([]);
+  expect(await changesOf(() => deleted.removeOldDeleted(userA, "notes", hours(25)))).toEqual(["- notes Note 1"]);
+  expect(await changesOf(() => deleted.removeOldDeleted(userA, "journal entries", hours(25)))).toEqual([
+    "- journal_entries Entry 2",
+  ]);
+});
+
 /** Queries that write but take no row of a student, and where they are tested. */
 const EXCEPTIONS: Record<string, string> = {
   updateTimezone: "above",
@@ -478,6 +504,8 @@ const EXCEPTIONS: Record<string, string> = {
   createTag: "only adds",
   createNoteFolder: "only adds",
   createJournalEntry: "only adds",
+  removeOldDeleted: "above",
+  makeRoom: "tests/notes/undo-delete.test.ts",
   createOwnEvent: "only adds",
   createReminder: "only adds",
   importNewCalendar: "only adds",

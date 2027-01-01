@@ -319,6 +319,8 @@ function mayasRows(now: Date): StudentRows {
         ),
         lastEditedAt: at(-8, "14:00"),
       },
+      // In no list, and removed when Maya opens her notes a day later.
+      { id: id("note/deleted"), ...page("Deleted today", "Nobody should see this."), lastEditedAt: at(-2, "10:00"), deletedAt: now },
       { id: id("note/archived"), ...page("Packing list", "- Charger\n- Notebook"), lastEditedAt: at(-40, "10:00"), archivedAt: at(-39, "10:00") },
     ],
 

@@ -54,6 +54,8 @@ export const notes = pgTable(
     pinnedAt: instant("pinned_at"),
     archivedAt: instant("archived_at"),
     lastEditedAt: instant("last_edited_at").notNull().defaultNow(),
+    // Kept for a day, for Undo. Every query has to leave these rows out.
+    deletedAt: instant("deleted_at"),
     ...timestamps(),
   },
   (t) => [
@@ -94,6 +96,8 @@ export const journalEntries = pgTable(
     bodyMd: text("body_md").notNull().default(""),
     contentVersion: integer("content_version").notNull().default(1),
     wordCount: integer("word_count").notNull().default(0),
+    // As in notes. MAX(entry_number) includes these rows, or Undo could bring back a taken number.
+    deletedAt: instant("deleted_at"),
     ...timestamps(),
   },
   (t) => [

@@ -20,8 +20,7 @@ import type { NotePlace, OpenNote } from "@/db/queries/notes";
 import { NOT_CREATED } from "@/lib/autosave/types";
 import { focusFirst } from "@/lib/focus-first";
 
-import { deleteNoteAction } from "../actions";
-import { NoteMenu, noteMenuId, restoreNote } from "../note-menu";
+import { deleteNote, NoteMenu, noteMenuId, restoreNote } from "../note-menu";
 import { NOTES } from "./section";
 
 export function NoteEditor({
@@ -47,7 +46,7 @@ export function NoteEditor({
     attributes: PAPER_TEXT,
   });
   async function remove() {
-    await saver.delete(() => deleteNoteAction(note.id));
+    await deleteNote(note.id, (onServer) => saver.delete(onServer));
     router.replace(NOTES.href);
     router.refresh();
   }

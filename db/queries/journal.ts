@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, lt, not, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, not, sql } from "drizzle-orm";
 import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
@@ -7,6 +7,7 @@ import { journalEntries } from "@/db/schema";
 import { FIRST_SAVED, NOT_CREATED, type SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
 
+import { makeRoom } from "./deleted";
 import { isFull } from "./storage";
 
 type JournalEntry = typeof journalEntries.$inferSelect;
@@ -39,6 +40,10 @@ export type JournalNeighbor = Pick<JournalEntry, "id" | "entryDate">;
 const blank = (entries: Record<"contentVersion" | "bodyMd" | "moodLevel", AnyPgColumn>) =>
   and(eq(entries.contentVersion, 1), eq(entries.bodyMd, ""), isNull(entries.moodLevel))!;
 
+/** The user's entries without the deleted ones. Every query starts from this, or from ownEntry. */
+const entriesOf = (userId: string, entries: Record<"userId" | "deletedAt", AnyPgColumn> = journalEntries) =>
+  and(eq(entries.userId, userId), isNull(entries.deletedAt));
+
 /**
  * The user's entries, newest first, or only the first `limit` of them. Blank ones are left out unless
  * `withBlank` is set, as in listNotes. Postgres sends only the start of each text, so the list stays
@@ -60,7 +65,7 @@ export async function listJournalEntries(
       start: sql<string>`left(${journalEntries.bodyMd}, ${EXCERPT_SOURCE_LENGTH})`,
     })
     .from(journalEntries)
-    .where(and(eq(journalEntries.userId, userId), withBlank ? undefined : not(blank(journalEntries))))
+    .where(and(entriesOf(userId), withBlank ? undefined : not(blank(journalEntries))))
     .orderBy(desc(journalEntries.entryNumber));
   const rows = await (limit === undefined ? query : query.limit(limit));
   return rows.map(({ start, ...entry }) => ({ ...entry, excerpt: excerptOf(start) }));
@@ -82,7 +87,7 @@ export async function getJournalEntry(
       .from(other)
       .where(
         and(
-          eq(other.userId, userId),
+          entriesOf(userId, other),
           compare(other.entryNumber, journalEntries.entryNumber),
           not(blank(other)),
         ),
@@ -122,7 +127,7 @@ export async function newJournalEntry(
   const [older] = await db
     .select({ id: journalEntries.id, entryDate: journalEntries.entryDate })
     .from(journalEntries)
-    .where(and(eq(journalEntries.userId, userId), not(blank(journalEntries))))
+    .where(and(entriesOf(userId), not(blank(journalEntries))))
     .orderBy(desc(journalEntries.entryNumber))
     .limit(1);
   return {
@@ -142,7 +147,7 @@ export async function listBlankEntries(userId: string): Promise<{ id: string }[]
   return db
     .select({ id: journalEntries.id })
     .from(journalEntries)
-    .where(and(eq(journalEntries.userId, userId), blank(journalEntries)))
+    .where(and(entriesOf(userId), blank(journalEntries)))
     .orderBy(desc(journalEntries.entryNumber));
 }
 
@@ -151,7 +156,8 @@ export async function listBlankEntries(userId: string): Promise<{ id: string }[]
  * on which it was opened, from dayIn().
  *
  * Without the lock, two requests at once would read the same highest number and one would fail.
- * The unique index on (user_id, entry_number) finds that number in O(log n).
+ * The unique index on (user_id, entry_number) finds that number in O(log n). Deleted entries count,
+ * because Undo can bring one back with its number.
  *
  * Null if the id is taken, as in createNote.
  */
@@ -199,6 +205,7 @@ export async function saveJournalEntry(
   if (baseVersion === NOT_CREATED) {
     if (entryDate && !(await getJournalEntry(userId, entryId))) {
       if (await isFull(userId, "journal entries")) return { status: "full" };
+      await makeRoom(userId, "journal entries");
       const created = await createJournalEntry(userId, entryId, entryDate, draft);
       if (created) return { status: "saved", ...created };
     }
@@ -224,11 +231,29 @@ export async function saveJournalEntry(
   return isSame ? { status: "saved", version } : { status: "conflict", version, draft: theirs };
 }
 
-/** Deletes the entry for good. Returns false if the user has no such entry. */
+/** Undo can bring it back for a day, see deleted.ts. Returns false if the user has no such entry. */
 export async function deleteJournalEntry(userId: string, entryId: string): Promise<boolean> {
-  const result = await db.delete(journalEntries).where(ownEntry(userId, entryId));
+  const result = await db
+    .update(journalEntries)
+    .set({ deletedAt: new Date() })
+    .where(ownEntry(userId, entryId));
+  return result.rowCount === 1;
+}
+
+/** Brings a deleted entry back with its number. Returns false if it isn't there any more. */
+export async function restoreJournalEntry(userId: string, entryId: string): Promise<boolean> {
+  const result = await db
+    .update(journalEntries)
+    .set({ deletedAt: null })
+    .where(
+      and(
+        eq(journalEntries.userId, userId),
+        eq(journalEntries.id, entryId),
+        isNotNull(journalEntries.deletedAt),
+      ),
+    );
   return result.rowCount === 1;
 }
 
 const ownEntry = (userId: string, entryId: string) =>
-  and(eq(journalEntries.userId, userId), eq(journalEntries.id, entryId));
+  and(entriesOf(userId), eq(journalEntries.id, entryId));

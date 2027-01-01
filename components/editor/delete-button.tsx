@@ -105,7 +105,7 @@ export function DeleteDialog({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this {noun}?</AlertDialogTitle>
-          <AlertDialogDescription>This can&apos;t be undone.</AlertDialogDescription>
+          <AlertDialogDescription>You can undo this right after.</AlertDialogDescription>
         </AlertDialogHeader>
         {hasFailed && (
           <Alert variant="destructive">Couldn&apos;t delete the {noun}. Try again.</Alert>

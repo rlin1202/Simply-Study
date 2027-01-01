@@ -8,8 +8,9 @@ import {
   renameNoteFolder,
   type NoteFolder,
 } from "@/db/queries/note-folders";
-import { organizeNote } from "@/db/queries/notes";
+import { organizeNote, restoreNote } from "@/db/queries/notes";
 import { isFull } from "@/db/queries/storage";
+import type { RestoreResult } from "@/components/editor/undo-delete";
 import { getUserId } from "@/lib/auth/session";
 import { folderIdSchema, folderNameSchema, noteIdSchema, notePlaceSchema } from "@/lib/notes/draft";
 import { fullMessage } from "@/lib/storage-limits";
@@ -64,6 +65,16 @@ export async function deleteFolderAction(folderId: unknown): Promise<Result> {
   if (id.success) await deleteNoteFolder(userId, id.data);
   refresh();
   return DONE;
+}
+
+/** Undo after deleting. "gone" means that trying again won't help. */
+export async function restoreNoteAction(noteId: unknown): Promise<RestoreResult> {
+  const userId = await getUserId();
+  if (!userId) return "signed-out";
+  const id = noteIdSchema.safeParse(noteId);
+  if (!id.success || !(await restoreNote(userId, id.data))) return "gone";
+  refresh();
+  return "restored";
 }
 
 /** Moves, pins or archives a note. `change` has only what the student changed. */
