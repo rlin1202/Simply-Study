@@ -3,7 +3,7 @@
 import { cn } from "cn";
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, HistoryIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useId, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { DeleteButton } from "@/components/delete-button";
@@ -28,6 +28,7 @@ import {
   type TaskTime,
 } from "@/lib/focus/history";
 import { MAX_WEEK_SESSIONS } from "@/lib/focus/limits";
+import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { formatLongDay } from "@/lib/journal/day";
 
@@ -257,6 +258,13 @@ function SessionRow({
   onDelete: () => void;
 }) {
   const { taskTitle, startedAt, endedAt, isFlowtime, workSeconds } = session;
+  const deleteId = useId();
+  // The heading of the list got the focus meanwhile, and this row can be far below it. Whoever has
+  // gone on to something else stays there.
+  useEffect(() => {
+    const isWaiting = document.activeElement === document.body || document.activeElement?.id === SESSIONS_ID;
+    if (problem && isWaiting) focusFirst(deleteId);
+  }, [problem, deleteId]);
   const title = taskTitle ?? "No task";
   const time = `${formatTime(startedAt, timeZone)} to ${formatTime(endedAt, timeZone)}`;
   const notes = [
@@ -277,6 +285,7 @@ function SessionRow({
         </div>
         <p className="shrink-0 text-sm font-bold tabular-nums">{studyTimeText(workSeconds)}</p>
         <DeleteButton
+          id={deleteId}
           name={`session: ${title}, ${time}`}
           question="Delete this session?"
           explanation={`${studyTimeText(workSeconds)} on “${title}” (${time}) and its notes will be deleted. This can't be undone.`}

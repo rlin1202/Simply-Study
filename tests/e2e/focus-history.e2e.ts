@@ -74,3 +74,18 @@ test("deleting the only session leaves the focus on the page", async ({ userPage
   await expect(page.getByRole("heading", { name: "No sessions yet" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Sessions" })).toBeFocused();
 });
+
+test("a deletion that fails shows its message, also far down the list", async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, started_at, ended_at, actual_work_seconds)
+     SELECT $1, 'pomodoro', 'completed', now() - n * interval '1 second', now(), 1500 FROM generate_series(1, 30) n`,
+    [user.id],
+  );
+  await page.goto("/focus/history");
+  const last = page.getByRole("button", { name: /^Delete session/ }).last();
+  await last.press("Enter");
+  await page.route("**", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).press("Enter");
+  await expect(last).toBeFocused();
+  await expect(page.getByText(/didn't reach the server/)).toBeInViewport();
+});

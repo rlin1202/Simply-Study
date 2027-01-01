@@ -93,5 +93,19 @@ it("keeps the focus on the page when the only session is deleted, and when it co
 
   await act(async () => fail(new Error("offline")));
   expect(screen.getByRole("alert").textContent).toContain("didn't reach the server");
+  expect(document.activeElement).toBe(button(/^Delete session: Essay/));
+});
+
+it("doesn't take the focus from a student who has gone on when a deletion fails", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);
+  let fail: (reason: Error) => void = () => {};
+  vi.mocked(deleteSession).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  render(<HistoryScreen {...props} />);
+  await deleteEssay();
   expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Sessions" }));
+
+  button("Week before").focus();
+  await act(async () => fail(new Error("offline")));
+  expect(screen.getByRole("alert")).toBeTruthy();
+  expect(document.activeElement).toBe(button("Week before"));
 });
