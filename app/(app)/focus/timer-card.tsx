@@ -1,7 +1,8 @@
 import { cn } from "cn";
-import { BookOpenIcon, CoffeeIcon, PauseIcon } from "lucide-react";
+import { BookOpenIcon, CircleAlertIcon, CoffeeIcon, PauseIcon } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { ActiveFocusSession } from "@/db/queries/focus";
@@ -124,6 +125,12 @@ export function TimerCard({
           />
         </div>
       </div>
+      {activity.problem && (
+        <Alert variant="destructive" className="text-left">
+          <CircleAlertIcon aria-hidden />
+          {activity.problem}
+        </Alert>
+      )}
       {isReturning && (
         <div className="flex flex-col gap-1">
           <p className="text-base font-bold">Resume or end?</p>

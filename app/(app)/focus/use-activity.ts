@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ActiveFocusSession } from "@/db/queries/focus";
+import { actionError } from "@/lib/action-error";
 import { createActivityLog } from "@/lib/focus/activity";
 
 import { reportActivity } from "./actions";
@@ -14,19 +15,36 @@ export type ActivityLog = {
   setAsking: (isAsking: boolean) => void;
 };
 
+const NOT_REACHED =
+  "This page can't reach the server. Your time goes on here, but it is only saved once you're back online and end the session.";
+const SIGNED_OUT =
+  "You're signed out. Sign in again in another tab, or this session ends by itself after 12 hours.";
+
 /** Tells the server now and then that the student is at work in a flowtime session. */
-export function useActivity({ id, status, lastActiveAt, phaseStartedAt }: ActiveFocusSession): ActivityLog {
+export function useActivity({ id, status, lastActiveAt, phaseStartedAt }: ActiveFocusSession): ActivityLog & { problem: string | null } {
   const log = useRef<ReturnType<typeof createActivityLog> | null>(null);
   const start = status === "running" ? (lastActiveAt?.getTime() ?? null) : null;
   // A new phase begins with a press, and so does the time after a pause.
   const phase = phaseStartedAt?.getTime();
   const logKey = [id, start, phase].join();
+  // With the key, so that it goes away when the session has changed, which took the server.
+  const [problem, setProblem] = useState<{ logKey: string; text: string } | null>(null);
   const shownKey = useRef<string | null>(null);
   useEffect(() => {
     // Coming back to this page with Back runs the effects again, and the log knows more than `start`.
     if (shownKey.current === logKey) return;
     shownKey.current = logKey;
-    log.current = start === null ? null : createActivityLog(start, () => reportActivity(id));
+    const report = async () => {
+      let text = SIGNED_OUT;
+      try {
+        if (await reportActivity(id)) return setProblem(null);
+      } catch (reason) {
+        text = actionError(reason, NOT_REACHED);
+      }
+      setProblem({ logKey, text });
+      throw new Error(text);
+    };
+    log.current = start === null ? null : createActivityLog(start, report);
   }, [id, start, logKey]);
 
   // Not a part of the log, because a new log can begin while the question is open.
@@ -48,5 +66,5 @@ export function useActivity({ id, status, lastActiveAt, phaseStartedAt }: Active
   }, []);
 
   const awaySince = useCallback((now: number) => log.current?.awaySince(now) ?? null, []);
-  return { awaySince, setAsking };
+  return { awaySince, setAsking, problem: problem?.logKey === logKey ? problem.text : null };
 }

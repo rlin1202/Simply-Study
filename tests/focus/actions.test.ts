@@ -82,7 +82,7 @@ describe("focus actions", () => {
     signedIn.userId = userB;
     await reportActivity(session.id);
     signedIn.userId = "";
-    await reportActivity(session.id);
+    expect(await reportActivity(session.id)).toBe(false);
     expect(await row(session.id)).toEqual(before);
 
     signedIn.userId = userA;
