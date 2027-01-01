@@ -333,10 +333,11 @@ describe("flowtime", () => {
   async function begin() {
     vi.mocked(actions.endSession).mockReset().mockResolvedValue({ ended: true, notes: { stoppingPointNote: null, nextActionNote: null } });
     vi.mocked(actions.startSession).mockResolvedValue({ session: flowtime, started: true });
-    render(page("visible"));
+    const { rerender } = render(page("visible"));
     fireEvent.click(screen.getByRole("button", { name: "Flowtime" }));
     fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
     await pass(0);
+    return rerender;
   }
   /** fireEvent.click sends no pointerdown, which a real press always does first. */
   function press(name: string) {
@@ -394,5 +395,19 @@ describe("flowtime", () => {
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByText(/40 min of work will be saved/)).toBeDefined();
     expect(actions.reportActivity).toHaveBeenCalledWith("session");
+  });
+
+  it("still knows when the student was last at work after going to another page and back", async () => {
+    const rerender = await begin();
+    for (let minute = 0; minute < 60; minute += 10) {
+      await jump(10 * MINUTE);
+      fireEvent.wheel(document.body);
+    }
+    rerender(page("hidden"));
+    await jump(2 * MINUTE);
+    rerender(page("visible"));
+    press("End session");
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByText(/62 min of work will be saved/)).toBeDefined();
   });
 });
