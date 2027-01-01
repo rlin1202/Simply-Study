@@ -35,8 +35,6 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **Account controls:** downloading your data and deleting your own account.
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
-- **Focus: finish early:** skip a break or end a work phase early. It is refused today. Planned for v3.1.
-- **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only". Planned for v3.1.
 - **Focus: long break:** a longer break after every fourth work phase.
 - **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.1.
 - **Focus: alert while another page or no page of the app is open.** Only an open Focus page tells when a phase ends.

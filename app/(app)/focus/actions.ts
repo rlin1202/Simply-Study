@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import {
   completeFocusPhase,
   endFocusSession,
+  finishFocusPhase,
   linkFocusTask,
   pauseFocusSession,
   resumeFocusSession,
@@ -17,6 +18,7 @@ import { getUserId, requireUserId } from "@/lib/auth/session";
 import {
   endSessionSchema,
   idSchema,
+  phaseStartSchema,
   planSchema,
   scratchpadSchema,
   taskLinkSchema,
@@ -45,6 +47,12 @@ export async function resumeSession(sessionId: string) {
 
 export async function completePhase(sessionId: string) {
   return completeFocusPhase(await requireUserId(), idSchema.parse(sessionId));
+}
+
+/** `phaseStartedAt` names the phase that the student saw when they pressed the button. */
+export async function finishPhase(sessionId: string, phaseStartedAt: Date) {
+  const userId = await requireUserId();
+  return finishFocusPhase(userId, idSchema.parse(sessionId), phaseStartSchema.parse(phaseStartedAt));
 }
 
 /** Null for a signed-out student. Sending them to the login page would drop what they wrote. */

@@ -27,6 +27,8 @@ const note = text(MAX_NOTE_LENGTH).transform((value) => value.trim() || null);
 
 export const idSchema = z.uuid();
 
+export const phaseStartSchema = z.date();
+
 export const taskLinkSchema = idSchema.nullable();
 
 export const scratchpadSchema = text(MAX_SCRATCHPAD_LENGTH);

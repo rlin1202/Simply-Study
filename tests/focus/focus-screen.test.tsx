@@ -16,6 +16,7 @@ vi.mock("@/app/(app)/focus/actions", () => ({
   resumeSession: vi.fn(),
   endSession: vi.fn(),
   completePhase: vi.fn(),
+  finishPhase: vi.fn(),
   linkTask: vi.fn(),
   createFocusNote: vi.fn(),
   saveScratchpad: vi.fn(),
@@ -195,6 +196,50 @@ describe("focus mode", () => {
 
     expect(screen.getByRole("alert").textContent).toContain("signed out");
     expect(stopped.value).toBe("Question 4");
+  });
+
+  it("says how much work is saved before the session ends", () => {
+    show({ ...session, actualWorkSeconds: 25 * 60, phaseStartedAt: new Date(START.getTime() - 7 * MINUTE) });
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    expect(screen.getByText("32 min of work will be saved, with the 7 min of this phase.")).toBeDefined();
+  });
+
+  describe("finishing early", () => {
+    const finish = () => screen.getByRole("button", { name: "Finish early" });
+    const showRunning = async () => {
+      vi.mocked(actions.resumeSession).mockResolvedValue(session);
+      show(session);
+      expect(screen.queryByRole("button", { name: "Finish early" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      await pass(0);
+    };
+
+    it("starts the break, names the phase it saw and ignores the rest of a double-click", async () => {
+      vi.mocked(actions.finishPhase).mockReset().mockResolvedValue({
+        ...session,
+        currentPhase: "break",
+        phaseStartedAt: START,
+      });
+      await showRunning();
+      fireEvent.click(finish(), { detail: 1 });
+      await pass(0);
+      expect(actions.finishPhase).toHaveBeenCalledWith("session", START);
+      expect(screen.getByRole("heading", { name: "Break" })).toBeDefined();
+
+      fireEvent.click(screen.getByRole("button", { name: "Back to work" }), { detail: 2 });
+      await pass(0);
+      expect(actions.finishPhase).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the phase and says so when the server can't be reached", async () => {
+      vi.mocked(actions.finishPhase).mockReset().mockRejectedValue(new Error("offline"));
+      await showRunning();
+      fireEvent.click(finish());
+      await pass(0);
+      expect(screen.getByRole("alert").textContent).toContain("didn't reach the server");
+      expect(screen.getByRole("heading", { name: "Work" })).toBeDefined();
+      expect(finish()).toBeDefined();
+    });
   });
 
   it("shows no task when the linked one was deleted", () => {

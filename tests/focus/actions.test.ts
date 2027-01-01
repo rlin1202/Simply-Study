@@ -6,6 +6,7 @@ import {
   completePhase,
   createFocusNote,
   endSession,
+  finishPhase,
   linkTask,
   pauseSession,
   resumeSession,
@@ -66,6 +67,7 @@ describe("focus actions", () => {
     expect(await pauseSession(session.id)).toBeNull();
     expect(await resumeSession(session.id)).toBeNull();
     expect(await completePhase(session.id)).toBeNull();
+    expect(await finishPhase(session.id, before.phaseStartedAt!)).toBeNull();
     expect(await saveScratchpad(session.id, "changed")).toBe("ended");
     expect(await linkTask(session.id, null)).toBe(false);
     expect(await endSession(session.id, NOTES)).toMatchObject({ ended: false });
@@ -120,6 +122,10 @@ describe("focus actions", () => {
       () => startSession({ ...PLAN, plannedWorkMinutes: "25" as unknown as number }),
     ],
     ["a task id that is not an id", () => startSession({ ...PLAN, taskId: "1 OR 1=1" })],
+    [
+      "a phase start that is not a date",
+      () => finishPhase(crypto.randomUUID(), "2027-01-01" as unknown as Date),
+    ],
     ["a session id that is not an id", () => pauseSession("x")],
     [
       "a note that is too long",

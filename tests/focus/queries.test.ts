@@ -5,6 +5,7 @@ import { db } from "@/db";
 import {
   completeFocusPhase,
   endFocusSession,
+  finishFocusPhase,
   getActiveFocusSession,
   getReadyToResumeNote,
   linkFocusTask,
@@ -122,6 +123,36 @@ describe("running a session", () => {
     );
     expect(second).toMatchObject(afterWork);
     expect(await row(id)).toMatchObject(afterWork);
+  });
+
+  it("finishes a phase early and saves what was worked", async () => {
+    const id = await start(userA);
+    const other = await start(userB);
+    expect(await finishFocusPhase(userA, id, at(0), at(20))).toMatchObject({
+      currentPhase: "break",
+      phaseStartedAt: at(20),
+      actualWorkSeconds: 20 * 60,
+    });
+    expect(await row(id)).toMatchObject({ currentPhase: "break", actualWorkSeconds: 20 * 60 });
+    expect(await row(other)).toMatchObject({ currentPhase: "work", actualWorkSeconds: 0 });
+  });
+
+  it("does not finish the break when an old tab finishes the work before it", async () => {
+    const id = await start(userA);
+    const afterWork = { currentPhase: "break" as const, phaseStartedAt: at(20), actualWorkSeconds: 1200 };
+    const second = await collide(
+      (tx) => tx.update(focusSessions).set(afterWork).where(eq(focusSessions.id, id)),
+      () => finishFocusPhase(userA, id, at(0), at(21)),
+    );
+    expect(second).toMatchObject(afterWork);
+    expect(await row(id)).toMatchObject({ ...afterWork, actualBreakSeconds: 0 });
+  });
+
+  it("counts a paused session until the pause when it goes stale", async () => {
+    const id = await start(userA);
+    await pauseFocusSession(userA, id, at(10));
+    expect(await getActiveFocusSession(userA, at(13 * HOUR))).toBeNull();
+    expect(await row(id)).toMatchObject({ status: "abandoned", actualWorkSeconds: 10 * 60 });
   });
 
   it("changes nothing when an action no longer applies", async () => {
@@ -279,6 +310,7 @@ describe("tenant isolation", () => {
     expect(await pauseFocusSession(userB, id, at(30))).toBeNull();
     expect(await resumeFocusSession(userB, id, at(30))).toBeNull();
     expect(await completeFocusPhase(userB, id, at(30))).toBeNull();
+    expect(await finishFocusPhase(userB, id, at(0), at(30))).toBeNull();
     expect(await saveFocusScratchpad(userB, id, "changed")).toBe(false);
     expect(await linkFocusTask(userB, id, null)).toBe(false);
     expect(await endFocusSession(userB, id, NO_NOTES, at(30))).toBe(false);
