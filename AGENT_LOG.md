@@ -733,6 +733,7 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A late click must not revive an old session.** The update of `last_active_at` has the 12-hour limit in its `WHERE`. Without it, a click on a tab from yesterday would count the night.
 - **NULL has to be written out where a column has a default.** `planned_work_minutes` defaults to 25, so leaving it out would turn flowtime into a countdown. A `CHECK` refuses that now.
 - **A time that an old tab suggests can cut off newer work.** The server compares it with `last_active_at`, which a new phase, a pause and every activity move. One comparison covers them all, so the tab doesn't have to send which phase it saw.
+- **Before counting something as activity, list who can cause it.** Three reviews each found one that isn't work: coming back to the page, an old tab, and writing the note at the end. Going through every event once would have found them together.
 - **Going back to a page runs its effects again, with the old state.** Next.js hides a page instead of removing it. An effect that fills a ref from props then throws away what the ref has learned since, so it has to check if the props are new.
 - **Fake timers run every tick.** An hour with a tick of 250 ms is 14,400 renders. Move the clock with `vi.setSystemTime` and let only the last second pass.
 

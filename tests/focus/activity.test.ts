@@ -51,4 +51,19 @@ describe("createActivityLog", () => {
     expect(awaySince(minutes(30))).toBeNull();
     expect(awaySince(minutes(31))).toBe(minutes(15));
   });
+
+  it("still knows the silence after the student was asked about it and went on", () => {
+    const { report, seen, wentOn, awaySince } = setUp();
+    seen(minutes(4));
+    seen(minutes(60));
+    // They wrote for 20 minutes before they closed the dialog.
+    wentOn(minutes(80));
+    seen(minutes(81));
+    expect(awaySince(minutes(82))).toBe(minutes(4));
+    expect(report).not.toHaveBeenCalled();
+
+    seen(minutes(86));
+    expect(awaySince(minutes(86))).toBeNull();
+    expect(report).toHaveBeenCalledOnce();
+  });
 });

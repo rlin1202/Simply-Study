@@ -31,6 +31,12 @@ export function createActivityLog(start: number, report: () => Promise<unknown>)
       // The next activity tries again.
       report().catch(() => (reported = before));
     },
+    /** The student was asked how long they worked, and went on without an answer. So it is still open. */
+    wentOn(now: number) {
+      if (!silence) return;
+      silence.to = now;
+      last = now;
+    },
     /** Since when the student was away, if they have only just come back. Otherwise null. */
     awaySince(now: number): number | null {
       if (now - last > AWAY_AFTER_MS) return last;
