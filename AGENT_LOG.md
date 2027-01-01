@@ -693,3 +693,10 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A test that fails 2 times in 24 was right again.** The test pressed Back twice within a few milliseconds, which a quick double press on a busy phone does too. Calling `history.back()` twice in one go makes it fail every time.
 - **Let the browser pick the id of something new.** The primary key then stops a second copy when an answer got lost, without another column. Check for the id before the limit, or the last calendar that fits is refused on its second try.
 - **An action that never ends keeps all others waiting.** React joins async transitions, also across tests in one file. End every promise that a test holds back.
+
+## 2026-12-31: Alerts at the end of a focus phase
+
+- **A tab in the background has a slow clock.** After five minutes Chrome runs its timers only once a minute, so a chime could come almost a minute late. By the sources (worker-timers, Chrome's posts) timers in a worker are spared. The test browser never hides a tab, so a test only shows that the worker alone is enough. `wake-up-worker.ts` sends a message at each full minute and at the end, and the page then reads the clock.
+- **Sound needs a press first.** `prepareChime()` runs inside the click on Start or Resume, because Safari doesn't accept it later. `resume()` waits instead of failing when the browser refuses, so the chime would come with the next click. It gives up after two seconds.
+- **Two tabs are one student.** A lock from `navigator.locks`, named after the phase, lets one tab play. Two tabs can both read a note in `localStorage` before either has written it.
+- **Change the `<title>` element, not `document.title`.** On the way to another page there can be two of them for a moment, and `document.title` then changes the new one.

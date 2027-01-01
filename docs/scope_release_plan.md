@@ -556,7 +556,13 @@ Released on 2026-12-31, without a migration. Three testers looked for UI, langua
 
 ### v3.1 — Focus, Notes and Journal
 
-- **Alert when a phase ends,** and the time left in the tab's title. *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
+- **Alert when a phase ends,** and the time left in the tab's title **(built).** *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
+  - *Chosen by Claude:* a soft chime is on from the start, and notifications are off until the student turns them on. *Trade-off:* the first chime can surprise someone in a library, but an alert that nobody finds would be no alert.
+  - *Chosen by Claude:* the title counts in minutes. *Trade-off:* less exact than the page, but a tab in the background may only be updated once a minute.
+  - *Chosen by Claude:* both choices are saved in the browser, not in the account, because a laptop in the library and a computer at home need different ones. *Trade-off:* they have to be set on each device.
+  - *Chosen by Claude:* only an open Focus page alerts, not another page of the app or a closed tab. *Trade-off:* alerts for a closed tab need push messages from a server at the right second, which the free plans don't offer.
+  - *Chosen by Claude:* notifications use a small service worker, because Chrome on Android shows no others. It never answers requests or keeps pages, so it can't show an old version of the app. *Trade-off:* one more file that lives in the browser.
+  - *Chosen by Claude:* nothing comes more than two minutes late, for example when a laptop is opened again. "Resume or end?" and the screen still say it. *Trade-off:* a device that was asleep at the end stays silent.
 - **Session history** with notes and total study time, and the study time of a task in its view *(chosen by Claude)*. *Trade-off:* the data is already saved, but a session that was ended early shows less time than was really worked until partial work counts.
 - **Flowtime mode.** *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact. *Chosen by Claude:* a forgotten session counts until that last activity. Work on paper after it is lost.
 - **Finishing a phase early and counting partial work.** *Trade-off:* the history becomes more honest, but it changes the rule that only completed phases count, so old and new sessions can't be compared exactly.

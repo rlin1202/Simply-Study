@@ -181,6 +181,7 @@ export function SessionPanel({
             timeRef={timerRef}
             pauseId={`${id}-pause`}
             session={session}
+            taskTitle={taskOptions.find(({ id }) => id === session.taskId)?.title ?? null}
             focus={focus}
             view={
               <StudyView

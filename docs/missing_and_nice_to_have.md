@@ -39,7 +39,7 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only". Planned for v3.1.
 - **Focus: long break:** a longer break after every fourth work phase.
 - **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.1.
-- **Focus: alert when a phase ends:** a sound or a browser notification.
+- **Focus: alert while another page or no page of the app is open.** Only an open Focus page tells when a phase ends.
 - **.ics: calendars that update themselves** from a pasted link, instead of uploading a new file. Planned for v4, with the trade-offs in `scope_release_plan.md`.
 - **.ics: test with real exports** from Ryan's Canvas, Google and Outlook calendars. The tests use files written to match those formats.
 - **.ics: HTML descriptions** as plain text or Markdown.
@@ -47,7 +47,6 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **Focus: local backup for the scratchpad,** as in Notes. It only retries while the page is open.
 - **Focus: remember the last work and break lengths.** The form always starts at 25/5.
 - **Focus: change the lengths during a session.**
-- **Focus: time left in the browser tab's title.**
 - **Focus: history of past sessions** with their notes and total study time. The data is saved, but only the latest note is shown.
 - **Focus: correct the display when the device's clock is wrong.** Saved times are right either way.
 - **Search** by words in notes, and perhaps in the journal.

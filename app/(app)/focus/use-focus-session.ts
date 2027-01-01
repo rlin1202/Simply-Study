@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import type { ActiveFocusSession, FocusPlan, ReadyToResumeNote } from "@/db/queries/focus";
 import { actionError, APP_UPDATED, isAppUpdated } from "@/lib/action-error";
+import { prepareChime } from "@/lib/focus/chime";
 import type { TimerEvent } from "@/lib/focus/display";
 import type { EndSessionInput } from "@/lib/focus/input";
 import { rememberOpenNote } from "@/lib/focus/open-note";
@@ -70,26 +71,30 @@ export function useFocusSession(
     }
   }
 
-  const start = (plan: FocusPlan, noteId: string | null) =>
-    run(async () => {
+  const start = (plan: FocusPlan, noteId: string | null) => {
+    prepareChime();
+    return run(async () => {
       const result = await actions.startSession(plan);
       if (result.started) rememberOpenNote(result.session.id, noteId);
       accept(result.session, result.started ? "Work phase started" : "A session is already open");
       // Another tab or device was first. Ask about that session as if the page had just loaded.
       if (!result.started) setIsReturning(true);
     });
+  };
 
   const pause = (id: string) =>
     run(async () => accept(await actions.pauseSession(id), "Timer paused"));
 
-  const resume = (current: ActiveFocusSession) =>
-    run(async () => {
+  const resume = (current: ActiveFocusSession) => {
+    prepareChime();
+    return run(async () => {
       const request = actions.resumeSession(current.id);
       // The clock of a running session never stopped, so it goes on offline too. The server is only
       // asked because the session may have ended in another tab while this page was hidden.
       const next = await (current.status === "paused" ? request : request.catch(() => current));
       accept(next, "Timer resumed");
     });
+  };
 
   /** Resolves to what went wrong, or null. */
   async function end(id: string, input: EndSessionInput): Promise<string | null> {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { FocusAlertFields } from "@/components/focus-alert-fields";
 import { Card } from "@/components/ui/card";
 import { requireProfile } from "@/lib/auth/session";
 import { canSendEmail } from "@/lib/email/send";
@@ -19,6 +20,9 @@ export default async function PreferencesPage() {
           <MorningEmailField saved={morningEmail} />
         </Card>
       )}
+      <Card>
+        <FocusAlertFields />
+      </Card>
       {/* Last, because it grows once the browser has said which timezone the device is in. */}
       <Card>
         <TimezoneField saved={timezone} groups={listTimezones(timezone)} />
