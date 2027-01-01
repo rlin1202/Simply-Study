@@ -33,19 +33,24 @@ export const taskLinkSchema = idSchema.nullable();
 
 export const scratchpadSchema = text(MAX_SCRATCHPAD_LENGTH);
 
-export const planSchema = z.object({
-  taskId: taskLinkSchema,
+export const lengthsSchema = z.object({
   plannedWorkMinutes: minutes("work"),
   plannedBreakMinutes: minutes("break"),
   plannedLongBreakMinutes: minutes("longBreak").nullable(),
 });
 
-export const lengthsSchema = planSchema.omit({ taskId: true });
+/** A countdown has lengths. Flowtime has none, because it counts up. */
+export const planSchema = z.union([
+  lengthsSchema.extend({ taskId: taskLinkSchema }),
+  z.object({ taskId: taskLinkSchema, isFlowtime: z.literal(true) }),
+]);
 
 export const endSessionSchema = z.object({
   stoppingPoint: note,
   nextAction: note,
   scratchpad: scratchpadSchema,
+  /** When a flowtime session really stopped, if the student was away. */
+  until: z.date().nullable().default(null),
 });
 
 /** What the dialog sends: plain text, before blank notes become null. */

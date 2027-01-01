@@ -16,9 +16,14 @@ export const newSession = (extra: Partial<FocusSession> = {}): FocusSession => (
   plannedBreakMinutes: 5,
   plannedLongBreakMinutes: null,
   completedWorkPhases: 0,
+  lastActiveAt: null,
   actualWorkSeconds: 0,
   actualBreakSeconds: 0,
   ...extra,
 });
 
 export const minutes = (count: number) => count * 60_000;
+
+/** A flowtime session that started at `at(0)`. */
+export const newFlowtime = (extra: Partial<FocusSession> = {}): FocusSession =>
+  newSession({ plannedWorkMinutes: null, plannedBreakMinutes: null, lastActiveAt: at(0), ...extra });

@@ -9,6 +9,7 @@ import {
   finishPhase,
   linkTask,
   pauseSession,
+  reportActivity,
   resumeSession,
   saveScratchpad,
   startSession,
@@ -75,6 +76,22 @@ describe("focus actions", () => {
     expect(await row(session.id)).toEqual(before);
   });
 
+  it("note the activity only for the student whose session it is", async () => {
+    const { session } = await startSession({ taskId: null, isFlowtime: true });
+    const before = await row(session.id);
+    signedIn.userId = userB;
+    await reportActivity(session.id);
+    signedIn.userId = "";
+    await reportActivity(session.id);
+    expect(await row(session.id)).toEqual(before);
+
+    signedIn.userId = userA;
+    await expect.poll(async () => {
+      await reportActivity(session.id);
+      return (await row(session.id)).lastActiveAt! > before.lastActiveAt!;
+    }).toBe(true);
+  });
+
   it("answer a signed-out student instead of leaving the page with their text", async () => {
     const { session } = await startSession(PLAN);
     const before = await row(session.id);
@@ -117,6 +134,7 @@ describe("focus actions", () => {
     ["a work phase that is too long", () => startSession({ ...PLAN, plannedWorkMinutes: 91 })],
     ["a work phase that is too short", () => startSession({ ...PLAN, plannedWorkMinutes: 4 })],
     ["a long break that is too long", () => startSession({ ...PLAN, plannedLongBreakMinutes: 61 })],
+    ["flowtime with a wrong task", () => startSession({ taskId: "x", isFlowtime: true })],
     ["a fraction of a minute", () => startSession({ ...PLAN, plannedBreakMinutes: 1.5 })],
     [
       "a length sent as text",

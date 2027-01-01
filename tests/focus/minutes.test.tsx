@@ -42,6 +42,15 @@ it("leaves the reading to the field when the focus moves there", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+it("starts flowtime without looking at the lengths", async () => {
+  const { onStart, work } = show();
+  await userEvent.clear(work);
+  await userEvent.click(screen.getByRole("button", { name: "Flowtime" }));
+  expect(screen.queryByLabelText("Work minutes")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+  expect(onStart).toHaveBeenCalledExactlyOnceWith({ taskId: null, isFlowtime: true }, null);
+});
+
 it("sends the long break only while its box is ticked", async () => {
   const { onStart } = show(20);
   const start = () => userEvent.click(screen.getByRole("button", { name: "Start focusing" }));

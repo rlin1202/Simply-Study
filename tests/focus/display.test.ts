@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { announcement, formatRemaining, phaseEndText, tabTitle } from "@/lib/focus/display";
+import {
+  announcement,
+  breakHint,
+  durationText,
+  formatElapsed,
+  formatRemaining,
+  phaseEndText,
+  tabTitle,
+} from "@/lib/focus/display";
 import type { FocusClock } from "@/lib/focus/timer";
 
 import { minutes } from "./helpers";
@@ -59,6 +67,32 @@ describe("tabTitle", () => {
   ])("case %#", (session, passed, text) => {
     expect(tabTitle(session, after(passed))).toBe(text);
   });
+});
+
+it("the title counts up in flowtime", () => {
+  const flowtime = { ...clock, plannedWorkMinutes: null, plannedBreakMinutes: null };
+  expect(tabTitle(flowtime, after(minutes(42) + 59_000))).toBe("42 min · Work");
+  expect(tabTitle({ ...flowtime, currentPhase: "break" }, after(minutes(3)))).toBe(
+    "Break time · 3 min so far",
+  );
+});
+
+it.each([
+  [59_999, "00:59"],
+  [minutes(42) + 10_000, "42:10"],
+  [minutes(60), "1:00:00"],
+  [minutes(12 * 60 + 5), "12:05:00"],
+])("formatElapsed shows %i ms as %s", (ms, text) => expect(formatElapsed(ms)).toBe(text));
+
+it.each([
+  [59, "0 min"],
+  [48 * 60, "48 min"],
+  [60 * 60, "1 h"],
+  [123 * 60, "2 h 3 min"],
+])("durationText writes %i seconds as %s", (seconds, text) => expect(durationText(seconds)).toBe(text));
+
+it("breakHint grows with the work", () => {
+  expect([1, 25, 26, 50, 51, 90, 91].map((worked) => breakHint(minutes(worked)))).toEqual([5, 5, 8, 8, 10, 10, 15]);
 });
 
 describe("phaseEndText", () => {

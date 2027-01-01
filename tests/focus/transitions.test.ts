@@ -12,7 +12,7 @@ import {
   type FocusSession,
 } from "@/lib/focus/transitions";
 
-import { at, minutes, newSession } from "./helpers";
+import { at, minutes, newFlowtime, newSession } from "./helpers";
 
 const HOUR = 60;
 
@@ -204,5 +204,61 @@ describe("closeSession", () => {
   it("completes a session until it is 12 hours old, and abandons it after that", () => {
     expect(closeSession(newSession(), at(20)).status).toBe("completed");
     expect(closeSession(newSession(), at(13 * HOUR)).status).toBe("abandoned");
+  });
+});
+
+describe("flowtime", () => {
+  it("counts both phases in full and notes each press as an activity", () => {
+    let session = newFlowtime();
+    session = { ...session, ...finishPhase(session, at(100)) };
+    expect(session).toMatchObject({
+      currentPhase: "break",
+      actualWorkSeconds: 100 * 60,
+      lastActiveAt: at(100),
+    });
+    session = { ...session, ...pauseSession(session, at(110)) };
+    expect(session.lastActiveAt).toEqual(at(110));
+    session = { ...session, ...resumeSession(session, at(140)) };
+    expect(session.lastActiveAt).toEqual(at(140));
+    expect(finishPhase(session, at(150))).toMatchObject({ actualBreakSeconds: 20 * 60 });
+  });
+
+  it("doesn't touch the column in a countdown", () => {
+    expect(pauseSession(newSession(), at(1))).not.toHaveProperty("lastActiveAt");
+    expect(finishPhase(newSession(), at(1))).not.toHaveProperty("lastActiveAt");
+  });
+
+  it("is abandoned 12 hours after the last activity, and counts until then", () => {
+    const session = newFlowtime({ lastActiveAt: at(3 * HOUR), actualWorkSeconds: 60 });
+    expect(abandonIfStale(session, at(15 * HOUR, -1))).toBeNull();
+    expect(abandonIfStale(session, at(15 * HOUR))).toMatchObject({
+      status: "abandoned",
+      endedAt: at(3 * HOUR),
+      actualWorkSeconds: 60 + 3 * 60 * 60,
+    });
+  });
+
+  it("is abandoned 12 hours after a pause, and counts until the pause", () => {
+    const session = newFlowtime({ status: "paused", pausedAt: at(50), lastActiveAt: at(50) });
+    expect(abandonIfStale(session, at(50 + 12 * HOUR))).toMatchObject({ actualWorkSeconds: 50 * 60 });
+  });
+
+  it.each([
+    { name: "the whole time", until: null, minute: 120 },
+    { name: "until the student left", until: at(48), minute: 48 },
+    { name: "not more than the whole time", until: at(500), minute: 120 },
+    { name: "not less than nothing", until: at(-30), minute: 0 },
+  ])("counts $name", ({ until, minute }) => {
+    expect(closeSession(newFlowtime({ lastActiveAt: at(118) }), at(120), until)).toMatchObject({
+      status: "completed",
+      endedAt: at(minute),
+      actualWorkSeconds: minute * 60,
+    });
+  });
+
+  it("ignores the time of leaving for a countdown and a pause", () => {
+    expect(closeSession(newSession(), at(20), at(5))).toMatchObject({ actualWorkSeconds: 20 * 60 });
+    const paused = newFlowtime({ status: "paused", pausedAt: at(30) });
+    expect(closeSession(paused, at(60), at(5))).toMatchObject({ actualWorkSeconds: 30 * 60 });
   });
 });

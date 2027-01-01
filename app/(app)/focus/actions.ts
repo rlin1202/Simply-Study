@@ -8,6 +8,7 @@ import {
   finishFocusPhase,
   linkFocusTask,
   pauseFocusSession,
+  recordFocusActivity,
   resumeFocusSession,
   saveFocusScratchpad,
   startFocusSession,
@@ -59,13 +60,22 @@ export async function finishPhase(sessionId: string, phaseStartedAt: Date) {
 export async function endSession(sessionId: string, input: EndSessionInput) {
   const userId = await getUserId();
   if (!userId) return null;
-  const { stoppingPoint, nextAction, scratchpad } = endSessionSchema.parse(input);
+  const { stoppingPoint, nextAction, scratchpad, until } = endSessionSchema.parse(input);
   const notes = { stoppingPointNote: stoppingPoint, nextActionNote: nextAction };
-  const ended = await endFocusSession(userId, idSchema.parse(sessionId), {
-    ...notes,
-    scratchpadMd: scratchpad,
-  });
+  const ended = await endFocusSession(
+    userId,
+    idSchema.parse(sessionId),
+    { ...notes, scratchpadMd: scratchpad },
+    new Date(),
+    until,
+  );
   return { ended, notes };
+}
+
+/** Sent at most every few minutes. A signed-out student is not sent to the login page for it. */
+export async function reportActivity(sessionId: string) {
+  const userId = await getUserId();
+  if (userId) await recordFocusActivity(userId, idSchema.parse(sessionId));
 }
 
 export async function saveScratchpad(sessionId: string, text: string): Promise<ScratchpadAnswer> {

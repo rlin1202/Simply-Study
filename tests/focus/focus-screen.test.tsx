@@ -22,6 +22,7 @@ vi.mock("@/app/(app)/focus/actions", () => ({
   linkTask: vi.fn(),
   createFocusNote: vi.fn(),
   saveScratchpad: vi.fn(),
+  reportActivity: vi.fn(async () => {}),
 }));
 
 vi.mock("@/lib/focus/phase-alert", () => ({ alertPhaseEnd: vi.fn() }));
@@ -46,6 +47,7 @@ const session: ActiveFocusSession = {
   plannedBreakMinutes: 5,
   plannedLongBreakMinutes: null,
   completedWorkPhases: 0,
+  lastActiveAt: null,
   actualWorkSeconds: 0,
   actualBreakSeconds: 0,
   scratchpadMd: "",
@@ -313,5 +315,84 @@ describe("focus mode", () => {
     show({ ...session, id: "another session" });
     expect(screen.queryByLabelText("Text")).toBeNull();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("flowtime", () => {
+  const flowtime = {
+    ...session,
+    plannedWorkMinutes: null,
+    plannedBreakMinutes: null,
+    lastActiveAt: START,
+  };
+  /** Like a laptop that slept: running every tick of an hour would take longer than the test may. */
+  async function jump(ms: number) {
+    vi.setSystemTime(Date.now() + ms - 1_000);
+    await pass(1_000);
+  }
+  async function begin() {
+    vi.mocked(actions.endSession).mockReset().mockResolvedValue({ ended: true, notes: { stoppingPointNote: null, nextActionNote: null } });
+    vi.mocked(actions.startSession).mockResolvedValue({ session: flowtime, started: true });
+    render(page("visible"));
+    fireEvent.click(screen.getByRole("button", { name: "Flowtime" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+    await pass(0);
+  }
+  /** fireEvent.click sends no pointerdown, which a real press always does first. */
+  function press(name: string) {
+    const button = screen.getAllByRole("button", { name }).at(-1)!;
+    fireEvent.pointerDown(button);
+    fireEvent.click(button);
+  }
+
+  it("counts up, and the phase never ends by itself", async () => {
+    await begin();
+    await jump(42 * MINUTE + 10_000);
+    expect(screen.getByRole("timer", { name: "Time so far" }).textContent).toBe("42:10");
+    expect(screen.getByText("A break of about 8 min would fit.")).toBeDefined();
+    expect(actions.completePhase).not.toHaveBeenCalled();
+    expect(alertPhaseEnd).not.toHaveBeenCalled();
+  });
+
+  it("asks how long the student worked after a long silence", async () => {
+    await begin();
+    await jump(14 * MINUTE);
+    fireEvent.keyDown(document.body, { key: "a" });
+    await jump(60 * MINUTE);
+    press("End session");
+    const left = screen.getByRole("radio", { name: /^Until (?!now).*Saves 14 min/ });
+    expect(left).toHaveProperty("checked", true);
+    expect(screen.getByRole("radio", { name: /^Until now.*Saves 1 h 14 min/ })).toBeDefined();
+
+    press("End session");
+    await pass(0);
+    expect(actions.endSession).toHaveBeenCalledWith("session", {
+      stoppingPoint: "",
+      nextAction: "",
+      scratchpad: "",
+      until: new Date(START.getTime() + 14 * MINUTE),
+    });
+  });
+
+  it("saves the whole time if the student says so", async () => {
+    await begin();
+    await jump(60 * MINUTE);
+    press("End session");
+    fireEvent.click(screen.getByRole("radio", { name: /^Until now/ }));
+    press("End session");
+    await pass(0);
+    expect(vi.mocked(actions.endSession).mock.lastCall![1]).toMatchObject({ until: null });
+  });
+
+  it("doesn't ask someone who has been at work", async () => {
+    await begin();
+    for (let minute = 0; minute < 40; minute += 10) {
+      await jump(10 * MINUTE);
+      fireEvent.wheel(document.body);
+    }
+    press("End session");
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByText(/40 min of work will be saved/)).toBeDefined();
+    expect(actions.reportActivity).toHaveBeenCalledWith("session");
   });
 });

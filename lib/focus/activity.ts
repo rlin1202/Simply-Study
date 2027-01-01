@@ -1,0 +1,40 @@
+const MINUTE = 60_000;
+/** Each report is a request, so they come at most this often. */
+export const REPORT_EVERY_MS = 5 * MINUTE;
+/** Reading a page on paper takes a while, so a shorter silence says nothing. */
+export const AWAY_AFTER_MS = 15 * MINUTE;
+/** Whoever comes back to end the session may scroll first. Later than this they are at work again. */
+const BACK_FOR_MS = 5 * MINUTE;
+
+/**
+ * Follows when something last happened on the page of a flowtime session. Times are in milliseconds.
+ *
+ * The press on "End session" is an activity too, and would hide that the student was away. So a long
+ * silence is remembered for a few minutes, and isn't reported to the server during them. A reload
+ * then finds the same silence.
+ */
+export function createActivityLog(start: number, report: () => Promise<unknown>) {
+  let last = start;
+  let reported = start;
+  let silence: { from: number; to: number } | null = null;
+
+  const isFresh = (now: number) => silence !== null && now - silence.to < BACK_FOR_MS;
+
+  return {
+    /** Something happened. */
+    seen(now: number) {
+      if (now - last > AWAY_AFTER_MS) silence = { from: last, to: now };
+      last = now;
+      if (isFresh(now) || now - reported < REPORT_EVERY_MS) return;
+      const before = reported;
+      reported = now;
+      // The next activity tries again.
+      report().catch(() => (reported = before));
+    },
+    /** Since when the student was away, if they have only just come back. Otherwise null. */
+    awaySince(now: number): number | null {
+      if (now - last > AWAY_AFTER_MS) return last;
+      return silence && isFresh(now) ? silence.from : null;
+    },
+  };
+}

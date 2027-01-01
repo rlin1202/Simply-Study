@@ -20,11 +20,19 @@ import {
 type FocusSessionRow = typeof focusSessions.$inferSelect;
 
 export type FocusSession = FocusClock &
-  Pick<FocusSessionRow, "actualWorkSeconds" | "actualBreakSeconds">;
+  Pick<FocusSessionRow, "actualWorkSeconds" | "actualBreakSeconds" | "lastActiveAt">;
 
 type FocusTotals = Pick<FocusSession, "actualWorkSeconds" | "actualBreakSeconds">;
 
 export const ABANDON_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/** Flowtime counts up, and a phase lasts until the student ends it. */
+export const isFlowtime = (session: Pick<FocusSession, "lastActiveAt">): boolean =>
+  session.lastActiveAt !== null;
+
+/** Every button shows that the student is there. Only flowtime needs to know. */
+const activeAt = (session: FocusSession, now: Date) =>
+  isFlowtime(session) ? { lastActiveAt: now } : {};
 
 /** What a finished session looks like: no current phase and nothing paused. */
 const NO_ACTIVE_PHASE = { currentPhase: null, phaseStartedAt: null, pausedAt: null } as const;
@@ -47,7 +55,7 @@ function addToTotals(session: FocusSession, timing: PhaseTiming): FocusTotals {
 
 export function pauseSession(session: FocusSession, now: Date) {
   requireStatus(session, "running");
-  return { status: "paused", pausedAt: now } as const;
+  return { status: "paused", pausedAt: now, ...activeAt(session, now) } as const;
 }
 
 /** Moves the phase start forward by the length of the pause, so paused time is not counted. */
@@ -62,6 +70,7 @@ export function resumeSession(session: FocusSession, now: Date) {
     status: "running",
     phaseStartedAt: new Date(phaseStartedAt.getTime() + pausedMs),
     pausedAt: null,
+    ...activeAt(session, now),
   } as const;
 }
 
@@ -73,6 +82,7 @@ function startNextPhase(session: FocusSession, timing: PhaseTiming, now: Date) {
     phaseStartedAt: now,
     completedWorkPhases: session.completedWorkPhases + (isWork ? 1 : 0),
     ...addToTotals(session, timing),
+    ...activeAt(session, now),
   } as const;
 }
 
@@ -117,16 +127,18 @@ export function endSession(session: FocusSession, now: Date) {
  *
  * The 12 hours count from when the timer last ran: the pause, or the planned end of a running
  * phase. `phaseStartedAt` alone would be too early, because resuming moves it to before the
- * resume. A resume happens before the planned end, so it always gets its full 12 hours. Without a
- * planned length (flowtime, v3) the phase start is all the row has; an exact time needs a column.
+ * resume. A resume happens before the planned end, so it always gets its full 12 hours. Flowtime has
+ * no planned end, so there it is the last time that something happened on the page.
  *
- * A phase that was left running is dropped even if its planned time has passed, because nobody was
- * there to complete it. A paused one counts until the pause, because the student was there for it.
+ * A planned phase that was left running is dropped even if its time has passed, because nobody was
+ * there to complete it. A paused one counts until the pause, because the student was there for it,
+ * and flowtime counts until the last activity for the same reason.
  */
 export function abandonIfStale(session: FocusSession, now: Date) {
   const { phaseStartedAt } = requireActivePhase(session);
   const { plannedMs } = getPhaseTiming(session, now);
-  const lastRanAt = session.pausedAt ?? new Date(phaseStartedAt.getTime() + (plannedMs ?? 0));
+  const plannedEnd = new Date(phaseStartedAt.getTime() + (plannedMs ?? 0));
+  const lastRanAt = session.pausedAt ?? session.lastActiveAt ?? plannedEnd;
   if (msBetween(lastRanAt, now) < ABANDON_AFTER_MS) {
     return null;
   }
@@ -135,13 +147,24 @@ export function abandonIfStale(session: FocusSession, now: Date) {
     status: "abandoned",
     endedAt: lastRanAt,
     ...NO_ACTIVE_PHASE,
-    ...(session.pausedAt
-      ? addToTotals(session, getPhaseTiming(session, now))
+    ...(session.pausedAt || isFlowtime(session)
+      ? addToTotals(session, getPhaseTiming(session, lastRanAt))
       : { actualWorkSeconds: session.actualWorkSeconds, actualBreakSeconds: session.actualBreakSeconds }),
   } as const;
 }
 
-/** What "End session" saves: a session past the 12-hour limit is abandoned instead of completed. */
-export function closeSession(session: FocusSession, now: Date) {
-  return abandonIfStale(session, now) ?? endSession(session, now);
+/**
+ * What "End session" saves: a session past the 12-hour limit is abandoned instead of completed.
+ *
+ * `until` is when the student really stopped. Only a running flowtime phase can be cut like that,
+ * because a planned one counts at most its planned length anyway.
+ */
+export function closeSession(session: FocusSession, now: Date, until: Date | null = null) {
+  const abandoned = abandonIfStale(session, now);
+  if (abandoned) return abandoned;
+  const canCut = until !== null && isFlowtime(session) && session.status === "running";
+  if (!canCut) return endSession(session, now);
+  // The time comes from the browser, so it may not lie before the phase or in the future.
+  const start = requireActivePhase(session).phaseStartedAt.getTime();
+  return endSession(session, new Date(Math.min(Math.max(until.getTime(), start), now.getTime())));
 }
