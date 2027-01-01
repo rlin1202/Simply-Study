@@ -1,17 +1,21 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { StartForm } from "@/app/(app)/focus/start-form";
 
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+});
 afterEach(cleanup);
 
 const PROBLEM = "Enter a whole number from 5 to 90.";
 
-function show() {
+function show(plannedLongBreakMinutes: number | null = null) {
   const onStart = vi.fn();
-  render(<StartForm note={null} taskOptions={[]} noteOptions={[]} week={[]} isPending={false} onStart={onStart} />);
+  const lengths = { plannedWorkMinutes: 25, plannedBreakMinutes: 5, plannedLongBreakMinutes };
+  render(<StartForm note={null} taskOptions={[]} noteOptions={[]} week={[]} lengths={lengths} isPending={false} onStart={onStart} />);
   return { onStart, work: screen.getByLabelText("Work minutes") };
 }
 
@@ -36,4 +40,22 @@ it("leaves the reading to the field when the focus moves there", async () => {
   expect(document.activeElement).toBe(work);
   expect(screen.getByText(PROBLEM)).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("sends the long break only while its box is ticked", async () => {
+  const { onStart } = show(20);
+  const start = () => userEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+  await start();
+  expect(onStart.mock.lastCall![0]).toMatchObject({ plannedWorkMinutes: 25, plannedLongBreakMinutes: 20 });
+
+  // A wrong length in a field that is gone must not stop the start.
+  const long = screen.getByLabelText("Long break minutes");
+  await userEvent.clear(long);
+  await start();
+  expect(onStart).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(long);
+  await userEvent.click(screen.getByRole("checkbox", { name: "Long break after every 4th work phase" }));
+  expect(screen.queryByLabelText("Long break minutes")).toBeNull();
+  await start();
+  expect(onStart.mock.lastCall![0]).toMatchObject({ plannedLongBreakMinutes: null });
 });

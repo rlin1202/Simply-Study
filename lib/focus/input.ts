@@ -37,7 +37,10 @@ export const planSchema = z.object({
   taskId: taskLinkSchema,
   plannedWorkMinutes: minutes("work"),
   plannedBreakMinutes: minutes("break"),
+  plannedLongBreakMinutes: minutes("longBreak").nullable(),
 });
+
+export const lengthsSchema = planSchema.omit({ taskId: true });
 
 export const endSessionSchema = z.object({
   stoppingPoint: note,

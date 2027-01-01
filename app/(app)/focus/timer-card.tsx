@@ -4,13 +4,14 @@ import { useEffect, useEffectEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { ActiveFocusSession } from "@/db/queries/focus";
-import { formatRemaining, tabTitle } from "@/lib/focus/display";
+import { formatRemaining, phaseName, tabTitle } from "@/lib/focus/display";
 import { alertPhaseEnd } from "@/lib/focus/phase-alert";
 import { getPhaseTiming } from "@/lib/focus/timer";
 
 import { EndSessionDialog } from "./end-session-dialog";
 import { FinishPhaseButton } from "./finish-phase-button";
 import { PauseButton } from "./pause-button";
+import { Round } from "./round";
 import type { useFocusSession } from "./use-focus-session";
 import { useNow, useWakeUps } from "./use-now";
 import { useTabTitle } from "./use-tab-title";
@@ -89,7 +90,7 @@ export function TimerCard({
         <div className="flex flex-col gap-1 lg:items-center lg:gap-2">
           <h2 className="flex items-center gap-2 text-lg font-extrabold">
             <PhaseIcon aria-hidden className="size-4" />
-            {isBreak ? "Break" : "Work"}
+            {phaseName(session)}
           </h2>
           <div
             ref={timeRef}
@@ -132,6 +133,7 @@ export function TimerCard({
           </Badge>
         )}
       </div>
+      {session.plannedLongBreakMinutes !== null && <Round session={session} />}
       {children}
     </Card>
   );

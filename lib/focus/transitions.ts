@@ -67,9 +67,11 @@ export function resumeSession(session: FocusSession, now: Date) {
 
 /** Counts the current phase and starts the other one at `now`. */
 function startNextPhase(session: FocusSession, timing: PhaseTiming, now: Date) {
+  const isWork = timing.phase === "work";
   return {
-    currentPhase: timing.phase === "work" ? "break" : "work",
+    currentPhase: isWork ? "break" : "work",
     phaseStartedAt: now,
+    completedWorkPhases: session.completedWorkPhases + (isWork ? 1 : 0),
     ...addToTotals(session, timing),
   } as const;
 }

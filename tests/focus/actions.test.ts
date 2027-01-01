@@ -36,7 +36,7 @@ beforeEach(async () => {
   signedIn.userId = userA;
 });
 
-const PLAN = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5 };
+const PLAN = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5, plannedLongBreakMinutes: null };
 const NOTES = { stoppingPoint: "", nextAction: "", scratchpad: "" };
 
 const row = async (id: string) =>
@@ -116,6 +116,7 @@ describe("focus actions", () => {
   it.each([
     ["a work phase that is too long", () => startSession({ ...PLAN, plannedWorkMinutes: 91 })],
     ["a work phase that is too short", () => startSession({ ...PLAN, plannedWorkMinutes: 4 })],
+    ["a long break that is too long", () => startSession({ ...PLAN, plannedLongBreakMinutes: 61 })],
     ["a fraction of a minute", () => startSession({ ...PLAN, plannedBreakMinutes: 1.5 })],
     [
       "a length sent as text",

@@ -11,6 +11,8 @@ import { APP_UPDATED } from "@/lib/action-error";
 import { alertPhaseEnd } from "@/lib/focus/phase-alert";
 import type { ActiveFocusSession } from "@/db/queries/focus";
 
+const LENGTHS = { plannedWorkMinutes: 25, plannedBreakMinutes: 5, plannedLongBreakMinutes: null };
+
 vi.mock("@/app/(app)/focus/actions", () => ({
   startSession: vi.fn(),
   resumeSession: vi.fn(),
@@ -42,6 +44,8 @@ const session: ActiveFocusSession = {
   pausedAt: null,
   plannedWorkMinutes: 25,
   plannedBreakMinutes: 5,
+  plannedLongBreakMinutes: null,
+  completedWorkPhases: 0,
   actualWorkSeconds: 0,
   actualBreakSeconds: 0,
   scratchpadMd: "",
@@ -51,6 +55,7 @@ const session: ActiveFocusSession = {
 const page = (mode: "visible" | "hidden") => (
   <Activity mode={mode}>
     <FocusScreen
+      lengths={LENGTHS}
       initialSession={null}
       initialNote={null}
       taskOptions={[]}
@@ -174,6 +179,7 @@ describe("focus mode", () => {
   const show = (initialSession: ActiveFocusSession) =>
     render(
       <FocusScreen
+        lengths={LENGTHS}
         initialSession={initialSession}
         initialNote={null}
         taskOptions={[{ id: "t1", title: "Essay" }]}

@@ -35,7 +35,6 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **Account controls:** downloading your data and deleting your own account.
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
-- **Focus: long break:** a longer break after every fourth work phase.
 - **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.1.
 - **Focus: alert while another page or no page of the app is open.** Only an open Focus page tells when a phase ends.
 - **.ics: calendars that update themselves** from a pasted link, instead of uploading a new file. Planned for v4, with the trade-offs in `scope_release_plan.md`.
@@ -43,7 +42,7 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **.ics: HTML descriptions** as plain text or Markdown.
 - **.ics: zipped exports,** which is how Google Calendar provides them.
 - **Focus: a scratchpad whose session ended meanwhile.** Text typed without a connection is only brought back while its session is open. After that it stays hidden in the browser for a day and is then deleted.
-- **Focus: remember the last work and break lengths.** The form always starts at 25/5.
+- **Focus: remember the last work and break lengths.** The form starts with the lengths from Preferences.
 - **Focus: change the lengths during a session.**
 - **Focus: history of past sessions** with their notes and total study time. The data is saved, but only the latest note is shown.
 - **Focus: correct the display when the device's clock is wrong.** Saved times are right either way.

@@ -2,7 +2,8 @@
 
 import { truncate } from "@/lib/ics/text";
 
-import { getPhaseTiming, type FocusClock } from "./timer";
+import { PHASES_PER_ROUND } from "./limits";
+import { getPhaseTiming, isLongBreak, type FocusClock } from "./timer";
 
 const MINUTE = 60_000;
 /** Notifications show about two lines. */
@@ -15,6 +16,12 @@ export function formatRemaining(remainingMs: number): string {
   return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
 }
 
+/** "Work", "Break" or "Long break". */
+export function phaseName(session: FocusClock): string {
+  if (session.currentPhase === "work") return "Work";
+  return isLongBreak(session) ? "Long break" : "Break";
+}
+
 /**
  * What the browser's tab shows, such as "24 min left · Work". In minutes, because a browser may wake
  * a tab in the background only once a minute, and seconds would stand still there.
@@ -22,7 +29,7 @@ export function formatRemaining(remainingMs: number): string {
 export function tabTitle(session: FocusClock, now: Date): string {
   const { phase, remainingMs } = getPhaseTiming(session, now);
   const isBreak = phase === "break";
-  if (session.status === "paused") return `Paused · ${isBreak ? "Break" : "Work"}`;
+  if (session.status === "paused") return `Paused · ${phaseName(session)}`;
   const minutes = Math.ceil((remainingMs ?? 0) / MINUTE);
   return isBreak ? `Break time · ${minutes} min` : `${minutes} min left · Work`;
 }
@@ -36,8 +43,11 @@ export function phaseEndText(
   if (session.currentPhase === "break") {
     return { title: "Your break is over", body: `The next work phase${on} starts now.` };
   }
+  const isLongNext =
+    session.plannedLongBreakMinutes !== null &&
+    (session.completedWorkPhases + 1) % PHASES_PER_ROUND === 0;
   return {
-    title: "Time for a break",
+    title: isLongNext ? "Time for a long break" : "Time for a break",
     body: `You worked ${minutesText(session.plannedWorkMinutes ?? 0)}${on}.`,
   };
 }
