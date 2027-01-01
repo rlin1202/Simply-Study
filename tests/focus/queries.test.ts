@@ -410,4 +410,35 @@ describe("flowtime", () => {
     await endFocusSession(userA, id, notes, at(120), at(48));
     expect(await row(id)).toMatchObject({ endedAt: at(48), actualWorkSeconds: 48 * 60 });
   });
+
+  describe("with a second tab that is old", () => {
+    const notes = { stoppingPointNote: "typed", nextActionNote: null, scratchpadMd: "" };
+
+    it("isn't cut at a time from before the phase that runs now", async () => {
+      const { id } = await startFlowtime(userA);
+      await finishFocusPhase(userA, id, at(0), at(30));
+      await finishFocusPhase(userA, id, at(30), at(40));
+      const before = await row(id);
+      expect(await endFocusSession(userA, id, notes, at(60), at(10))).toBe("changed");
+      expect(await row(id)).toEqual(before);
+
+      expect(await endFocusSession(userA, id, notes, at(60))).toBe(true);
+      expect(await row(id)).toMatchObject({ actualWorkSeconds: 50 * 60, stoppingPointNote: "typed" });
+    });
+
+    it("isn't cut before the last activity in the same phase", async () => {
+      const { id } = await startFlowtime(userA);
+      await recordFocusActivity(userA, id, at(50));
+      expect(await endFocusSession(userA, id, notes, at(60), at(10))).toBe("changed");
+      // The report of an activity arrives a moment after it.
+      expect(await endFocusSession(userA, id, notes, at(60), at(49.5))).toBe(true);
+    });
+
+    it("is still abandoned after 12 hours, with the notes", async () => {
+      const { id } = await startFlowtime(userA);
+      await recordFocusActivity(userA, id, at(50));
+      expect(await endFocusSession(userA, id, notes, at(14 * HOUR), at(10))).toBe(true);
+      expect(await row(id)).toMatchObject({ status: "abandoned", stoppingPointNote: "typed" });
+    });
+  });
 });

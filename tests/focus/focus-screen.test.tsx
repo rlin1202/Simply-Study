@@ -410,4 +410,33 @@ describe("flowtime", () => {
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByText(/62 min of work will be saved/)).toBeDefined();
   });
+
+  it("shows the newer session and keeps the notes when another tab went on with it", async () => {
+    await begin();
+    await jump(60 * MINUTE);
+    press("End session");
+    fireEvent.change(screen.getByLabelText("Where I stopped"), { target: { value: "Question 4" } });
+    const phaseStartedAt = new Date(START.getTime() + 40 * MINUTE);
+    vi.mocked(actions.endSession).mockResolvedValueOnce({
+      ended: false,
+      notes: { stoppingPointNote: null, nextActionNote: null },
+      changed: { ...flowtime, phaseStartedAt, lastActiveAt: phaseStartedAt, actualWorkSeconds: 30 * 60 },
+    });
+    press("End session");
+    await pass(0);
+
+    expect(screen.getByRole("alert").textContent).toContain("Nothing was saved yet");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Where I stopped").value).toBe("Question 4");
+    expect(screen.getByRole("radio", { name: /Saves 30 min/ })).toHaveProperty("checked", true);
+    fireEvent.click(screen.getByRole("radio", { name: /^Until now.*Saves 50 min/ }));
+    press("End session");
+    await pass(0);
+    expect(actions.endSession).toHaveBeenLastCalledWith("session", {
+      stoppingPoint: "Question 4",
+      nextAction: "",
+      scratchpad: "",
+      until: null,
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

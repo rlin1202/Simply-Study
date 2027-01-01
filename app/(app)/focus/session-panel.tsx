@@ -113,7 +113,7 @@ export function SessionPanel({
     setChosenView(isWeekOpen ? null : "week");
   }
   async function end(notes: Omit<EndSessionInput, "scratchpad">) {
-    if (scratchpad.state === "too-long") return "The scratchpad is too long to save. Shorten it first.";
+    if (scratchpad.state === "too-long") return { text: "The scratchpad is too long to save. Shorten it first." };
     const problem = await focus.end(session.id, { ...notes, scratchpad: scratchpad.text });
     if (!problem) scratchpad.forget();
     return problem;

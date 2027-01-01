@@ -6,6 +6,7 @@ import {
   completeFocusPhase,
   endFocusSession,
   finishFocusPhase,
+  getActiveFocusSession,
   linkFocusTask,
   pauseFocusSession,
   recordFocusActivity,
@@ -56,7 +57,10 @@ export async function finishPhase(sessionId: string, phaseStartedAt: Date) {
   return finishFocusPhase(userId, idSchema.parse(sessionId), phaseStartSchema.parse(phaseStartedAt));
 }
 
-/** Null for a signed-out student. Sending them to the login page would drop what they wrote. */
+/**
+ * Null for a signed-out student. Sending them to the login page would drop what they wrote. With
+ * `changed`, nothing was saved: the student worked elsewhere after `until`, and this is the session now.
+ */
 export async function endSession(sessionId: string, input: EndSessionInput) {
   const userId = await getUserId();
   if (!userId) return null;
@@ -69,6 +73,7 @@ export async function endSession(sessionId: string, input: EndSessionInput) {
     new Date(),
     until,
   );
+  if (ended === "changed") return { ended: false, notes, changed: await getActiveFocusSession(userId) };
   return { ended, notes };
 }
 
