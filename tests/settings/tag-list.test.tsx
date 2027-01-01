@@ -36,7 +36,6 @@ it("saves a new name, closes and returns to the edit button", async () => {
 
   expect(mocked.updateTagAction).toHaveBeenCalledExactlyOnceWith("tag-math", {
     name: "Algebra",
-    colorToken: "info",
   });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.activeElement).toBe(button("Edit Math"));
@@ -73,7 +72,6 @@ it("saves a color of its own, but never an unfinished code", async () => {
   await user.type(code, "ed");
   await user.click(button("Save"));
   expect(mocked.updateTagAction).toHaveBeenCalledExactlyOnceWith("tag-math", {
-    name: "Math",
     colorToken: "#7c3aed",
   });
 });

@@ -171,6 +171,14 @@ describe("managing a calendar", () => {
     expect(await deleteCalendarAction(calendarId)).toMatchObject({ ok: false });
   });
 
+  it("changes only what was sent, so an old tab can't undo another", async () => {
+    const calendarId = await importAsA();
+    for (const values of [{ colorToken: "warning" }, { name: "Biology" }, {}]) {
+      expect(await editCalendarAction(calendarId, values)).toMatchObject({ ok: true });
+    }
+    expect(await listUploadedCalendars(userA)).toMatchObject([{ name: "Biology", colorToken: "warning" }]);
+  });
+
   it("gives it another name and color, which a newer file keeps", async () => {
     const calendarId = await importAsA();
     const values = { name: "  Biology  ", colorToken: "warning" };

@@ -42,12 +42,22 @@ describe("Profile", () => {
     answer.mockResolvedValue(null);
     await rename("Ada_King ");
 
-    expect(answer).toHaveBeenCalledExactlyOnceWith("/update-user", {
-      ...account,
-      username: "ada_king",
-    });
+    expect(answer).toHaveBeenCalledExactlyOnceWith("/update-user", { username: "ada_king" });
     expect(field("Username").value).toBe("ada_king");
     expect(toast.success).toHaveBeenCalledWith("Profile saved");
+  });
+
+  it("sends only what was changed, and the two names together", async () => {
+    answer.mockResolvedValue(null);
+    await rename("ada_king");
+    const user = userEvent.setup();
+    const save = () => user.click(screen.getByRole("button", { name: "Save" }));
+
+    await save();
+    expect(answer).toHaveBeenCalledTimes(1);
+    await user.type(field("First name"), "h");
+    await save();
+    expect(answer).toHaveBeenLastCalledWith("/update-user", { firstName: "Adah", lastName: "Lovelace" });
   });
 
   it("points at the username when it is taken", async () => {
