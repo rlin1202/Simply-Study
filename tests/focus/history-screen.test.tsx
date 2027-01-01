@@ -36,7 +36,10 @@ const props = {
 };
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 async function deleteEssay() {
@@ -75,4 +78,20 @@ it("goes back a week, and not past the current one", async () => {
   // Without a date, so that the page follows the calendar.
   await userEvent.click(button("Week after"));
   expect(router.push).toHaveBeenLastCalledWith("/focus/history", { scroll: false });
+});
+
+it("keeps the focus on the page when the only session is deleted, and when it comes back", async () => {
+  // jsdom has no layout, so it says that nothing is visible.
+  vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);
+  let fail: (reason: Error) => void = () => {};
+  vi.mocked(deleteSession).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  render(<HistoryScreen {...props} sessions={[props.sessions[0]]} hasEarlier={false} />);
+
+  await deleteEssay();
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Sessions" }));
+  expect(document.activeElement!.textContent).toContain("No sessions yet");
+
+  await act(async () => fail(new Error("offline")));
+  expect(screen.getByRole("alert").textContent).toContain("didn't reach the server");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Sessions" }));
 });

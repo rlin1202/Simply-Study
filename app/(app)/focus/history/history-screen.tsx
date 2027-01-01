@@ -113,7 +113,16 @@ export function HistoryScreen({
   );
   if (sessions.length === 0 && !hasEarlier && isThisWeek) {
     return (
-      <div className="mx-auto w-full max-w-5xl">
+      // Takes the focus when the last session is deleted, like the heading of the list below. With a
+      // key, because React would turn it into the list, with the focus on it, if that fails.
+      <div
+        key="empty"
+        id={SESSIONS_ID}
+        tabIndex={-1}
+        role="group"
+        aria-label="Sessions"
+        className={cn(focusRing, "mx-auto w-full max-w-5xl rounded-md")}
+      >
         <EmptyState
           icon={HistoryIcon}
           heading="No sessions yet"

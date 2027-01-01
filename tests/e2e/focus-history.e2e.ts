@@ -61,3 +61,16 @@ test("a session that ends shows in the history and its task, and can be deleted"
   await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
   await expect(page.getByText("Third argument")).toBeHidden();
 });
+
+test("deleting the only session leaves the focus on the page", async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, started_at, ended_at, actual_work_seconds)
+     VALUES ($1, 'pomodoro', 'completed', now(), now(), 1500)`,
+    [user.id],
+  );
+  await page.goto("/focus/history");
+  await page.getByRole("button", { name: /^Delete session/ }).press("Enter");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "No sessions yet" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Sessions" })).toBeFocused();
+});
