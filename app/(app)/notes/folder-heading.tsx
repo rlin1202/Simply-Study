@@ -82,7 +82,6 @@ export function FolderHeading({ id, folder }: { id: string; folder: NoteFolderWi
         <FolderDialog
           folder={folder}
           onClose={() => setIsRenaming(false)}
-          onSaved={() => toast.success("Folder renamed")}
           returnFocus={() => document.getElementById(RENAME_ID)?.focus()}
         />
       )}

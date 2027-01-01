@@ -118,7 +118,7 @@ export function ReminderForm({
         if (!result.ok) return refuse(result);
         noteSaved(result.data);
         toast.success(reminder ? "Reminder saved" : "Reminder added");
-        onSaved(when.day);
+        if (fields.current) onSaved(when.day);
       } catch (reason) {
         refuse({ ok: false, error: actionError(reason, UNREACHABLE) });
       }

@@ -3,11 +3,13 @@
 import { cn } from "cn";
 import { CheckIcon, CircleAlertIcon, FolderIcon, FolderMinusIcon, LoaderCircleIcon } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { FormDialog } from "@/components/form-dialog";
 import { Alert } from "@/components/ui/alert";
 import { insetFocusRing } from "@/components/ui/styles";
 import type { NoteFolder } from "@/db/queries/note-folders";
+import { useIsOpen } from "@/lib/hooks/use-is-open";
 
 /** Every folder as a button, and a press moves the note. */
 export function MoveDialog({
@@ -20,7 +22,7 @@ export function MoveDialog({
   folders: NoteFolder[];
   /** Where the note is now. */
   folderId: string | null;
-  /** Resolves to what went wrong, or null. Then it closes the dialog. */
+  /** Resolves to what went wrong, or null. */
   onMove: (folder: NoteFolder | null) => Promise<string | null>;
   onClose: () => void;
   returnFocus: () => void;
@@ -28,13 +30,19 @@ export function MoveDialog({
   const [moving, setMoving] = useState<{ to: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const isOpen = useIsOpen();
+
   async function move(folder: NoteFolder | null) {
     if (moving) return;
     const to = folder?.id ?? null;
     if (to === folderId) return onClose();
     setError(null);
     setMoving({ to });
-    setError(await onMove(folder));
+    const failure = await onMove(folder);
+    // The dialog was closed, so the message goes where it can be seen.
+    if (!isOpen()) return failure && toast.error(`Not moved. ${failure}`);
+    if (!failure) return onClose();
+    setError(failure);
     setMoving(null);
   }
 

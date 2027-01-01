@@ -2,6 +2,7 @@
 
 import { LoaderCircleIcon } from "lucide-react";
 import { useId, useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { NoteFolder } from "@/db/queries/note-folders";
 import { actionError } from "@/lib/action-error";
+import { useIsOpen } from "@/lib/hooks/use-is-open";
 import { MAX_FOLDER_NAME } from "@/lib/notes/draft";
 
 import { createFolderAction, renameFolderAction } from "./organize-actions";
@@ -24,7 +26,7 @@ export function FolderDialog({
   folder?: NoteFolder;
   onClose: () => void;
   /** Called after closing with the folder as it is now. */
-  onSaved: (folder: NoteFolder) => void;
+  onSaved?: (folder: NoteFolder) => void;
   returnFocus: () => void;
 }) {
   const id = useId();
@@ -33,22 +35,33 @@ export function FolderDialog({
   const [name, setName] = useState(openedName);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const isOpen = useIsOpen();
+
+  function refuse(problem: string) {
+    if (isOpen()) setError(problem);
+    // The dialog was closed, so the message goes where it can be seen.
+    else toast.error(`Not saved: ${name.trim() || "your folder"}. ${problem}`);
+  }
 
   function save(event: React.FormEvent) {
     event.preventDefault();
     // The button stays enabled, because disabling it would drop the keyboard focus.
     if (isSaving) return;
+    // Sending the old name would undo a change from another tab.
+    if (folder && name === openedName) return onClose();
     setError(null);
     startSaving(async () => {
       try {
         const result = folder ? await renameFolderAction(folder.id, name) : await createFolderAction(name);
         if (result.ok) {
+          toast.success(folder ? "Folder renamed" : "Folder added");
+          if (!isOpen()) return;
           onClose();
-          return onSaved(result.data ?? { id: folder!.id, name: name.trim() });
+          return onSaved?.(result.data ?? { id: folder!.id, name: name.trim() });
         }
-        setError(result.error);
+        refuse(result.error);
       } catch (reason) {
-        setError(actionError(reason, "The folder didn't save. Check your connection and try again."));
+        refuse(actionError(reason, "The folder didn't save. Check your connection and try again."));
       }
       document.getElementById(`${id}-name`)?.focus();
     });

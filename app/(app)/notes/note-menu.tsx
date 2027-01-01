@@ -184,7 +184,6 @@ export function NoteMenu({
             const failure = await organize(noteId, { folderId: folder?.id ?? null });
             if (failure) return failure;
             toast.success(folder ? `Moved to ${folder.name}` : "Taken out of its folder");
-            setOpen(null);
             return null;
           }}
           onClose={() => setOpen(null)}

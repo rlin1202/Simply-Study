@@ -788,3 +788,4 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **The first save carries where the note goes.** It is in the address, the request and the backup, like the day of a journal entry.
 - **What isn't text has its own query.** Pinning must not move `content_version`, or an open editor would report a conflict with itself.
 - **A page can be scrolled before React runs.** `KeepPlace` heard of a place only through scroll events. With a menu on every card the list takes longer to start, and a quick visitor had scrolled before that. It now also remembers where the page is when it starts.
+- **An answer can come after the form is gone.** It closed whatever form was open by then. `useIsOpen` tells a form whether it is still there, and `forms-while-saving.e2e.ts` opens every form in a dialog again while it saves.

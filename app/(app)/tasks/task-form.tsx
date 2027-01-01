@@ -2,6 +2,7 @@
 
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import type { TextHandle } from "@/components/rich-text/use-text-editor";
 import { Alert } from "@/components/ui/alert";
@@ -19,6 +20,7 @@ import {
 import type { Tag, TaskDetails } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { dueToForm, formToDue } from "@/lib/tasks/deadline";
+import { useIsOpen } from "@/lib/hooks/use-is-open";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import type { TaskFormValues } from "@/lib/tasks/input";
 import { readTime } from "@/lib/tasks/time-text";
@@ -69,6 +71,7 @@ export function TaskForm({
   );
   const [error, setError] = useState<ActionError | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const isOpen = useIsOpen();
   useLeaveWarning(isSaving);
   const timeField = useRef<HTMLInputElement>(null);
   const description = useRef<TextHandle>(null);
@@ -109,6 +112,11 @@ export function TaskForm({
         .filter((item) => item.title.trim() !== "")
         .map(({ title, isCompleted }) => ({ title, isCompleted })),
     };
+    const refuse = (problem: ActionError) => {
+      if (isOpen()) setError(problem);
+      // The form was closed, so the message goes where it can be seen.
+      else toast.error(`Not saved: ${title || "your task"}. ${problem.error}`);
+    };
     setError(null);
     submittedFrom.current = document.activeElement as HTMLElement | null;
     startSaving(async () => {
@@ -117,12 +125,13 @@ export function TaskForm({
           ? await updateTaskAction(task.id, values, task.version)
           : await createTaskAction(values);
         if (result.ok) {
-          onSaved(values);
+          if (isOpen()) onSaved(values);
+          else toast.success(task ? "Task saved" : "Task added");
         } else {
-          setError(result);
+          refuse(result);
         }
       } catch (reason) {
-        setError({
+        refuse({
           ok: false,
           error: actionError(reason, "That didn't save. Check your connection and try again."),
         });
