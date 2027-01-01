@@ -682,6 +682,12 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A translator doesn't run through functions that the page has wrapped.** So a test that calls those functions to act as one proves nothing. The browser test runs its translator in an isolated world, as Chrome does.
 - **Not every change from outside is a translation.** The first version also undid what a browser extension had put into the page, or into the editor. An element now counts as translated only if a piece of its text was taken out or replaced. Fields and the editor never count, because their text belongs to the student.
 
+## 2026-12-31: Backup of the scratchpad
+
+- **Three texts tell who changed what.** The server's text now, the one it had when typing began, and the one in the browser. Two of them can only say that they differ. It is how Git merges, for a whole text at once.
+- **A lost answer looks like two changes.** The server has the text, but the browser thinks that it doesn't. If one text holds the other, the longer one is the newer.
+- **Remove a backup only if it is the text that was saved.** More can have been typed while the save was on its way.
+
 ## 2026-12-31: Docs against the app
 
 - **A new page is easy to leave out of a table of pages.** Reminders were in the plan and the schema, but not in the design spec, which lists what each screen shows. Compare that table with the routes in `app/`, not only with what changed lately.

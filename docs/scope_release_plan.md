@@ -567,6 +567,8 @@ Released on 2026-12-31, without a migration. Three testers looked for UI, langua
 - **Flowtime mode.** *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact. *Chosen by Claude:* a forgotten session counts until that last activity. Work on paper after it is lost.
 - **Finishing a phase early and counting partial work.** *Trade-off:* the history becomes more honest, but it changes the rule that only completed phases count, so old and new sessions can't be compared exactly.
 - **Long breaks,** default lengths under Preferences, and a local backup of the scratchpad as in Notes. *Trade-off:* more settings for a timer that is simple today.
+  - *Backup of the scratchpad (built), chosen by Claude:* if the text changed here and on another device, both texts stay, one below the other. *Trade-off:* the student has to tidy up, but nothing is lost. Notes ask instead, which is too much for quick thoughts.
+  - *Chosen by Claude:* it compares texts and needs no version number in the database. *Trade-off:* it can show a passage twice when the answer to a save got lost and the text was then changed in the middle.
 - **Notes** *(placed by Claude)*: flat folders (no nesting), pinning, archiving, search by words, and undo after deleting. *Trade-off:* 3.0 is already full, so search comes later than it could.
 - **Journal: find an entry by date** (Ryan, 2026-12-30). The Journal is one book, so it gets no folders. Those are for Notes only.
   - *Already built:* the open book has a month with every day that has an entry marked, and a click opens it. The arrows skip months without entries.

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { barButtons, focusRing } from "@/components/ui/styles";
 import type { ActiveFocusSession, FocusTaskOption } from "@/db/queries/focus";
+import type { EndSessionInput } from "@/lib/focus/input";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
 import { rememberOpenNote, useIsOpenNoteNew, useOpenNoteId } from "@/lib/focus/open-note";
 import type { WeekGroup } from "@/lib/focus/week";
@@ -110,6 +111,12 @@ export function SessionPanel({
     setIsWeekOpen(!isWeekOpen);
     setChosenView(isWeekOpen ? null : "week");
   }
+  async function end(notes: Omit<EndSessionInput, "scratchpad">) {
+    if (scratchpad.state === "too-long") return "The scratchpad is too long to save. Shorten it first.";
+    const problem = await focus.end(session.id, { ...notes, scratchpad: scratchpad.text });
+    if (!problem) scratchpad.forget();
+    return problem;
+  }
   const barLabel = isTimerAway ? "max-sm:sr-only" : "";
 
   return (
@@ -196,7 +203,7 @@ export function SessionPanel({
                 )}
               />
             }
-            onEnd={(notes) => focus.end(session.id, { ...notes, scratchpad: scratchpad.text })}
+            onEnd={end}
           >
             <LinkSelect
               id={`${id}-task`}
@@ -248,7 +255,10 @@ export function SessionPanel({
           )}
         />
         <Scratchpad
-          {...scratchpad}
+          text={scratchpad.text}
+          setText={scratchpad.setText}
+          state={scratchpad.state}
+          isRestored={scratchpad.isRestored}
           className={cn(
             inView("scratchpad"),
             "max-lg:flex-1 lg:col-start-1 lg:overflow-y-auto",
