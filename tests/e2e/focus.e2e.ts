@@ -220,6 +220,13 @@ test("the tab shows the time left, and its own title again afterwards", async ({
   await page.goBack();
   await expect(page.getByText("Resume or end?")).toBeVisible();
   await expect(page).toHaveTitle("Focus | Simply Study");
+
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page).toHaveTitle("22 min left · Work");
+  await page.getByRole("button", { name: "End session" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  await expect(page).toHaveTitle("Focus | Simply Study");
 });
 
 test("the end of a phase comes with a chime and a notification", async ({
