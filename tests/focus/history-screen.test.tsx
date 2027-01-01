@@ -5,9 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { deleteSession } from "@/app/(app)/focus/actions";
 import { HistoryScreen } from "@/app/(app)/focus/history/history-screen";
+import { writeAboutSessionAction } from "@/app/(app)/journal/actions";
 import type { HistorySession } from "@/db/queries/focus-history";
 
 vi.mock("@/app/(app)/focus/actions", () => ({ deleteSession: vi.fn() }));
+vi.mock("@/app/(app)/journal/actions", () => ({ writeAboutSessionAction: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -24,6 +26,7 @@ const session = (id: string, taskTitle: string | null, startedAt: string): Histo
   workSeconds: 1_500,
   stoppingPointNote: null,
   nextActionNote: null,
+  entryId: null,
 });
 const props = {
   sessions: [session("b", "Essay", "2027-01-13T12:00Z"), session("a", null, "2027-01-12T12:00Z")],
@@ -108,4 +111,15 @@ it("doesn't take the focus from a student who has gone on when a deletion fails"
   await act(async () => fail(new Error("offline")));
   expect(screen.getByRole("alert")).toBeTruthy();
   expect(document.activeElement).toBe(button("Week before"));
+});
+
+it("leads to the entry about a session, or offers to write one", async () => {
+  const [essay, other] = props.sessions;
+  render(<HistoryScreen {...props} sessions={[{ ...essay, entryId: "e1" }, other]} />);
+  const open = screen.getByRole("link", { name: /^Open journal entry: Essay, / });
+  expect(open.getAttribute("href")).toBe("/journal/e1");
+  vi.mocked(writeAboutSessionAction).mockResolvedValue("You have reached the limit of 2,000 journal entries.");
+  await userEvent.click(button(/^Write about this session: No task, /));
+  expect(writeAboutSessionAction).toHaveBeenCalledExactlyOnceWith("a");
+  expect((await screen.findByRole("alertdialog")).textContent).toContain("2,000 journal entries");
 });

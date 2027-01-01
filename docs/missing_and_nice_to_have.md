@@ -21,7 +21,7 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 - **Focus: the four dots in high contrast** are hard to see. The text beside them says which work phase it is.
 - **Notes: moving or archiving several at once.** Each one has its own menu.
 - **Notes: folders in another order.** They are sorted by name.
-- **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
+- **Journal: the view of a task doesn't list the entries about it,** and the session of an entry can't be changed or taken off.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.

@@ -22,6 +22,7 @@ const draftWith = (bodyMd: z.ZodType<string>): z.ZodType<JournalDraft> =>
     bodyMd,
     entryType: z.enum(ENTRY_TYPES),
     moodLevel: z.int().min(1).max(MOOD_LABELS.length).nullable(),
+    taskId: z.uuid().nullish(),
   });
 
 /** Checks what the browser sends. */

@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createJournalEntryAction, deleteJournalEntryAction } from "@/app/(app)/journal/actions";
+import { createJournalEntryAction, deleteJournalEntryAction, writeAboutSessionAction } from "@/app/(app)/journal/actions";
 import { PUT } from "@/app/api/journal/[entryId]/route";
 import { db } from "@/db";
 import { getJournalEntry, listJournalEntries } from "@/db/queries/journal";
-import { journalEntries } from "@/db/schema";
+import { focusSessions, journalEntries } from "@/db/schema";
 
 import { blankEntry } from "../blank-documents";
 import { testUserFactory } from "../users";
@@ -52,7 +52,7 @@ describe("PUT /api/journal/[entryId]", () => {
     const id = await blankEntry(userA, DAY);
 
     expect(await (await put(id, save())).json()).toEqual({ status: "saved", version: 2 });
-    expect((await getJournalEntry(userA, id))?.draft).toEqual(save().draft);
+    expect((await getJournalEntry(userA, id))?.draft).toEqual({ ...save().draft, taskId: null });
   });
 
   it("does not let User B change or see User A's entry, whatever the body claims", async () => {
@@ -98,6 +98,44 @@ it("creates no entry for User B from a tab that User A left open", async () => {
   session.userId = userB;
   expect((await put(id, { ...save({}, 0), owner: userA, day: DAY })).status).toBe(401);
   expect(await db.$count(journalEntries, eq(journalEntries.id, id))).toBe(0);
+});
+
+describe("writing about a focus session", () => {
+  const sessionOf = async (userId: string) =>
+    (await db.insert(focusSessions).values({ userId, mode: "pomodoro", status: "completed" }).returning())[0].id;
+  const openedBy = async (sessionId: string) =>
+    (await writeAboutSessionAction(sessionId).catch((error) => error)).digest.split(";")[2] as string;
+
+  it("opens a new entry whose first save links it, and after that the same one", async () => {
+    const sessionId = await sessionOf(userA);
+    await sessionOf(userA);
+    const address = new URL(await openedBy(sessionId), "http://localhost");
+    const [id, day, about] = [address.pathname.slice("/journal/".length), address.searchParams.get("new"), address.searchParams.get("session")];
+    expect(about).toBe(sessionId);
+
+    const body = { ...save({}, 0), owner: userA, day, session: about };
+    expect(await (await put(id, body)).json()).toEqual({ status: "saved", version: 2 });
+    expect((await getJournalEntry(userA, id))?.focusSession?.id).toBe(sessionId);
+    expect(await openedBy(sessionId)).toBe(`/journal/${id}`);
+  });
+
+  it("never leads to another student's entry, and never links their session", async () => {
+    const sessionId = await sessionOf(userA);
+    const id = randomUUID();
+    await put(id, { ...save({}, 0), owner: userA, day: DAY, session: sessionId });
+
+    session.userId = userB;
+    expect(await openedBy(sessionId)).not.toContain(id);
+    const theirs = randomUUID();
+    await put(theirs, { ...save({}, 0), owner: userB, day: DAY, session: sessionId });
+    expect(await getJournalEntry(userB, theirs)).toMatchObject({ focusSession: null, draft: { bodyMd: "Text" } });
+  });
+
+  it("refuses what is no id, and a signed-out visitor", async () => {
+    await expect(writeAboutSessionAction("no-id")).rejects.toThrow();
+    session.userId = null;
+    await expect(writeAboutSessionAction(randomUUID())).rejects.toThrow("/login");
+  });
 });
 
 describe("Server Actions", () => {

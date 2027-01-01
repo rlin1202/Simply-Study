@@ -33,6 +33,7 @@ export function SearchSelect({
   valueLabel,
   groups,
   searchLabel,
+  labelClassName,
   onChange,
   ...describedBy
 }: {
@@ -44,6 +45,7 @@ export function SearchSelect({
   groups: SearchSelectGroup[];
   /** Such as "Search timezones". */
   searchLabel: string;
+  labelClassName?: string;
   onChange: (value: string) => void;
   "aria-describedby"?: string;
 }) {
@@ -53,7 +55,7 @@ export function SearchSelect({
 
   return (
     <>
-      <Label id={`${id}-label`} htmlFor={id}>
+      <Label id={`${id}-label`} htmlFor={id} className={labelClassName}>
         {label}
       </Label>
       <Popover open={isOpen} onOpenChange={setIsOpen}>

@@ -1,11 +1,12 @@
 import { and, desc, eq, gte, lt, max, notInArray, sql, sum } from "drizzle-orm";
 
 import { db } from "@/db";
-import { focusSessions, tasks } from "@/db/schema";
+import { focusSessions, journalEntries, tasks } from "@/db/schema";
 import type { DayRange } from "@/lib/calendar/month";
 import { MAX_WEEK_SESSIONS } from "@/lib/focus/limits";
 
 import { instantsOf } from "./calendar";
+import { entriesOf } from "./journal";
 
 /** A session that is over, as the history shows it. */
 export type HistorySession = {
@@ -18,6 +19,8 @@ export type HistorySession = {
   workSeconds: number;
   stoppingPointNote: string | null;
   nextActionNote: string | null;
+  /** The newest journal entry about it. */
+  entryId: string | null;
 };
 
 const own = (userId: string) => eq(focusSessions.userId, userId);
@@ -27,7 +30,8 @@ const hasEnded = notInArray(focusSessions.status, ["running", "paused"]);
  * The sessions that started in these days, the newest first, and whether there are older ones.
  * Without a task, a session may have had one that was deleted.
  *
- * O(log n + w) for w sessions in the range, both read from the index on (user_id, started_at, id).
+ * O(log n + w) for w sessions in the range, both read from the index on (user_id, started_at, id). The
+ * entry of each comes from the index on the session, in O(log n).
  */
 export async function listFocusHistory(
   userId: string,
@@ -35,6 +39,13 @@ export async function listFocusHistory(
   timeZone: string,
 ): Promise<{ sessions: HistorySession[]; hasEarlier: boolean; isCut: boolean }> {
   const { start, end } = instantsOf(range, timeZone);
+  const entry = db
+    .select({ id: journalEntries.id })
+    .from(journalEntries)
+    .where(and(entriesOf(userId), eq(journalEntries.focusSessionId, focusSessions.id)))
+    .orderBy(desc(journalEntries.entryNumber))
+    .limit(1)
+    .as("entry");
   const [rows, earlier] = await Promise.all([
     db
       .select({
@@ -47,9 +58,11 @@ export async function listFocusHistory(
         workSeconds: focusSessions.actualWorkSeconds,
         stoppingPointNote: focusSessions.stoppingPointNote,
         nextActionNote: focusSessions.nextActionNote,
+        entryId: entry.id,
       })
       .from(focusSessions)
       .leftJoin(tasks, and(eq(tasks.userId, userId), eq(tasks.id, focusSessions.taskId)))
+      .leftJoinLateral(entry, sql`true`)
       .where(
         and(own(userId), hasEnded, gte(focusSessions.startedAt, start), lt(focusSessions.startedAt, end)),
       )

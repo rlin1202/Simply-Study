@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,11 +25,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { JournalDraft, JournalEntryType, OpenJournalEntry } from "@/db/queries/journal";
+import { SearchSelect } from "@/components/ui/search-select";
+import { focusRing } from "@/components/ui/styles";
+import type { FocusTaskOption } from "@/db/queries/focus";
+import type { EntrySession, JournalDraft, JournalEntryType, OpenJournalEntry } from "@/db/queries/journal";
 import { backupKey } from "@/lib/autosave/backup-key";
 import { FIRST_SAVED } from "@/lib/autosave/types";
 import { useAutosave } from "@/lib/autosave/use-autosave";
-import { formatLongDay, formatMonth, formatShortDay } from "@/lib/journal/day";
+import { formatTime } from "@/lib/calendar/agenda";
+import { studyTimeText } from "@/lib/focus/history";
+import { dayIn, formatLongDay, formatMonth, formatShortDay } from "@/lib/journal/day";
 import {
   ENTRY_TYPE_LABELS,
   ENTRY_TYPES,
@@ -42,23 +48,44 @@ import { restoreJournalEntryAction } from "../restore-action";
 import { entryLinkId, JOURNAL } from "./section";
 
 const isSame = (a: JournalDraft, b: JournalDraft) =>
-  a.bodyMd === b.bodyMd && a.entryType === b.entryType && a.moodLevel === b.moodLevel;
-const parseDraft = (value: unknown) => journalBackupSchema.safeParse(value).data ?? null;
-const toText = ({ bodyMd, entryType, moodLevel }: JournalDraft) =>
-  `Type: ${ENTRY_TYPE_LABELS[entryType]}\nMood: ${moodText(moodLevel)}\n\n${bodyMd}`;
+  a.bodyMd === b.bodyMd &&
+  a.entryType === b.entryType &&
+  a.moodLevel === b.moodLevel &&
+  a.taskId === b.taskId;
+/** The value of the list for no task. */
+const NO_TASK = "none";
 
-export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
-  const { older, newer } = entry;
+export function EntryEditor({
+  entry,
+  taskOptions,
+  timeZone,
+}: {
+  entry: OpenJournalEntry;
+  /** The open tasks, and the one that the entry is about. */
+  taskOptions: FocusTaskOption[];
+  timeZone: string;
+}) {
+  const { older, newer, focusSession } = entry;
   const router = useRouter();
   const id = useId();
   const bodyRef = useRef<TextHandle>(null);
   const problemRef = useRef<HTMLDivElement>(null);
+  // One that was deleted meanwhile is in no list, and the next save clears it.
+  const taskTitle = (taskId?: string | null) => taskOptions.find(({ id }) => id === taskId)?.title ?? "No task";
+  const toText = ({ bodyMd, entryType, moodLevel, taskId }: JournalDraft) =>
+    `Type: ${ENTRY_TYPE_LABELS[entryType]}\nMood: ${moodText(moodLevel)}\nTask: ${taskTitle(taskId)}\n\n${bodyMd}`;
+  /** A backup from before entries had a task says nothing about it, so the saved one stays. */
+  const parseDraft = (value: unknown) => {
+    const draft = journalBackupSchema.safeParse(value).data;
+    return draft ? { ...draft, taskId: draft.taskId === undefined ? entry.draft.taskId : draft.taskId } : null;
+  };
   const { saver, ...state } = useAutosave<JournalDraft>({
     initial: entry,
     url: `/api/journal/${entry.id}`,
     storageKey: backupKey("journal entry", entry.id),
     owner: entry.owner,
     day: entry.entryDate,
+    session: focusSession?.id,
     parseDraft,
     isSame,
     onSaved: router.refresh,
@@ -137,28 +164,54 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
                 value={draft.moodLevel}
                 onChange={(moodLevel) => saver.change({ ...draft, moodLevel })}
               />
-              <div className="flex flex-col gap-2">
-                <Label htmlFor={`${id}-type`} className="text-muted-foreground">
-                  Type
-                </Label>
-                <Select
-                  value={draft.entryType}
-                  onValueChange={(entryType: JournalEntryType) =>
-                    saver.change({ ...draft, entryType })
-                  }
-                >
-                  <SelectTrigger id={`${id}-type`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ENTRY_TYPES.map((type) => (
-                      <SelectItem key={type} value={type}>
-                        {ENTRY_TYPE_LABELS[type]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {/* Side by side on a phone, so that the text begins higher up. */}
+              <div className="flex flex-col gap-5 max-md:grid max-md:grid-cols-2 max-md:gap-3">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <Label htmlFor={`${id}-type`} className="text-muted-foreground">
+                    Type
+                  </Label>
+                  <Select
+                    value={draft.entryType}
+                    onValueChange={(entryType: JournalEntryType) =>
+                      saver.change({ ...draft, entryType })
+                    }
+                  >
+                    <SelectTrigger id={`${id}-type`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ENTRY_TYPES.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {ENTRY_TYPE_LABELS[type]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex min-w-0 flex-col gap-2">
+                  <SearchSelect
+                    id={`${id}-task`}
+                    label="Task"
+                    labelClassName="text-muted-foreground"
+                    value={draft.taskId ?? NO_TASK}
+                    valueLabel={taskTitle(draft.taskId)}
+                    groups={[
+                      {
+                        label: "About",
+                        options: [
+                          { value: NO_TASK, label: "No task" },
+                          ...taskOptions.map(({ id, title }) => ({ value: id, label: title })),
+                        ],
+                      },
+                    ]}
+                    searchLabel="Search tasks"
+                    onChange={(taskId) =>
+                      saver.change({ ...saver.getState().draft, taskId: taskId === NO_TASK ? null : taskId })
+                    }
+                  />
+                </div>
               </div>
+              {focusSession && <SessionLink session={focusSession} timeZone={timeZone} />}
               {(older || newer) && (
                 // On a phone the text would be far below them. The list is one tap away there.
                 <nav
@@ -200,5 +253,21 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
         />
       </div>
     </DocumentFrame>
+  );
+}
+
+/** Leads to the week of the session in the history. */
+function SessionLink({ session, timeZone }: { session: EntrySession; timeZone: string }) {
+  const day = dayIn(timeZone, session.startedAt);
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <span className="font-medium text-muted-foreground">Focus session</span>
+      <Link
+        href={`/focus/history?week=${day}`}
+        className={cn(focusRing, "flex min-h-6 items-center self-start rounded-sm font-bold text-journal tabular-nums underline underline-offset-4 touch:min-h-11")}
+      >
+        {formatShortDay(day)}, {formatTime(session.startedAt, timeZone)} · {studyTimeText(session.workSeconds)}
+      </Link>
+    </div>
   );
 }

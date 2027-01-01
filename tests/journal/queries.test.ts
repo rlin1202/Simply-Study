@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import {
   deleteJournalEntry,
+  findEntryAbout,
   getJournalEntry,
   listBlankEntries,
   listJournalEntries,
@@ -12,7 +13,9 @@ import {
   saveJournalEntry,
   type JournalDraft,
 } from "@/db/queries/journal";
-import { journalEntries } from "@/db/schema";
+import { deleteFocusSession } from "@/db/queries/focus-history";
+import { createTask, deleteTask } from "@/db/queries/tasks";
+import { focusSessions, journalEntries } from "@/db/schema";
 
 import { blankEntry } from "../blank-documents";
 import { testUserFactory } from "../users";
@@ -30,6 +33,7 @@ const draft = (bodyMd: string, extra: Partial<JournalDraft> = {}): JournalDraft 
   bodyMd,
   entryType: "freeform",
   moodLevel: null,
+  taskId: null,
   ...extra,
 });
 const numbers = async (userId: string) =>
@@ -143,6 +147,7 @@ describe("saving", () => {
       entryDate: DAY,
       version: 2,
       draft: saved,
+      focusSession: null,
       older: null,
       newer: null,
     });
@@ -245,5 +250,112 @@ describe("the first save", () => {
       older: { id: last, entryDate: "2026-12-01" },
       newer: null,
     });
+  });
+});
+
+const newTask = (userId: string, title = "Essay") =>
+  createTask(userId, { title, descriptionMd: "", priority: "none", dueDate: null, dueAt: null, tagIds: [], checklist: [] });
+async function newSession(userId: string, extra: Partial<typeof focusSessions.$inferInsert> = {}) {
+  const [session] = await db
+    .insert(focusSessions)
+    .values({ userId, mode: "pomodoro", status: "completed", startedAt: new Date("2026-12-24T20:00Z"), actualWorkSeconds: 1_500, ...extra })
+    .returning({ id: focusSessions.id });
+  return session.id;
+}
+
+describe("the task of an entry", () => {
+  it("is saved with the text, and can be changed and cleared", async () => {
+    const [essay, lab] = [await newTask(userA), await newTask(userA, "Lab")];
+    const id = randomUUID();
+    await saveJournalEntry(userA, id, 0, draft("Text", { taskId: essay }), DAY);
+    expect((await getJournalEntry(userA, id))?.draft.taskId).toBe(essay);
+    await saveJournalEntry(userA, id, 2, draft("Text", { taskId: lab }));
+    expect((await getJournalEntry(userA, id))?.draft.taskId).toBe(lab);
+    await saveJournalEntry(userA, id, 3, draft("Text", { taskId: null }));
+    expect((await getJournalEntry(userA, id))?.draft.taskId).toBeNull();
+  });
+
+  it("stays when an old tab saves, which doesn't know of it", async () => {
+    const taskId = await newTask(userA);
+    const id = randomUUID();
+    await saveJournalEntry(userA, id, 0, draft("Text", { taskId }), DAY);
+    const old = draft("From an old tab", { taskId: undefined });
+    expect(await saveJournalEntry(userA, id, 2, old)).toEqual({ status: "saved", version: 3 });
+    expect((await getJournalEntry(userA, id))?.draft).toMatchObject({ bodyMd: "From an old tab", taskId });
+    // The answer got lost, so the tab sends it again.
+    expect(await saveJournalEntry(userA, id, 2, old)).toEqual({ status: "saved", version: 3 });
+  });
+
+  it("is a change like any other for a second tab", async () => {
+    const taskId = await newTask(userA);
+    const id = await blankEntry(userA, DAY);
+    await saveJournalEntry(userA, id, 1, draft("Same", { taskId }));
+    expect(await saveJournalEntry(userA, id, 1, draft("Same"))).toMatchObject({ status: "conflict", draft: { taskId } });
+  });
+
+  it("can be deleted while the student writes, and the text is saved without it", async () => {
+    const taskId = await newTask(userA);
+    const id = randomUUID();
+    await saveJournalEntry(userA, id, 0, draft("Text", { taskId }), DAY);
+    await deleteTask(userA, taskId);
+
+    const more = draft("More text", { taskId });
+    expect(await saveJournalEntry(userA, id, 2, more)).toEqual({ status: "saved", version: 3 });
+    expect((await getJournalEntry(userA, id))?.draft).toEqual(draft("More text"));
+    // Again after a lost answer. It is no conflict that the task is gone.
+    expect(await saveJournalEntry(userA, id, 2, more)).toEqual({ status: "saved", version: 3 });
+
+    const created = randomUUID();
+    expect(await saveJournalEntry(userA, created, 0, draft("New", { taskId }), DAY)).toEqual({ status: "saved", version: 2 });
+  });
+
+  it("is never one of another student", async () => {
+    const theirs = await newTask(userB);
+    const [created, changed] = [randomUUID(), await blankEntry(userA, DAY)];
+    await saveJournalEntry(userA, created, 0, draft("Text", { taskId: theirs }), DAY);
+    await saveJournalEntry(userA, changed, 1, draft("Text", { taskId: theirs }));
+    for (const id of [created, changed]) expect((await getJournalEntry(userA, id))?.draft).toEqual(draft("Text"));
+  });
+});
+
+describe("an entry about a focus session", () => {
+  it("begins as a reflection on the session and its task, and is linked with the first save", async () => {
+    const taskId = await newTask(userA);
+    const sessionId = await newSession(userA, { taskId });
+    await newSession(userA);
+    const id = randomUUID();
+    const opened = await newJournalEntry(userA, id, DAY, sessionId);
+    const focusSession = { id: sessionId, startedAt: new Date("2026-12-24T20:00Z"), workSeconds: 1_500 };
+    expect(opened).toMatchObject({ draft: draft("", { entryType: "session_reflection", taskId }), focusSession });
+
+    await saveJournalEntry(userA, id, 0, { ...opened.draft, bodyMd: "Went well" }, DAY, sessionId);
+    expect(await getJournalEntry(userA, id)).toMatchObject({ focusSession, draft: { taskId } });
+    await writeEntry(userA, DAY);
+    expect(await findEntryAbout(userA, sessionId)).toBe(id);
+    expect(await findEntryAbout(userB, sessionId)).toBeNull();
+  });
+
+  it("stays when the session is deleted", async () => {
+    const sessionId = await newSession(userA);
+    const id = randomUUID();
+    await saveJournalEntry(userA, id, 0, draft("Text"), DAY, sessionId);
+    await deleteFocusSession(userA, sessionId);
+    expect(await getJournalEntry(userA, id)).toMatchObject({ focusSession: null, draft: draft("Text") });
+    expect(await findEntryAbout(userA, sessionId)).toBeNull();
+  });
+
+  it("is a plain entry if the session is gone, still open or another student's", async () => {
+    const gone = await newSession(userA);
+    await deleteFocusSession(userA, gone);
+    const open = await newSession(userA, { status: "running", currentPhase: "work", phaseStartedAt: new Date() });
+    const theirs = await newSession(userB, { taskId: await newTask(userB) });
+    for (const sessionId of [gone, open, theirs]) {
+      expect(await newJournalEntry(userA, randomUUID(), DAY, sessionId)).toMatchObject({ focusSession: null, draft: draft("") });
+    }
+    for (const sessionId of [gone, theirs]) {
+      const id = randomUUID();
+      expect(await saveJournalEntry(userA, id, 0, draft("Text"), DAY, sessionId)).toEqual({ status: "saved", version: 2 });
+      expect((await row(id)).focusSessionId).toBeNull();
+    }
   });
 });

@@ -40,6 +40,7 @@ function setup({ version = 1, draft = "", storage = fakeStorage() } = {}) {
     storageKey: KEY,
     owner: "ada",
     day: "2026-12-31",
+    session: "s1",
     storage,
     parseDraft: (value) => (typeof value === "string" ? value : null),
     isSame: (a, b) => a === b,
@@ -57,12 +58,12 @@ function setup({ version = 1, draft = "", storage = fakeStorage() } = {}) {
 }
 
 const pause = (ms = SAVE_DELAY_MS) => vi.advanceTimersByTimeAsync(ms);
-/** Whose it is and its day are in every backup, so they are checked here. */
+/** Whose it is, its day and its focus session are in every backup, so they are checked here. */
 const readBackup = (storage: ReturnType<typeof fakeStorage>) => {
   const backup = JSON.parse(storage.getItem(KEY) ?? "null");
   if (backup === null || !("owner" in backup)) return backup;
-  const { owner, day, ...rest } = backup;
-  expect({ owner, day }).toEqual({ owner: "ada", day: "2026-12-31" });
+  const { owner, day, session, ...rest } = backup;
+  expect({ owner, day, session }).toEqual({ owner: "ada", day: "2026-12-31", session: "s1" });
   return rest;
 };
 

@@ -245,6 +245,17 @@ const SCREENS: Screen[] = [
     },
   },
   { route: "/journal/[entryId]", path: ({ entry }) => `/journal/${entry}` },
+  {
+    route: "/journal/[entryId]",
+    name: "about a session and a long task",
+    path: ({ entry }) => `/journal/${entry}`,
+    sql: `WITH session AS (
+            INSERT INTO focus_sessions (user_id, mode, status, actual_work_seconds) VALUES ($1, 'custom', 'completed', 36000) RETURNING id
+          )
+          UPDATE journal_entries SET focus_session_id = (SELECT id FROM session),
+            task_id = (SELECT id FROM tasks WHERE user_id = $1 ORDER BY length(title) DESC LIMIT 1)
+          WHERE user_id = $1`,
+  },
   { route: "/focus" },
   {
     route: "/focus",

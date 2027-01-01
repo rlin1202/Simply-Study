@@ -28,8 +28,10 @@ function findDraft(kind: DocumentKind, blank: { id: string }[], owner: string): 
       if (!key.startsWith(prefix)) continue;
       const backup = readBackup(localStorage.getItem(place));
       if (backup?.version !== NOT_CREATED || backup.owner !== owner) continue;
-      const folder = backup.folder ? `&folder=${encodeURIComponent(backup.folder)}` : "";
-      return `${HREFS[kind]}/${key.slice(prefix.length)}?new=${backup.day ?? ""}${folder}`;
+      const extra = (["folder", "session"] as const)
+        .map((name) => (backup[name] ? `&${name}=${encodeURIComponent(backup[name])}` : ""))
+        .join("");
+      return `${HREFS[kind]}/${key.slice(prefix.length)}?new=${backup.day ?? ""}${extra}`;
     }
   } catch {
     // The browser blocks its storage, so there is nothing in it either.

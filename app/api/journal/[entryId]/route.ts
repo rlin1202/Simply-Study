@@ -14,9 +14,9 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/journ
   const save = await readAutosave(request, userId, journalDraftSchema);
   if (save instanceof Response) return save;
 
-  const { baseVersion, draft, day } = save;
+  const { baseVersion, draft, day, session } = save;
   // Nothing else can stand in for the day then.
   if (baseVersion === NOT_CREATED && !day) return new Response(null, { status: 400 });
 
-  return Response.json(await saveJournalEntry(userId, entryId.data, baseVersion, draft, day));
+  return Response.json(await saveJournalEntry(userId, entryId.data, baseVersion, draft, day, session));
 }
