@@ -497,6 +497,7 @@ const EXCEPTIONS: Record<string, string> = {
   claimReminderEmails: "tests/reminders/email-job.test.ts",
   releaseReminderEmails: "tests/reminders/email-job.test.ts",
   getImportedEvents: "only reads",
+  searchNotes: "only reads, in a transaction that can't write",
   getActiveFocusSession: "only ends a session that is too old, tests/focus/queries.test.ts",
   moveLinkedTasks: "a part of updateCalendar and updateOwnEvent",
   insertTask: "only adds, a part of createTask",

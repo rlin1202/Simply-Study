@@ -802,3 +802,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Next.js keeps the page that was deleted.** After Undo, the same link opened the old editor, which still said that the note was deleted and saved nothing. `Autosaver.delete` now returns what Undo has to call to let it go on. Only the browser test found this.
 - **One condition for "not deleted", and a test that lists every query.** `notesOf` and `entriesOf` have it, and a new query fails the test until someone says what it returns for a deleted row.
 - **Count for the limit, but don't block with it.** `isFull` counts what the student sees. `makeRoom` keeps the number of rows under the limit, and only when a place is really needed, so opening an empty page doesn't cost the Undo.
+
+## 2027-01-01: Searching the notes
+
+- **Lower case was the slow part,** not the searching: 1.3 seconds of 200 MB per `lower()`, and `ILIKE` does it again for every word. `COLLATE "C"` only knows A to Z and takes 0.4, so it is used unless a word has other letters. `OFFSET 0` in the inner query keeps Postgres from repeating it.
+- **Stopping a request doesn't stop its query.** So the browser sends one search at a time instead of aborting, and `SET LOCAL statement_timeout` ends a slow one. `SET` without `LOCAL` would stay on a pooled connection.
+- **The address and the field:** the field is ahead of the address while typing. The hook remembers what it wrote itself, or its own older query would overwrite newer letters.

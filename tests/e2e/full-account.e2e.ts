@@ -1,5 +1,6 @@
 import { MAX_SERIES } from "@/lib/ics/limits";
 import { MAX_PER_USER, type Limited } from "@/lib/storage-limits";
+import { MAX_BODY_LENGTH } from "@/lib/text/schema";
 
 import { expect, test } from "./test";
 
@@ -15,9 +16,9 @@ const FILL: Record<Limited, string> = {
     FROM generate_series(1, $2::int) n`,
   tags: `INSERT INTO tags (user_id, name, color_token) SELECT $1, 'Tag ' || n, 'info' FROM generate_series(1, $2::int) n`,
   "note folders": `INSERT INTO note_folders (user_id, name) SELECT $1, 'Folder ' || n FROM generate_series(1, $2::int) n`,
-  // All in one folder, which makes its page the longest.
-  notes: `INSERT INTO notes (user_id, title, excerpt, folder_id)
-    SELECT $1, 'Note ' || n, 'A line', (SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1') FROM generate_series(1, $2::int) n`,
+  // All in one folder, which makes its page the longest. The texts are as long as they can be.
+  notes: `INSERT INTO notes (user_id, title, excerpt, body_md, folder_id)
+    SELECT $1, 'Note ' || n, 'A line', left(repeat('Words of a long note. ', 10000), ${MAX_BODY_LENGTH}), (SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1') FROM generate_series(1, $2::int) n`,
   "journal entries": `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md)
     SELECT $1, n, current_date - n, 'A line' FROM generate_series(1, $2::int) n`,
   calendars: `INSERT INTO calendar_sources (user_id, name, kind, color_token)
@@ -42,7 +43,7 @@ const IMPORTED = `INSERT INTO calendar_events (user_id, calendar_source_id, ics_
 
 /** What `ID` in an address stands for. */
 const FOLDER = `SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1'`;
-const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=ID", "/journal", "/focus", "/focus/history", "/settings/tags"];
+const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=ID", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags"];
 /** Far above what a page needs, even on a busy test computer. The bugs this is for took 10 to 99 seconds. */
 const MAX_MS = 5_000;
 
