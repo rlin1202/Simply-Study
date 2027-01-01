@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { actionError } from "@/lib/action-error";
+import { actionError, isAppUpdated } from "@/lib/action-error";
 import type { PreviewRow, UploadPreview } from "@/lib/calendar/upload-preview";
 import { MAX_CALENDAR_NAME_LENGTH } from "@/lib/ics/limits";
 
@@ -36,14 +36,20 @@ const KINDS: Record<PreviewRow["kind"], { label: string; icon: typeof PencilIcon
 export function UploadChecklist({
   target,
   preview: { name: suggestedName, rows, problems, hasUncertainLetters },
+  newId,
   onSaving,
+  onNoAnswer,
   onImported,
   onClose,
 }: {
   target: UploadTarget;
   preview: UploadPreview;
+  /** The id for a new calendar. It stays the same for every try, so none can add a second one. */
+  newId: string;
   onSaving: (isSaving: boolean) => void;
-  onImported: () => void;
+  /** Tells whether the last try is without an answer, so the events may be saved. */
+  onNoAnswer: (hasNoAnswer: boolean) => void;
+  onImported: (wasSavedBefore: boolean) => void;
   onClose: () => void;
 }) {
   const id = useId();
@@ -65,6 +71,7 @@ export function UploadChecklist({
     const form = new FormData();
     form.set("file", target.file);
     form.set("calendarId", target.calendarId ?? "");
+    form.set("newId", newId);
     form.set("name", name);
     form.set("update", JSON.stringify([...update]));
     form.set("restore", JSON.stringify([...restore]));
@@ -73,11 +80,17 @@ export function UploadChecklist({
     startTransition(async () => {
       try {
         const result = await importUploadAction(form);
-        if (result.ok) onImported();
+        onNoAnswer(false);
+        if (result.ok) onImported(result.data === "saved before");
         else setError(result.error);
       } catch (reason) {
+        // The server can have saved them before the connection was lost.
+        onNoAnswer(!isAppUpdated(reason));
         setError(
-          actionError(reason, "The events couldn't be saved. Check your connection and try again."),
+          actionError(
+            reason,
+            "We didn't get an answer, so the events may already be saved. Check your connection and try again. Nothing is added twice.",
+          ),
         );
       }
       onSaving(false);

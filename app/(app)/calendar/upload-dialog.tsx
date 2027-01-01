@@ -17,19 +17,30 @@ const DISCARD = {
   text: "None of these events have been saved.",
   keep: "Keep choosing",
 };
+const DISCARD_UNKNOWN = {
+  title: "Close this import?",
+  text: "These events may already be saved. To check, reload the page after closing.",
+  keep: "Keep choosing",
+};
 
 /** Imports an .ics file in two steps: choose the file, then choose the events. */
 export function UploadDialog({ calendars }: { calendars: UploadedCalendar[] }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [review, setReview] = useState<{ target: UploadTarget; preview: UploadPreview } | null>(null);
+  const [review, setReview] = useState<{
+    target: UploadTarget;
+    preview: UploadPreview;
+    newId: string;
+  } | null>(null);
   // Once the events are on their way, closing the dialog would no longer stop them.
   const [isSaving, setIsSaving] = useState(false);
+  const [hasNoAnswer, setHasNoAnswer] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
   function close() {
     setIsOpen(false);
     setReview(null);
+    setHasNoAnswer(false);
   }
   // Next.js hides a page instead of unmounting it, so leaving would otherwise keep this open.
   useLayoutEffect(() => close, []);
@@ -58,7 +69,7 @@ export function UploadDialog({ calendars }: { calendars: UploadedCalendar[] }) {
           titleRef={title}
           isDirty={review !== null && review.preview.rows.length > 0}
           isLocked={isSaving}
-          question={DISCARD}
+          question={hasNoAnswer ? DISCARD_UNKNOWN : DISCARD}
           onClose={close}
           returnFocus={() => trigger.current?.focus()}
         >
@@ -66,8 +77,11 @@ export function UploadDialog({ calendars }: { calendars: UploadedCalendar[] }) {
             <UploadChecklist
               {...review}
               onSaving={setIsSaving}
-              onImported={() => {
+              onNoAnswer={setHasNoAnswer}
+              onImported={(wasSavedBefore) => {
                 close();
+                // What was chosen since that try is not in it.
+                if (wasSavedBefore) return toast.success("Your earlier try had already saved this calendar");
                 toast.success(review.target.calendarId ? "Calendar updated" : "Calendar imported");
               }}
               onClose={close}
@@ -76,7 +90,7 @@ export function UploadDialog({ calendars }: { calendars: UploadedCalendar[] }) {
             <UploadForm
               calendars={calendars}
               onPreview={(target, preview) => {
-                setReview({ target, preview });
+                setReview({ target, preview, newId: crypto.randomUUID() });
                 // The button that was pressed goes away with the first step.
                 title.current?.focus();
               }}

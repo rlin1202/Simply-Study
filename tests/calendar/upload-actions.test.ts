@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +16,7 @@ import { calendarSources } from "@/db/schema";
 import { monthGrid } from "@/lib/calendar/month";
 import { MAX_FILE_BYTES } from "@/lib/ics/limits";
 
+import { collide } from "../db/race";
 import { vcalendar, vevent } from "../ics/helpers";
 import { testUserFactory } from "../users";
 
@@ -118,6 +120,31 @@ describe("importing", () => {
     expect(new Set((await listUploadedCalendars(userA)).map((row) => row.colorToken)).size).toBe(2);
   });
 
+  it("adds a calendar once when the answer to the first try got lost", async () => {
+    const newId = randomUUID();
+    const upload = file(event("essay", "20250314"), event("quiz", "20250320"));
+    const send = (...update: string[]) => importUploadAction(form({ file: upload, newId, name: "Fall", update }));
+    expect(await send("essay")).toEqual({ ok: true, data: undefined });
+    await editCalendarAction(newId, { name: "Biology", colorToken: "warning" });
+
+    // Changes nothing, also not what was edited since.
+    expect(await send("essay", "quiz")).toEqual({ ok: true, data: "saved before" });
+    expect(await titles(userA)).toEqual(["essay"]);
+    expect(await listUploadedCalendars(userA)).toMatchObject([{ id: newId, name: "Biology" }]);
+  });
+
+  it("waits for a first try that is still being saved", async () => {
+    const newId = randomUUID();
+    const upload = form({ file: file(event("essay", "20250314")), newId, update: ["essay"] });
+    const result = await collide(
+      (tx) => tx.insert(calendarSources).values({ id: newId, userId: userA, name: "Fall", kind: "ics_upload", colorToken: "info" }),
+      () => importUploadAction(upload),
+    );
+    expect(result).toEqual({ ok: true, data: "saved before" });
+    expect(await listUploadedCalendars(userA)).toHaveLength(1);
+    expect(await titles(userA)).toEqual([]);
+  });
+
   it("updates a calendar in place", async () => {
     const calendarId = await importAsA();
     const newer = file(event("essay", "20250315"), event("lab", "20250322"));
@@ -190,6 +217,11 @@ describe("tenant isolation", () => {
     expect(await setCalendarVisibleAction(calendarId, false)).toEqual(refused);
     expect(await editCalendarAction(calendarId, { name: "Mine", colorToken: "info" })).toEqual(refused);
     expect(await deleteCalendarAction(calendarId)).toEqual(refused);
+    // Not as the id of a new calendar either.
+    expect(await importUploadAction(form({ file: upload, newId: calendarId, update: ["other"] }))).toEqual({
+      ok: false,
+      error: expect.stringContaining("couldn't be saved"),
+    });
 
     expect(await titles(userA)).toEqual(["essay", "quiz"]);
     expect(await db.select().from(calendarSources).where(eq(calendarSources.userId, userB))).toEqual([]);
