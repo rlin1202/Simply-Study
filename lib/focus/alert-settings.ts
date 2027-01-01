@@ -10,8 +10,10 @@ const KEY = "simply-study:focus-alert";
 export type AlertSettings = { chime: boolean; notification: boolean };
 const DEFAULTS: AlertSettings = { chime: true, notification: false };
 
-/** Wins over localStorage, which can be blocked. */
-let latest: AlertSettings | null = null;
+/** What this tab chose while nothing could be stored. */
+let unstored: string | null = null;
+/** React needs the same object until something has changed. */
+let latest: { text: string | null; settings: AlertSettings } | null = null;
 const listeners = new Set<() => void>();
 
 function parse(stored: string | null): AlertSettings {
@@ -27,40 +29,45 @@ function parse(stored: string | null): AlertSettings {
   }
 }
 
-export function alertSettings(): AlertSettings {
-  if (latest) return latest;
+function read(): string | null {
+  if (unstored !== null) return unstored;
   try {
-    latest = parse(localStorage.getItem(KEY));
+    return localStorage.getItem(KEY);
   } catch {
-    latest = DEFAULTS;
+    return null;
   }
-  return latest;
+}
+
+/**
+ * Reads the browser's storage every time, because another tab can have changed it. A running session
+ * shows no settings, so nothing here would hear of that change.
+ */
+export function alertSettings(): AlertSettings {
+  const text = read();
+  if (!latest || latest.text !== text) latest = { text, settings: parse(text) };
+  return latest.settings;
 }
 
 export function changeAlertSettings(change: Partial<AlertSettings>) {
-  latest = { ...alertSettings(), ...change };
+  const text = JSON.stringify({ ...alertSettings(), ...change });
   try {
-    localStorage.setItem(KEY, JSON.stringify(latest));
+    localStorage.setItem(KEY, text);
+    unstored = null;
   } catch {
     // The choice still counts until the page is closed.
+    unstored = text;
   }
-  for (const listener of listeners) listener();
+  tellListeners();
 }
 
-/** Takes over a change from another tab, such as the Settings beside a running session. */
-function onStorage({ key, newValue }: StorageEvent) {
-  // Null means that everything was cleared.
-  if (key !== KEY && key !== null) return;
-  latest = parse(newValue);
-  for (const listener of listeners) listener();
-}
+const tellListeners = () => listeners.forEach((listener) => listener());
 
 function subscribe(listener: () => void) {
-  if (listeners.size === 0) window.addEventListener("storage", onStorage);
+  if (listeners.size === 0) window.addEventListener("storage", tellListeners);
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
+    if (listeners.size === 0) window.removeEventListener("storage", tellListeners);
   };
 }
 

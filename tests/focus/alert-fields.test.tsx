@@ -73,16 +73,35 @@ it("leaves out notifications where the browser has none", () => {
   expect(screen.queryByRole("checkbox", { name: "Show a notification" })).toBeNull();
 });
 
+/** The browser tells only the other tabs, so a test has to do both. */
+function changeInAnotherTab(settings: object) {
+  localStorage.setItem(KEY, JSON.stringify(settings));
+  act(() => void window.dispatchEvent(new StorageEvent("storage", { key: KEY })));
+}
+
 it("follows a change in another tab", () => {
   render(<FocusAlertFields />);
-  act(() => {
-    window.dispatchEvent(new StorageEvent("storage", { key: "something else", newValue: null }));
-  });
-  expect(chime().getAttribute("aria-checked")).toBe("true");
-  act(() => {
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: KEY, newValue: JSON.stringify({ chime: false }) }),
-    );
-  });
+  changeInAnotherTab({ chime: false, notification: false });
   expect(chime().getAttribute("aria-checked")).toBe("false");
+});
+
+it("also follows it while a session runs and no settings are on the screen", async () => {
+  expect(alertSettings().chime).toBe(true);
+  changeInAnotherTab({ chime: false, notification: true });
+  expect(alertSettings()).toEqual({ chime: false, notification: true });
+
+  // The next choice here must not undo the one from there.
+  render(<FocusAlertFields />);
+  await userEvent.click(chime());
+  expect(alertSettings()).toEqual({ chime: true, notification: true });
+});
+
+it("keeps the choice for this page when the browser can't store it", async () => {
+  const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("full");
+  });
+  render(<FocusAlertFields />);
+  await userEvent.click(chime());
+  expect(alertSettings().chime).toBe(false);
+  set.mockRestore();
 });
