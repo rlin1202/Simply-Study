@@ -84,6 +84,15 @@ const FORMS: Form[] = [
     button: "Add reminder",
   },
   {
+    file: "app/(app)/notes/folder-dialog.tsx",
+    path: "/notes",
+    async open(page) {
+      await press("New folder")(page);
+      await page.getByLabel("Name", { exact: true }).fill("Biology");
+    },
+    button: "Add folder",
+  },
+  {
     file: "app/(app)/settings/tags/edit-tag-dialog.tsx",
     path: "/settings/tags",
     sql: `INSERT INTO tags (user_id, name, color_token) VALUES ($1, 'Math', 'info')`,

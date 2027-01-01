@@ -575,7 +575,7 @@ Released on 2027-01-01, together with the Focus part of 3.1. Reported by Ryan th
 - **Text never got highlighted by itself while typing.** The testers typed with pauses for saving, after a double click, after the formatting buttons and after coming back to the window. *Not tried:* Safari, Firefox, and extensions such as Grammarly.
 
 ### v3.1 — Focus, Notes and Journal (Focus Released)
-The Focus part was released on 2027-01-01, with migration 0012. Those are the items marked "built". The others, from "Notes" on, come next.
+The Focus part was released on 2027-01-01, with migration 0012. Those are the items marked "built". The others, from "Notes" on, come after it: those marked "built" are finished and not released yet, and the rest is planned.
 
 - **Alert when a phase ends,** and the time left in the tab's title **(built).** *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
   - *Chosen by Claude:* a soft chime is on from the start, and notifications are off until the student turns them on. *Trade-off:* the first chime can surprise someone in a library, but an alert that nobody finds would be no alert.
@@ -622,6 +622,14 @@ The Focus part was released on 2027-01-01, with migration 0012. Those are the it
   - *Backup of the scratchpad (built), chosen by Claude:* if the text changed here and on another device, both texts stay, one below the other. *Trade-off:* the student has to tidy up, but nothing is lost. Notes ask instead, which is too much for quick thoughts.
   - *Chosen by Claude:* it compares texts and needs no version number in the database. *Trade-off:* it can show a passage twice when the answer to a save got lost and the text was then changed in the middle.
 - **Notes** *(placed by Claude)*: flat folders (no nesting), pinning, archiving, search by words, and undo after deleting. *Trade-off:* 3.0 is already full, so search comes later than it could.
+  - **Folders, pinning and archiving (built),** with migrations 0013 and 0014. A row above the cards leads to all notes, each folder and the archive, and each has its own address. The menu on a card and in an open note pins, moves and archives.
+  - *Chosen by Claude:* a note is in one folder or in none, and a student can have 50. *Trade-off:* a note that fits two subjects has to choose, but it is always clear where it is, and the row of folders stays usable.
+  - *Chosen by Claude:* deleting a folder keeps its notes, without a folder. *Trade-off:* clearing out an old term means deleting its notes one by one, but one press never deletes a term.
+  - *Chosen by Claude:* "New note" inside a folder puts the note there. If the folder is deleted before the first save, the note is saved without one. *Trade-off:* it is then only under "All notes", but its text isn't refused because of a folder.
+  - *Chosen by Claude:* pinning, moving and archiving aren't edits. The date on the card stays, and an open note goes on saving. *Trade-off:* a note that was just moved isn't at the top of its folder.
+  - *Chosen by Claude:* archived notes are only under "Archived", not in their folder, on Home or in the list for a focus session. They can still be edited, and say that they are archived. *Trade-off:* a folder can look emptier than it is, so the question before deleting it counts them too.
+  - *Chosen by Claude:* an archived note keeps its folder and its pin for when it comes back. *Trade-off:* an old pin can bring it to the top again.
+  - *Chosen by Claude:* archiving has Undo in a message, and the other two are changed back in the same menu. *Trade-off:* a wrong move takes two more clicks.
 - **Journal: find an entry by date** (Ryan, 2026-12-30). The Journal is one book, so it gets no folders. Those are for Notes only.
   - *Already built:* the open book has a month with every day that has an entry marked, and a click opens it. The arrows skip months without entries.
   - *Missing:* a quick way to a date far back, because the arrows go one month at a time. Choosing a month and year above the days, or typing a date, would do it. The month could also be opened from an entry, not only from the list.

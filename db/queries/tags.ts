@@ -1,8 +1,9 @@
-import { and, asc, count, DrizzleQueryError, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { tags, taskTags } from "@/db/schema";
 
+import { postgresCode, UNIQUE_VIOLATION } from "./postgres-code";
 import type { Tag } from "./tasks";
 
 const tagColumns = { id: tags.id, name: tags.name, colorToken: tags.colorToken };
@@ -47,8 +48,6 @@ export async function createTag(
   return tag ?? null;
 }
 
-const UNIQUE_VIOLATION = "23505";
-
 /**
  * Renames or recolors a tag, and leaves alone what is not in `input`. Tasks refer to its id, so this changes one row however many use it.
  * As in createTag, the unique index decides whether the name is free. A SELECT first could miss a
@@ -67,8 +66,7 @@ export async function updateTag(
       .where(and(eq(tags.userId, userId), eq(tags.id, tagId)));
     return result.rowCount === 1 ? "saved" : "not-found";
   } catch (error) {
-    const cause = error instanceof DrizzleQueryError ? error.cause : null;
-    if (cause && "code" in cause && cause.code === UNIQUE_VIOLATION) return "name-taken";
+    if (postgresCode(error) === UNIQUE_VIOLATION) return "name-taken";
     throw error;
   }
 }

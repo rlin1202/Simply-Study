@@ -23,7 +23,7 @@ const DESKTOP_SIZES = [
   { width: 1280, height: 800 },
 ];
 
-type Ids = { note: string; entry: string };
+type Ids = { note: string; folder: string; entry: string };
 type Screen = {
   /** The folder of its page in `app/`, without route groups. */
   route: string;
@@ -191,7 +191,37 @@ const SCREENS: Screen[] = [
     },
   },
   { route: "/notes" },
+  { route: "/notes", name: "folder", path: ({ folder }) => `/notes?folder=${folder}` },
+  {
+    route: "/notes",
+    name: "new folder",
+    async open(page) {
+      await page.getByRole("button", { name: "New folder" }).click();
+      await page.getByLabel("Name", { exact: true }).waitFor();
+    },
+  },
+  {
+    route: "/notes",
+    name: "move a note",
+    async open(page) {
+      await page.getByRole("button", { name: /^Actions for/ }).first().click();
+      await page.getByRole("menuitem", { name: "Move to folder" }).click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+  {
+    route: "/notes",
+    name: "archived",
+    path: () => "/notes?view=archived",
+    sql: `UPDATE notes SET archived_at = now() WHERE user_id = $1`,
+  },
   { route: "/notes/[noteId]", path: ({ note }) => `/notes/${note}` },
+  {
+    route: "/notes/[noteId]",
+    name: "archived",
+    path: ({ note }) => `/notes/${note}`,
+    sql: `UPDATE notes SET archived_at = now() WHERE user_id = $1`,
+  },
   { route: "/journal" },
   { route: "/journal/[entryId]", path: ({ entry }) => `/journal/${entry}` },
   { route: "/focus" },
@@ -337,11 +367,15 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
      FROM unnest($2::text[]) WITH ORDINALITY AS t (title, n)`,
     [userId, TITLES],
   );
+  const folders = await pool.query(
+    `INSERT INTO note_folders (user_id, name) SELECT $1, name FROM unnest($2::text[]) name RETURNING id`,
+    [userId, TAGS],
+  );
   const notes = await pool.query(
-    `INSERT INTO notes (user_id, title, body_md, excerpt, content_version)
-     SELECT $1, title, repeat(E'A line of text.\n', 60), 'A line of text.', 2
-     FROM unnest($2::text[]) title RETURNING id`,
-    [userId, TITLES],
+    `INSERT INTO notes (user_id, title, body_md, excerpt, content_version, folder_id, pinned_at)
+     SELECT $1, title, repeat(E'A line of text.\n', 60), 'A line of text.', 2, $3, CASE n WHEN 3 THEN now() END
+     FROM unnest($2::text[]) WITH ORDINALITY AS t (title, n) RETURNING id`,
+    [userId, TITLES, folders.rows[0].id],
   );
   const entries = await pool.query(
     `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md, content_version)
@@ -349,7 +383,7 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
      FROM generate_series(1, 8) n RETURNING id`,
     [userId],
   );
-  return { note: notes.rows[0].id, entry: entries.rows[0].id };
+  return { note: notes.rows[0].id, folder: folders.rows[0].id, entry: entries.rows[0].id };
 }
 
 test("every page is on the list", () => {

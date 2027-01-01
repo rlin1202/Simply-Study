@@ -2,13 +2,14 @@ import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { Transaction } from "@/db/locks";
-import { calendarEvents, calendarSources, focusSessions, journalEntries, notes, reminders, tags, taskDoBlocks, tasks } from "@/db/schema";
+import { calendarEvents, calendarSources, focusSessions, journalEntries, noteFolders, notes, reminders, tags, taskDoBlocks, tasks } from "@/db/schema";
 import { MAX_PER_USER, type Limited } from "@/lib/storage-limits";
 
 const TABLES = {
   tasks,
   tags,
   notes,
+  "note folders": noteFolders,
   "journal entries": journalEntries,
   calendars: calendarSources,
   events: calendarEvents,

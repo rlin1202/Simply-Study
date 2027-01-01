@@ -9,6 +9,7 @@ import {
 import { endSession, startSession } from "@/app/(app)/focus/actions";
 import { createJournalEntryAction } from "@/app/(app)/journal/actions";
 import { createNoteAction } from "@/app/(app)/notes/actions";
+import { createFolderAction } from "@/app/(app)/notes/organize-actions";
 import { createReminderAction } from "@/app/(app)/reminders/actions";
 import { createTagAction, createTaskAction } from "@/app/(app)/tasks/actions";
 import { deleteEvent } from "@/db/queries/calendar";
@@ -80,6 +81,7 @@ async function newEntry() {
 }
 const ENTRY = { bodyMd: "Text", entryType: "freeform", moodLevel: null } as const;
 let tagNumber = 0;
+const newFolder = () => createFolderAction(`Folder ${++tagNumber}`);
 const newTag = () => createTagAction({ name: `Tag ${++tagNumber}`, colorToken: "info" });
 
 async function newSession() {
@@ -102,6 +104,7 @@ it.each<[Limited, () => Promise<unknown>]>([
   ["tasks", newTask],
   ["tags", newTag],
   ["notes", newNote],
+  ["note folders", newFolder],
   ["journal entries", newEntry],
   ["reminders", newReminder],
   ["focus sessions", newSession],

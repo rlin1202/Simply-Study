@@ -18,13 +18,19 @@ export const noteToText = ({ title, bodyMd }: NoteDraft) =>
  * An open note that saves while the student types, for its own page and for the panel beside the
  * Focus timer. Give the component the note's id as `key`.
  */
-export function useNoteDraft(note: OpenNote, titleRef: React.RefObject<HTMLElement | null>) {
+export function useNoteDraft(
+  note: OpenNote,
+  titleRef: React.RefObject<HTMLElement | null>,
+  /** Where a new note goes with its first save. */
+  folderId?: string | null,
+) {
   const router = useRouter();
   const result = useAutosave<NoteDraft>({
     initial: note,
     url: `/api/notes/${note.id}`,
     storageKey: backupKey("note", note.id),
     owner: note.owner,
+    folder: folderId ?? undefined,
     parseDraft,
     isSame,
     onSaved: router.refresh,

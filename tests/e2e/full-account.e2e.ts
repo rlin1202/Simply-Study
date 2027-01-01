@@ -14,7 +14,10 @@ const FILL: Record<Limited, string> = {
     SELECT $1, 'Task ' || n, 'V' || n || 'V', CASE n % 3 WHEN 0 THEN 'done' ELSE 'todo' END, current_date + n % 60 - 30
     FROM generate_series(1, $2::int) n`,
   tags: `INSERT INTO tags (user_id, name, color_token) SELECT $1, 'Tag ' || n, 'info' FROM generate_series(1, $2::int) n`,
-  notes: `INSERT INTO notes (user_id, title, excerpt) SELECT $1, 'Note ' || n, 'A line' FROM generate_series(1, $2::int) n`,
+  "note folders": `INSERT INTO note_folders (user_id, name) SELECT $1, 'Folder ' || n FROM generate_series(1, $2::int) n`,
+  // All in one folder, which makes its page the longest.
+  notes: `INSERT INTO notes (user_id, title, excerpt, folder_id)
+    SELECT $1, 'Note ' || n, 'A line', (SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1') FROM generate_series(1, $2::int) n`,
   "journal entries": `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md)
     SELECT $1, n, current_date - n, 'A line' FROM generate_series(1, $2::int) n`,
   calendars: `INSERT INTO calendar_sources (user_id, name, kind, color_token)
@@ -37,7 +40,9 @@ const IMPORTED = `INSERT INTO calendar_events (user_id, calendar_source_id, ics_
   SELECT $1, id, 'uid-' || n, 'Class ' || n, false, '2025-01-01T14:00Z', '2025-01-01T15:00Z', 'America/New_York', 'FREQ=DAILY'
   FROM calendar_sources, generate_series(1, $2::int) n WHERE user_id = $1 AND kind = 'ics_upload'`;
 
-const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/journal", "/focus", "/focus/history", "/settings/tags"];
+/** What `ID` in an address stands for. */
+const FOLDER = `SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1'`;
+const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=ID", "/journal", "/focus", "/focus/history", "/settings/tags"];
 /** Far above what a page needs, even on a busy test computer. The bugs this is for took 10 to 99 seconds. */
 const MAX_MS = 5_000;
 
@@ -46,8 +51,11 @@ test("no page takes long for a student with a full account", async ({ userPage: 
   for (const [kind, sql] of Object.entries(FILL)) await pool.query(sql, [user.id, MAX_PER_USER[kind as Limited]]);
   await pool.query(IMPORTED, [user.id, MAX_SERIES]);
 
+  const { rows } = await pool.query(FOLDER, [user.id]);
+  const pages = PAGES.map((path) => path.replace("ID", rows[0].id));
+
   const slow: string[] = [];
-  for (const path of PAGES) {
+  for (const path of pages) {
     const startedAt = performance.now();
     // Without the browser, because only the server's work holds up other students.
     const response = await page.request.get(path, { timeout: 60_000, maxRedirects: 0 });

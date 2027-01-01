@@ -27,6 +27,11 @@ it("finds a new note and a new entry that only this browser has", () => {
   expect(linkFor("journal entry")).toBe("/journal/j1?new=2026-12-25");
 });
 
+it("still knows the folder in which a new note was started", () => {
+  store("note", "n1", { version: 0, owner: "ada", folder: "f1" });
+  expect(linkFor("note")).toBe("/notes/n1?new=&folder=f1");
+});
+
 it("says nothing about another student's text, or about a note that the list shows", () => {
   store("note", "theirs", { version: 0, owner: "bob" });
   store("note", "listed", { version: 3, owner: "ada" });
