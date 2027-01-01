@@ -186,12 +186,11 @@ test("the scratchpad survives a closed tab without a connection", async ({
   context,
 }) => {
   await startSession(page);
-  await page.route("**/focus", (route) =>
-    route.request().method() === "POST" ? route.abort() : route.continue(),
-  );
+  await context.setOffline(true);
   await page.getByRole("textbox", { name: "Scratchpad" }).fill("mean = 4.2");
   await expect(page.getByText("Not saved yet. Retrying…")).toBeVisible();
   await page.close();
+  await context.setOffline(false);
 
   const next = await context.newPage();
   await next.goto("/focus");
