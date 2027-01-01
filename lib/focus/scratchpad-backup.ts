@@ -58,11 +58,18 @@ export function createScratchpadBackup(sessionId: string, base: string) {
       localStorage.setItem(key, JSON.stringify({ base: agreed, text, at: Date.now() })),
     );
 
+  /** The session is over, or the server has the text. */
+  const remove = () => void quietly(() => localStorage.removeItem(key));
+
   return {
     /** The text to go on with. */
     restore: () => {
-      quietly(removeOld);
-      return mergeScratchpad(agreed, read());
+      quietly(() => removeOld(key));
+      const text = mergeScratchpad(agreed, read());
+      // The server has all of it already. If this stayed, it would come back after another device
+      // has changed or emptied the text.
+      if (text === agreed) remove();
+      return text;
     },
     /** Call it for every change. */
     write,
@@ -71,11 +78,10 @@ export function createScratchpadBackup(sessionId: string, base: string) {
       agreed = text;
       const backup = read();
       if (!backup) return;
-      if (backup.text === text) quietly(() => localStorage.removeItem(key));
+      if (backup.text === text) remove();
       else write(backup.text);
     },
-    /** The session is over, so nothing can be saved to it anymore. */
-    remove: () => void quietly(() => localStorage.removeItem(key)),
+    remove,
   };
 }
 
@@ -87,10 +93,13 @@ function parse(stored: string | null) {
   }
 }
 
-/** Of sessions that ended on another device. Nothing else would ever remove them. */
-function removeOld() {
+/**
+ * Of sessions that ended on another device. Nothing else would ever remove them. The one that is
+ * open now can be older than a day, if it went on elsewhere.
+ */
+function removeOld(openKey: string) {
   for (const key of Object.keys(localStorage)) {
-    if (!key.startsWith(PREFIX)) continue;
+    if (!key.startsWith(PREFIX) || key === openKey) continue;
     const backup = parse(localStorage.getItem(key));
     if (!backup || Date.now() - backup.at > MAX_AGE_MS) localStorage.removeItem(key);
   }

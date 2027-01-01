@@ -44,6 +44,22 @@ describe("createScratchpadBackup", () => {
     expect(JSON.parse(localStorage.getItem(`${KEY}one`)!).base).toBe("b");
   });
 
+  it("doesn't bring back a text that the server had, after another device emptied it", () => {
+    // The save arrived, but its answer didn't.
+    createScratchpadBackup("one", "a").write("a b");
+    expect(createScratchpadBackup("one", "a b").restore()).toBe("a b");
+    expect(createScratchpadBackup("one", "").restore()).toBe("");
+  });
+
+  it("keeps the text of the open session, however old it is", () => {
+    vi.useFakeTimers({ now: 0 });
+    createScratchpadBackup("one", "a").write("a b");
+    vi.setSystemTime(3 * 24 * 60 * 60_000);
+    const text = createScratchpadBackup("one", "a").restore();
+    vi.useRealTimers();
+    expect(text).toBe("a b");
+  });
+
   it("removes backups of other sessions after a day, and nothing else", () => {
     vi.useFakeTimers({ now: 0 });
     createScratchpadBackup("old", "").write("x");
