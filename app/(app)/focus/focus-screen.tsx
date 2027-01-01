@@ -10,6 +10,7 @@ import type {
   ReadyToResumeNote,
 } from "@/db/queries/focus";
 import { announcement, type TimerEvent } from "@/lib/focus/display";
+import type { FocusLengths } from "@/lib/focus/lengths";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
 import { rememberSession } from "@/lib/focus/session-hint";
 import { getPhaseTiming } from "@/lib/focus/timer";
@@ -28,6 +29,7 @@ export function FocusScreen({
   noteOptions,
   time,
   week,
+  lengths,
 }: {
   initialSession: ActiveFocusSession | null;
   initialNote: ReadyToResumeNote | null;
@@ -35,6 +37,7 @@ export function FocusScreen({
   noteOptions: FocusNoteOption[];
   time: PartOfDay;
   week: WeekGroup[];
+  lengths: FocusLengths;
 }) {
   const focus = useFocusSession(initialSession, initialNote);
   const { session, error } = focus;
@@ -90,6 +93,7 @@ export function FocusScreen({
               taskOptions={taskOptions}
               noteOptions={noteOptions}
               week={week}
+              lengths={lengths}
               isPending={focus.isPending}
               onStart={focus.start}
             />

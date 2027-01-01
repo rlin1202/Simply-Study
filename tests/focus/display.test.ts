@@ -43,6 +43,8 @@ const clock: FocusClock = {
   pausedAt: null,
   plannedWorkMinutes: 25,
   plannedBreakMinutes: 5,
+  plannedLongBreakMinutes: null,
+  completedWorkPhases: 0,
 };
 const after = (ms: number) => new Date(clock.phaseStartedAt!.getTime() + ms);
 
@@ -65,6 +67,13 @@ describe("phaseEndText", () => {
       title: "Time for a break",
       body: "You worked 25 minutes on Read chapter 4.",
     });
+  });
+
+  it("says when the long break comes", () => {
+    const fourth = { ...clock, plannedLongBreakMinutes: 20, completedWorkPhases: 3 };
+    expect(phaseEndText(fourth, null).title).toBe("Time for a long break");
+    expect(phaseEndText({ ...fourth, completedWorkPhases: 2 }, null).title).toBe("Time for a break");
+    expect(phaseEndText({ ...fourth, plannedLongBreakMinutes: null }, null).title).toBe("Time for a break");
   });
 
   it("works without a task and after a break", () => {

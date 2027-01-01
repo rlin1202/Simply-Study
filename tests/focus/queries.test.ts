@@ -30,7 +30,7 @@ beforeEach(async () => {
   [userA, userB] = [await createUser(), await createUser()];
 });
 
-const PLAN = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5 };
+const PLAN = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5, plannedLongBreakMinutes: null };
 const NO_NOTES = { stoppingPointNote: null, nextActionNote: null, scratchpadMd: "" };
 const HOUR = 60;
 
@@ -55,7 +55,7 @@ const row = async (id: string) =>
 describe("starting", () => {
   it("starts a work phase with the chosen lengths and task", async () => {
     const taskId = await newTask(userA, "Essay");
-    const plan = { taskId, plannedWorkMinutes: 50, plannedBreakMinutes: 10 };
+    const plan = { taskId, plannedWorkMinutes: 50, plannedBreakMinutes: 10, plannedLongBreakMinutes: 20 };
 
     const { started, session } = await startFocusSession(userA, plan, at(0));
 
@@ -123,6 +123,23 @@ describe("running a session", () => {
     );
     expect(second).toMatchObject(afterWork);
     expect(await row(id)).toMatchObject(afterWork);
+  });
+
+  it("counts work phases, and gives the fourth a long break", async () => {
+    const id = await start(userA, { plannedLongBreakMinutes: 20 });
+    let now = 0;
+    for (let phase = 1; phase <= 4; phase += 1) {
+      const rest = await completeFocusPhase(userA, id, at((now += 25)));
+      expect(rest).toMatchObject({ currentPhase: "break", completedWorkPhases: phase });
+      if (phase < 4) await completeFocusPhase(userA, id, at((now += 5)));
+    }
+    // After the short break's five minutes the long one still runs.
+    expect(await completeFocusPhase(userA, id, at(now + 19))).toMatchObject({ currentPhase: "break" });
+    expect(await completeFocusPhase(userA, id, at(now + 20))).toMatchObject({
+      currentPhase: "work",
+      completedWorkPhases: 4,
+      actualBreakSeconds: (3 * 5 + 20) * 60,
+    });
   });
 
   it("finishes a phase early and saves what was worked", async () => {

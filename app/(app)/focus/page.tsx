@@ -11,6 +11,7 @@ import {
 } from "@/db/queries/focus";
 import { listNotes } from "@/db/queries/notes";
 import { requireProfile } from "@/lib/auth/session";
+import { defaultLengths } from "@/lib/focus/lengths";
 import { toNoteOptions } from "@/lib/focus/note-options";
 import { buildWeek } from "@/lib/focus/week";
 import { homeRange } from "@/lib/home/agenda";
@@ -33,7 +34,8 @@ export default function FocusPage() {
 }
 
 async function FocusContent() {
-  const { userId, timezone } = await requireProfile();
+  const profile = await requireProfile();
+  const { userId, timezone } = profile;
   const now = new Date();
   const today = dayIn(timezone, now);
   const [session, note, notes, dueTasks] = await Promise.all([
@@ -53,6 +55,7 @@ async function FocusContent() {
         noteOptions={toNoteOptions(notes)}
         time={partOfDay(now, timezone)}
         week={buildWeek(dueTasks, now, timezone)}
+        lengths={defaultLengths(profile)}
       />
     </>
   );

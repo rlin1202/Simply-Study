@@ -97,6 +97,7 @@ describe("finishPhase", () => {
       pausedAt: null,
       currentPhase: "break",
       phaseStartedAt: at(20),
+      completedWorkPhases: 1,
       actualWorkSeconds: 1500 + 20 * 60,
       actualBreakSeconds: 0,
     });

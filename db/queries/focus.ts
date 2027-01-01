@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-
 import { db } from "@/db";
 import type { Transaction } from "@/db/locks";
 import { focusSessions, tasks } from "@/db/schema";
+import type { FocusLengths } from "@/lib/focus/lengths";
 import { getPhaseTiming } from "@/lib/focus/timer";
 import {
   abandonIfStale,
@@ -22,6 +23,8 @@ const sessionColumns = {
   pausedAt: focusSessions.pausedAt,
   plannedWorkMinutes: focusSessions.plannedWorkMinutes,
   plannedBreakMinutes: focusSessions.plannedBreakMinutes,
+  plannedLongBreakMinutes: focusSessions.plannedLongBreakMinutes,
+  completedWorkPhases: focusSessions.completedWorkPhases,
   actualWorkSeconds: focusSessions.actualWorkSeconds,
   actualBreakSeconds: focusSessions.actualBreakSeconds,
   scratchpadMd: focusSessions.scratchpadMd,
@@ -33,11 +36,7 @@ type FocusSessionChanges = Partial<typeof focusSessions.$inferInsert>;
 /** The user's running or paused session, as the Focus screen needs it. */
 export type ActiveFocusSession = Pick<FocusSessionRow, keyof typeof sessionColumns>;
 
-export type FocusPlan = {
-  taskId: string | null;
-  plannedWorkMinutes: number;
-  plannedBreakMinutes: number;
-};
+export type FocusPlan = { taskId: string | null } & FocusLengths;
 
 export type ReadyToResumeNote = Pick<FocusSessionRow, "stoppingPointNote" | "nextActionNote">;
 
@@ -129,6 +128,7 @@ export async function startFocusSession(
         startedAt: now,
         plannedWorkMinutes: plan.plannedWorkMinutes,
         plannedBreakMinutes: plan.plannedBreakMinutes,
+        plannedLongBreakMinutes: plan.plannedLongBreakMinutes,
       })
       .onConflictDoNothing({ target: focusSessions.userId, where: isActiveIndexPredicate })
       .returning(sessionColumns),

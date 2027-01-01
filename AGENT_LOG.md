@@ -719,3 +719,10 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A form that sends all its fields also sends the old ones.** Renaming a tag in an old tab brought back the color from before. Tags, calendars and the profile now send only what was changed (`changedFields`), so no version number is needed.
 - **Fields that the server combines go together.** The full name is made of the first and last name, so a changed first name sends both.
 - **Compare with the values from when the form opened,** not with the props. The list behind a dialog can load again, and the old text would then look like a change.
+
+## 2027-01-01: Long breaks
+
+- **Count what is finished, and work out the rest.** One number, `completed_work_phases`, says whether a break is long and which dot is filled. A column for "this break is long" could disagree with it.
+- **One migration for three pieces.** Long breaks, Flowtime and the history change the same table. Each `ALTER TABLE` locks it for a moment, and the live database has to be migrated by hand, so one file is less to go wrong.
+- **NULL means "none" only where old rows need it.** A session from before has no long break and keeps its rules, without a backfill.
+- **A form that sends all its fields also sends the old ones.** With Preferences open in two tabs, saving the work length in the older one brought the old break back. The form now sends what was changed here, and shows what the server has afterwards. No version number is needed, because the fields don't depend on each other.

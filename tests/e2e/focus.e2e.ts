@@ -258,6 +258,33 @@ test("signing out in another tab does not take the scratchpad away", async ({
   await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
 });
 
+test("your own lengths start a session, and the fourth break is long", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await page.goto("/settings/preferences");
+  await page.getByLabel("Work minutes").fill("50");
+  await page.getByLabel("Long break minutes", { exact: true }).fill("25");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Focus lengths saved")).toBeVisible();
+
+  await page.goto("/focus");
+  await expect(page.getByLabel("Work minutes")).toHaveValue("50");
+  await page.getByRole("button", { name: "Start focusing" }).click();
+  await expect(timer(page)).toHaveText(/^(50:00|49:5\d)$/);
+  await expect(page.getByText("Phase 1 of 4")).toBeVisible();
+
+  await pool.query(`UPDATE focus_sessions SET completed_work_phases = 3 WHERE user_id = $1`, [user.id]);
+  await page.reload();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page.getByText("Phase 4 of 4")).toBeVisible();
+  await page.getByRole("button", { name: "Finish early" }).click();
+  await expect(page.getByRole("heading", { name: "Long break" })).toBeVisible();
+  await expect(timer(page)).toHaveText(/^(25:00|24:5\d)$/);
+  await expectAccessible(page);
+});
+
 test("the tab shows the time left, and its own title again afterwards", async ({ userPage: page }) => {
   await page.clock.install();
   await startSession(page);

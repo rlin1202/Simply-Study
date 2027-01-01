@@ -90,7 +90,7 @@ async function fill(userId: string) {
   const entryIds = await each((n) => blankEntry(userId, `2027-01-0${n}`));
   const reminderIds = (await each((n) => ownReminders.createReminder(userId, `Reminder ${n}`, reminderTimes, false, new Date("2027-01-01T00:00Z")))).map((id) => id!);
   const [ended, active] = await each(async (n) => {
-    const { session } = await focus.startFocusSession(userId, { taskId: taskIds[n - 1], plannedWorkMinutes: 25, plannedBreakMinutes: 5 }, NOON);
+    const { session } = await focus.startFocusSession(userId, { taskId: taskIds[n - 1], plannedWorkMinutes: 25, plannedBreakMinutes: 5, plannedLongBreakMinutes: null }, NOON);
     if (n === 1) await focus.endFocusSession(userId, session.id, { stoppingPointNote: "Page 4", nextActionNote: null, scratchpadMd: "" }, NOON);
     return session.id;
   });
@@ -389,11 +389,11 @@ const WRITES: Record<string, Write> = {
   },
   completeFocusPhase: {
     run: (caller) => focus.completeFocusPhase(caller, a.active, NOW),
-    changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, actualWorkSeconds"],
+    changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, completedWorkPhases, actualWorkSeconds"],
   },
   finishFocusPhase: {
     run: (caller) => focus.finishFocusPhase(caller, a.active, NOON, NOW),
-    changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, actualWorkSeconds"],
+    changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, completedWorkPhases, actualWorkSeconds"],
   },
   endFocusSession: {
     run: (caller) => focus.endFocusSession(caller, a.active, page9, NOW),
@@ -421,12 +421,17 @@ it.each(Object.entries(WRITES))("%s changes only what it was asked to, and nothi
 
 it("a setting changes for one student", async () => {
   expect(await changesOf(() => profiles.updateTimezone(userA, "Asia/Tokyo"))).toEqual(["~ user_profiles: timezone"]);
+  const lengths = { plannedWorkMinutes: 50, plannedBreakMinutes: 10, plannedLongBreakMinutes: null };
+  expect(await changesOf(() => profiles.updateFocusLengths(userA, lengths))).toEqual([
+    "~ user_profiles: focusWorkMinutes, focusBreakMinutes, focusLongBreakMinutes",
+  ]);
   expect(await changesOf(() => morning.setMorningEmail(userA, false))).toEqual(["~ user_profiles: morningEmail"]);
 });
 
 /** Queries that write but take no row of a student, and where they are tested. */
 const EXCEPTIONS: Record<string, string> = {
   updateTimezone: "above",
+  updateFocusLengths: "above",
   setMorningEmail: "above",
   turnOffMorningEmail: "tests/reminders/job.test.ts",
   claimMornings: "tests/reminders/job.test.ts",

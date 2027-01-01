@@ -3,7 +3,11 @@
 export const MINUTE_RANGES = {
   work: { min: 5, max: 90 },
   break: { min: 1, max: 30 },
+  longBreak: { min: 5, max: 60 },
 } as const;
+
+/** A long break comes after this many work phases. */
+export const PHASES_PER_ROUND = 4;
 
 export const MAX_NOTE_LENGTH = 2_000;
 export const MAX_SCRATCHPAD_LENGTH = 100_000;
