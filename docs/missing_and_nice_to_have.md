@@ -1,6 +1,6 @@
 # Missing features and nice-to-haves
 
-What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
+What the app can't do yet, as of the release of 2027-01-01, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings (Better Auth's `/change-password` is switched off until then, and must send the "Your password was changed" email), the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, "blocked by" links between tasks, checking off steps on the card (the view of a task does it), events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
@@ -17,6 +17,8 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **.ics: events that repeat more than once a day:** refused on purpose, because expanding them could take too long.
 - **Notes and Journal: tables, images, quotes and code** have no button. Typed or pasted Markdown for them stays as plain text.
 - **Focus: the scratchpad in two tabs:** the last save wins, without a warning, and the browser keeps only the newest unsaved text. Notes and Journal do warn.
+- **Focus: larger text on a phone.** With the browser's text at 200%, the three buttons of the timer overlap.
+- **Focus: the four dots in high contrast** are hard to see. The text beside them says which work phase it is.
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.

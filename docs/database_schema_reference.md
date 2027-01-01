@@ -13,7 +13,7 @@
 
 ## Tables Today (18 Tables)
 
-15 from v1 and three from v3.0, which are at the end of this section. v1.1, v2 and v2.1 added none. The migrations are in `drizzle/`.
+15 from v1 and three from v3.0, which are at the end of this section. v1.1, v2 and v2.1 added none, and the Focus part of v3.1 only added columns. The migrations are in `drizzle/`.
 
 ### Auth & Identity (6)
 | Table | Key Columns & Constraints | Notes |
@@ -98,7 +98,9 @@ Every new table follows the invariants at the top: `user_id`, composite foreign 
 
 Filters, priority on the card, week and day views, assignments as tasks, renaming a calendar and moving all late tasks need no change.
 
-### 3.1: planned (+1 table)
+### 3.1: Focus released, the rest planned (+1 table)
+
+✅ marks what is in the database since migration `0012`.
 
 | Change | For | Details |
 | :--- | :--- | :--- |
@@ -136,7 +138,7 @@ Filters, priority on the card, week and day views, assignments as tasks, renamin
 
 | Version | New tables | Total |
 | :--- | :--- | :--- |
-| Today, with 3.0 | 3 | 18 |
-| 3.1 | 1 | 19 |
+| Today, with 3.0 and the Focus part of 3.1 | 3 | 18 |
+| The rest of 3.1 | 1 | 19 |
 | 3.2 | 6 | 25 |
 | 4 | 4 | 29 |
