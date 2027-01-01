@@ -25,6 +25,7 @@ import { useNow } from "./use-now";
 export function FocusScreen({
   initialSession,
   initialNote,
+  loadedAt,
   taskOptions,
   noteOptions,
   time,
@@ -33,13 +34,15 @@ export function FocusScreen({
 }: {
   initialSession: ActiveFocusSession | null;
   initialNote: ReadyToResumeNote | null;
+  /** When the server read the note. */
+  loadedAt: number;
   taskOptions: FocusTaskOption[];
   noteOptions: FocusNoteOption[];
   time: PartOfDay;
   week: WeekGroup[];
   lengths: FocusLengths;
 }) {
-  const focus = useFocusSession(initialSession, initialNote);
+  const focus = useFocusSession(initialSession, initialNote, loadedAt);
   const { session, error } = focus;
 
   // Starting or ending replaces the whole panel, including the button that had keyboard focus.

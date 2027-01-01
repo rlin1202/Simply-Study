@@ -1,11 +1,13 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { refresh } from "next/cache";
 
 import {
   completeFocusPhase,
   endFocusSession,
   finishFocusPhase,
+  getActiveFocusSession,
   linkFocusTask,
   pauseFocusSession,
   recordFocusActivity,
@@ -14,6 +16,7 @@ import {
   startFocusSession,
   type FocusPlan,
 } from "@/db/queries/focus";
+import { deleteFocusSession } from "@/db/queries/focus-history";
 import { isFull } from "@/db/queries/storage";
 import { getUserId, requireUserId } from "@/lib/auth/session";
 import {
@@ -34,8 +37,15 @@ import { fullMessage } from "@/lib/storage-limits";
  * completing return null once a session is over.
  */
 
+/** Returns the session, or why there is no room for one. */
 export async function startSession(plan: FocusPlan) {
-  return startFocusSession(await requireUserId(), planSchema.parse(plan));
+  const userId = await requireUserId();
+  const valid = planSchema.parse(plan);
+  // One that is open already needs no room.
+  if ((await isFull(userId, "focus sessions")) && !(await getActiveFocusSession(userId))) {
+    return { refusal: fullMessage("focus sessions") };
+  }
+  return startFocusSession(userId, valid);
 }
 
 export async function pauseSession(sessionId: string) {
@@ -88,6 +98,12 @@ export async function saveScratchpad(sessionId: string, text: string): Promise<S
 export async function linkTask(sessionId: string, taskId: string | null) {
   const userId = await requireUserId();
   return linkFocusTask(userId, idSchema.parse(sessionId), taskLinkSchema.parse(taskId));
+}
+
+/** Deletes a session from the history. One that another tab deleted already is fine too. */
+export async function deleteSession(sessionId: string): Promise<void> {
+  await deleteFocusSession(await requireUserId(), idSchema.parse(sessionId));
+  refresh();
 }
 
 /** The id for a new note beside the timer, or why there is no room for one. Its first save creates it. */

@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
+import { getStudyTime, type StudyTime } from "@/db/queries/focus-history";
 import { listPlannedFor } from "@/db/queries/planned-work";
 import { isFull } from "@/db/queries/storage";
 import { createTag } from "@/db/queries/tags";
@@ -44,8 +45,8 @@ export type ActionError = {
   /** The name of the form field at fault, so the form can point at it. */
   field?: string;
 };
-/** Planned time isn't part of the form, so it is not in the version either. */
-export type LoadedTask = TaskDetails & { planned: PlannedWork[] };
+/** Planned and studied time aren't part of the form, so they are not in the version either. */
+export type LoadedTask = TaskDetails & { planned: PlannedWork[]; studied: StudyTime | null };
 export type ActionResult<T = undefined> = { ok: true; data: T } | ActionError;
 
 const fail = (error: string): ActionError => ({ ok: false, error });
@@ -165,11 +166,12 @@ export async function loadTaskAction(taskId: unknown): Promise<ActionResult<Load
   const userId = await requireUserId();
   const id = taskIdSchema.safeParse(taskId);
   if (!id.success) return fail(NOT_FOUND);
-  const [task, planned] = await Promise.all([
+  const [task, planned, studied] = await Promise.all([
     getTaskDetails(userId, id.data),
     listPlannedFor(userId, id.data),
+    getStudyTime(userId, id.data),
   ]);
-  return task ? { ok: true, data: { ...task, planned } } : fail(NOT_FOUND);
+  return task ? { ok: true, data: { ...task, planned, studied } } : fail(NOT_FOUND);
 }
 
 export async function createTagAction(values: unknown): Promise<ActionResult<Tag>> {

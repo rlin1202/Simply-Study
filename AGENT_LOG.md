@@ -726,3 +726,10 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A late click must not revive an old session.** The update of `last_active_at` has the 12-hour limit in its `WHERE`. Without it, a click on a tab from yesterday would count the night.
 - **NULL has to be written out where a column has a default.** `planned_work_minutes` defaults to 25, so leaving it out would turn flowtime into a countdown. A `CHECK` refuses that now.
 - **Fake timers run every tick.** An hour with a tick of 250 ms is 14,400 renders. Move the clock with `vi.setSystemTime` and let only the last second pass.
+
+## 2026-12-31: Focus history
+
+- **A page that Next.js keeps also keeps what it remembers.** The Focus page held the last note in its state, so a note that was deleted on the History page was still there on the way back. The server now sends when it read the note, and the newer one wins. The object itself can't tell: twice `null` looks the same.
+- **Count the week from two instants, not from seven times 24 hours.** `instantsOf` gives the start and end in the student's timezone, so the week with the clock change is an hour shorter.
+- **Add up what is on the screen.** The total and the bars come from the same list as the rows, in the browser, so a deleted session leaves all of them at once, and comes back to all of them if that fails.
+- **Say what went wrong beside the row.** An alert above a long list is out of view from the button that was pressed.

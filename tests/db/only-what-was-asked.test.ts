@@ -7,6 +7,7 @@ import { db } from "@/db";
 import * as calendar from "@/db/queries/calendar";
 import * as imports from "@/db/queries/calendar-import";
 import * as focus from "@/db/queries/focus";
+import * as focusHistory from "@/db/queries/focus-history";
 import * as journal from "@/db/queries/journal";
 import * as notes from "@/db/queries/notes";
 import * as ownEvents from "@/db/queries/own-events";
@@ -390,6 +391,10 @@ const WRITES: Record<string, Write> = {
   completeFocusPhase: {
     run: (caller) => focus.completeFocusPhase(caller, a.active, NOW),
     changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, completedWorkPhases, actualWorkSeconds"],
+  },
+  deleteFocusSession: {
+    run: (caller) => focusHistory.deleteFocusSession(caller, a.ended),
+    changes: ["- focus_sessions completed, Task 1"],
   },
   recordFocusActivity: {
     before: () => db.execute(sql`UPDATE focus_sessions SET mode = 'flowtime', last_active_at = ${NOON}, planned_work_minutes = NULL, planned_break_minutes = NULL WHERE id = ${a.active}`),

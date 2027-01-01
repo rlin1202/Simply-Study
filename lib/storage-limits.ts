@@ -13,12 +13,17 @@ export const MAX_PER_USER = {
   "planned times": 5_000,
   /** Low, because every page looks through all of them. */
   reminders: 200,
+  "focus sessions": 10_000,
 };
 
 export type Limited = keyof typeof MAX_PER_USER;
 
+const HINTS: Partial<Record<Limited, string>> = {
+  tasks: "Delete some, archived ones included,",
+  "focus sessions": "Delete some from the history",
+};
+
 export function fullMessage(kind: Limited): string {
   const limit = `You have reached the limit of ${MAX_PER_USER[kind].toLocaleString("en-US")} ${kind}.`;
-  const hint = kind === "tasks" ? "Delete some, archived ones included," : "Delete some";
-  return `${limit} ${hint} to make room.`;
+  return `${limit} ${HINTS[kind] ?? "Delete some"} to make room.`;
 }
