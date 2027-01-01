@@ -6,6 +6,7 @@ import {
   importUploadAction,
   previewUploadAction,
 } from "@/app/(app)/calendar/actions";
+import { endSession, startSession } from "@/app/(app)/focus/actions";
 import { createJournalEntryAction } from "@/app/(app)/journal/actions";
 import { createNoteAction } from "@/app/(app)/notes/actions";
 import { createReminderAction } from "@/app/(app)/reminders/actions";
@@ -81,6 +82,12 @@ const ENTRY = { bodyMd: "Text", entryType: "freeform", moodLevel: null } as cons
 let tagNumber = 0;
 const newTag = () => createTagAction({ name: `Tag ${++tagNumber}`, colorToken: "info" });
 
+async function newSession() {
+  const result = await startSession({ taskId: null, isFlowtime: true });
+  if ("refusal" in result) return result.refusal;
+  await endSession(result.session.id, { stoppingPoint: "", nextAction: "", scratchpad: "" });
+}
+
 function upload(calendarId = "") {
   const form = new FormData();
   form.set("file", new File([vcalendar(essay)], "Fall.ics"));
@@ -97,6 +104,7 @@ it.each<[Limited, () => Promise<unknown>]>([
   ["notes", newNote],
   ["journal entries", newEntry],
   ["reminders", newReminder],
+  ["focus sessions", newSession],
   ["calendars", () => importUploadAction(upload())],
 ])("refuses more %s than the limit, counting only the user's own", async (kind, create) => {
   const refusal = expect.stringContaining(`You have reached the limit of 1 ${kind}.`);
@@ -140,6 +148,12 @@ it("counts changed dates of an imported series only once the student deletes the
   expect(await isFull(userA, "events")).toBe(true);
 });
 
+it("still opens the focus session that is there already", async () => {
+  const first = await startSession({ taskId: null, isFlowtime: true });
+  expect(await isFull(userA, "focus sessions")).toBe(true);
+  expect(await startSession({ taskId: null, isFlowtime: true })).toEqual({ ...first, started: false });
+});
+
 it("counts a task made from an event", async () => {
   const { idOf } = await insertCalendar(userA, [essay]);
   await newTask();
@@ -154,6 +168,14 @@ it("still accepts a second click on an event whose task was the last that fits",
   expect(await createTaskFromEventAction(idOf("essay"))).toMatchObject({ ok: true });
   expect(await isFull(userA, "tasks")).toBe(true);
   expect(await createTaskFromEventAction(idOf("essay"))).toMatchObject({ ok: true });
+});
+
+it("still accepts another try of an import that was the last that fits", async () => {
+  const form = upload();
+  form.set("newId", randomUUID());
+  expect(await importUploadAction(form)).toMatchObject({ ok: true });
+  expect(await isFull(userA, "calendars")).toBe(true);
+  expect(await importUploadAction(form)).toEqual({ ok: true, data: "saved before" });
 });
 
 it("stops a new calendar at the preview but still updates the one that is there", async () => {

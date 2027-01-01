@@ -42,6 +42,36 @@ test("run, pause and end a session", async ({ userPage: page }) => {
   await expect(page.getByText("Question 4b")).toBeVisible();
 });
 
+test("finish the work early, skip the break, and end", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await startSession(page);
+  await pool.query(
+    `UPDATE focus_sessions SET phase_started_at = now() - interval '10 minutes' WHERE user_id = $1`,
+    [user.id],
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Finish early" }).click();
+  await expect(page.getByRole("heading", { name: "Break" })).toBeVisible();
+  await expect(page.getByText("10 min work, 0 min break done")).toBeVisible();
+  const skip = page.getByRole("button", { name: "Back to work" });
+  await expect(skip).toBeFocused();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+
+  await skip.click();
+  await expect(page.getByRole("heading", { name: "Work" })).toBeVisible();
+  await page.getByRole("button", { name: "End session" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("10 min of work will be saved.")).toBeVisible();
+  await dialog.getByRole("button", { name: "End session" }).click();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  const { rows } = await pool.query(
+    `SELECT status, actual_work_seconds / 60 AS minutes FROM focus_sessions WHERE user_id = $1`,
+    [user.id],
+  );
+  expect(rows).toEqual([{ status: "completed", minutes: 10 }]);
+});
+
 test("a phase that ended while away waits for an answer", async ({ userPage: page, user, pool }) => {
   await startSession(page);
   // Moves the start back, which is the same to the timer as 25 minutes passing.
@@ -179,6 +209,30 @@ test("a new note beside the timer exists only once something is typed", async ({
   expect(await count()).toBe(1);
 });
 
+test("the scratchpad survives a closed tab without a connection", async ({
+  userPage: page,
+  user,
+  pool,
+  context,
+}) => {
+  await startSession(page);
+  await context.setOffline(true);
+  await page.getByRole("textbox", { name: "Scratchpad" }).fill("mean = 4.2");
+  await expect(page.getByText("Not saved yet. Retrying…")).toBeVisible();
+  await page.close();
+  await context.setOffline(false);
+
+  const next = await context.newPage();
+  await next.goto("/focus");
+  await expect(next.getByRole("textbox", { name: "Scratchpad" })).toHaveValue("mean = 4.2");
+  await expect(next.getByText("With the text that wasn't saved last time.")).toBeVisible();
+  const saved = () =>
+    pool
+      .query("SELECT scratchpad_md FROM focus_sessions WHERE user_id = $1", [user.id])
+      .then(({ rows }) => rows[0].scratchpad_md);
+  await expect.poll(saved).toBe("mean = 4.2");
+});
+
 test("signing out in another tab does not take the scratchpad away", async ({
   userPage: page,
   user,
@@ -202,4 +256,214 @@ test("signing out in another tab does not take the scratchpad away", async ({
     expires_at,
   ]);
   await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
+test("flowtime counts up, and asks after an hour away @phone", async ({ userPage: page, user, pool }) => {
+  await page.goto("/focus");
+  await page.getByRole("button", { name: "Flowtime" }).click();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Start focusing" }).click();
+  const clock = page.getByRole("timer", { name: "Time so far" });
+  await expect(clock).toHaveText(/^00:0\d$/);
+  await page.getByRole("button", { name: "Take a break" }).click();
+  await expect(page.getByRole("heading", { name: "Break" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to work" }).click();
+  await expect(page.getByRole("heading", { name: "Work" })).toBeVisible();
+
+  await pool.query(
+    `UPDATE focus_sessions SET phase_started_at = now() - interval '110 minutes', last_active_at = now() - interval '62 minutes'
+     WHERE user_id = $1`,
+    [user.id],
+  );
+  await page.reload();
+  await expect(clock).toHaveText(/^1:50:0\d$/);
+  await page.getByRole("button", { name: "End session" }).click();
+  await expect(page.getByText(/^Nothing has happened on this page since/)).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Saves 48 min$/ })).toBeChecked();
+  await expectAccessible(page);
+  await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  const { rows } = await pool.query(`SELECT actual_work_seconds FROM focus_sessions WHERE user_id = $1`, [user.id]);
+  expect(Math.floor(rows[0].actual_work_seconds / 60)).toBe(48);
+});
+
+test("your own lengths start a session, and the fourth break is long", async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await page.goto("/settings/preferences");
+  await page.getByLabel("Work minutes").fill("50");
+  await page.getByLabel("Long break minutes", { exact: true }).fill("25");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Focus lengths saved")).toBeVisible();
+
+  await page.goto("/focus");
+  await expect(page.getByLabel("Work minutes")).toHaveValue("50");
+  await page.getByRole("button", { name: "Start focusing" }).click();
+  await expect(timer(page)).toHaveText(/^(50:00|49:5\d)$/);
+  await expect(page.getByText("Phase 1 of 4")).toBeVisible();
+
+  await pool.query(`UPDATE focus_sessions SET completed_work_phases = 3 WHERE user_id = $1`, [user.id]);
+  await page.reload();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page.getByText("Phase 4 of 4")).toBeVisible();
+  await page.getByRole("button", { name: "Finish early" }).click();
+  await expect(page.getByRole("heading", { name: "Long break" })).toBeVisible();
+  await expect(timer(page)).toHaveText(/^(25:00|24:5\d)$/);
+  await expectAccessible(page);
+});
+
+test("the tab shows the time left, and its own title again afterwards", async ({ userPage: page }) => {
+  await page.clock.install();
+  await startSession(page);
+  await expect(page).toHaveTitle("25 min left · Work");
+  await page.clock.fastForward("03:00");
+  await expect(page).toHaveTitle("22 min left · Work");
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page).toHaveTitle("Paused · Work");
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page).toHaveTitle("22 min left · Work");
+
+  await page.getByRole("link", { name: "Leave focus" }).click();
+  await expect(page).toHaveTitle(/^(Home \| )?Simply Study$/);
+  await page.goBack();
+  await expect(page.getByText("Resume or end?")).toBeVisible();
+  await expect(page).toHaveTitle("Focus | Simply Study");
+
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page).toHaveTitle("22 min left · Work");
+  await page.getByRole("button", { name: "End session" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  await expect(page).toHaveTitle("Focus | Simply Study");
+});
+
+test("the tab keeps its time when the page loads the week, and gets its own title back", async ({ userPage: page }) => {
+  await page.clock.install();
+  await startSession(page);
+  const loaded = page.waitForResponse((response) => response.request().headers()["rsc"] === "1");
+  await page.getByRole("button", { name: "Finish early" }).click();
+  await loaded;
+  await page.clock.fastForward(2_000);
+  await expect(page).toHaveTitle("Break time · 5 min");
+  await page.clock.fastForward("02:00");
+  await expect(page).toHaveTitle("Break time · 3 min");
+  await page.getByRole("button", { name: "End session" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  await expect(page).toHaveTitle("Focus | Simply Study");
+});
+
+test("new lengths from the settings are there on the way back to Focus", async ({ userPage: page }) => {
+  await page.goto("/focus");
+  await expect(page.getByLabel("Work minutes")).toHaveValue("25");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Preferences" }).click();
+  // By role, because Next.js keeps the page that was left, and its hidden fields too.
+  await page.getByRole("spinbutton", { name: "Work minutes" }).fill("50");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Focus lengths saved")).toBeVisible();
+  await page.getByRole("link", { name: "Focus", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Start a session" })).toBeVisible();
+  await expect(page.getByRole("spinbutton", { name: "Work minutes" })).toHaveValue("50");
+});
+
+test("without a connection, the message is in view at the button that was pressed", async ({ userPage: page, user, pool }) => {
+  await page.setViewportSize({ width: 640, height: 400 });
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, started_at, ended_at, stopping_point_note)
+     VALUES ($1, 'pomodoro', 'completed', now(), now(), 'Page 4')`,
+    [user.id],
+  );
+  await page.goto("/focus");
+  const alert = page.getByRole("alert").filter({ hasText: /connection/ });
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: "Start focusing" }).press("Enter");
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await page.context().setOffline(false);
+
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at, last_active_at, planned_work_minutes, planned_break_minutes)
+     VALUES ($1, 'flowtime', 'running', 'work', now() - interval '80 minutes', now() - interval '40 minutes', NULL, NULL)`,
+    [user.id],
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "End session" }).click();
+  const radio = page.getByRole("radio").first();
+  await expect(radio).toBeFocused();
+  await page.context().setOffline(true);
+  await radio.press("Enter");
+  const inDialog = page.getByRole("dialog").getByRole("alert");
+  await expect(inDialog).toBeVisible();
+  await expect(radio).toBeFocused();
+  await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
+  await expect(inDialog).toBeInViewport({ ratio: 1 });
+});
+
+test("the bar fits a small phone after eleven hours of flowtime", async ({ userPage: page, user, pool }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await pool.query(
+    `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at, paused_at, last_active_at, planned_work_minutes, planned_break_minutes)
+     VALUES ($1, 'flowtime', 'paused', 'work', now() - interval '11 hours 5 minutes', now(), now(), NULL, NULL)`,
+    [user.id],
+  );
+  await page.goto("/focus");
+  await page.addStyleTag({ content: "main { padding-bottom: 1000px }" });
+  await page.mouse.wheel(0, 900);
+  const week = page.locator("header").getByRole("button", { name: "This week" });
+  await expect(page.locator("header").getByText("11:05:")).toBeVisible();
+  await expect(week).toBeInViewport({ ratio: 1 });
+});
+
+test("the end of a phase comes with a chime and a notification", async ({
+  userPage: page,
+  user,
+  pool,
+  context,
+}) => {
+  await context.grantPermissions(["notifications"]);
+  await page.addInitScript(() => {
+    const notes: number[] = [];
+    Object.assign(window, { notes });
+    // Headless browsers have no speakers, but they do run the sound.
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      if (this.context.state === "running") notes.push(Math.round(this.frequency.value));
+      start.call(this, when);
+    };
+    // A browser wakes the clock of a tab in the background only once a minute. This one never does,
+    // so only the worker can notice the end in time.
+    const every = window.setInterval;
+    window.setInterval = ((work: TimerHandler, ms?: number) =>
+      ms === 250 ? 0 : every(work, ms)) as typeof window.setInterval;
+    // The student is in another window.
+    document.hasFocus = () => false;
+    // The small browser that tests use says "denied" and shows nothing, whatever is allowed.
+    Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    const shown: object[] = [];
+    Object.assign(window, { shown });
+    ServiceWorkerRegistration.prototype.showNotification = async function (title, options) {
+      shown.push({ title, body: options?.body, silent: options?.silent, by: this.active?.state });
+    };
+  });
+  await page.goto("/focus");
+  await page.getByRole("checkbox", { name: "Show a notification" }).click();
+  await expect(page.getByRole("checkbox", { name: "Show a notification" })).toBeChecked();
+  await page.getByRole("button", { name: "Start focusing" }).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+
+  await pool.query(
+    `UPDATE focus_sessions SET phase_started_at = now() - interval '24 minutes 54 seconds' WHERE user_id = $1`,
+    [user.id],
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page.getByRole("heading", { name: "Break" })).toBeVisible({ timeout: 15_000 });
+  const seen = (name: string) =>
+    page.evaluate((key) => (window as unknown as Record<string, unknown>)[key], name);
+  await expect.poll(() => seen("shown")).toEqual([
+    { title: "Time for a break", body: "You worked 25 minutes.", silent: true, by: "activated" },
+  ]);
+  expect(await seen("notes")).toEqual([659, 523]);
 });

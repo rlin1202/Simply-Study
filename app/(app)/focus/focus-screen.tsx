@@ -10,6 +10,7 @@ import type {
   ReadyToResumeNote,
 } from "@/db/queries/focus";
 import { announcement, type TimerEvent } from "@/lib/focus/display";
+import type { FocusLengths } from "@/lib/focus/lengths";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
 import { rememberSession } from "@/lib/focus/session-hint";
 import { getPhaseTiming } from "@/lib/focus/timer";
@@ -24,19 +25,27 @@ import { useNow } from "./use-now";
 export function FocusScreen({
   initialSession,
   initialNote,
+  loadedAt,
   taskOptions,
   noteOptions,
   time,
+  timeZone,
   week,
+  lengths,
 }: {
   initialSession: ActiveFocusSession | null;
   initialNote: ReadyToResumeNote | null;
+  /** When the server read the note. */
+  loadedAt: number;
   taskOptions: FocusTaskOption[];
   noteOptions: FocusNoteOption[];
   time: PartOfDay;
+  /** The student's, which can differ from the one of the device. */
+  timeZone: string;
   week: WeekGroup[];
+  lengths: FocusLengths;
 }) {
-  const focus = useFocusSession(initialSession, initialNote);
+  const focus = useFocusSession(initialSession, initialNote, loadedAt);
   const { session, error } = focus;
 
   // Starting or ending replaces the whole panel, including the button that had keyboard focus.
@@ -80,16 +89,19 @@ export function FocusScreen({
             taskOptions={taskOptions}
             noteOptions={noteOptions}
             time={time}
+            timeZone={timeZone}
             week={week}
           />
         ) : (
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-            {alert}
+            {!focus.isStarting && alert}
             <StartForm
+              problem={focus.isStarting && alert}
               note={focus.note}
               taskOptions={taskOptions}
               noteOptions={noteOptions}
               week={week}
+              lengths={lengths}
               isPending={focus.isPending}
               onStart={focus.start}
             />

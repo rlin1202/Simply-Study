@@ -1,6 +1,6 @@
 # Simply Study
 
-A calm place to study: track deadlines, manage tasks, focus, take notes and keep a journal. Anyone can sign up, and everyone sees only their own data.
+A calm place to study: track deadlines, plan your days, manage tasks, set reminders, focus, take notes and keep a journal. Anyone can sign up, and everyone sees only their own data.
 
 Built with Next.js, Tailwind CSS and shadcn/ui, Drizzle ORM on Postgres, and Better Auth.
 

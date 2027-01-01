@@ -29,19 +29,24 @@ export async function listUploadedCalendars(userId: string): Promise<UploadedCal
     .orderBy(asc(calendarSources.name), asc(calendarSources.id));
 }
 
-/** Saves the events as a new calendar and returns its id. */
+/**
+ * Saves the events as a new calendar and returns its id. Null if the id is taken: by an earlier try
+ * whose answer got lost, or by another student. A try that is still being saved is waited for.
+ */
 export async function importNewCalendar(
   userId: string,
-  calendar: { name: string; colorToken: string },
+  calendar: { id?: string; name: string; colorToken: string },
   events: IcsEvent[],
-): Promise<string> {
+): Promise<string | null> {
   return db.transaction(async (tx) => {
-    const [{ id }] = await tx
+    const [created] = await tx
       .insert(calendarSources)
       .values({ ...calendar, userId, kind: "ics_upload" })
+      .onConflictDoNothing({ target: calendarSources.id })
       .returning({ id: calendarSources.id });
-    await saveEvents(tx, userId, id, events);
-    return id;
+    if (!created) return null;
+    await saveEvents(tx, userId, created.id, events);
+    return created.id;
   });
 }
 
@@ -163,11 +168,12 @@ export async function setCalendarVisible(
 export async function editCalendar(
   userId: string,
   calendarId: string,
-  { name, colorToken }: Pick<UploadedCalendar, "name" | "colorToken">,
+  { name, colorToken }: Partial<Pick<UploadedCalendar, "name" | "colorToken">>,
 ): Promise<boolean> {
   const result = await db
     .update(calendarSources)
-    .set({ name, colorToken })
+    // The id changes nothing, but an update without any column is an error.
+    .set({ id: calendarId, name, colorToken })
     .where(ownUpload(userId, calendarId));
   return result.rowCount === 1;
 }

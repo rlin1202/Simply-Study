@@ -27,9 +27,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { focusRing } from "@/components/ui/styles";
+import type { StudyTime } from "@/db/queries/focus-history";
 import type { BoardTask, SavedStep, Tag, TaskStatus } from "@/db/queries/tasks";
 import { formatDate, formatTime } from "@/lib/calendar/agenda";
 import type { PlannedWork } from "@/lib/calendar/planned";
+import { sessionCount, studyTimeText } from "@/lib/focus/history";
 import { dayIn } from "@/lib/journal/day";
 import { splitAtAddresses } from "@/lib/rich-text/inline";
 import { COLUMNS } from "@/lib/tasks/board";
@@ -98,7 +100,7 @@ export function TaskView({
     <Dialog open onOpenChange={onClose}>
       <DialogContent
         // The margin keeps what has the focus clear of the row of buttons, which is 77px high.
-        className="pb-0 outline-none max-md:inset-0 [&_:focus-visible]:scroll-mb-24 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-none max-md:rounded-none max-md:border-0 max-md:px-4 max-md:pt-4"
+        className="pb-0 outline-none [&_:focus-visible]:scroll-mb-24 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:px-4 max-md:pt-4"
         // The first button is at the end, so a screen reader would skip the task itself.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
@@ -170,6 +172,7 @@ export function TaskView({
               canAdd={task !== undefined && task.status !== "done"}
               onPlan={task && ((planned) => actions.onPlan(task, planned))}
             />
+            {details.studied && <Studied studied={details.studied} timeZone={timeZone} />}
             <Steps
               saved={details.checklist}
               isReadOnly={!task}
@@ -298,6 +301,30 @@ function PlannedTimes({
           Plan time
         </Button>
       )}
+    </section>
+  );
+}
+
+/** The time of the focus sessions that were linked to it. */
+function Studied({ studied, timeZone }: { studied: StudyTime; timeZone: string }) {
+  const { seconds, sessions, lastStartedAt } = studied;
+  const day = formatDate(dayIn(timeZone, lastStartedAt), {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  return (
+    <section className="flex flex-col gap-1.5 text-sm tabular-nums">
+      <SectionTitle>Study time</SectionTitle>
+      <p>
+        <span>
+          {studyTimeText(seconds)} in {sessionCount(sessions)}
+        </span>
+        <span className="block text-muted-foreground">
+          Last one {day}, {formatTime(lastStartedAt, timeZone)}
+        </span>
+      </p>
     </section>
   );
 }

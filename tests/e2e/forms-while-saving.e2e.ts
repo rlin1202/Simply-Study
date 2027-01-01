@@ -92,7 +92,18 @@ const FORMS: Form[] = [
     },
     button: "Save",
   },
-  { file: "app/(app)/settings/profile/profile-form.tsx", path: "/settings/profile", open: async () => {}, button: "Save" },
+  {
+    file: "app/(app)/settings/profile/profile-form.tsx",
+    path: "/settings/profile",
+    open: (page) => page.getByLabel("First name").fill("Grace"),
+    button: "Save",
+  },
+  {
+    file: "app/(app)/settings/preferences/focus-lengths-form.tsx",
+    path: "/settings/preferences",
+    open: async () => {},
+    button: "Save",
+  },
   {
     file: "app/(app)/focus/end-session-dialog.tsx",
     path: "/focus",
@@ -107,7 +118,7 @@ const FORMS: Form[] = [
 const EXCEPTIONS: Record<string, string> = {
   "app/(app)/calendar/upload-form.tsx": "nothing is typed, and the next step shows which events were read",
   "app/(app)/calendar/upload-checklist.tsx": "nothing is typed",
-  "app/(app)/focus/start-form.tsx": "nothing is typed but two numbers, and the timer shows them",
+  "app/(app)/focus/start-form.tsx": "nothing is typed but the lengths, and the timer shows them",
   "app/(app)/settings/account/sign-out-all-button.tsx": "no fields",
   "app/turn-off-email/turn-off-form.tsx": "no fields",
   "components/editor/create-button.tsx": "no fields",

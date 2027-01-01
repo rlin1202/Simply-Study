@@ -458,6 +458,8 @@ describe("the imported calendars", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/connection/);
     expect(name.value).toBe("Swimming");
+    // The message is there a moment before the first save is over, and until then "Save" does nothing.
+    await waitFor(() => expect(name.readOnly).toBe(false));
 
     const answer = Promise.withResolvers<typeof ok>();
     vi.mocked(actions.editCalendarAction).mockReturnValue(answer.promise);
@@ -468,7 +470,7 @@ describe("the imported calendars", () => {
     expect(screen.getByRole("combobox", { name: "Color" }).hasAttribute("disabled")).toBe(true);
     answer.resolve(ok);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(actions.editCalendarAction).toHaveBeenLastCalledWith("2", { name: "Swimming", colorToken: "success" });
+    expect(actions.editCalendarAction).toHaveBeenLastCalledWith("2", { name: "Swimming" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Sports" }));
   });
 

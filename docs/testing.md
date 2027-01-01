@@ -44,9 +44,10 @@ To see what the tests miss, all 259 filters and locks in `db/queries` were taken
 | **`tests/e2e/right-to-left.e2e.ts`** (2026-12-31) opens the month and a note with Arabic and Hebrew text and measures where it starts. | A long Arabic title showed only its end, and lists had their marks on the wrong side. | Two tests. |
 | **`tests/e2e/full-account.e2e.ts`** opens every page with as much of everything as the limits allow. | A full calendar held up the server for up to 99 seconds. That was found three times, in three places. | The limit is 5 seconds, so a page that is only a little slow passes. |
 | **`tests/e2e/leave-document.e2e.ts`** (2026-12-31) leaves notes and entries: after an edit, untouched, typed offline, on a shared computer, in two browsers, on a full account, and deleted during the first save. | The list jumped to its top, and blank ones stayed behind. | 20 tests. |
-| **`tests/e2e/back-with-a-form.e2e.ts`** (2026-12-31) presses Back in every form in a dialog, untouched and filled in, and reloads. | Back is how a phone closes things, and it dropped what was typed. | Four tests per form. |
+| **`tests/e2e/back-with-a-form.e2e.ts`** (2026-12-31) presses Back in every form in a dialog, untouched, filled in and twice in a row, and reloads. | Back is how a phone closes things, and it dropped what was typed. | Five tests per form. |
 | **`tests/e2e/translated.e2e.ts`** (2026-12-31) translates a page the way Chrome does, then types a note, runs a session and moves a task. | The live app crashed as soon as something was typed on a translated page. | Three tests. It copies the translator, so try a real one before a release that changes `lib/translated-page.ts` or React. |
 | **`tests/e2e/messages.e2e.ts`** (2026-12-31) goes through a page with Tab while a reminder's message is open, and checks larger text and high contrast. | The message hid the focused button, and axe doesn't see that. | Three tests. The contrast is Chromium's imitation. |
+| **`tests/e2e/text-selection.e2e.ts`** (2027-01-01) drags out of the text in every editor, to both sides, and out of a field in a dialog. | "Intel" lost its "I", and the first fix broke lists. | Four tests, with Chromium's mouse only. |
 | **Weak tests went away or became strict.** Tests that repeat what the types or another test say are deleted. Those that waited a tenth of a second now wait until the other request is blocked. | A test that can't fail costs time and looks like safety. | None found. |
 
 The first three and the one for Back fail when a new query or form isn't listed, and the fourth when a new limit has no rows.
@@ -147,3 +148,19 @@ On 2026-12-31, before the release after 3.0, the round was small on purpose: one
 - **Tried:** only the keyboard, a lost connection while saving, a change to something that another tab deleted, Back with an open form, titles of 160 letters, a phone of 320 pixels in the dark, axe on every new view, and accounts in two timezones. No bug in the app was found.
 - **The test sweep** found no test that became weaker. One check was missing: that a reminder marked as done just before its email goes out is left out.
 - **Not tried:** a real phone, a screen reader, Safari, Firefox and a real email.
+
+### The round for UI bugs
+
+Later on 2026-12-31, three testers looked at the whole app instead of what was new: everyday use, text and other languages, and accessibility. They found 24 bugs, and 22 were fixed. The rest is in `missing_and_nice_to_have.md`.
+
+- **Why the checks had missed them:** they only see the state that they open, in English, without a translation and without a message over the page. The checks from 2026-12-31 in the table above now open such pages too.
+- **Before the release,** three reviewers read all changes together, and a fourth checked the fixes of what they found. Ryan tried a real translator.
+- **Not tried:** a real phone, a screen reader, Safari and Firefox.
+
+### The round for the Focus features of 3.1
+
+On 2027-01-01 three testers tried everything new since the last release and reported 16 findings, one of them serious: a tap on a reminder's message went through it while a dialog was open, and ended a session. 13 were fixed, one is only in the docs (a device whose clock is wrong), and two are left: larger text on a phone, and the dots in high contrast.
+
+- **What the checks had missed:** two tabs of the same session, where only one knows of a pause or a new phase. Every test had one tab, or an answer that said "changed" by itself. For a dialog that promises a number, test that the number is what gets saved when another tab was faster.
+- **The test sweep** found no test that became weaker. Of 20 bugs planted in the new queries and rules, 18 were noticed. One was harmless, and the other now has a test.
+- **Not tried:** a real phone, a screen reader, Safari, Firefox, and a real notification.

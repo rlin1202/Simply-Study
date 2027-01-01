@@ -549,8 +549,13 @@ test.describe("on a Galaxy S23", () => {
     );
     await page.goto("/");
     const note = page.getByRole("link", { name: /Lecture/ });
-    const text = await box(note.getByText("Text", { exact: true }));
-    expect((await box(note.locator("time"))).y).toBeGreaterThanOrEqual(text.y + text.height);
+    await expect(note.getByText("Text", { exact: true })).toBeVisible();
+    // Both in one go, because the rest of Home can still load and move them.
+    const gap = await note.evaluate((link) => {
+      const text = [...link.querySelectorAll("*")].find((el) => el.childElementCount === 0 && el.textContent === "Text")!;
+      return link.querySelector("time")!.getBoundingClientRect().top - text.getBoundingClientRect().bottom;
+    });
+    expect(gap).toBeGreaterThanOrEqual(0);
   });
 });
 

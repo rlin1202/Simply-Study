@@ -12,6 +12,7 @@
 | **ORM / Driver** | Drizzle ORM + `pg` driver | Interactive transactions + versioned SQL migrations (`generate` + `migrate`) |
 | **Auth** | Self-hosted Better Auth (`@better-auth/drizzle-adapter`) | Lives in Postgres; Google, GitHub, or email and password with a username. Open sign-up, verified email required |
 | **Email** | Gmail over SMTP (`nodemailer`), or Resend (HTTP API) | Gmail: free, no domain, 500 recipients per 24 hours, may block servers. Resend: free for 3,000/month and 100/day, needs a verified domain, and wins when both are set. With neither, links are printed locally, and email and password accounts are off online |
+| **Scheduled job** | Vercel Schedules (beta) | Every 15 minutes, set in `vercel.json`: the morning email and the emails about reminders, at `/api/jobs/morning-email` behind `CRON_SECRET`. About 3,000 of 5,000 free runs a month |
 | **File storage (no version yet)** | None. Option: Supabase Storage | Free, checked 2026-12-30: 1 GB in total, 50 MB per file, 5 GB egress a month; would need a single server-only storage module. See "Later" in `scope_release_plan.md` |
 | **Text editor** | Tiptap 3 (MIT, on ProseMirror) | Only for editing. Notes stay Markdown in the database through our own converter (`lib/rich-text/`), because Tiptap's own dropped or changed text in 29 of 35 samples |
 | **Testing** | Vitest + Playwright + ESLint + TS strict | CI merge gate against Docker Postgres |

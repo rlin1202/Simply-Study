@@ -31,8 +31,12 @@ export const monthDialog =
 
 export const modalOverlay = "fixed inset-0 z-50 bg-background/80";
 
+/**
+ * Centered with margins. With `translate`, Chrome loses track of the pointer once it is outside the
+ * dialog, and a drag over the end of a field selects its start instead.
+ */
 export const modalPanel =
-  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-md dark:shadow-none";
+  "fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-md dark:shadow-none";
 
 export const popoverPanel =
   "z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-sm dark:shadow-none";

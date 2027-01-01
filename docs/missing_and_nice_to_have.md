@@ -1,6 +1,6 @@
 # Missing features and nice-to-haves
 
-What the app can't do yet, as of version 3.0, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
+What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings (Better Auth's `/change-password` is switched off until then, and must send the "Your password was changed" email), the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, "blocked by" links between tasks, checking off steps on the card (the view of a task does it), events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
@@ -9,13 +9,14 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 
 - **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
 - **Markdown in task descriptions:** the view of a task shows it formatted, but the form has no buttons for it and shows the signs.
+- **.ics: the room of a class (`LOCATION`):** left out of the import without a word, and an own event has no field for a place.
 - **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
 - **.ics: "this and all later occurrences" changes:** skipped and reported.
 - **.ics: custom time zones:** zones that only the file defines are skipped and reported. IANA and common Windows names work.
 - **.ics: events without a UID:** skipped, because a re-upload couldn't match them.
 - **.ics: events that repeat more than once a day:** refused on purpose, because expanding them could take too long.
 - **Notes and Journal: tables, images, quotes and code** have no button. Typed or pasted Markdown for them stays as plain text.
-- **Focus: the scratchpad in two tabs:** the last save wins, without a warning. Notes and Journal do warn.
+- **Focus: the scratchpad in two tabs:** the last save wins, without a warning, and the browser keeps only the newest unsaved text. Notes and Journal do warn.
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
@@ -24,7 +25,10 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.
 - **Calendar: full descriptions:** the agenda shows the first 1,000 characters. The form for an own event has all of it, but an imported event can't be opened.
-- **Saving on a bad connection (found by a tester):** if the answer gets lost after the server has saved, trying again adds a new event or planned time twice. A key that the form sends with each attempt would prevent it, at the cost of one more column. "Discard" while something is being saved closes the form, but doesn't take the save back.
+- **Calendar: a screen reader may say "Calendar" over the new date** when another month opens. Seen in the page's code, not yet heard with a real screen reader.
+- **Translation by the browser:** pages keep working, but some text stays in English, and so does what is written in a note.
+- **Saving on a bad connection (found by a tester):** if the answer gets lost after the server has saved, trying again adds a new event or planned time twice. An imported calendar no longer has this problem, because the browser picks its id. The same would work here, without another column. "Discard" while something is being saved closes the form, but doesn't take the save back.
+- **Selecting in the search for a timezone:** in Chrome, a drag to the left out of its list selects the wrong half of what was typed. The keyboard and a double click work.
 - **A message over an open form on phones:** the short messages at the bottom can cover the last button of a dialog until they close.
 
 ## Nice to have
@@ -32,23 +36,19 @@ What the app can't do yet, as of version 3.0, and ideas for later. `scope_releas
 - **Account controls:** downloading your data and deleting your own account.
 - **Bot check on sign-up,** such as Cloudflare Turnstile. The limits slow bots down, but one with many networks could still use up the free emails of a day (500 with Gmail, 100 with Resend).
 - **Refuse leaked passwords** by checking them against Have I Been Pwned.
-- **Focus: finish early:** skip a break or end a work phase early. It is refused today. Planned for v3.1.
-- **Focus: count partial work:** ending a session at 24 of 25 minutes counts as 0, following the schema's "completed phases only". Planned for v3.1.
-- **Focus: long break:** a longer break after every fourth work phase.
-- **Focus: last-activity column:** makes the 12-hour rule exact for flowtime in v3.1.
-- **Focus: alert when a phase ends:** a sound or a browser notification.
+- **Focus: alert while another page or no page of the app is open.** Only an open Focus page tells when a phase ends.
 - **.ics: calendars that update themselves** from a pasted link, instead of uploading a new file. Planned for v4, with the trade-offs in `scope_release_plan.md`.
 - **.ics: test with real exports** from Ryan's Canvas, Google and Outlook calendars. The tests use files written to match those formats.
 - **.ics: HTML descriptions** as plain text or Markdown.
 - **.ics: zipped exports,** which is how Google Calendar provides them.
-- **Focus: local backup for the scratchpad,** as in Notes. It only retries while the page is open.
-- **Focus: remember the last work and break lengths.** The form always starts at 25/5.
+- **Focus: a scratchpad whose session ended meanwhile.** Text typed without a connection is only brought back while its session is open. After that it stays hidden in the browser for a day and is then deleted.
+- **Focus: remember the last work and break lengths.** The form starts with the lengths from Preferences.
 - **Focus: change the lengths during a session.**
-- **Focus: time left in the browser tab's title.**
-- **Focus: history of past sessions** with their notes and total study time. The data is saved, but only the latest note is shown.
-- **Focus: correct the display when the device's clock is wrong.** Saved times are right either way.
+- **Focus: the scratchpad of a past session.** It stays saved, but the history shows only the two notes from the end.
+- **Focus: correct the display when the device's clock is wrong.** Saved times of a countdown are right either way. With a clock that is more than 15 minutes slow, a flowtime session that is never ended can lose its last stretch, and "How long did you work?" can come too early or be refused once.
 - **Search** by words in notes, and perhaps in the journal.
 - **Journal: jump to a date far back.** The month in the book goes one month at a time. Planned for v3.1.
+- **The app in other languages.** A large change: the text is in about 140 files, and dates are always in US English.
 - **Reminders: notifications on the device,** also when the app is closed.
 - **Reminders: a button to be reminded again in ten minutes.**
 - **Undo** after deleting a note or entry.

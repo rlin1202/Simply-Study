@@ -27,20 +27,36 @@ const note = text(MAX_NOTE_LENGTH).transform((value) => value.trim() || null);
 
 export const idSchema = z.uuid();
 
+export const phaseStartSchema = z.date();
+
 export const taskLinkSchema = idSchema.nullable();
 
 export const scratchpadSchema = text(MAX_SCRATCHPAD_LENGTH);
 
-export const planSchema = z.object({
-  taskId: taskLinkSchema,
+export const lengthsSchema = z.object({
   plannedWorkMinutes: minutes("work"),
   plannedBreakMinutes: minutes("break"),
+  plannedLongBreakMinutes: minutes("longBreak").nullable(),
 });
+
+/** A countdown has lengths. Flowtime has none, because it counts up. */
+export const planSchema = z.union([
+  lengthsSchema.extend({ taskId: taskLinkSchema }),
+  z.object({ taskId: taskLinkSchema, isFlowtime: z.literal(true) }),
+]);
 
 export const endSessionSchema = z.object({
   stoppingPoint: note,
   nextAction: note,
-  scratchpad: scratchpadSchema,
+  /** Null if nothing was typed here, so that the text from another tab stays. */
+  scratchpad: scratchpadSchema.nullable(),
+  /** When a flowtime session really stopped, if the student was away. */
+  until: z.date().nullable().default(null),
+  /** The phase that the dialog counted. Tabs from before an update don't send it. */
+  seen: z
+    .object({ isPaused: z.boolean(), phaseStartedAt: z.date() })
+    .nullable()
+    .default(null),
 });
 
 /** What the dialog sends: plain text, before blank notes become null. */

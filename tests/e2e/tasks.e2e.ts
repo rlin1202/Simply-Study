@@ -39,7 +39,7 @@ test("add, edit, move and delete a task", async ({ userPage: page, user, pool })
   await page.getByRole("button", { name: "Actions for History essay draft" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText("No tasks yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No tasks yet" })).toBeVisible();
 });
 
 test("move a card with the keyboard and keep focus on it", async ({ userPage: page }) => {
@@ -67,7 +67,7 @@ test("archive a task and restore it", async ({ userPage: page }) => {
 
   await page.getByRole("link", { name: "Archived tasks" }).click();
   await page.getByRole("button", { name: "Restore Old reading" }).click();
-  await expect(page.getByText("No archived tasks")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No archived tasks" })).toBeVisible();
 
   await page.getByRole("link", { name: "Back to tasks" }).click();
   await expect(column(page, "To-Do").getByText("Old reading")).toBeVisible();

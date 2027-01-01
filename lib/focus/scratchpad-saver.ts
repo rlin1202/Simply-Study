@@ -1,4 +1,4 @@
-export type ScratchpadAnswer = "saved" | "ended" | "signed-out" | "app-updated";
+export type ScratchpadAnswer = "saved" | "ended" | "signed-out" | "app-updated" | "too-long";
 export type SaveState = "idle" | "saving" | "retrying" | ScratchpadAnswer;
 
 const SAVE_DELAY_MS = 800;
@@ -52,7 +52,8 @@ export function createScratchpadSaver({
         nextDelay = RETRY_DELAY_MS;
         onState(answer);
       } else if (unsaved === null) {
-        onState("saved");
+        // A text that is too long is tried again once it has changed.
+        onState(answer);
       }
     } catch {
       // Newer text replaces the text that failed.

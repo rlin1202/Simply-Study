@@ -7,8 +7,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { StudyView } from "@/components/illustrations/study-view";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { barButtons, focusRing } from "@/components/ui/styles";
+import { Segmented } from "@/components/ui/segmented";
+import { barButtons } from "@/components/ui/styles";
 import type { ActiveFocusSession, FocusTaskOption } from "@/db/queries/focus";
+import type { EndSessionInput } from "@/lib/focus/input";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
 import { rememberOpenNote, useIsOpenNoteNew, useOpenNoteId } from "@/lib/focus/open-note";
 import type { WeekGroup } from "@/lib/focus/week";
@@ -48,6 +50,7 @@ export function SessionPanel({
   taskOptions,
   noteOptions,
   time,
+  timeZone,
   week,
 }: {
   session: ActiveFocusSession;
@@ -58,6 +61,7 @@ export function SessionPanel({
   noteOptions: FocusNoteOption[];
   /** Which sky the view above the timer shows. */
   time: PartOfDay;
+  timeZone: string;
   week: WeekGroup[];
 }) {
   const id = useId();
@@ -109,6 +113,15 @@ export function SessionPanel({
   function toggleWeek() {
     setIsWeekOpen(!isWeekOpen);
     setChosenView(isWeekOpen ? null : "week");
+  }
+  async function end(notes: Omit<EndSessionInput, "scratchpad" | "seen">) {
+    if (scratchpad.state === "too-long") return { text: "The scratchpad is too long to save. Shorten it first." };
+    const problem = await focus.end(session.id, {
+      ...notes,
+      scratchpad: scratchpad.isChanged ? scratchpad.text : null,
+    });
+    if (!problem) scratchpad.forget();
+    return problem;
   }
   const barLabel = isTimerAway ? "max-sm:sr-only" : "";
 
@@ -181,7 +194,9 @@ export function SessionPanel({
             timeRef={timerRef}
             pauseId={`${id}-pause`}
             session={session}
+            taskTitle={taskOptions.find(({ id }) => id === session.taskId)?.title ?? null}
             focus={focus}
+            timeZone={timeZone}
             view={
               <StudyView
                 time={time}
@@ -195,7 +210,7 @@ export function SessionPanel({
                 )}
               />
             }
-            onEnd={(notes) => focus.end(session.id, { ...notes, scratchpad: scratchpad.text })}
+            onEnd={end}
           >
             <LinkSelect
               id={`${id}-task`}
@@ -209,26 +224,13 @@ export function SessionPanel({
           </TimerCard>
         </div>
 
-        <div
-          role="group"
-          aria-label="Show below the timer"
-          className="flex gap-1 rounded-lg border border-border bg-card p-1 lg:hidden"
-        >
-          {views.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={view === option}
-              onClick={() => setChosenView(option)}
-              className={cn(
-                focusRing,
-                "min-h-11 flex-1 rounded-md px-2 text-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:font-bold aria-pressed:text-accent-foreground",
-              )}
-            >
-              {VIEW_LABELS[option]}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Show below the timer"
+          options={views.map((option) => ({ value: option, label: VIEW_LABELS[option] }))}
+          value={view}
+          onChange={setChosenView}
+          className="lg:hidden"
+        />
 
         <NotePanel
           noteId={noteId}
@@ -247,7 +249,10 @@ export function SessionPanel({
           )}
         />
         <Scratchpad
-          {...scratchpad}
+          text={scratchpad.text}
+          setText={scratchpad.setText}
+          state={scratchpad.state}
+          isRestored={scratchpad.isRestored}
           className={cn(
             inView("scratchpad"),
             "max-lg:flex-1 lg:col-start-1 lg:overflow-y-auto",

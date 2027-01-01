@@ -681,3 +681,91 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **The browser's report of changes is enough to undo them.** Each record of a `MutationObserver` says what came, what went and where. Taking the records back from last to first gives what was there, no matter which translator it was. It costs O(changes × children) for each element that was translated.
 - **A translator doesn't run through functions that the page has wrapped.** So a test that calls those functions to act as one proves nothing. The browser test runs its translator in an isolated world, as Chrome does.
 - **Not every change from outside is a translation.** The first version also undid what a browser extension had put into the page, or into the editor. An element now counts as translated only if a piece of its text was taken out or replaced. Fields and the editor never count, because their text belongs to the student.
+
+## 2026-12-31: Backup of the scratchpad
+
+- **Three texts tell who changed what.** The server's text now, the one it had when typing began, and the one in the browser. Two of them can only say that they differ. It is how Git merges, for a whole text at once.
+- **A lost answer looks like two changes.** The server has the text, but the browser thinks that it doesn't. If one text holds the other, the longer one is the newer.
+- **Remove a backup only if it is the text that was saved.** More can have been typed while the save was on its way.
+
+## 2026-12-31: Docs against the app
+
+- **A new page is easy to leave out of a table of pages.** Reminders were in the plan and the schema, but not in the design spec, which lists what each screen shows. Compare that table with the routes in `app/`, not only with what changed lately.
+- **A "never" needs its exceptions beside it.** The spec forbade anything that interrupts a focus session, while reminders show there on purpose.
+
+## 2026-12-31: Finishing a phase early
+
+- **A button that means "the next one" needs to say from where.** "Finish" in an old tab would have finished the break after the work it showed. The press sends the start of its phase, and the server compares it under the row lock. This is optimistic concurrency without a version column.
+- **Compare that start in JavaScript, not in SQL.** Postgres keeps microseconds and `Date` only milliseconds, so `WHERE phase_started_at = $1` could miss the row.
+- **What a dialog promises has to come from the rule that saves it.** The End dialog calls `closeSession`, the same function as the server.
+- **A double-click presses the button that replaces the first one.** `event.detail > 1` ignores the second half. A key press has `detail` 0, so the keyboard isn't affected.
+
+## 2026-12-31: Back while an import is saved
+
+- **Never move the browser's history while a press of Back is on its way.** `history.forward()` right in the `popstate` of the first press met the second press, and Chrome then dropped every request the page was waiting for. Without app code: 12 of 12 answers were lost that way, and none with two presses alone, or with a forward 50 ms later. Waiting 30 ms first wasn't enough: a press in the moment the wait ended got lost, which CI found and hundreds of local runs didn't. `lib/back-step.ts` now waits for a click or a key, because someone who does that isn't pressing Back.
+- **A test that fails 2 times in 24 was right again.** The test pressed Back twice within a few milliseconds, which a quick double press on a busy phone does too. Calling `history.back()` twice in one go makes it fail every time.
+- **Let the browser pick the id of something new.** The primary key then stops a second copy when an answer got lost, without another column. Check for the id before the limit, or the last calendar that fits is refused on its second try.
+- **An action that never ends keeps all others waiting.** React joins async transitions, also across tests in one file. End every promise that a test holds back.
+
+## 2026-12-31: Alerts at the end of a focus phase
+
+- **A tab in the background has a slow clock.** After five minutes Chrome runs its timers only once a minute, so a chime could come almost a minute late. By the sources (worker-timers, Chrome's posts) timers in a worker are spared. The test browser never hides a tab, so a test only shows that the worker alone is enough. `wake-up-worker.ts` sends a message at each full minute and at the end, and the page then reads the clock.
+- **Sound needs a press first.** `prepareChime()` runs inside the click on Start or Resume, because Safari doesn't accept it later. `resume()` waits instead of failing when the browser refuses, so the chime would come with the next click. It gives up after two seconds.
+- **Two tabs are one student.** A lock from `navigator.locks`, named after the phase, lets one tab play. Two tabs can both read a note in `localStorage` before either has written it.
+- **Change the `<title>` element, not `document.title`.** On the way to another page there can be two of them for a moment, and `document.title` then changes the new one.
+
+## 2027-01-01: Old tabs and small forms
+
+- **A form that sends all its fields also sends the old ones.** Renaming a tag in an old tab brought back the color from before. Tags, calendars and the profile now send only what was changed (`changedFields`), so no version number is needed.
+- **Fields that the server combines go together.** The full name is made of the first and last name, so a changed first name sends both.
+- **Compare with the values from when the form opened,** not with the props. The list behind a dialog can load again, and the old text would then look like a change.
+
+## 2027-01-01: Long breaks
+
+- **Count what is finished, and work out the rest.** One number, `completed_work_phases`, says whether a break is long and which dot is filled. A column for "this break is long" could disagree with it.
+- **One migration for three pieces.** Long breaks, Flowtime and the history change the same table. Each `ALTER TABLE` locks it for a moment, and the live database has to be migrated by hand, so one file is less to go wrong.
+- **NULL means "none" only where old rows need it.** A session from before has no long break and keeps its rules, without a backfill.
+- **A form that sends all its fields also sends the old ones.** With Preferences open in two tabs, saving the work length in the older one brought the old break back. The form now sends what was changed here, and shows what the server has afterwards. No version number is needed, because the fields don't depend on each other.
+
+## 2027-01-01: Flowtime
+
+- **The press on "End" hides what it asks about.** Every press is an activity, so at that moment the student is never away. `lib/focus/activity.ts` remembers a silence for five minutes after it ends, and doesn't report the new activity until then. A reload finds the same silence on the server.
+- **A late click must not revive an old session.** The update of `last_active_at` has the 12-hour limit in its `WHERE`. Without it, a click on a tab from yesterday would count the night.
+- **NULL has to be written out where a column has a default.** `planned_work_minutes` defaults to 25, so leaving it out would turn flowtime into a countdown. A `CHECK` refuses that now.
+- **A time that an old tab suggests can cut off newer work.** The server compares it with `last_active_at`, which a new phase, a pause and every activity move. One comparison covers them all, so the tab doesn't have to send which phase it saw.
+- **Before counting something as activity, list who can cause it.** Three reviews each found one that isn't work: coming back to the page, an old tab, and writing the note at the end. Going through every event once would have found them together.
+- **A background save has to update the page too.** The reports of an activity changed `last_active_at` on the server only. The dialog then used the 12-hour rule with an old time, and promised something else than the server saved. The action now returns what it saved.
+- **Going back to a page runs its effects again, with the old state.** Next.js hides a page instead of removing it. An effect that fills a ref from props then throws away what the ref has learned since, so it has to check if the props are new.
+- **Fake timers run every tick.** An hour with a tick of 250 ms is 14,400 renders. Move the clock with `vi.setSystemTime` and let only the last second pass.
+
+## 2026-12-31: Focus history
+
+- **A page that Next.js keeps also keeps what it remembers.** The Focus page held the last note in its state, so a note that was deleted on the History page was still there on the way back. The server now sends when it read the note, and the newer one wins. The object itself can't tell: twice `null` looks the same.
+- **Count the week from two instants, not from seven times 24 hours.** `instantsOf` gives the start and end in the student's timezone, so the week with the clock change is an hour shorter.
+- **Add up what is on the screen.** The total and the bars come from the same list as the rows, in the browser, so a deleted session leaves all of them at once, and comes back to all of them if that fails.
+- **Say what went wrong beside the row.** An alert above a long list is out of view from the button that was pressed.
+
+## 2027-01-01: Selecting text with the mouse
+
+- **Reproduce with the same letters.** "Intel" failed and a word with a wide first letter did not, because the bug was 3px against half the width of a letter.
+- **Take the library out to find whose bug it is.** The same text without ProseMirror's JavaScript selected correctly, which ruled out the CSS and the browser in one step.
+- **Test the other side of a fix.** 12px of padding fixed the start of a line and broke the end of list items. The test now drags both ways.
+- **`translate` on a dialog breaks dragging in its fields** in Chrome, once the pointer is outside. `inset-0 m-auto h-fit` centers without it. Popovers from Radix still have the problem.
+
+## 2027-01-01: Tests that failed at random
+
+- **A test that moves the history can be the second press of Back.** It added a step and went back while the app was on its way back too, and ended up one page too far. It now only looks until the app has arrived.
+- **"The message is there" is not "the save is over".** React shows an error before the transition ends. A press on "Save" in that moment does nothing, so the test typed into a form that wasn't saving.
+- **One row for everyone is shared by all test files.** The tests for failed emails now take the same lock as the tests of the job.
+- **Measure two things at the same moment,** in one `evaluate`. Between two calls the page can move.
+- **`getByText` also finds the page that Next.js keeps hidden.** For a moment after Back, "No notes yet" was there twice. `getByRole` only sees the page on the screen.
+- **Chromium hears of a new `beforeunload` listener a moment later.** On a page without any of our code, a reload right after typing asked nothing in 5 of 131 tries, and in 0 of 130 after one more frame. Take the app out to find whose bug it is.
+
+## 2027-01-01: What the testers found in Focus
+
+- **A page that promises a number has to say what it counted.** The End dialog calculates from what its tab knows. It now sends the start of that phase and whether it was paused, and the server refuses if that isn't true any more.
+- **"Running, and the same kind of phase" doesn't mean the same phase.** Compare the start. A tab stayed at 00:00 and asked every three seconds.
+- **`event.detail` is 0 for the keyboard.** A guard against double clicks doesn't see a held Enter. `event.repeat` on `keydown` does.
+- **Radix turns off the pointer for the whole page while a dialog is open.** What lies above the dialog, such as a message, has to turn it on again, or a tap goes through to what is behind it.
+- **Next.js writes the title again after every refresh.** Remembering the element isn't enough. A `MutationObserver` sees each time.
+- **`useState(props)` is old after the student has been on another page,** because Next.js keeps the page. Compare the props with the ones that filled the fields.

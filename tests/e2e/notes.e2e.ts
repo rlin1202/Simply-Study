@@ -15,7 +15,7 @@ async function writeNote(page: Page, title: string, text: string) {
 
 test("write a note, find it again and delete it", async ({ userPage: page }) => {
   await page.goto("/notes");
-  await expect(page.getByText("No notes yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No notes yet" })).toBeVisible();
   await expectAccessible(page);
 
   await writeNote(page, "Cell biology", "Mitochondria make ATP.");
@@ -29,7 +29,7 @@ test("write a note, find it again and delete it", async ({ userPage: page }) => 
 
   await page.getByRole("button", { name: "Delete note" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText("No notes yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No notes yet" })).toBeVisible();
   // The button that was pressed is gone, so the keyboard continues from the top of the page.
   await expect(page.getByRole("main")).toBeFocused();
 });

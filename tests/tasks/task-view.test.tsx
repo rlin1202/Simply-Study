@@ -77,6 +77,7 @@ const details: LoadedTask = {
   ],
   version: "v1",
   planned: [],
+  studied: null,
 };
 
 beforeAll(() => {
@@ -112,6 +113,15 @@ const show = (tasks = [card]) => {
 const view = () => screen.findByRole("dialog", { name: "Essay" });
 
 describe("opening a task", () => {
+  it("shows the time studied for it, where the student is", async () => {
+    const studied = { seconds: 7_500, sessions: 4, lastStartedAt: new Date("2027-01-12T22:10:00Z") };
+    mocked.loadTaskAction.mockResolvedValue({ ok: true, data: { ...details, studied } });
+    await show().click(screen.getByRole("link", { name: "Essay" }));
+    const dialog = within(await view());
+    expect(await dialog.findByText("2 h 5 min in 4 sessions")).toBeDefined();
+    expect(dialog.getByText("Last one Wed, Jan 13, 2027, 7:10 AM")).toBeDefined();
+  });
+
   it("shows the deadline, description and checklist together", async () => {
     const user = show();
     await user.click(screen.getByRole("link", { name: "Essay" }));

@@ -61,6 +61,8 @@ export const previewSchema = z.object(uploadFields);
 
 export const importSchema = z.object({
   ...uploadFields,
+  // The id for a new calendar, the same for every try. A tab from before this was added has none.
+  newId: z.uuid().optional(),
   // Ignored when a calendar is updated, which keeps its name.
   name: calendarName,
   update: uidList,

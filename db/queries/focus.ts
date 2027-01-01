@@ -1,13 +1,17 @@
-import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { Transaction } from "@/db/locks";
 import { focusSessions, tasks } from "@/db/schema";
+import type { FocusLengths } from "@/lib/focus/lengths";
 import { getPhaseTiming } from "@/lib/focus/timer";
 import {
+  ABANDON_AFTER_MS,
   abandonIfStale,
+  closeSession,
+  isActiveAfter,
   completePhase,
-  endSession,
+  finishPhase,
   pauseSession,
   resumeSession,
 } from "@/lib/focus/transitions";
@@ -21,8 +25,11 @@ const sessionColumns = {
   pausedAt: focusSessions.pausedAt,
   plannedWorkMinutes: focusSessions.plannedWorkMinutes,
   plannedBreakMinutes: focusSessions.plannedBreakMinutes,
+  plannedLongBreakMinutes: focusSessions.plannedLongBreakMinutes,
+  completedWorkPhases: focusSessions.completedWorkPhases,
   actualWorkSeconds: focusSessions.actualWorkSeconds,
   actualBreakSeconds: focusSessions.actualBreakSeconds,
+  lastActiveAt: focusSessions.lastActiveAt,
   scratchpadMd: focusSessions.scratchpadMd,
 };
 
@@ -32,11 +39,7 @@ type FocusSessionChanges = Partial<typeof focusSessions.$inferInsert>;
 /** The user's running or paused session, as the Focus screen needs it. */
 export type ActiveFocusSession = Pick<FocusSessionRow, keyof typeof sessionColumns>;
 
-export type FocusPlan = {
-  taskId: string | null;
-  plannedWorkMinutes: number;
-  plannedBreakMinutes: number;
-};
+export type FocusPlan = { taskId: string | null } & (FocusLengths | { isFlowtime: true });
 
 export type ReadyToResumeNote = Pick<FocusSessionRow, "stoppingPointNote" | "nextActionNote">;
 
@@ -113,7 +116,6 @@ export async function startFocusSession(
   const existing = await getActiveFocusSession(userId, now);
   if (existing) return { started: false, session: existing };
 
-  const isClassic = plan.plannedWorkMinutes === 25 && plan.plannedBreakMinutes === 5;
   const [created] = await db.transaction(async (tx) =>
     tx
       .insert(focusSessions)
@@ -121,13 +123,11 @@ export async function startFocusSession(
         userId,
         // A task deleted since the page loaded should not stop someone from studying.
         taskId: await lockOwnTask(tx, userId, plan.taskId),
-        mode: isClassic ? "pomodoro" : "custom",
         status: "running",
         currentPhase: "work",
         phaseStartedAt: now,
         startedAt: now,
-        plannedWorkMinutes: plan.plannedWorkMinutes,
-        plannedBreakMinutes: plan.plannedBreakMinutes,
+        ...modeColumns(plan, now),
       })
       .onConflictDoNothing({ target: focusSessions.userId, where: isActiveIndexPredicate })
       .returning(sessionColumns),
@@ -137,6 +137,18 @@ export async function startFocusSession(
   const winner = await getActiveFocusSession(userId, now);
   if (!winner) throw new Error("Another focus session started and ended at the same moment.");
   return { started: false, session: winner };
+}
+
+function modeColumns(plan: FocusPlan, now: Date) {
+  if ("isFlowtime" in plan) {
+    // NULL has to be written out, or the columns would take their defaults.
+    const noPlan = { plannedWorkMinutes: null, plannedBreakMinutes: null, plannedLongBreakMinutes: null };
+    return { mode: "flowtime", lastActiveAt: now, ...noPlan } as const;
+  }
+  const { plannedWorkMinutes, plannedBreakMinutes, plannedLongBreakMinutes } = plan;
+  const isClassic = plannedWorkMinutes === 25 && plannedBreakMinutes === 5;
+  const mode = isClassic ? "pomodoro" : "custom";
+  return { mode, plannedWorkMinutes, plannedBreakMinutes, plannedLongBreakMinutes } as const;
 }
 
 /** Written without parameters, because Postgres matches it against the index's own text. */
@@ -169,16 +181,47 @@ export function completeFocusPhase(userId: string, sessionId: string, now = new 
 }
 
 /**
+ * Moves on to the next phase before its time is up, because the student chose to.
+ *
+ * `phaseStartedAt` says which phase they saw. If another tab has moved on since then, this changes
+ * nothing, or the press would finish the phase after it. Both dates went through JavaScript, so
+ * they agree although Postgres is more exact.
+ */
+export function finishFocusPhase(
+  userId: string,
+  sessionId: string,
+  phaseStartedAt: Date,
+  now = new Date(),
+) {
+  return changeActiveSession(userId, sessionId, now, (session) =>
+    session.phaseStartedAt?.getTime() === phaseStartedAt.getTime()
+      ? finishPhase(session, now)
+      : null,
+  );
+}
+
+type SeenPhase = { isPaused: boolean; phaseStartedAt: Date };
+
+/** Resuming moves the start, so this also notices a pause that is over. */
+const isSamePhase = (session: ActiveFocusSession, seen: SeenPhase) =>
+  (session.status === "paused") === seen.isPaused && session.phaseStartedAt?.getTime() === seen.phaseStartedAt.getTime();
+
+/**
  * Ends the session and saves what the student wrote. A session past the 12-hour limit is saved as
  * abandoned, but still keeps the notes. If it already ended in another tab, only what was written
- * here is saved. Returns false if the user has no such session.
+ * here is saved. Returns false if the user has no such session. `until` is when the student really
+ * stopped, if they were away from a flowtime session. `seen` is the phase that the page showed.
+ * Returns "changed", and saves nothing, if they paused, went on or did something after `until` in
+ * another tab or on another device, because the page then promised another time than this would save.
  */
 export async function endFocusSession(
   userId: string,
   sessionId: string,
-  notes: ReadyToResumeNote & Pick<FocusSessionRow, "scratchpadMd">,
+  notes: ReadyToResumeNote & Partial<Pick<FocusSessionRow, "scratchpadMd">>,
   now = new Date(),
-): Promise<boolean> {
+  until: Date | null = null,
+  seen: SeenPhase | null = null,
+): Promise<boolean | "changed"> {
   return db.transaction(async (tx) => {
     const own = ownActiveSession(userId, sessionId);
     const [session] = await tx.select(sessionColumns).from(focusSessions).where(own).for("update");
@@ -198,13 +241,41 @@ export async function endFocusSession(
       return saved.rowCount === 1;
     }
 
-    const ended = abandonIfStale(session, now) ?? endSession(session, now);
+    const isOutdated =
+      (until !== null && isActiveAfter(session, until)) || (seen !== null && !isSamePhase(session, seen));
+    if (isOutdated && !abandonIfStale(session, now)) return "changed";
+    const ended = closeSession(session, now, until);
     await tx
       .update(focusSessions)
       .set({ ...notes, ...ended })
       .where(own);
     return true;
   });
+}
+
+/**
+ * Notes that the student is at work in a flowtime session. One O(log n) update. A session past the
+ * 12-hour limit stays as it is, or a click the next day would count the whole night. Returns the time
+ * it noted, or null if it noted nothing.
+ */
+export async function recordFocusActivity(
+  userId: string,
+  sessionId: string,
+  now = new Date(),
+): Promise<Date | null> {
+  const limit = new Date(now.getTime() - ABANDON_AFTER_MS);
+  const { rowCount } = await db
+    .update(focusSessions)
+    .set({ lastActiveAt: now })
+    .where(
+      and(
+        ownActiveSession(userId, sessionId),
+        eq(focusSessions.mode, "flowtime"),
+        eq(focusSessions.status, "running"),
+        gt(focusSessions.lastActiveAt, limit),
+      ),
+    );
+  return rowCount === 1 ? now : null;
 }
 
 /** Returns false if the session is no longer active. The last save wins. */

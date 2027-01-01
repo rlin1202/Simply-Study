@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { getTableColumns, getTableName, inArray, is, type Column } from "drizzle-orm";
+import { getTableColumns, getTableName, inArray, is, sql, type Column } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import { beforeEach, expect, it } from "vitest";
 
@@ -7,6 +7,7 @@ import { db } from "@/db";
 import * as calendar from "@/db/queries/calendar";
 import * as imports from "@/db/queries/calendar-import";
 import * as focus from "@/db/queries/focus";
+import * as focusHistory from "@/db/queries/focus-history";
 import * as journal from "@/db/queries/journal";
 import * as notes from "@/db/queries/notes";
 import * as ownEvents from "@/db/queries/own-events";
@@ -73,7 +74,7 @@ async function fill(userId: string) {
   for (const id of archivedIds) await tasks.archiveTask(userId, id);
   for (const id of [...taskIds, ...taskIds]) await plans.planWork(userId, id, plan("2027-01-05"));
 
-  const calendarIds = await each((n) => imports.importNewCalendar(userId, { name: `Calendar ${n}`, colorToken: "info" }, file(n).events));
+  const calendarIds = await each(async (n) => (await imports.importNewCalendar(userId, { name: `Calendar ${n}`, colorToken: "info" }, file(n).events))!);
   const essayIds = [await eventId("Essay 1"), await eventId("Essay 2")];
   for (const id of essayIds) await calendar.createTaskFromEvent(userId, id);
 
@@ -90,7 +91,7 @@ async function fill(userId: string) {
   const entryIds = await each((n) => blankEntry(userId, `2027-01-0${n}`));
   const reminderIds = (await each((n) => ownReminders.createReminder(userId, `Reminder ${n}`, reminderTimes, false, new Date("2027-01-01T00:00Z")))).map((id) => id!);
   const [ended, active] = await each(async (n) => {
-    const { session } = await focus.startFocusSession(userId, { taskId: taskIds[n - 1], plannedWorkMinutes: 25, plannedBreakMinutes: 5 }, NOON);
+    const { session } = await focus.startFocusSession(userId, { taskId: taskIds[n - 1], plannedWorkMinutes: 25, plannedBreakMinutes: 5, plannedLongBreakMinutes: null }, NOON);
     if (n === 1) await focus.endFocusSession(userId, session.id, { stoppingPointNote: "Page 4", nextActionNote: null, scratchpadMd: "" }, NOON);
     return session.id;
   });
@@ -389,7 +390,20 @@ const WRITES: Record<string, Write> = {
   },
   completeFocusPhase: {
     run: (caller) => focus.completeFocusPhase(caller, a.active, NOW),
-    changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, actualWorkSeconds"],
+    changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, completedWorkPhases, actualWorkSeconds"],
+  },
+  deleteFocusSession: {
+    run: (caller) => focusHistory.deleteFocusSession(caller, a.ended),
+    changes: ["- focus_sessions completed, Task 1"],
+  },
+  recordFocusActivity: {
+    before: () => db.execute(sql`UPDATE focus_sessions SET mode = 'flowtime', last_active_at = ${NOON}, planned_work_minutes = NULL, planned_break_minutes = NULL WHERE id = ${a.active}`),
+    run: (caller) => focus.recordFocusActivity(caller, a.active, NOW),
+    changes: ["~ focus_sessions running, Task 2: lastActiveAt"],
+  },
+  finishFocusPhase: {
+    run: (caller) => focus.finishFocusPhase(caller, a.active, NOON, NOW),
+    changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, completedWorkPhases, actualWorkSeconds"],
   },
   endFocusSession: {
     run: (caller) => focus.endFocusSession(caller, a.active, page9, NOW),
@@ -417,12 +431,17 @@ it.each(Object.entries(WRITES))("%s changes only what it was asked to, and nothi
 
 it("a setting changes for one student", async () => {
   expect(await changesOf(() => profiles.updateTimezone(userA, "Asia/Tokyo"))).toEqual(["~ user_profiles: timezone"]);
+  const lengths = { plannedWorkMinutes: 50, plannedBreakMinutes: 10, plannedLongBreakMinutes: null };
+  expect(await changesOf(() => profiles.updateFocusLengths(userA, lengths))).toEqual([
+    "~ user_profiles: focusWorkMinutes, focusBreakMinutes, focusLongBreakMinutes",
+  ]);
   expect(await changesOf(() => morning.setMorningEmail(userA, false))).toEqual(["~ user_profiles: morningEmail"]);
 });
 
 /** Queries that write but take no row of a student, and where they are tested. */
 const EXCEPTIONS: Record<string, string> = {
   updateTimezone: "above",
+  updateFocusLengths: "above",
   setMorningEmail: "above",
   turnOffMorningEmail: "tests/reminders/job.test.ts",
   claimMornings: "tests/reminders/job.test.ts",

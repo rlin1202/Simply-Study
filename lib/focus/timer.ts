@@ -1,5 +1,7 @@
 import type { focusSessions } from "@/db/schema/focus";
 
+import { PHASES_PER_ROUND } from "./limits";
+
 /**
  * Reads a focus session's clock. Nothing here counts ticks: every value comes from saved
  * timestamps and `now`, so a throttled tab, a refresh or a sleeping laptop cannot cause drift.
@@ -16,6 +18,8 @@ export type FocusClock = Pick<
   | "pausedAt"
   | "plannedWorkMinutes"
   | "plannedBreakMinutes"
+  | "plannedLongBreakMinutes"
+  | "completedWorkPhases"
 >;
 
 export type FocusPhase = NonNullable<FocusClock["currentPhase"]>;
@@ -57,13 +61,40 @@ export function msBetween(start: Date, end: Date): number {
   return Math.max(0, end.getTime() - start.getTime());
 }
 
+/**
+ * Whether the current phase is the long break after every fourth work phase. The count went up when
+ * that phase ended, so it is 4, 8, 12 and so on.
+ */
+export function isLongBreak(
+  session: Pick<FocusClock, "currentPhase" | "plannedLongBreakMinutes" | "completedWorkPhases">,
+): boolean {
+  return (
+    session.currentPhase === "break" &&
+    session.plannedLongBreakMinutes !== null &&
+    session.completedWorkPhases % PHASES_PER_ROUND === 0
+  );
+}
+
+/** Which of the four work phases this is, from 1. A break belongs to the phase before it. */
+export function phaseOfRound({
+  currentPhase,
+  completedWorkPhases,
+}: Pick<FocusClock, "currentPhase" | "completedWorkPhases">): number {
+  const before = currentPhase === "break" ? completedWorkPhases - 1 : completedWorkPhases;
+  return (before % PHASES_PER_ROUND) + 1;
+}
+
+function plannedMinutesOf(session: FocusClock, phase: FocusPhase): number | null {
+  if (phase === "work") return session.plannedWorkMinutes;
+  return isLongBreak(session) ? session.plannedLongBreakMinutes : session.plannedBreakMinutes;
+}
+
 /** Times the current phase. While the session is paused, `now` has no effect. */
 export function getPhaseTiming(session: FocusClock, now: Date): PhaseTiming {
   const { phase, phaseStartedAt } = requireActivePhase(session);
   const elapsedMs = msBetween(phaseStartedAt, session.pausedAt ?? now);
 
-  const plannedMinutes =
-    phase === "work" ? session.plannedWorkMinutes : session.plannedBreakMinutes;
+  const plannedMinutes = plannedMinutesOf(session, phase);
   if (plannedMinutes === null) {
     return { phase, elapsedMs, plannedMs: null, remainingMs: null, isComplete: false };
   }
@@ -76,4 +107,13 @@ export function getPhaseTiming(session: FocusClock, now: Date): PhaseTiming {
     remainingMs: Math.max(0, plannedMs - elapsedMs),
     isComplete: elapsedMs >= plannedMs,
   };
+}
+
+/**
+ * How much of the current phase goes into the totals when the student leaves it now: the time that
+ * passed, but never more than the planned length, because nobody knows what happened after it. A
+ * paused phase needs no case of its own, because its elapsed time stands still.
+ */
+export function countedMs({ elapsedMs, plannedMs }: PhaseTiming): number {
+  return plannedMs === null ? elapsedMs : Math.min(elapsedMs, plannedMs);
 }

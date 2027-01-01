@@ -5,11 +5,13 @@ import { db } from "@/db";
 import {
   completeFocusPhase,
   endFocusSession,
+  finishFocusPhase,
   getActiveFocusSession,
   getReadyToResumeNote,
   linkFocusTask,
   listFocusTaskOptions,
   pauseFocusSession,
+  recordFocusActivity,
   resumeFocusSession,
   saveFocusScratchpad,
   startFocusSession,
@@ -29,7 +31,7 @@ beforeEach(async () => {
   [userA, userB] = [await createUser(), await createUser()];
 });
 
-const PLAN = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5 };
+const PLAN = { taskId: null, plannedWorkMinutes: 25, plannedBreakMinutes: 5, plannedLongBreakMinutes: null };
 const NO_NOTES = { stoppingPointNote: null, nextActionNote: null, scratchpadMd: "" };
 const HOUR = 60;
 
@@ -54,7 +56,7 @@ const row = async (id: string) =>
 describe("starting", () => {
   it("starts a work phase with the chosen lengths and task", async () => {
     const taskId = await newTask(userA, "Essay");
-    const plan = { taskId, plannedWorkMinutes: 50, plannedBreakMinutes: 10 };
+    const plan = { taskId, plannedWorkMinutes: 50, plannedBreakMinutes: 10, plannedLongBreakMinutes: 20 };
 
     const { started, session } = await startFocusSession(userA, plan, at(0));
 
@@ -122,6 +124,53 @@ describe("running a session", () => {
     );
     expect(second).toMatchObject(afterWork);
     expect(await row(id)).toMatchObject(afterWork);
+  });
+
+  it("counts work phases, and gives the fourth a long break", async () => {
+    const id = await start(userA, { plannedLongBreakMinutes: 20 });
+    let now = 0;
+    for (let phase = 1; phase <= 4; phase += 1) {
+      const rest = await completeFocusPhase(userA, id, at((now += 25)));
+      expect(rest).toMatchObject({ currentPhase: "break", completedWorkPhases: phase });
+      if (phase < 4) await completeFocusPhase(userA, id, at((now += 5)));
+    }
+    // After the short break's five minutes the long one still runs.
+    expect(await completeFocusPhase(userA, id, at(now + 19))).toMatchObject({ currentPhase: "break" });
+    expect(await completeFocusPhase(userA, id, at(now + 20))).toMatchObject({
+      currentPhase: "work",
+      completedWorkPhases: 4,
+      actualBreakSeconds: (3 * 5 + 20) * 60,
+    });
+  });
+
+  it("finishes a phase early and saves what was worked", async () => {
+    const id = await start(userA);
+    const other = await start(userB);
+    expect(await finishFocusPhase(userA, id, at(0), at(20))).toMatchObject({
+      currentPhase: "break",
+      phaseStartedAt: at(20),
+      actualWorkSeconds: 20 * 60,
+    });
+    expect(await row(id)).toMatchObject({ currentPhase: "break", actualWorkSeconds: 20 * 60 });
+    expect(await row(other)).toMatchObject({ currentPhase: "work", actualWorkSeconds: 0 });
+  });
+
+  it("does not finish the break when an old tab finishes the work before it", async () => {
+    const id = await start(userA);
+    const afterWork = { currentPhase: "break" as const, phaseStartedAt: at(20), actualWorkSeconds: 1200 };
+    const second = await collide(
+      (tx) => tx.update(focusSessions).set(afterWork).where(eq(focusSessions.id, id)),
+      () => finishFocusPhase(userA, id, at(0), at(21)),
+    );
+    expect(second).toMatchObject(afterWork);
+    expect(await row(id)).toMatchObject({ ...afterWork, actualBreakSeconds: 0 });
+  });
+
+  it("counts a paused session until the pause when it goes stale", async () => {
+    const id = await start(userA);
+    await pauseFocusSession(userA, id, at(10));
+    expect(await getActiveFocusSession(userA, at(13 * HOUR))).toBeNull();
+    expect(await row(id)).toMatchObject({ status: "abandoned", actualWorkSeconds: 10 * 60 });
   });
 
   it("changes nothing when an action no longer applies", async () => {
@@ -279,6 +328,7 @@ describe("tenant isolation", () => {
     expect(await pauseFocusSession(userB, id, at(30))).toBeNull();
     expect(await resumeFocusSession(userB, id, at(30))).toBeNull();
     expect(await completeFocusPhase(userB, id, at(30))).toBeNull();
+    expect(await finishFocusPhase(userB, id, at(0), at(30))).toBeNull();
     expect(await saveFocusScratchpad(userB, id, "changed")).toBe(false);
     expect(await linkFocusTask(userB, id, null)).toBe(false);
     expect(await endFocusSession(userB, id, NO_NOTES, at(30))).toBe(false);
@@ -304,5 +354,114 @@ describe("saveFocusScratchpad", () => {
     await endFocusSession(userA, id, { ...NO_NOTES, scratchpadMd: "final" }, at(5));
     expect(await saveFocusScratchpad(userA, id, "late")).toBe(false);
     expect((await row(id)).scratchpadMd).toBe("final");
+  });
+});
+
+describe("flowtime", () => {
+  const startFlowtime = async (userId: string) =>
+    (await startFocusSession(userId, { taskId: null, isFlowtime: true }, at(0))).session;
+
+  it("starts without planned lengths", async () => {
+    const { id } = await startFlowtime(userA);
+    expect(await row(id)).toMatchObject({
+      mode: "flowtime",
+      plannedWorkMinutes: null,
+      plannedBreakMinutes: null,
+      plannedLongBreakMinutes: null,
+      lastActiveAt: at(0),
+    });
+  });
+
+  it("is never complete by itself", async () => {
+    const { id } = await startFlowtime(userA);
+    expect(await completeFocusPhase(userA, id, at(200))).toMatchObject({ currentPhase: "work" });
+  });
+
+  it("stays active while something happens, and counts until the last of it", async () => {
+    const { id } = await startFlowtime(userA);
+    await recordFocusActivity(userA, id, at(5 * HOUR));
+    expect(await getActiveFocusSession(userA, at(16 * HOUR))).not.toBeNull();
+    expect(await getActiveFocusSession(userA, at(17 * HOUR))).toBeNull();
+    expect(await row(id)).toMatchObject({ status: "abandoned", actualWorkSeconds: 5 * 60 * 60 });
+  });
+
+  it("doesn't count the night when a page that was left open is clicked the next day", async () => {
+    const { id } = await startFlowtime(userA);
+    await recordFocusActivity(userA, id, at(13 * HOUR));
+    expect((await row(id)).lastActiveAt).toEqual(at(0));
+  });
+
+  it("notes no activity for a pause, a countdown or another student", async () => {
+    const { id } = await startFlowtime(userA);
+    await recordFocusActivity(userB, id, at(6));
+    expect((await row(id)).lastActiveAt).toEqual(at(0));
+    await pauseFocusSession(userA, id, at(10));
+    await recordFocusActivity(userA, id, at(20));
+    expect((await row(id)).lastActiveAt).toEqual(at(10));
+
+    const countdown = await start(userB);
+    await recordFocusActivity(userB, countdown, at(6));
+    expect((await row(countdown)).lastActiveAt).toBeNull();
+  });
+
+  it("saves nothing when the page showed an older phase or didn't know of a pause", async () => {
+    const id = await start(userA);
+    const notes = { ...NO_NOTES, stoppingPointNote: "typed" };
+    const first = { isPaused: false, phaseStartedAt: at(0) };
+    await pauseFocusSession(userA, id, at(2));
+    const paused = await row(id);
+    expect(await endFocusSession(userA, id, notes, at(20), null, first)).toBe("changed");
+    expect(await row(id)).toEqual(paused);
+
+    await resumeFocusSession(userA, id, at(12));
+    expect(await endFocusSession(userA, id, notes, at(20), null, first)).toBe("changed");
+    const now = { isPaused: false, phaseStartedAt: at(10) };
+    expect(await endFocusSession(userA, id, notes, at(20), null, now)).toBe(true);
+    expect(await row(id)).toMatchObject({ status: "completed", actualWorkSeconds: 10 * 60 });
+  });
+
+  it("is abandoned after 12 hours whatever the page showed", async () => {
+    const id = await start(userA);
+    const seen = { isPaused: true, phaseStartedAt: at(3) };
+    expect(await endFocusSession(userA, id, NO_NOTES, at(14 * HOUR), null, seen)).toBe(true);
+    expect((await row(id)).status).toBe("abandoned");
+  });
+
+  it("ends when the student left", async () => {
+    const { id } = await startFlowtime(userA);
+    const notes = { stoppingPointNote: null, nextActionNote: null, scratchpadMd: "" };
+    await endFocusSession(userA, id, notes, at(120), at(48));
+    expect(await row(id)).toMatchObject({ endedAt: at(48), actualWorkSeconds: 48 * 60 });
+  });
+
+  describe("with a second tab that is old", () => {
+    const notes = { stoppingPointNote: "typed", nextActionNote: null, scratchpadMd: "" };
+
+    it("isn't cut at a time from before the phase that runs now", async () => {
+      const { id } = await startFlowtime(userA);
+      await finishFocusPhase(userA, id, at(0), at(30));
+      await finishFocusPhase(userA, id, at(30), at(40));
+      const before = await row(id);
+      expect(await endFocusSession(userA, id, notes, at(60), at(10))).toBe("changed");
+      expect(await row(id)).toEqual(before);
+
+      expect(await endFocusSession(userA, id, notes, at(60))).toBe(true);
+      expect(await row(id)).toMatchObject({ actualWorkSeconds: 50 * 60, stoppingPointNote: "typed" });
+    });
+
+    it("isn't cut before the last activity in the same phase", async () => {
+      const { id } = await startFlowtime(userA);
+      await recordFocusActivity(userA, id, at(50));
+      expect(await endFocusSession(userA, id, notes, at(60), at(10))).toBe("changed");
+      // The report of an activity arrives a moment after it.
+      expect(await endFocusSession(userA, id, notes, at(60), at(49.5))).toBe(true);
+    });
+
+    it("is still abandoned after 12 hours, with the notes", async () => {
+      const { id } = await startFlowtime(userA);
+      await recordFocusActivity(userA, id, at(50));
+      expect(await endFocusSession(userA, id, notes, at(14 * HOUR), at(10))).toBe(true);
+      expect(await row(id)).toMatchObject({ status: "abandoned", stoppingPointNote: "typed" });
+    });
   });
 });

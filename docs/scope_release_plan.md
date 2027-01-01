@@ -1,6 +1,6 @@
 # Simply Study — Scope & Release Plan
 
-**Goal:** Study web app that any student can sign up for, with no community features: everyone sees only their own data. Use it to track deadlines, manage tasks, focus, take notes, and journal.  
+**Goal:** Study web app that any student can sign up for, with no community features: everyone sees only their own data. Use it to track deadlines, plan days, manage tasks, set reminders, focus, take notes, and journal.  
 **Budget:** $0/month on permanent free tiers, plus a domain name if email moves to Resend.
 
 ## Hard Engineering Guardrails
@@ -19,7 +19,7 @@
   - Everyone has a first name, last name and unique username. Google and GitHub users choose theirs at `/welcome` after their first sign-in.
   - No account works before its email is verified. Unverified sign-ups are deleted after 24 hours or when the same email signs up again.
   - The answers to sign-up and "Forgot password?" are the same for every email, with or without an account. Attempts are limited per network, account and inbox, and counted in Postgres.
-- **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks, today and those of the next 7 days that have something on them, the 3 newest notes and the newest journal entry. It only reads, except for the "New entry" button and the two buttons on a late task.
+- **Home:** The start page. Shows the focus session or the last Ready-to-Resume note, past due tasks, today and those of the next 7 days that have something on them, the 3 newest notes and the newest journal entry. Since 3.0 it also lists the reminders of today. It only reads, except for Done on a reminder, and Done and New date on late tasks.
   - **Done and New date (added 2026-12-29):** each past due task has both. New date offers today, tomorrow, next week or any day from today on. The menu of a late card on the Taskboard has the three quick dates too. Everything can be undone for 10 seconds. The app never moves, archives or deletes a late task by itself.
     - *Trade-off:* Home now changes data, so it needs error messages, Undo and tests of its own.
     - *Trade-off:* a new date has no time. The old time belonged to the old deadline and could make "Today" past due again at once. Whoever needs a time sets it with Edit on the Taskboard.
@@ -46,7 +46,7 @@
   - Note in UI: raw Canvas `.ics` feeds can lag up to 24h and omit ungraded To-Do items.
 - **Notes (Minimal):** Flat notes, stored as Markdown and written with formatting buttons (headings, bold, italic, underline, lists, checklists, links), with debounced autosave ("Saving…" / "Saved") and `localStorage` backup (`content_version` optimistic concurrency).
 - **Journal (Minimal):** Auto-dated, auto-numbered entries (`Entry #1, #2, …`), total count via `COUNT(*)`, optional `entry_type` and `1–5` mood tag, reusing Notes' autosave + `localStorage` backup.
-- **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). A running session is a distraction-free mode without the app's navigation: the timer, an optional task, an optional page from Notes that can be edited, and the scratchpad. Tasks due within 7 days show before starting and on breaks, and stay behind a button during work. Returning to an active session prompts **"Resume or end?"**. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`), preserving completed phase time (`actual_work_seconds`) and discarding only the unfinished phase.
+- **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). A running session is a distraction-free mode without the app's navigation: the timer, an optional task, an optional page from Notes that can be edited, and the scratchpad. Tasks due within 7 days show before starting and on breaks, and stay behind a button during work. Returning to an active session prompts **"Resume or end?"**. "Finish early" and "Back to work" move on before the time is up. A phase counts as far as it got, up to its planned length, and the End dialog says how much is saved. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`): a phase that was left running is discarded, and a paused one counts until the pause.
 
 ---
 
@@ -61,7 +61,7 @@
    - A name that is taken in any letter case is refused. The unique index decides. Changing only the case of the tag's own name works.
    - Deleting first says how many tasks use the tag, then removes it from them, O(k) for k tasks. The tasks stay.
 3. **Preferences tab:** the timezone, used by both the Calendar and the Taskboard. Offer to switch when the device is in another one. A change never edits a deadline: `due_at` is a moment and is only shown differently, and `due_date` stays the same day.
-4. **Storage limits per user:** refuse a new task, note, journal entry, tag or calendar past a generous limit, because everyone shares one 500 MB database. Never delete existing data. Counting before the insert can let two requests at once go one over, which is harmless, so it needs no lock.
+4. **Storage limits per user:** refuse a new task, note, journal entry, tag or calendar past a generous limit, because everyone shares one 500 MB database. Never delete existing data. Counting before the insert can let two requests at once go one over, which is harmless, so it needs no lock. Since 3.0 there are limits for own events, planned times and reminders too. Own events and reminders do take a lock, because pages work through all of them. The numbers are in `lib/storage-limits.ts`.
 
 **Before sharing the app widely:** download all your data as one file, then delete your own account. Both go under Account.
 
@@ -501,8 +501,8 @@ Asked for by Ryan on 2026-12-30, after the release. Released on 2026-12-31 (UTC)
   - *It has the width of the month, not of the page,* so it stays in place when the chosen day has a lot on it. *Trade-off:* three days in a row instead of five.
   - *No scrolling inside the panel.* *Trade-off:* "Show more days" still makes the page longer, by about half as much as before.
 
-### Patch — UI Bugs From the Round of 2026-12-31
-Three testers looked for UI, language and accessibility bugs, and Ryan picked which ones to fix. The changes below were chosen by Claude.
+### Patch — UI Bugs From the Round of 2026-12-31 (Released)
+Released on 2026-12-31, without a migration. Three testers looked for UI, language and accessibility bugs, and Ryan picked which ones to fix. The two that were left for later are in `missing_and_nice_to_have.md`: the room of an imported event, and what a screen reader says when the month changes. The changes below were chosen by Claude.
 
 - **Focus was wider than the phone after choosing a task with a long title (high).** The form's column now has a set width, and the title is shortened. *Trade-off:* none.
 - **A message covered the button with the keyboard focus, for up to a minute (medium).** While a message is open, the page keeps what has the focus above it and gets the same room at its end. *Trade-off:* the page is a little longer while a message is open and the keyboard is used, so it can jump when the message goes. Three reminders opened up are higher than that room.
@@ -536,12 +536,15 @@ Three testers looked for UI, language and accessibility bugs, and Ryan picked wh
 - **A username with é or 太 was refused with "Use only letters" (low).** The message and the hint now say "a to z". *Trade-off:* such usernames are still not possible, because two that look the same could be different people.
 - **The time field refused "14h30", "14:30 Uhr" and other digits (low).** Wide, Arabic and Persian digits are read too. *Trade-off:* none.
 - **Two tags could look the same, "Café" and "Café" (low).** An "é" can be stored in two ways, and a new or renamed tag now always uses the short one. *Trade-off:* pairs that already exist stay, because joining them would need a migration for a rare case.
+- **An old tab undid what another tab had changed in a tag, an imported calendar or the profile (medium).** Renaming a tag in a tab from last week also brought back its old color. These forms now send only what was changed in them. *Trade-off:* two tabs that change the same field still overwrite each other without a message. Notes, tasks and events refuse that instead, but here it is only a name or a color. A changed first name also sends the last name, because the full name is made of both.
 - **Back threw away a half-filled form without a question (high).** It left the page with the form of an event or a reminder, and hid the one of a task until the next visit. An open form now has its own step in the browser's history, in `FormDialog`, so that covers tasks, events, reminders and planned time.
   - *Back does what Escape does:* it closes an untouched form, and asks "Discard your changes?" if something was typed. With a date picker, a list or the question open, Back closes that first.
   - *Closing the form takes the step away again,* so no press of Back does nothing. *Trade-off:* after saving into another month, the calendar waits a moment until that has happened. After Back has closed a form, the browser's Forward button is active, but does nothing.
   - *Next.js doesn't hear about the form's step,* because it would load the page again. *Trade-off:* this relies on how Next.js keeps its data in the browser's history, so an update of it can break this. The tests in `back-with-a-form.e2e.ts` notice.
   - *Reloading or closing the tab asks too.* The browser words that question itself. *Trade-off:* Safari on iPhone never asks.
   - *Every dialog with a field works this way now,* also a tag, an imported calendar, a calendar file and a link. The dialog that ends a session keeps its text when it closes, so it doesn't ask. *Trade-off:* while a calendar file is being saved, Back does nothing for that moment, because it could no longer stop it.
+  - *Two quick presses of Back no longer leave the page or lose an answer (medium).* If the second press came a few thousandths of a second after the first, or while a phone was busy, Chrome dropped the answer to an import that was being saved. The message said "couldn't be saved", but the events were there, and trying again made a second calendar. The app went forward in the history while that press was on its way. It now does so only when the student clicks, touches or types, and a form has two spare steps for presses until then. *Trade-off:* after a reload with an open form, or a link from it to another page, three presses of Back do nothing instead of one. After three presses in a row the app has to go forward by itself, 0.03 seconds later, so a fourth in that moment can still get lost or leave the page.
+  - *An import can be sent again safely.* The browser picks the new calendar's id, so the second try finds the first. It says so and changes nothing, because the calendar may have been edited since. *Trade-off:* events that were ticked between the two tries are not added; upload the file again for those. A new event or planned time can still be added twice this way.
   - *Keeping a draft in the browser instead was considered.* It would survive a crash too, but each form would need rules for old drafts and for what stays on a shared computer.
 - **Pages crashed with the browser's translation on, and typed text was lost (high).** Ryan saw it on the live app, in a note and in Focus. A translator swaps pieces of text that React still holds, and React fails when it changes something beside one. `lib/translated-page.ts` remembers what an element held before, and puts that back right before React changes it. The translator then translates it again.
   - *React's calls are wrapped, for the whole app.* That is five functions of the browser's `Node`. *Trade-off:* every change to a page takes a little longer, also without a translation, and an error in that file would show everywhere. A mistake in our own code still fails as before.
@@ -550,15 +553,64 @@ Three testers looked for UI, language and accessibility bugs, and Ryan picked wh
   - *A press can get lost if the page is translated before it has started.* React then draws the page again, and the button has to be pressed once more. *Trade-off:* only seen with the processor slowed down 8 times or more. The code of the app comes too late to prevent it.
   - *Only text that was taken out or replaced counts as translated.* What an extension adds beside our text stays, and so does everything in fields and in the editor. *Trade-off:* a translator that rewrites a piece in place, without replacing it, isn't noticed, and React's next change to that piece shows in the original language or beside the translation.
   - *Only the app's name isn't translated.* *Trade-off:* automatic translation still picks odd words, such as "magazine" for Journal. Only an interface in that language would fix that.
-  - *Not tried with a real translator yet.* The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
+  - *Tried by Ryan with a real translator before the release.* Notes saved and Focus didn't crash, but not all text was translated. The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
+
+### Patch — Selecting Text With the Mouse
+Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "ntel". Two testers then looked at every screen with text. The fixes were chosen by Claude.
+
+- **A drag to the left out of a line missed a narrow first letter,** such as "I" or "l", in Notes, in the Journal and in a note beside the timer. ProseMirror, the library under the editor, reads a pointer outside the text as 3px inside its edge, and that is already past the middle of such a letter. The editor is now 2px wider on each side, and nothing moves. *Trade-off:* it relies on a number inside the library. `text-selection.e2e.ts` notices when that changes.
+  - *12px were tried first.* A drag could then start beside the text too, but one to the right out of an item of a list selected nothing. A tester found that.
+  - *An older ProseMirror was considered.* Since 1.43 it handles drags itself. Going back would also take its other fixes away.
+- **In a dialog, a drag to the right out of a field selected the wrong half.** From the middle of "Intel lilac" it took "Intel", so Delete removed the wrong words. Chrome loses track of the pointer when a dialog is centered with `translate`. All dialogs are now centered with margins and look the same. *Trade-off:* none found.
+- **Not fixed: the search for a timezone does the same to the left.** Radix places lists like that with a `transform`, and the app can't change that. It is in `missing_and_nice_to_have.md`.
+- **Text never got highlighted by itself while typing.** The testers typed with pauses for saving, after a double click, after the formatting buttons and after coming back to the window. *Not tried:* Safari, Firefox, and extensions such as Grammarly.
 
 ### v3.1 — Focus, Notes and Journal
 
-- **Alert when a phase ends,** and the time left in the tab's title. *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
-- **Session history** with notes and total study time, and the study time of a task in its view *(chosen by Claude)*. *Trade-off:* the data is already saved, but a session that was ended early shows less time than was really worked until partial work counts.
-- **Flowtime mode.** *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact. *Chosen by Claude:* a forgotten session counts until that last activity. Work on paper after it is lost.
-- **Finishing a phase early and counting partial work.** *Trade-off:* the history becomes more honest, but it changes the rule that only completed phases count, so old and new sessions can't be compared exactly.
-- **Long breaks,** default lengths under Preferences, and a local backup of the scratchpad as in Notes. *Trade-off:* more settings for a timer that is simple today.
+- **Alert when a phase ends,** and the time left in the tab's title **(built).** *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
+  - *Chosen by Claude:* a soft chime is on from the start, and notifications are off until the student turns them on. *Trade-off:* the first chime can surprise someone in a library, but an alert that nobody finds would be no alert.
+  - *Chosen by Claude:* the title counts in minutes. *Trade-off:* less exact than the page, but a tab in the background may only be updated once a minute.
+  - *Chosen by Claude:* both choices are saved in the browser, not in the account, because a laptop in the library and a computer at home need different ones. *Trade-off:* they have to be set on each device.
+  - *Chosen by Claude:* only an open Focus page alerts, not another page of the app or a closed tab. *Trade-off:* alerts for a closed tab need push messages from a server at the right second, which the free plans don't offer.
+  - *Chosen by Claude:* notifications use a small service worker, because Chrome on Android shows no others. It never answers requests or keeps pages, so it can't show an old version of the app. *Trade-off:* one more file that lives in the browser.
+  - *Chosen by Claude:* nothing comes more than two minutes late, for example when a laptop is opened again. "Resume or end?" and the screen still say it. *Trade-off:* a device that was asleep at the end stays silent.
+- **Changes after the tester round of 2027-01-01 (built, chosen by Claude).**
+  - *"End session" saves nothing if the page showed an older phase, or didn't know of a pause in another tab.* The dialog then shows the session as it is now and keeps the notes. *Trade-off:* a second press, but before, the dialog could promise 40 minutes and save one. The tab's own move to the next phase doesn't count as a change, if at most a minute more is saved than it said.
+  - *A tab whose countdown ends takes over the phase that another tab is in.* *Trade-off:* it may still chime at its own old end.
+  - *A tab where nothing was typed in the scratchpad leaves the saved text alone when it ends the session.* *Trade-off:* none. Two tabs that both typed still overwrite each other.
+  - *Two presses of Enter within half a second finish one phase.* *Trade-off:* someone who means both has to wait that long.
+  - *"How long did you work?" uses the account's timezone,* like the history. *Trade-off:* it can differ from the clock of the device.
+  - *New lengths from Preferences replace what was typed in the start form,* if the student left it open meanwhile. *Trade-off:* typed lengths that were never used are lost.
+  - *A tap on a message works while a dialog is open.* It went through to what was behind it, and could end a session. *Trade-off:* none. The message can still cover a button for a moment.
+  - *Left as they are:* text at 200% on a phone makes the three timer buttons overlap, and in high contrast only the text says which work phase it is, not the dots.
+- **Session history** with notes and total study time, and the study time of a task in its view **(built).** *Trade-off:* sessions from before partial work counted show less time than was really worked.
+  - *Chosen by Ryan (2026-12-31):* one week at a time, with a bar for each day, the total and the time of each task. No total of all time. *Trade-off:* finding an old session means going back week by week.
+  - *Chosen by Claude:* the week goes from Monday to Sunday, as in the drawing, although the months in the app start on Sunday. *Trade-off:* two starts of a week, but a weekend of studying stays in one piece.
+  - *Chosen by Claude:* a session belongs to the day it started on. *Trade-off:* time after midnight counts for the evening before, but no session is split in two.
+  - *Chosen by Claude:* only sessions that are over are shown and counted, also in the view of a task. *Trade-off:* the time of the open one is missing until it ends, and the page says so.
+  - *Chosen by Claude:* a session can be deleted, and its time goes from every total. *Trade-off:* there is no Undo, so it asks first. It can't be edited.
+  - *Chosen by Claude:* the time of a deleted task stays and goes under "No task". *Trade-off:* the history no longer says what it was for.
+  - *Chosen by Claude:* at most 10,000 sessions for each student, and 200 in the list of one week. *Trade-off:* a limit that hardly anyone meets, but without it one account could fill the database that all share.
+- **Flowtime mode (built).** The time counts up, and the student takes a break or ends whenever they want. *Trade-off:* it has no planned end, so the 12-hour rule needs a new column for the last activity to stay exact. *Chosen by Claude:* a forgotten session counts until that last activity. Work on paper after it is lost.
+  - *Chosen by Claude:* when nothing happened on the page for more than 15 minutes before the student ends a session, the app asks whether they worked until then or until now. *Trade-off:* one more question for someone who read on paper, but otherwise an evening away would count as work.
+  - *Chosen by Claude:* only ending asks. "Take a break" and "Pause" count the whole phase. *Trade-off:* a student who was away and then takes a break gets too much time, but a question before every break would be tiresome.
+  - *Chosen by Claude:* keys, clicks and scrolling on the Focus page count as activity, and the server hears of it at most every five minutes. *Trade-off:* after a reload the last activity can be up to five minutes off, and work on other pages of the app doesn't count. "Until now" is there for that.
+  - *Chosen by Claude:* breaks count up too, with a hint of about 5, 8, 10 or 15 minutes, which grows with the work. *Trade-off:* nothing says when a break should end, so there is no chime either.
+  - *Chosen by Claude:* "Until 2:10 PM" is refused if the student did anything after that in another tab or on another device. The dialog then shows the time as it is now and keeps the notes. *Trade-off:* they have to press "End session" twice. Saving it anyway could drop an hour of real work without a word.
+  - *Chosen by Claude:* while the dialog asks how long the student worked, writing in it isn't activity, and "Keep going" leaves the question open for five more minutes. Whoever goes away with the dialog open is asked when they press "End session". *Trade-off:* the last case takes a second press.
+  - *Chosen by Claude:* if the server can't be told that the student is at work, the timer says so and goes on, and tries again at most once a minute. *Trade-off:* the message can stay for up to a minute after the connection is back.
+- **Finishing a phase early and counting partial work (built).** *Trade-off:* the history becomes more honest, but it changes the rule that only completed phases count, so old and new sessions can't be compared exactly.
+  - *Chosen by Claude:* a session that was paused and forgotten counts until the pause, because the student was there to press it. One left running still loses its unfinished phase. *Trade-off:* two rules instead of one.
+  - *Chosen by Claude:* the button sends the start of the phase that the student saw, so a press in an old tab can't finish the phase after it. *Trade-off:* a press right after a pause in another tab does nothing and has to be repeated.
+  - *Chosen by Claude:* no shortest length. *Trade-off:* a phase finished after seconds is a phase too.
+- **Long breaks,** default lengths under Preferences, and a local backup of the scratchpad as in Notes **(built).** *Trade-off:* more settings for a timer that is simple today.
+  - *Chosen by Claude:* a long break comes after every fourth work phase, and the four can't be changed. *Trade-off:* some people want two or three, but it is one field less in a form that has grown already.
+  - *Chosen by Claude:* long breaks start turned on, with 15 minutes, also for students who have an account already. *Trade-off:* their fourth break is longer than before, but the start form shows it, and one click turns it off.
+  - *Chosen by Claude:* a work phase that was finished early counts as one of the four. *Trade-off:* four very short ones also lead to a long break.
+  - *Chosen by Claude:* the lengths belong to the account, unlike the chime, so they are the same on every device. Changing them for one session doesn't change them for the next. *Trade-off:* whoever always changes them has to go to Preferences once.
+  - *Chosen by Claude:* saving sends only the lengths that were changed, so an old tab can't undo another one. *Trade-off:* two tabs can together make a set that neither showed, but the form shows all three again after saving.
+  - *Backup of the scratchpad (built), chosen by Claude:* if the text changed here and on another device, both texts stay, one below the other. *Trade-off:* the student has to tidy up, but nothing is lost. Notes ask instead, which is too much for quick thoughts.
+  - *Chosen by Claude:* it compares texts and needs no version number in the database. *Trade-off:* it can show a passage twice when the answer to a save got lost and the text was then changed in the middle.
 - **Notes** *(placed by Claude)*: flat folders (no nesting), pinning, archiving, search by words, and undo after deleting. *Trade-off:* 3.0 is already full, so search comes later than it could.
 - **Journal: find an entry by date** (Ryan, 2026-12-30). The Journal is one book, so it gets no folders. Those are for Notes only.
   - *Already built:* the open book has a month with every day that has an entry marked, and a click opens it. The arrows skip months without entries.

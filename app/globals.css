@@ -261,8 +261,12 @@ html:not(.dark) [data-scene="afternoon"] {
   .rich-text {
     @apply text-base wrap-anywhere;
 
+    /* ProseMirror reads a drag that leaves it as 3px inside its edge. That was already past the middle
+       of a narrow first letter, so "Intel" lost its "I". These 2px on each side make it 1px. With 3px
+       or more it would miss the text on the other side: Chrome takes the space beside an item of a
+       list for the start of the item. */
     .ProseMirror {
-      @apply relative flex-1 outline-hidden;
+      @apply relative -mx-0.5 flex-1 px-0.5 outline-hidden;
     }
 
     /* Spaces stay as typed. ProseMirror also needs this to work. */

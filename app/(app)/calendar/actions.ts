@@ -61,6 +61,12 @@ const NOT_FOUND = {
 } as const;
 const DONE = { ok: true, data: undefined } as const;
 
+/**
+ * "saved before" means that an earlier try had worked and only its answer got lost. This one then
+ * changes nothing, because the calendar may have been edited in another tab since.
+ */
+type ImportOutcome = "saved before" | undefined;
+
 /** If the event already has a task, that is a success: a second click asked for the same thing. */
 export async function createTaskFromEventAction(eventId: unknown): Promise<ActionResult> {
   const userId = await requireUserId();
@@ -227,11 +233,11 @@ export async function previewUploadAction(form: unknown): Promise<ActionResult<U
 }
 
 /** Saves the ticked events. The browser sends the file again with only the ids of the rows. */
-export async function importUploadAction(form: unknown): Promise<ActionResult> {
+export async function importUploadAction(form: unknown): Promise<ActionResult<ImportOutcome>> {
   const userId = await requireUserId();
   const input = importSchema.safeParse(fieldsOf(form));
   if (!input.success) return fail(input.error.issues[0].message);
-  const { file, calendarId, name, update, restore } = input.data;
+  const { file, calendarId, newId, name, update, restore } = input.data;
 
   const { timezone } = await requireProfile();
   const parsed = await readFile(file, timezone);
@@ -245,15 +251,23 @@ export async function importUploadAction(form: unknown): Promise<ActionResult> {
 
   const events = parsed.data.events.filter(({ icsUid }) => update.has(icsUid));
   if (events.length === 0) return fail("Choose at least one event.");
-  if (await isFull(userId, "calendars")) return fail(fullMessage("calendars"));
-  const { length: count } = await listUploadedCalendars(userId);
-  await importNewCalendar(
-    userId,
-    { name: name || nameOf(file), colorToken: CALENDAR_COLORS[count % CALENDAR_COLORS.length] },
-    events,
-  );
+  // Before the list, or an earlier try that finishes in between would only count as a full account.
+  const isAtLimit = await isFull(userId, "calendars");
+  const calendars = await listUploadedCalendars(userId);
+  let isSaved = calendars.some(({ id }) => id === newId);
+  if (!isSaved) {
+    if (isAtLimit) return fail(fullMessage("calendars"));
+    const colorToken = CALENDAR_COLORS[calendars.length % CALENDAR_COLORS.length];
+    const calendar = { id: newId, name: name || nameOf(file), colorToken };
+    if (await importNewCalendar(userId, calendar, events)) {
+      refresh();
+      return DONE;
+    }
+    isSaved = (await listUploadedCalendars(userId)).some(({ id }) => id === newId);
+  }
+  if (!isSaved) return fail("The events couldn't be saved. Close this and start the import again.");
   refresh();
-  return DONE;
+  return { ok: true, data: "saved before" };
 }
 
 export async function setCalendarVisibleAction(
@@ -271,6 +285,7 @@ export async function setCalendarVisibleAction(
 }
 
 /** Changes the name and the color. */
+/** `values` has only what was changed: the name, the color or both. */
 export async function editCalendarAction(
   calendarId: unknown,
   values: unknown,
@@ -279,7 +294,7 @@ export async function editCalendarAction(
   if (!userId) return SIGNED_OUT;
   const id = calendarIdSchema.safeParse(calendarId);
   if (!id.success) return CALENDAR_GONE;
-  const input = editCalendarSchema.safeParse(values);
+  const input = editCalendarSchema.partial().safeParse(values);
   if (!input.success) return fail(input.error.issues[0].message);
 
   const isSaved = await editCalendar(userId, id.data, input.data);

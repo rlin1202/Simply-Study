@@ -3,7 +3,7 @@ import { afterAll, beforeAll } from "vitest";
 
 /**
  * The job works for all students together, and test files share one database. So a file that runs
- * the job calls this, and waits until no other one does.
+ * the job, or reads what it remembers about failed emails, calls this and waits until no other one does.
  */
 export function oneJobAtATime() {
   const client = new Client({ connectionString: process.env.DATABASE_URL });
