@@ -1,7 +1,7 @@
 import { BookOpenIcon, CoffeeIcon } from "lucide-react";
 
 import type { ActiveFocusSession } from "@/db/queries/focus";
-import { formatRemaining } from "@/lib/focus/display";
+import { formatTimer } from "@/lib/focus/display";
 import { getPhaseTiming } from "@/lib/focus/timer";
 
 import { useNow } from "./use-now";
@@ -19,7 +19,7 @@ export function BarTime({ session }: { session: ActiveFocusSession }) {
       className="mr-auto flex items-center gap-2 text-2xl font-extrabold tracking-tight tabular-nums"
     >
       <PhaseIcon className="size-4" />
-      {now ? formatRemaining(getPhaseTiming(session, now).remainingMs ?? 0) : "--:--"}
+      {now ? formatTimer(getPhaseTiming(session, now)) : "--:--"}
     </span>
   );
 }

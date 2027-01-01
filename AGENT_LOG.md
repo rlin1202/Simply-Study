@@ -726,3 +726,14 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **One migration for three pieces.** Long breaks, Flowtime and the history change the same table. Each `ALTER TABLE` locks it for a moment, and the live database has to be migrated by hand, so one file is less to go wrong.
 - **NULL means "none" only where old rows need it.** A session from before has no long break and keeps its rules, without a backfill.
 - **A form that sends all its fields also sends the old ones.** With Preferences open in two tabs, saving the work length in the older one brought the old break back. The form now sends what was changed here, and shows what the server has afterwards. No version number is needed, because the fields don't depend on each other.
+
+## 2027-01-01: Flowtime
+
+- **The press on "End" hides what it asks about.** Every press is an activity, so at that moment the student is never away. `lib/focus/activity.ts` remembers a silence for five minutes after it ends, and doesn't report the new activity until then. A reload finds the same silence on the server.
+- **A late click must not revive an old session.** The update of `last_active_at` has the 12-hour limit in its `WHERE`. Without it, a click on a tab from yesterday would count the night.
+- **NULL has to be written out where a column has a default.** `planned_work_minutes` defaults to 25, so leaving it out would turn flowtime into a countdown. A `CHECK` refuses that now.
+- **A time that an old tab suggests can cut off newer work.** The server compares it with `last_active_at`, which a new phase, a pause and every activity move. One comparison covers them all, so the tab doesn't have to send which phase it saw.
+- **Before counting something as activity, list who can cause it.** Three reviews each found one that isn't work: coming back to the page, an old tab, and writing the note at the end. Going through every event once would have found them together.
+- **A background save has to update the page too.** The reports of an activity changed `last_active_at` on the server only. The dialog then used the 12-hour rule with an old time, and promised something else than the server saved. The action now returns what it saved.
+- **Going back to a page runs its effects again, with the old state.** Next.js hides a page instead of removing it. An effect that fills a ref from props then throws away what the ref has learned since, so it has to check if the props are new.
+- **Fake timers run every tick.** An hour with a tick of 250 ms is 14,400 renders. Move the clock with `vi.setSystemTime` and let only the last second pass.

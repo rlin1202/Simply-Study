@@ -7,7 +7,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { StudyView } from "@/components/illustrations/study-view";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { barButtons, focusRing } from "@/components/ui/styles";
+import { Segmented } from "@/components/ui/segmented";
+import { barButtons } from "@/components/ui/styles";
 import type { ActiveFocusSession, FocusTaskOption } from "@/db/queries/focus";
 import type { EndSessionInput } from "@/lib/focus/input";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
@@ -112,7 +113,7 @@ export function SessionPanel({
     setChosenView(isWeekOpen ? null : "week");
   }
   async function end(notes: Omit<EndSessionInput, "scratchpad">) {
-    if (scratchpad.state === "too-long") return "The scratchpad is too long to save. Shorten it first.";
+    if (scratchpad.state === "too-long") return { text: "The scratchpad is too long to save. Shorten it first." };
     const problem = await focus.end(session.id, { ...notes, scratchpad: scratchpad.text });
     if (!problem) scratchpad.forget();
     return problem;
@@ -217,26 +218,13 @@ export function SessionPanel({
           </TimerCard>
         </div>
 
-        <div
-          role="group"
-          aria-label="Show below the timer"
-          className="flex gap-1 rounded-lg border border-border bg-card p-1 lg:hidden"
-        >
-          {views.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={view === option}
-              onClick={() => setChosenView(option)}
-              className={cn(
-                focusRing,
-                "min-h-11 flex-1 rounded-md px-2 text-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:font-bold aria-pressed:text-accent-foreground",
-              )}
-            >
-              {VIEW_LABELS[option]}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Show below the timer"
+          options={views.map((option) => ({ value: option, label: VIEW_LABELS[option] }))}
+          value={view}
+          onChange={setChosenView}
+          className="lg:hidden"
+        />
 
         <NotePanel
           noteId={noteId}

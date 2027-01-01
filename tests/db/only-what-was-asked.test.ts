@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { getTableColumns, getTableName, inArray, is, type Column } from "drizzle-orm";
+import { getTableColumns, getTableName, inArray, is, sql, type Column } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import { beforeEach, expect, it } from "vitest";
 
@@ -390,6 +390,11 @@ const WRITES: Record<string, Write> = {
   completeFocusPhase: {
     run: (caller) => focus.completeFocusPhase(caller, a.active, NOW),
     changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, completedWorkPhases, actualWorkSeconds"],
+  },
+  recordFocusActivity: {
+    before: () => db.execute(sql`UPDATE focus_sessions SET mode = 'flowtime', last_active_at = ${NOON}, planned_work_minutes = NULL, planned_break_minutes = NULL WHERE id = ${a.active}`),
+    run: (caller) => focus.recordFocusActivity(caller, a.active, NOW),
+    changes: ["~ focus_sessions running, Task 2: lastActiveAt"],
   },
   finishFocusPhase: {
     run: (caller) => focus.finishFocusPhase(caller, a.active, NOON, NOW),

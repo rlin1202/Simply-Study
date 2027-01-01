@@ -23,6 +23,7 @@ const session = {
   plannedBreakMinutes: 5,
   plannedLongBreakMinutes: null,
   completedWorkPhases: 0,
+  lastActiveAt: null,
   actualWorkSeconds: 0,
   actualBreakSeconds: 0,
   scratchpadMd: "",

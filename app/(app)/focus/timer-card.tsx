@@ -1,17 +1,21 @@
-import { BookOpenIcon, CoffeeIcon, PauseIcon } from "lucide-react";
+import { cn } from "cn";
+import { BookOpenIcon, CircleAlertIcon, CoffeeIcon, PauseIcon } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { ActiveFocusSession } from "@/db/queries/focus";
-import { formatRemaining, phaseName, tabTitle } from "@/lib/focus/display";
+import { breakHint, formatTimer, phaseName, tabTitle } from "@/lib/focus/display";
 import { alertPhaseEnd } from "@/lib/focus/phase-alert";
 import { getPhaseTiming } from "@/lib/focus/timer";
+import { isFlowtime } from "@/lib/focus/transitions";
 
 import { EndSessionDialog } from "./end-session-dialog";
 import { FinishPhaseButton } from "./finish-phase-button";
 import { PauseButton } from "./pause-button";
 import { Round } from "./round";
+import { useActivity } from "./use-activity";
 import type { useFocusSession } from "./use-focus-session";
 import { useNow, useWakeUps } from "./use-now";
 import { useTabTitle } from "./use-tab-title";
@@ -53,6 +57,8 @@ export function TimerCard({
   const { isReturning, completePhase } = focus;
   const now = useNow();
   const timing = now && getPhaseTiming(session, now);
+  const flowtime = isFlowtime(session);
+  const activity = useActivity(session, focus.noteActivity);
   const isPaused = session.status === "paused";
   const isBreak = session.currentPhase === "break";
   const PhaseIcon = isBreak ? CoffeeIcon : BookOpenIcon;
@@ -96,10 +102,14 @@ export function TimerCard({
             ref={timeRef}
             role="timer"
             aria-live="off"
-            aria-label="Time left"
-            className="text-4xl font-extrabold tracking-tight tabular-nums lg:text-7xl"
+            aria-label={flowtime ? "Time so far" : "Time left"}
+            className={cn(
+              "text-4xl font-extrabold tracking-tight tabular-nums",
+              // From an hour on there are two more digits, which the narrow card has no room for.
+              timing && timing.elapsedMs >= 3_600_000 && flowtime ? "lg:text-6xl" : "lg:text-7xl",
+            )}
           >
-            {timing ? formatRemaining(timing.remainingMs ?? 0) : "--:--"}
+            {timing ? formatTimer(timing) : "--:--"}
           </div>
         </div>
         {/* "Pause" gets a row of its own on a large screen. On a phone there is no room for icons. */}
@@ -107,9 +117,20 @@ export function TimerCard({
           <PauseButton id={pauseId} size="lg" session={session} focus={focus} />
           {/* Before "Resume or end?" is answered, nothing else can be done with the phase. */}
           {!isReturning && <FinishPhaseButton session={session} focus={focus} />}
-          <EndSessionDialog session={session} isPending={focus.isPending} onEnd={onEnd} />
+          <EndSessionDialog
+            session={session}
+            activity={activity}
+            isPending={focus.isPending}
+            onEnd={onEnd}
+          />
         </div>
       </div>
+      {activity.problem && (
+        <Alert variant="destructive" className="text-left">
+          <CircleAlertIcon aria-hidden />
+          {activity.problem}
+        </Alert>
+      )}
       {isReturning && (
         <div className="flex flex-col gap-1">
           <p className="text-base font-bold">Resume or end?</p>
@@ -133,6 +154,11 @@ export function TimerCard({
           </Badge>
         )}
       </div>
+      {flowtime && timing?.phase === "work" && (
+        <p className="text-xs font-medium text-muted-foreground">
+          A break of about {breakHint(timing.elapsedMs)} min would fit.
+        </p>
+      )}
       {session.plannedLongBreakMinutes !== null && <Round session={session} />}
       {children}
     </Card>

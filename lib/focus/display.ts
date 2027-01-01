@@ -3,7 +3,7 @@
 import { truncate } from "@/lib/ics/text";
 
 import { PHASES_PER_ROUND } from "./limits";
-import { getPhaseTiming, isLongBreak, type FocusClock } from "./timer";
+import { getPhaseTiming, isLongBreak, type FocusClock, type PhaseTiming } from "./timer";
 
 const MINUTE = 60_000;
 /** Notifications show about two lines. */
@@ -14,6 +14,35 @@ export function formatRemaining(remainingMs: number): string {
   const seconds = Math.ceil(remainingMs / 1000);
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
+}
+
+/** "42:10", and "1:02:10" from an hour on. Rounds down, because this much has passed. */
+export function formatElapsed(elapsedMs: number): string {
+  const seconds = Math.floor(elapsedMs / 1000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
+  const rest = `${pad(minutes)}:${pad(seconds % 60)}`;
+  return hours > 0 ? `${hours}:${rest}` : rest;
+}
+
+/** The number on the timer: what is left of a planned phase, and otherwise what has passed. */
+export const formatTimer = ({ remainingMs, elapsedMs }: PhaseTiming): string =>
+  remainingMs === null ? formatElapsed(elapsedMs) : formatRemaining(remainingMs);
+
+/** How long a break after this much work can be, in minutes. Only a hint. */
+export function breakHint(workedMs: number): number {
+  const minutes = workedMs / MINUTE;
+  if (minutes <= 25) return 5;
+  if (minutes <= 50) return 8;
+  return minutes <= 90 ? 10 : 15;
+}
+
+/** "48 min" or "2 h 3 min". Rounds down. */
+export function durationText(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
 /** "Work", "Break" or "Long break". */
@@ -27,10 +56,14 @@ export function phaseName(session: FocusClock): string {
  * a tab in the background only once a minute, and seconds would stand still there.
  */
 export function tabTitle(session: FocusClock, now: Date): string {
-  const { phase, remainingMs } = getPhaseTiming(session, now);
+  const { phase, remainingMs, elapsedMs } = getPhaseTiming(session, now);
   const isBreak = phase === "break";
   if (session.status === "paused") return `Paused · ${phaseName(session)}`;
-  const minutes = Math.ceil((remainingMs ?? 0) / MINUTE);
+  if (remainingMs === null) {
+    const passed = Math.floor(elapsedMs / MINUTE);
+    return isBreak ? `Break time · ${passed} min so far` : `${passed} min · Work`;
+  }
+  const minutes = Math.ceil(remainingMs / MINUTE);
   return isBreak ? `Break time · ${minutes} min` : `${minutes} min left · Work`;
 }
 

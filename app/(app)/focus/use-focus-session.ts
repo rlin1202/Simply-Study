@@ -14,6 +14,13 @@ const NO_LONGER_ACTIVE =
   "That session is no longer active. It ended in another tab, or after 12 hours away.";
 const NOT_SAVED = "That didn't reach the server. Check your connection and try again.";
 
+const SIGNED_OUT = "You're signed out. Sign in again in another tab, then come back and try again.";
+const CHANGED =
+  "You went on with this session in another tab or on another device. Nothing was saved yet. Check the time below, then end it again.";
+
+/** Why a session wasn't ended. `session` is there if it had changed: as it is now, or null if it is over. */
+export type EndProblem = { text: string; session?: ActiveFocusSession | null };
+
 const timerEvent = (label: string, session: ActiveFocusSession): TimerEvent => ({
   label,
   remainingMs: getPhaseTiming(session, new Date()).remainingMs ?? 0,
@@ -53,6 +60,15 @@ export function useFocusSession(
     setIsReturning(!isShown.current);
     setEvent(next && timerEvent(label, next));
     setError(next ? null : NO_LONGER_ACTIVE);
+  }, []);
+
+  /** The server noted that the student is at work, which the 12-hour rule counts from. */
+  const noteActivity = useCallback((id: string, lastActiveAt: Date) => {
+    setSession((latest) =>
+      latest?.id === id && latest.lastActiveAt && latest.lastActiveAt < lastActiveAt
+        ? { ...latest, lastActiveAt }
+        : latest,
+    );
   }, []);
 
   /** Runs one action at a time. Resolves to what went wrong if it did not reach the server. */
@@ -105,20 +121,26 @@ export function useFocusSession(
     });
 
   /** Resolves to what went wrong, or null. */
-  async function end(id: string, input: EndSessionInput): Promise<string | null> {
+  async function end(id: string, input: EndSessionInput): Promise<EndProblem | null> {
     let isSignedOut = false;
+    let changed: ActiveFocusSession | null | undefined;
     const problem = await run(async () => {
       const result = await actions.endSession(id, input);
       isSignedOut = result === null;
       if (!result) return;
       const { ended, notes } = result;
+      changed = result.changed;
+      // Without one, it has just ended elsewhere, and the next try still saves the notes.
+      if (changed) setSession(changed);
+      if (changed !== undefined) return;
       accept(null, "");
       if (!ended) return;
       setError(null);
       if (notes.stoppingPointNote || notes.nextActionNote) setNote(notes);
     }, "The session couldn't be saved. Check your connection and try again.");
-    if (isSignedOut) return "You're signed out. Sign in again in another tab, then come back and try again.";
-    return problem;
+    if (changed !== undefined) return { text: CHANGED, session: changed };
+    if (isSignedOut) return { text: SIGNED_OUT };
+    return problem === null ? null : { text: problem };
   }
 
   const linkTask = (current: ActiveFocusSession, taskId: string | null) =>
@@ -163,5 +185,6 @@ export function useFocusSession(
     end,
     linkTask,
     completePhase,
+    noteActivity,
   };
 }

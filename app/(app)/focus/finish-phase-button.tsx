@@ -1,7 +1,8 @@
-import { BookOpenIcon, SkipForwardIcon } from "lucide-react";
+import { BookOpenIcon, CoffeeIcon, SkipForwardIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { ActiveFocusSession } from "@/db/queries/focus";
+import { isFlowtime } from "@/lib/focus/transitions";
 
 import type { useFocusSession } from "./use-focus-session";
 
@@ -14,6 +15,8 @@ export function FinishPhaseButton({
   focus: ReturnType<typeof useFocusSession>;
 }) {
   const isBreak = session.currentPhase === "break";
+  const flowtime = isFlowtime(session);
+  const Icon = isBreak ? BookOpenIcon : flowtime ? CoffeeIcon : SkipForwardIcon;
   return (
     <Button
       variant="outline"
@@ -27,8 +30,8 @@ export function FinishPhaseButton({
         focus.finishPhase(session);
       }}
     >
-      {isBreak ? <BookOpenIcon aria-hidden /> : <SkipForwardIcon aria-hidden />}
-      {isBreak ? "Back to work" : "Finish early"}
+      <Icon aria-hidden />
+      {isBreak ? "Back to work" : flowtime ? "Take a break" : "Finish early"}
     </Button>
   );
 }

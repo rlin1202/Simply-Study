@@ -214,6 +214,21 @@ const SCREENS: Screen[] = [
       if (page.viewportSize()!.width < 1024) await showWeek(page);
     },
   },
+  {
+    route: "/focus",
+    name: "flowtime",
+    open: async (page) => page.getByRole("button", { name: "Flowtime" }).click(),
+  },
+  {
+    route: "/focus",
+    name: "flowtime, away for an hour",
+    sql: `INSERT INTO focus_sessions (user_id, mode, status, current_phase, phase_started_at, last_active_at, planned_work_minutes, planned_break_minutes)
+          VALUES ($1, 'flowtime', 'running', 'work', now() - interval '2 hours', now() - interval '1 hour', NULL, NULL)`,
+    async open(page) {
+      await page.getByRole("button", { name: "End session" }).click();
+      await page.getByRole("radio").first().waitFor();
+    },
+  },
   { route: "/settings/profile" },
   { route: "/settings/preferences" },
   { route: "/settings/tags" },

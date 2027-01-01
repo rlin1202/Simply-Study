@@ -6,8 +6,10 @@ import {
   completeFocusPhase,
   endFocusSession,
   finishFocusPhase,
+  getActiveFocusSession,
   linkFocusTask,
   pauseFocusSession,
+  recordFocusActivity,
   resumeFocusSession,
   saveFocusScratchpad,
   startFocusSession,
@@ -55,17 +57,34 @@ export async function finishPhase(sessionId: string, phaseStartedAt: Date) {
   return finishFocusPhase(userId, idSchema.parse(sessionId), phaseStartSchema.parse(phaseStartedAt));
 }
 
-/** Null for a signed-out student. Sending them to the login page would drop what they wrote. */
+/**
+ * Null for a signed-out student. Sending them to the login page would drop what they wrote. With
+ * `changed`, nothing was saved: the student worked elsewhere after `until`, and this is the session now.
+ */
 export async function endSession(sessionId: string, input: EndSessionInput) {
   const userId = await getUserId();
   if (!userId) return null;
-  const { stoppingPoint, nextAction, scratchpad } = endSessionSchema.parse(input);
+  const { stoppingPoint, nextAction, scratchpad, until } = endSessionSchema.parse(input);
   const notes = { stoppingPointNote: stoppingPoint, nextActionNote: nextAction };
-  const ended = await endFocusSession(userId, idSchema.parse(sessionId), {
-    ...notes,
-    scratchpadMd: scratchpad,
-  });
+  const ended = await endFocusSession(
+    userId,
+    idSchema.parse(sessionId),
+    { ...notes, scratchpadMd: scratchpad },
+    new Date(),
+    until,
+  );
+  if (ended === "changed") return { ended: false, notes, changed: await getActiveFocusSession(userId) };
   return { ended, notes };
+}
+
+/**
+ * Sent at most every few minutes. Returns the time that the server noted, or null if it noted none.
+ * A signed-out student is not sent to the login page for it.
+ */
+export async function reportActivity(sessionId: string): Promise<Date | null | "signed-out"> {
+  const userId = await getUserId();
+  if (!userId) return "signed-out";
+  return recordFocusActivity(userId, idSchema.parse(sessionId));
 }
 
 export async function saveScratchpad(sessionId: string, text: string): Promise<ScratchpadAnswer> {

@@ -5,6 +5,7 @@ import { FocusAlertFields } from "@/components/focus-alert-fields";
 import { FocusLengthFields, useLengthFields } from "@/components/focus-length-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Segmented } from "@/components/ui/segmented";
 import type { FocusPlan, FocusTaskOption, ReadyToResumeNote } from "@/db/queries/focus";
 import type { FocusLengths } from "@/lib/focus/lengths";
 import type { FocusNoteOption } from "@/lib/focus/note-options";
@@ -12,6 +13,12 @@ import type { WeekGroup } from "@/lib/focus/week";
 
 import { LinkSelect } from "./link-select";
 import { WeekTasks } from "./week-tasks";
+
+type Kind = "countdown" | "flowtime";
+const KINDS: { value: Kind; label: string }[] = [
+  { value: "countdown", label: "Countdown" },
+  { value: "flowtime", label: "Flowtime" },
+];
 
 export function StartForm({
   note,
@@ -34,13 +41,14 @@ export function StartForm({
   const id = useId();
   const [taskId, setTaskId] = useState<string | null>(null);
   const [noteId, setNoteId] = useState<string | null>(null);
+  const [kind, setKind] = useState<Kind>("countdown");
   const lengthFields = useLengthFields(lengths);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     // The button stays enabled, because disabling it would drop the keyboard focus.
     if (isPending) return;
-    const chosen = lengthFields.read();
+    const chosen = kind === "flowtime" ? ({ isFlowtime: true } as const) : lengthFields.read();
     if (chosen) onStart({ taskId: listed(taskOptions, taskId), ...chosen }, listed(noteOptions, noteId));
   }
 
@@ -53,6 +61,12 @@ export function StartForm({
           <Card>
             <h2 className="text-lg font-extrabold">Start a session</h2>
             <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+              <Segmented label="Kind of timer" options={KINDS} value={kind} onChange={setKind} />
+              {kind === "flowtime" && (
+                <p className="text-sm text-muted-foreground">
+                  The time counts up. Take a break when you need one, and end when you are done.
+                </p>
+              )}
               <LinkSelect
                 id={`${id}-task`}
                 label="Task (optional)"
@@ -69,7 +83,7 @@ export function StartForm({
                 options={noteOptions}
                 onChange={setNoteId}
               />
-              <FocusLengthFields state={lengthFields} />
+              {kind === "countdown" && <FocusLengthFields state={lengthFields} />}
               <Button type="submit" size="lg" aria-busy={isPending}>
                 {isPending ? (
                   <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />
