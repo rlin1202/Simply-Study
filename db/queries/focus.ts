@@ -245,15 +245,16 @@ export async function endFocusSession(
 
 /**
  * Notes that the student is at work in a flowtime session. One O(log n) update. A session past the
- * 12-hour limit stays as it is, or a click the next day would count the whole night.
+ * 12-hour limit stays as it is, or a click the next day would count the whole night. Returns the time
+ * it noted, or null if it noted nothing.
  */
 export async function recordFocusActivity(
   userId: string,
   sessionId: string,
   now = new Date(),
-): Promise<void> {
+): Promise<Date | null> {
   const limit = new Date(now.getTime() - ABANDON_AFTER_MS);
-  await db
+  const { rowCount } = await db
     .update(focusSessions)
     .set({ lastActiveAt: now })
     .where(
@@ -264,6 +265,7 @@ export async function recordFocusActivity(
         gt(focusSessions.lastActiveAt, limit),
       ),
     );
+  return rowCount === 1 ? now : null;
 }
 
 /** Returns false if the session is no longer active. The last save wins. */

@@ -20,32 +20,45 @@ const NOT_REACHED =
 const SIGNED_OUT =
   "You're signed out. Sign in again in another tab, or this session ends by itself after 12 hours.";
 
-/** Tells the server now and then that the student is at work in a flowtime session. */
-export function useActivity({ id, status, lastActiveAt, phaseStartedAt }: ActiveFocusSession): ActivityLog & { problem: string | null } {
+/**
+ * Tells the server now and then that the student is at work in a flowtime session. `onNoted` gets
+ * the time that the server saved, so that the session on the page doesn't fall behind it.
+ */
+export function useActivity(
+  { id, status, lastActiveAt, phaseStartedAt }: ActiveFocusSession,
+  onNoted: (id: string, lastActiveAt: Date) => void,
+): ActivityLog & { problem: string | null } {
   const log = useRef<ReturnType<typeof createActivityLog> | null>(null);
-  const start = status === "running" ? (lastActiveAt?.getTime() ?? null) : null;
+  const noted = status === "running" ? (lastActiveAt?.getTime() ?? null) : null;
   // A new phase begins with a press, and so does the time after a pause.
   const phase = phaseStartedAt?.getTime();
-  const logKey = [id, start, phase].join();
+  const logKey = noted === null ? null : `${id} ${phase}`;
   // With the key, so that it goes away when the session has changed, which took the server.
-  const [problem, setProblem] = useState<{ logKey: string; text: string } | null>(null);
+  const [problem, setProblem] = useState<{ logKey: string | null; text: string } | null>(null);
   const shownKey = useRef<string | null>(null);
   useEffect(() => {
-    // Coming back to this page with Back runs the effects again, and the log knows more than `start`.
-    if (shownKey.current === logKey) return;
+    // Coming back to this page with Back runs the effects again, and the log knows more than `noted`.
+    if (shownKey.current === logKey) {
+      if (noted !== null) log.current?.noted(noted);
+      return;
+    }
     shownKey.current = logKey;
     const report = async () => {
       let text = SIGNED_OUT;
       try {
-        if (await reportActivity(id)) return setProblem(null);
+        const answer = await reportActivity(id);
+        if (answer !== "signed-out") {
+          if (answer) onNoted(id, answer);
+          return setProblem(null);
+        }
       } catch (reason) {
         text = actionError(reason, NOT_REACHED);
       }
       setProblem({ logKey, text });
       throw new Error(text);
     };
-    log.current = start === null ? null : createActivityLog(start, report);
-  }, [id, start, logKey]);
+    log.current = noted === null ? null : createActivityLog(noted, report);
+  }, [id, noted, logKey, onNoted]);
 
   // Not a part of the log, because a new log can begin while the question is open.
   const isAsking = useRef(false);

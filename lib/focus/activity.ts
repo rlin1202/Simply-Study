@@ -31,6 +31,13 @@ export function createActivityLog(start: number, report: () => Promise<unknown>)
       reported = now;
       report().catch(() => (reported = now - REPORT_EVERY_MS + RETRY_AFTER_MS));
     },
+    /** The server knows of an activity at `time`, from this page or from another tab or device. */
+    noted(time: number) {
+      last = Math.max(last, time);
+      reported = Math.max(reported, time);
+      if (silence && time > silence.from) silence.from = time;
+      if (silence && silence.to - silence.from <= AWAY_AFTER_MS) silence = null;
+    },
     /** The student was asked how long they worked, and went on without an answer. So it is still open. */
     wentOn(now: number) {
       if (!silence) return;

@@ -78,14 +78,13 @@ export async function endSession(sessionId: string, input: EndSessionInput) {
 }
 
 /**
- * Sent at most every few minutes. Returns false for a signed-out student, who is not sent to the
- * login page for it.
+ * Sent at most every few minutes. Returns the time that the server noted, or null if it noted none.
+ * A signed-out student is not sent to the login page for it.
  */
-export async function reportActivity(sessionId: string): Promise<boolean> {
+export async function reportActivity(sessionId: string): Promise<Date | null | "signed-out"> {
   const userId = await getUserId();
-  if (!userId) return false;
-  await recordFocusActivity(userId, idSchema.parse(sessionId));
-  return true;
+  if (!userId) return "signed-out";
+  return recordFocusActivity(userId, idSchema.parse(sessionId));
 }
 
 export async function saveScratchpad(sessionId: string, text: string): Promise<ScratchpadAnswer> {

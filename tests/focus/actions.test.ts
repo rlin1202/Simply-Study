@@ -82,13 +82,14 @@ describe("focus actions", () => {
     signedIn.userId = userB;
     await reportActivity(session.id);
     signedIn.userId = "";
-    expect(await reportActivity(session.id)).toBe(false);
+    expect(await reportActivity(session.id)).toBe("signed-out");
     expect(await row(session.id)).toEqual(before);
 
     signedIn.userId = userA;
     await expect.poll(async () => {
-      await reportActivity(session.id);
-      return (await row(session.id)).lastActiveAt! > before.lastActiveAt!;
+      const noted = await reportActivity(session.id);
+      expect((await row(session.id)).lastActiveAt).toEqual(noted);
+      return noted! > before.lastActiveAt!;
     }).toBe(true);
   });
 

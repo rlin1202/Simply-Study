@@ -22,7 +22,7 @@ vi.mock("@/app/(app)/focus/actions", () => ({
   linkTask: vi.fn(),
   createFocusNote: vi.fn(),
   saveScratchpad: vi.fn(),
-  reportActivity: vi.fn(async () => true),
+  reportActivity: vi.fn(async () => new Date()),
 }));
 
 vi.mock("@/lib/focus/phase-alert", () => ({ alertPhaseEnd: vi.fn() }));
@@ -491,7 +491,7 @@ describe("flowtime", () => {
     expect(screen.getByRole("alert").textContent).toContain("can't reach the server");
     expect(screen.getByRole("timer").textContent).toBe("06:00");
 
-    vi.mocked(actions.reportActivity).mockResolvedValueOnce(false);
+    vi.mocked(actions.reportActivity).mockResolvedValueOnce("signed-out");
     await jump(MINUTE);
     fireEvent.keyDown(document.body, { key: "a" });
     await pass(0);
@@ -503,5 +503,18 @@ describe("flowtime", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     press("End session");
     expect(screen.getByLabelText<HTMLTextAreaElement>("Where I stopped").value).toBe("Question 4");
+  });
+
+  it("still asks after eleven hours away from a session that is older than twelve", async () => {
+    await begin();
+    for (let minute = 0; minute < 120; minute += 10) {
+      await jump(10 * MINUTE);
+      fireEvent.wheel(document.body);
+      await pass(0);
+    }
+    await jump(11 * 60 * MINUTE);
+    press("End session");
+    expect(screen.getByRole("radio", { name: /^Until (?!now).*Saves 2 h/ })).toHaveProperty("checked", true);
+    expect(screen.getByRole("radio", { name: /^Until now.*Saves 13 h/ })).toBeDefined();
   });
 });

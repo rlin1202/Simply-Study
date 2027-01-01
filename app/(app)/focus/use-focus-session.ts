@@ -62,6 +62,15 @@ export function useFocusSession(
     setError(next ? null : NO_LONGER_ACTIVE);
   }, []);
 
+  /** The server noted that the student is at work, which the 12-hour rule counts from. */
+  const noteActivity = useCallback((id: string, lastActiveAt: Date) => {
+    setSession((latest) =>
+      latest?.id === id && latest.lastActiveAt && latest.lastActiveAt < lastActiveAt
+        ? { ...latest, lastActiveAt }
+        : latest,
+    );
+  }, []);
+
   /** Runs one action at a time. Resolves to what went wrong if it did not reach the server. */
   async function run(work: () => Promise<void>, notSaved = NOT_SAVED): Promise<string | null> {
     setIsPending(true);
@@ -176,5 +185,6 @@ export function useFocusSession(
     end,
     linkTask,
     completePhase,
+    noteActivity,
   };
 }

@@ -58,7 +58,7 @@ export function TimerCard({
   const now = useNow();
   const timing = now && getPhaseTiming(session, now);
   const flowtime = isFlowtime(session);
-  const activity = useActivity(session);
+  const activity = useActivity(session, focus.noteActivity);
   const isPaused = session.status === "paused";
   const isBreak = session.currentPhase === "break";
   const PhaseIcon = isBreak ? CoffeeIcon : BookOpenIcon;
