@@ -85,6 +85,20 @@ const FORMS: Form[] = [
     save: "Save",
   },
   {
+    file: "app/(app)/notes/folder-dialog.tsx",
+    name: "Rename folder",
+    path: "/notes",
+    sql: `INSERT INTO note_folders (user_id, name) VALUES ($1, 'Biology')`,
+    async open(page) {
+      // As below, not with a click.
+      await page.goto((await page.getByRole("link", { name: "Biology" }).getAttribute("href"))!);
+      await page.getByRole("button", { name: "Rename Biology" }).click();
+    },
+    field: "Name",
+    text: "Botany",
+    save: "Save",
+  },
+  {
     file: "components/rich-text/link-dialog.tsx",
     name: "Add link",
     path: "/journal",
@@ -101,7 +115,12 @@ const FORMS: Form[] = [
 ];
 
 /** These lose something other than typed text, or nothing. Their tests are further down. */
-const OTHERS = ["app/(app)/calendar/upload-dialog.tsx", "app/(app)/focus/end-session-dialog.tsx"];
+const OTHERS = [
+  "app/(app)/calendar/upload-dialog.tsx",
+  "app/(app)/focus/end-session-dialog.tsx",
+  // Only buttons, see note-folders.e2e.ts.
+  "app/(app)/notes/move-dialog.tsx",
+];
 
 test("every form in a dialog is on the list", () => {
   const files = ["app", "components"]

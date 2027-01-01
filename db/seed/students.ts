@@ -5,6 +5,7 @@ import {
   calendarSources,
   focusSessions,
   journalEntries,
+  noteFolders,
   notes,
   reminders,
   tags,
@@ -37,6 +38,7 @@ export const SEEDED_TABLES = {
   taskSubtasks,
   taskTags,
   taskDoBlocks,
+  noteFolders,
   notes,
   focusSessions,
   journalEntries,
@@ -283,9 +285,15 @@ function mayasRows(now: Date): StudentRows {
       { id: id("block/essay-2"), taskId: id("task/essay"), startsAt: at(5, "09:00"), endsAt: at(5, "11:00") },
     ],
 
+    noteFolders: [
+      { id: id("folder/biology"), name: "Biology" },
+      { id: id("folder/history"), name: "History" },
+      { id: id("folder/empty"), name: "Summer reading" },
+    ],
     notes: [
       {
         id: id("note/photosynthesis"),
+        folderId: id("folder/biology"),
         ...page(
           "Photosynthesis",
           "# The two stages\n\n1. **Light reactions** in the thylakoid\n2. **Calvin cycle** in the stroma\n\n## To remember\n\n- Water is split, and *oxygen* is left over\n- The Calvin cycle needs ATP and NADPH\n\nMore in [the textbook](https://example.com/textbook).",
@@ -294,12 +302,14 @@ function mayasRows(now: Date): StudentRows {
       },
       {
         id: id("note/derivatives"),
+        pinnedAt: at(-2, "08:00"),
         ...page("Derivative rules", "- Product rule: (fg)' = f'g + fg'\n- Chain rule: f(g(x))' = f'(g(x)) · g'(x)"),
         lastEditedAt: at(-3, "11:00"),
       },
       { id: id("note/untitled"), ...page("", "Ask about the exam date"), lastEditedAt: at(-5, "09:15") },
       {
         id: id("note/long"),
+        folderId: id("folder/history"),
         ...page(
           "History lectures",
           Array.from(
@@ -413,7 +423,8 @@ function bensRows(now: Date): StudentRows {
     taskSubtasks: inOrder([{ id: id("step/1"), taskId: id("task/today"), title: "Ben's first slide" }]),
     taskTags: [{ taskId: id("task/today"), tagId: id("tag/chemistry") }],
     taskDoBlocks: [{ id: id("block/1"), taskId: id("task/today"), startsAt: at(0, "15:00"), endsAt: at(0, "16:00") }],
-    notes: [{ id: id("note/1"), ...page("Ben's note", "Only Ben may read this."), lastEditedAt: at(-1, "10:00") }],
+    noteFolders: [{ id: id("folder/1"), name: "Ben's folder" }],
+    notes: [{ id: id("note/1"), folderId: id("folder/1"), ...page("Ben's note", "Only Ben may read this."), lastEditedAt: at(-1, "10:00") }],
     focusSessions: [
       {
         id: id("focus/1"),

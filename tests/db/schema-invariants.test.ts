@@ -26,6 +26,7 @@ const PUBLIC_TABLES = [
   "calendar_sources",
   "focus_sessions",
   "journal_entries",
+  "note_folders",
   "notes",
   "rate_limit",
   "reminder_emails",
@@ -150,6 +151,7 @@ const newJournalEntry = (userId: string, extra: Values = {}) => ({
 });
 
 interface Workspace {
+  folderId: string;
   sourceId: string;
   eventId: string;
   taskId: string;
@@ -164,7 +166,8 @@ async function createWorkspace(userId: string): Promise<Workspace> {
   const taskId = await insertId("tasks", newTask(userId));
   const tagId = await insertId("tags", newTag(userId));
   const focusSessionId = await insertId("focus_sessions", newFocusSession(userId));
-  return { sourceId, eventId, taskId, tagId, focusSessionId };
+  const folderId = await insertId("note_folders", { user_id: userId, name: "Biology" });
+  return { sourceId, eventId, taskId, tagId, focusSessionId, folderId };
 }
 
 beforeAll(() => {
@@ -266,6 +269,12 @@ describe("cross-tenant foreign keys", () => {
       row: (userId, _own, target) =>
         newJournalEntry(userId, { focus_session_id: target.focusSessionId }),
     },
+    {
+      table: "notes",
+      column: "folder_id",
+      constraint: "notes_folder_fk",
+      row: (user_id, _own, target) => ({ user_id, title: "Note", folder_id: target.folderId }),
+    },
   ];
 
   it.each(links)("rejects another user's $table.$column", async ({ table, constraint, row }) => {
@@ -302,7 +311,7 @@ describe("deleting a user", () => {
 
   /** At least one row in every user-owned table, with every nullable pointer set. */
   async function seedEveryOwnedTable(userId: string): Promise<void> {
-    const { sourceId, eventId, tagId } = await createWorkspace(userId);
+    const { sourceId, eventId, tagId, folderId } = await createWorkspace(userId);
     const expiresAt = new Date(Date.now() + 60_000);
 
     await insert("session", {
@@ -346,7 +355,7 @@ describe("deleting a user", () => {
       "journal_entries",
       newJournalEntry(userId, { task_id: taskId, focus_session_id: focusSessionId }),
     );
-    await insert("notes", { id: randomUUID(), user_id: userId, title: "Note" });
+    await insert("notes", { id: randomUUID(), user_id: userId, title: "Note", folder_id: folderId });
   }
 
   it("removes every row the user owns and leaves other users alone", async () => {
@@ -387,6 +396,15 @@ describe("deleting a linked parent nulls only the pointer", () => {
       ...session,
       task_id: null,
     });
+  });
+
+  it("notes.folder_id", async () => {
+    const { folderId } = await createWorkspace(userA);
+    const note = await insert("notes", { user_id: userA, title: "Note", folder_id: folderId });
+
+    await pool.query(`DELETE FROM note_folders WHERE id = $1`, [folderId]);
+
+    expect(await findById("notes", note.id as string)).toEqual({ ...note, folder_id: null });
   });
 
   it.each([

@@ -11,9 +11,9 @@
 
 ---
 
-## Tables Today (18 Tables)
+## Tables Today (19 Tables)
 
-15 from v1 and three from v3.0, which are at the end of this section. v1.1, v2 and v2.1 added none, and the Focus part of v3.1 only added columns. The migrations are in `drizzle/`.
+15 from v1, three from v3.0, which are at the end of this section, and `note_folders` from v3.1. v1.1, v2 and v2.1 added none, and the Focus part of v3.1 only added columns. The migrations are in `drizzle/`.
 
 ### Auth & Identity (6)
 | Table | Key Columns & Constraints | Notes |
@@ -39,11 +39,12 @@
 | `calendar_sources` | `id` uuid PK, `user_id` FK (cascade), `name`, `kind` (`native`\|`ics_upload`\|`ics_subscription`), `color_token`, `is_visible`, `is_default` · `UNIQUE(user_id, id)` · partial unique `(user_id) WHERE kind = 'native'` | Groups event sources. The one `native` calendar holds the events made in the app, which have no `ics_uid` |
 | `calendar_events` | `id` uuid PK, `user_id` FK (cascade), `calendar_source_id` (composite FK cascade), `ics_uid`, `recurrence_id` text NOT NULL DEFAULT `''`, `master_event_id` (composite FK cascade), `title`, `description`, `url` (`CHECK (url IS NULL OR url ~* '^https?://')`), `is_all_day` boolean NOT NULL, `starts_at`/`ends_at` timestamptz, `start_date`/`end_date` date (`CHECK ((is_all_day AND start_date IS NOT NULL AND end_date IS NOT NULL AND starts_at IS NULL AND ends_at IS NULL) OR (NOT is_all_day AND starts_at IS NOT NULL AND ends_at IS NOT NULL AND start_date IS NULL AND end_date IS NULL))`), `timezone`, `rrule`, `rrule_until_at`, `exdates[]`, `deleted_at` · `UNIQUE(user_id, id)` | Partial unique `(user_id, calendar_source_id, ics_uid, recurrence_id) WHERE ics_uid IS NOT NULL`. Partial unique `(user_id, master_event_id, recurrence_id) WHERE master_event_id IS NOT NULL`: one changed version per date of a series, for imported and own events. `CHECK (master_event_id IS NULL OR recurrence_id <> '')`: it must say which date it replaces. `end_date` is exclusive (RFC 5545). Missing `DTEND` falls back to `DURATION`, else `ends_at = starts_at` or `end_date = start_date + 1`. Strip non-http(s) URLs to `NULL`. |
 
-### Notes & Journaling (2)
+### Notes & Journaling (3)
 *Omit `body_md` from sidebar list queries.*
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
-| `notes` | `id` uuid PK, `user_id` FK (cascade), `title`, `excerpt`, `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, `archived_at`, `last_edited_at`, timestamps · `UNIQUE(user_id, id)` | Flat Markdown notes. The first save creates the row, with an `id` from the page and `content_version` 2. Rows with version 1 and no text are blank ones from before that |
+| `note_folders` | `id` uuid PK, `user_id` FK (cascade), `name`, timestamps · `UNIQUE(user_id, lower(name))`, `UNIQUE(user_id, id)` | Flat, at most 50 per student. The app stores the name in one Unicode form (NFC), as in `tags` |
+| `notes` | `id` uuid PK, `user_id` FK (cascade), `folder_id` (nullable FK→`note_folders`, **patch `SET NULL (folder_id)`**, partial index `(user_id, folder_id) WHERE folder_id IS NOT NULL`), `title`, `excerpt`, `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, `pinned_at`, `archived_at`, `last_edited_at`, timestamps · `UNIQUE(user_id, id)` | Markdown notes. Folder, pin and archive aren't part of the text: changing them leaves `content_version` and `last_edited_at` alone. The first save creates the row, with an `id` from the page and `content_version` 2. Rows with version 1 and no text are blank ones from before that |
 | `journal_entries` | `id` uuid PK, `user_id` FK (cascade), `UNIQUE(user_id, id)`, `entry_number` int NOT NULL (`UNIQUE(user_id, entry_number)`), `entry_date` date NOT NULL, `entry_type` (`freeform`\|`daily_checkin`\|`pre_exam_dump`\|`session_reflection`), `mood_level` smallint (`1..5` nullable), `task_id` (**patch `SET NULL (task_id)`**), `focus_session_id` (**patch `SET NULL (focus_session_id)`**), `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, timestamps | Lock with `SELECT pg_advisory_xact_lock(hashtextextended('journal:' \|\| $user_id, 0));` as a separate statement before `MAX(entry_number) + 1`. The first save creates the row and gives it its number, as in `notes`. |
 
 ### Focus Sessions (1)
@@ -61,13 +62,14 @@
 ---
 
 ## Companion SQL Checklist (Custom Migrations)
-Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate_limit`, and `0008_v3_0_rls.sql` and `0010_reminders_rls.sql` for the tables of v3.0. A new table needs its own.
-1. Enable RLS on all 18 `public` tables (`ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;`) with 0 policies.
-2. Patch 4 nullable composite FKs to `ON DELETE SET NULL (<col>)`:
+Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate_limit`, `0008_v3_0_rls.sql` and `0010_reminders_rls.sql` for the tables of v3.0, and `0014_note_folders_rls_and_set_null.sql` for `note_folders`. A new table needs its own.
+1. Enable RLS on all 19 `public` tables (`ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;`) with 0 policies.
+2. Patch 5 nullable composite FKs to `ON DELETE SET NULL (<col>)`:
    - `tasks.source_event_id`
    - `focus_sessions.task_id`
    - `journal_entries.task_id`
    - `journal_entries.focus_session_id`
+   - `notes.folder_id`
 
 ## CI Verification Checks (Docker Postgres)
 1. **Cross-Tenant:** User A referencing User B's parent fails with `23503`; User B cannot read/mutate User A's rows.
@@ -81,7 +83,7 @@ Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate
 
 ## Version 3 Schema Plan
 
-Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated, and so are the Focus columns of 3.1 (`0012`). The rest of 3.1 and 3.2 is only written down,** and gets its migration when it is built. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
+Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated, and so are the Focus columns (`0012`) and the folders of notes (`0013`, `0014`) of 3.1. The rest of 3.1 and 3.2 is only written down,** and gets its migration when it is built. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
 
 Every new table follows the invariants at the top: `user_id`, composite foreign keys, RLS without policies. The ones named "clears the link" need the hand-written `ON DELETE SET NULL (<column>)`.
 
@@ -98,14 +100,14 @@ Every new table follows the invariants at the top: `user_id`, composite foreign 
 
 Filters, priority on the card, week and day views, assignments as tasks, renaming a calendar and moving all late tasks need no change.
 
-### 3.1: Focus released, the rest planned (+1 table)
+### 3.1: Focus released, the rest in progress (+1 table)
 
-✅ marks what is in the database since migration `0012`.
+✅ marks what has its migration: Focus in `0012`, folders in `0013` and `0014`.
 
 | Change | For | Details |
 | :--- | :--- | :--- |
-| `note_folders`: `id`, `user_id`, `name`, unique `(user_id, lower(name))` | Flat folders | As `tags` |
-| `notes`: `folder_id`, `pinned_at` | Folders, pinning | Deleting a folder clears the link. `archived_at` exists |
+| ✅ `note_folders`: `id`, `user_id`, `name`, unique `(user_id, lower(name))` | Flat folders | As `tags` |
+| ✅ `notes`: `folder_id`, `pinned_at` | Folders, pinning | Deleting a folder clears the link. `archived_at` exists |
 | `notes`, `journal_entries`: `deleted_at` | Undo | Every query must leave these rows out, the limit counts them, and `MAX(entry_number)` must include them, or Undo could bring back a number that is taken |
 | ✅ `focus_sessions`: `planned_long_break_minutes` (5 to 60), `completed_work_phases` (default 0) | Long breaks | NULL means no long break, so old and running sessions keep their rules |
 | ✅ `focus_sessions`: `last_active_at` | Flowtime | NULL for the other modes |
@@ -138,7 +140,6 @@ Filters, priority on the card, week and day views, assignments as tasks, renamin
 
 | Version | New tables | Total |
 | :--- | :--- | :--- |
-| Today, with 3.0 and the Focus part of 3.1 | 3 | 18 |
-| The rest of 3.1 | 1 | 19 |
+| Today, with 3.0 and what is built of 3.1 | 4 | 19 |
 | 3.2 | 6 | 25 |
 | 4 | 4 | 29 |

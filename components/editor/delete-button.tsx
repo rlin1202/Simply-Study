@@ -13,11 +13,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-/** Asks first, and stays open with a message if deleting fails. */
+/** For the bar of an open document. */
 export function DeleteButton({
   noun,
   onDelete,
@@ -26,7 +25,50 @@ export function DeleteButton({
   /** Deletes the item and leaves its page. */
   onDelete: () => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button
+        ref={button}
+        variant="ghost"
+        size="icon"
+        aria-label={`Delete ${noun}`}
+        aria-haspopup="dialog"
+        onClick={() => setIsOpen(true)}
+      >
+        <Trash2Icon aria-hidden />
+      </Button>
+      <DeleteDialog
+        noun={noun}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        onDelete={onDelete}
+        returnFocus={(isDeleted) => {
+          // After a delete, this button goes away together with the page it is on.
+          if (isDeleted) document.getElementById("main-content")?.focus();
+          else button.current?.focus();
+        }}
+      />
+    </>
+  );
+}
+
+/** Asks first, and stays open with a message if deleting fails. */
+export function DeleteDialog({
+  noun,
+  isOpen,
+  onOpenChange,
+  onDelete,
+  returnFocus,
+}: {
+  noun: string;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  onDelete: () => Promise<void>;
+  /** Called after closing. */
+  returnFocus: (isDeleted: boolean) => void;
+}) {
   const [hasFailed, setHasFailed] = useState(false);
   const [isDeleting, startDeleting] = useTransition();
   const isDeleted = useRef(false);
@@ -40,7 +82,7 @@ export function DeleteButton({
       try {
         await onDelete();
         isDeleted.current = true;
-        setOpen(false);
+        onOpenChange(false);
       } catch {
         setHasFailed(true);
       }
@@ -49,23 +91,16 @@ export function DeleteButton({
 
   return (
     <AlertDialog
-      open={open}
+      open={isOpen}
       onOpenChange={(next) => {
-        setOpen(next);
+        onOpenChange(next);
         setHasFailed(false);
       }}
     >
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Delete ${noun}`}>
-          <Trash2Icon aria-hidden />
-        </Button>
-      </AlertDialogTrigger>
       <AlertDialogContent
         onCloseAutoFocus={(event) => {
-          // After a delete, this button goes away together with the page it is on.
-          if (!isDeleted.current) return;
           event.preventDefault();
-          document.getElementById("main-content")?.focus();
+          returnFocus(isDeleted.current);
         }}
       >
         <AlertDialogHeader>

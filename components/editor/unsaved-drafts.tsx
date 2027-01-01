@@ -27,7 +27,8 @@ function findDraft(kind: DocumentKind, blank: { id: string }[], owner: string): 
       if (!key.startsWith(prefix)) continue;
       const backup = readBackup(localStorage.getItem(key));
       if (backup?.version !== NOT_CREATED || backup.owner !== owner) continue;
-      return `${HREFS[kind]}/${key.slice(prefix.length)}?new=${backup.day ?? ""}`;
+      const folder = backup.folder ? `&folder=${encodeURIComponent(backup.folder)}` : "";
+      return `${HREFS[kind]}/${key.slice(prefix.length)}?new=${backup.day ?? ""}${folder}`;
     }
   } catch {
     // The browser blocks its storage, so there is nothing in it either.

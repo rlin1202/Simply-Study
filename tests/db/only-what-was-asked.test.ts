@@ -9,6 +9,7 @@ import * as imports from "@/db/queries/calendar-import";
 import * as focus from "@/db/queries/focus";
 import * as focusHistory from "@/db/queries/focus-history";
 import * as journal from "@/db/queries/journal";
+import * as folders from "@/db/queries/note-folders";
 import * as notes from "@/db/queries/notes";
 import * as ownEvents from "@/db/queries/own-events";
 import * as ownReminders from "@/db/queries/own-reminders";
@@ -86,8 +87,10 @@ async function fill(userId: string) {
   const eventIds = await each((n) => ownEvents.createOwnEvent(userId, texts(`Event ${n}`), timing));
   for (const id of eventIds) await calendar.createTaskFromEvent(userId, id);
 
+  const folderIds = (await each((n) => folders.createNoteFolder(userId, `Folder ${n}`))).map((folder) => folder!.id);
   const noteIds = await each(() => blankNote(userId));
   for (const [index, id] of noteIds.entries()) await notes.saveNote(userId, id, 1, { title: `Note ${index + 1}`, bodyMd: "" });
+  for (const [index, id] of noteIds.entries()) await notes.organizeNote(userId, id, { folderId: folderIds[index] });
   const entryIds = await each((n) => blankEntry(userId, `2027-01-0${n}`));
   const reminderIds = (await each((n) => ownReminders.createReminder(userId, `Reminder ${n}`, reminderTimes, false, new Date("2027-01-01T00:00Z")))).map((id) => id!);
   const [ended, active] = await each(async (n) => {
@@ -96,7 +99,7 @@ async function fill(userId: string) {
     return session.id;
   });
   const [quizId, lectureId] = [await eventId("Quiz 1"), await eventId("Lecture 1")];
-  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, noteIds, entryIds, reminderIds, ended, active };
+  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, folderIds, noteIds, entryIds, reminderIds, ended, active };
 }
 type Account = Awaited<ReturnType<typeof fill>>;
 
@@ -347,6 +350,25 @@ const WRITES: Record<string, Write> = {
     run: (caller) => notes.saveNote(caller, a.noteIds[0], 2, { title: "New title", bodyMd: "Text" }),
     changes: ["~ notes Note 1: title, excerpt, bodyMd, contentVersion, wordCount, lastEditedAt"],
   },
+  organizeNote: {
+    run: (caller) => notes.organizeNote(caller, a.noteIds[0], { folderId: null, isPinned: true, isArchived: true }),
+    changes: ["~ notes Note 1: folderId, pinnedAt, archivedAt"],
+  },
+  "organizeNote, only one thing": {
+    run: (caller) => notes.organizeNote(caller, a.noteIds[0], { isPinned: true }),
+    changes: ["~ notes Note 1: pinnedAt"],
+  },
+  renameNoteFolder: {
+    run: (caller) => folders.renameNoteFolder(caller, a.folderIds[0], "New name"),
+    changes: ["~ note_folders Folder 1: name"],
+  },
+  deleteNoteFolder: {
+    run: (caller) => folders.deleteNoteFolder(caller, a.folderIds[0]),
+    changes: [
+      "- note_folders Folder 1",
+      "~ notes Note 1: folderId",
+    ],
+  },
   deleteNote: {
     run: (caller) => notes.deleteNote(caller, a.noteIds[0]),
     changes: ["- notes Note 1"],
@@ -454,6 +476,7 @@ const EXCEPTIONS: Record<string, string> = {
   insertTask: "only adds, a part of createTask",
   createTask: "only adds",
   createTag: "only adds",
+  createNoteFolder: "only adds",
   createJournalEntry: "only adds",
   createOwnEvent: "only adds",
   createReminder: "only adds",

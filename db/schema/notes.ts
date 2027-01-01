@@ -9,6 +9,7 @@ import {
   smallint,
   text,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -16,6 +17,23 @@ import { user } from "./auth";
 import { focusSessions } from "./focus";
 import { instant, isOneOf, timestamps } from "./helpers";
 import { tasks } from "./tasks";
+
+/** Flat on purpose: a folder can't be in another one, so moving a note changes one row. */
+export const noteFolders = pgTable(
+  "note_folders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    unique("note_folders_user_id_id_unique").on(t.userId, t.id),
+    uniqueIndex("note_folders_user_id_lower_name_unique").on(t.userId, sql`lower(${t.name})`),
+  ],
+);
 
 export const notes = pgTable(
   "notes",
@@ -31,11 +49,25 @@ export const notes = pgTable(
     // Optimistic concurrency: update WHERE content_version = the version you read, and add 1.
     contentVersion: integer("content_version").notNull().default(1),
     wordCount: integer("word_count").notNull().default(0),
+    // None of these three is part of the text, so changing them leaves content_version alone.
+    folderId: uuid("folder_id"),
+    pinnedAt: instant("pinned_at"),
     archivedAt: instant("archived_at"),
     lastEditedAt: instant("last_edited_at").notNull().defaultNow(),
     ...timestamps(),
   },
-  (t) => [unique("notes_user_id_id_unique").on(t.userId, t.id)],
+  (t) => [
+    unique("notes_user_id_id_unique").on(t.userId, t.id),
+    // The companion SQL migration replaces this with ON DELETE SET NULL (folder_id).
+    foreignKey({
+      name: "notes_folder_fk",
+      columns: [t.userId, t.folderId],
+      foreignColumns: [noteFolders.userId, noteFolders.id],
+    }).onDelete("restrict"),
+    index("notes_folder_idx")
+      .on(t.userId, t.folderId)
+      .where(sql`${t.folderId} IS NOT NULL`),
+  ],
 );
 
 export const JOURNAL_ENTRY_TYPES = [

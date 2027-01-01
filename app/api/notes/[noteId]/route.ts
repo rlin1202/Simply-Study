@@ -36,5 +36,6 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/notes
   const save = await readAutosave(request, userId, noteDraftSchema);
   if (save instanceof Response) return save;
 
-  return Response.json(await saveNote(userId, noteId.data, save.baseVersion, save.draft));
+  const { baseVersion, draft, folder } = save;
+  return Response.json(await saveNote(userId, noteId.data, baseVersion, draft, folder));
 }

@@ -38,6 +38,8 @@ export type AutosaverOptions<Draft> = {
   owner: string;
   /** The day of a journal entry. The backup needs it if the server doesn't know the entry yet. */
   day?: string;
+  /** The folder in which a new note was started. Kept for the same reason. */
+  folder?: string;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   /** Rejects if the answer is unknown, for example when offline. */
   save: (baseVersion: number, draft: Draft) => Promise<SaveAnswer<Draft>>;
@@ -316,8 +318,8 @@ export class Autosaver<Draft> {
   }
 
   #writeBackup(draft: Draft): void {
-    const { owner, day } = this.#options;
-    const backup = JSON.stringify({ version: this.#version, draft, owner, day });
+    const { owner, day, folder } = this.#options;
+    const backup = JSON.stringify({ version: this.#version, draft, owner, day, folder });
     let hasBackup = false;
     try {
       if (!this.#isStorageTaken) {

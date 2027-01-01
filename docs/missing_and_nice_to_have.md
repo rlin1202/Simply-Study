@@ -19,7 +19,8 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 - **Focus: the scratchpad in two tabs:** the last save wins, without a warning, and the browser keeps only the newest unsaved text. Notes and Journal do warn.
 - **Focus: larger text on a phone.** With the browser's text at 200%, the three buttons of the timer overlap.
 - **Focus: the four dots in high contrast** are hard to see. The text beside them says which work phase it is.
-- **Notes can't be archived,** only deleted.
+- **Notes: moving or archiving several at once.** Each one has its own menu.
+- **Notes: folders in another order.** They are sorted by name.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
 - **Calendar: repeating events can't become tasks.** Only an event that happens once can.

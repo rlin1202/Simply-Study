@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, isNull, not, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, not, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { notes } from "@/db/schema";
 import { FIRST_SAVED, NOT_CREATED, type SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
 
+import { FOREIGN_KEY_VIOLATION, postgresCode } from "./postgres-code";
 import { isFull } from "./storage";
 
 type Note = typeof notes.$inferSelect;
@@ -45,6 +46,82 @@ export async function listNotes(
   return limit === undefined ? query : query.limit(limit);
 }
 
+/** Which notes the page of Notes shows. */
+export type NoteView = { kind: "all" | "archived" } | { kind: "folder"; folderId: string };
+export type NoteCardItem = NoteListItem & NotePlace;
+/** Where a note is kept. It isn't part of the text, so it has no version and is changed by itself. */
+export type NotePlace = { folderId: string | null; isPinned: boolean; isArchived: boolean };
+
+const placeColumns = {
+  folderId: notes.folderId,
+  isPinned: sql<boolean>`${notes.pinnedAt} IS NOT NULL`,
+  isArchived: sql<boolean>`${notes.archivedAt} IS NOT NULL`,
+};
+
+/**
+ * One view of the page of Notes: pinned notes first, the last pinned at the top, and then by the last
+ * edit. Blank ones are left out as in listNotes. An archived note keeps its pin for when it comes back,
+ * but among the archived ones it counts for nothing.
+ */
+export async function listNotesIn(
+  userId: string,
+  view: NoteView,
+  withBlank = false,
+): Promise<NoteCardItem[]> {
+  const isArchived = view.kind === "archived";
+  return db
+    .select({
+      id: notes.id,
+      title: notes.title,
+      excerpt: notes.excerpt,
+      lastEditedAt: notes.lastEditedAt,
+      ...placeColumns,
+    })
+    .from(notes)
+    .where(
+      and(
+        eq(notes.userId, userId),
+        isArchived ? isNotNull(notes.archivedAt) : isNull(notes.archivedAt),
+        view.kind === "folder" ? eq(notes.folderId, view.folderId) : undefined,
+        withBlank ? undefined : not(isBlank),
+      ),
+    )
+    .orderBy(
+      ...(isArchived ? [] : [sql`${notes.pinnedAt} DESC NULLS LAST`]),
+      desc(notes.lastEditedAt),
+      asc(notes.id),
+    );
+}
+
+/** Null if the user has no such note. */
+export async function getNotePlace(userId: string, noteId: string): Promise<NotePlace | null> {
+  const [place] = await db.select(placeColumns).from(notes).where(ownNote(userId, noteId));
+  return place ?? null;
+}
+
+/**
+ * Moves, pins or archives a note, and leaves alone what is not in `change`. The text keeps its version
+ * and the time of its last edit, so an open editor goes on saving and the note keeps its place in the
+ * list. The composite foreign key refuses a folder of someone else like one that is gone.
+ */
+export async function organizeNote(
+  userId: string,
+  noteId: string,
+  { folderId, isPinned, isArchived }: Partial<NotePlace>,
+): Promise<"saved" | "not-found" | "folder-gone"> {
+  const since = (isSet: boolean | undefined) => (isSet === undefined ? undefined : isSet ? new Date() : null);
+  try {
+    const result = await db
+      .update(notes)
+      .set({ id: noteId, folderId, pinnedAt: since(isPinned), archivedAt: since(isArchived) })
+      .where(ownNote(userId, noteId));
+    return result.rowCount === 1 ? "saved" : "not-found";
+  } catch (error) {
+    if (postgresCode(error) === FOREIGN_KEY_VIOLATION) return "folder-gone";
+    throw error;
+  }
+}
+
 /** The note and its version, or null if the user has no such note. */
 export async function getNote(userId: string, noteId: string): Promise<OpenNote | null> {
   const [note] = await db.select(openNoteColumns).from(notes).where(ownNote(userId, noteId));
@@ -82,14 +159,27 @@ const contentOf = ({ title, bodyMd }: NoteDraft) => ({
   wordCount: countWords(bodyMd),
 });
 
-/** Null if the id is taken: by the same note from another try or tab, or by another student. */
-async function createNote(userId: string, noteId: string, draft: NoteDraft) {
-  const [created] = await db
-    .insert(notes)
-    .values({ id: noteId, userId, contentVersion: FIRST_SAVED, ...contentOf(draft) })
-    .onConflictDoNothing({ target: notes.id })
-    .returning({ version: notes.contentVersion });
-  return created ?? null;
+/**
+ * Null if the id is taken: by the same note from another try or tab, or by another student. If the
+ * folder was deleted since the page was opened, the note goes into none, because the text matters more.
+ */
+async function createNote(
+  userId: string,
+  noteId: string,
+  draft: NoteDraft,
+  folderId: string | null,
+): Promise<{ version: number } | null> {
+  try {
+    const [created] = await db
+      .insert(notes)
+      .values({ id: noteId, userId, folderId, contentVersion: FIRST_SAVED, ...contentOf(draft) })
+      .onConflictDoNothing({ target: notes.id })
+      .returning({ version: notes.contentVersion });
+    return created ?? null;
+  } catch (error) {
+    if (folderId === null || postgresCode(error) !== FOREIGN_KEY_VIOLATION) throw error;
+    return createNote(userId, noteId, draft, null);
+  }
 }
 
 /**
@@ -110,11 +200,13 @@ export async function saveNote(
   noteId: string,
   baseVersion: number,
   draft: NoteDraft,
+  /** Where "New note" was pressed. Only the first save looks at it. */
+  folderId: string | null = null,
 ): Promise<SaveResult<NoteDraft>> {
   if (baseVersion === NOT_CREATED) {
     if (!(await getNote(userId, noteId))) {
       if (await isFull(userId, "notes")) return { status: "full" };
-      const created = await createNote(userId, noteId, draft);
+      const created = await createNote(userId, noteId, draft, folderId);
       if (created) return { status: "saved", ...created };
     }
   } else {

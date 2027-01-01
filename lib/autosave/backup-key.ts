@@ -13,6 +13,7 @@ const backupSchema = z.object({
   draft: z.unknown(),
   owner: z.string().optional(),
   day: z.string().optional(),
+  folder: z.string().optional(),
 });
 export type Backup = z.infer<typeof backupSchema>;
 

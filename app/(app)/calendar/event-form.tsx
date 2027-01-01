@@ -162,7 +162,7 @@ export function EventForm({
         if (result.ok) {
           toast.success(event ? "Event saved" : "Event added");
           // The first date of a series can be months away from the day the student looks at.
-          onSaved(event?.repeat && isPartOfSeries ? day : startDayIn(profileZone, values, timeZone));
+          if (fields.current) onSaved(event?.repeat && isPartOfSeries ? day : startDayIn(profileZone, values, timeZone));
         } else {
           refuse(result);
         }

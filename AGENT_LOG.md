@@ -781,3 +781,11 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **One form over another took its Back step.** After the link dialog closed, Back no longer closed the task form, and a few more presses left the page with what was typed. Now only the lowest form has a step, and closes those above it first.
 - **Load on use needs a time limit too, not only a `catch`.** On a bad connection an `import()` neither works nor fails.
 - **The board was carrying the editor already.** Next.js loads the code of Notes ahead for the link in the menu. So the first form costs 1 KB more on most visits, and the board 2 KB.
+
+## 2027-01-01: Folders, pins and the archive in Notes
+
+- **A foreign key can fail in the middle of a save.** Another tab can delete the folder while the first save of a note is on its way. Looking first doesn't help, because the delete can be between the look and the insert. The save catches the error and tries again without the folder.
+- **The first save carries where the note goes.** It is in the address, the request and the backup, like the day of a journal entry.
+- **What isn't text has its own query.** Pinning must not move `content_version`, or an open editor would report a conflict with itself.
+- **A page can be scrolled before React runs.** `KeepPlace` heard of a place only through scroll events. With a menu on every card the list takes longer to start, and a quick visitor had scrolled before that. It now also remembers where the page is when it starts.
+- **An answer can come after the form is gone.** It closed whatever form was open by then. `useIsOpen` tells a form whether it is still there, and `forms-while-saving.e2e.ts` opens every form in a dialog again while it saves.

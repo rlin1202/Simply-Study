@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import type { Tag } from "@/db/queries/tasks";
 import { actionError } from "@/lib/action-error";
 import { changedFields } from "@/lib/changed-fields";
+import { useIsOpen } from "@/lib/hooks/use-is-open";
 import { LIMITS } from "@/lib/tasks/limits";
 import { isTagColor } from "@/lib/tasks/tag-colors";
 
@@ -38,6 +39,13 @@ export function EditTagDialog({
   const [color, setColor] = useState<string>(opened.colorToken);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const isOpen = useIsOpen();
+
+  function refuse(problem: string) {
+    if (isOpen()) setError(problem);
+    // The dialog was closed, so the message goes where it can be seen.
+    else toast.error(`Not saved: ${name.trim() || "your tag"}. ${problem}`);
+  }
 
   function save(event: React.FormEvent) {
     event.preventDefault();
@@ -50,11 +58,12 @@ export function EditTagDialog({
         const result = await updateTagAction(tag.id, changedFields(opened, { name, colorToken: color }));
         if (result.ok) {
           toast.success("Tag saved");
-          return onClose();
+          if (isOpen()) onClose();
+          return;
         }
-        setError(result.error);
+        refuse(result.error);
       } catch (reason) {
-        setError(actionError(reason, "That tag didn't save. Check your connection and try again."));
+        refuse(actionError(reason, "That tag didn't save. Check your connection and try again."));
       }
       document.getElementById(`${id}-name`)?.focus();
     });

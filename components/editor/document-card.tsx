@@ -21,16 +21,19 @@ export function DocumentCard({
   href,
   title,
   excerpt,
+  menu,
   children,
 }: {
   href: string;
   title: string;
   excerpt: string;
+  /** A button in the corner. It lies over the card, because a link can't have a button in it. */
+  menu?: React.ReactNode;
   /** What is under the title, such as the date. */
   children: React.ReactNode;
 }) {
   return (
-    <li className="min-w-0">
+    <li className="relative min-w-0">
       <Link
         href={href}
         className={cn(
@@ -47,7 +50,7 @@ export function DocumentCard({
             <p dir="auto" className="line-clamp-5 text-xs wrap-anywhere text-muted-foreground">{excerpt}</p>
           </div>
         </div>
-        <div className="flex flex-col gap-1 p-3 md:px-4">
+        <div className={cn("flex flex-col gap-1 p-3 md:px-4", menu && "pr-13 md:pr-13")}>
           <h3 dir="auto" className="line-clamp-2 text-base wrap-anywhere font-bold">{title}</h3>
           {excerpt && (
             <p dir="auto" className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground md:sr-only">
@@ -57,6 +60,7 @@ export function DocumentCard({
           {children}
         </div>
       </Link>
+      {menu && <div className="absolute right-1 bottom-1">{menu}</div>}
     </li>
   );
 }
