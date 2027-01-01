@@ -13,15 +13,17 @@ const LABELS: Record<Field, string> = { work: "Work", break: "Break", longBreak:
 /** What the long break starts with when it is turned on. */
 const USUAL_LONG_BREAK = 15;
 
+const toTexts = (lengths: FocusLengths): Record<Field, string> => ({
+  work: String(lengths.plannedWorkMinutes),
+  break: String(lengths.plannedBreakMinutes),
+  longBreak: String(lengths.plannedLongBreakMinutes ?? USUAL_LONG_BREAK),
+});
+
 /** The state of the fields below. `read` is for the moment when the form is sent. */
 export function useLengthFields(initial: FocusLengths) {
   const id = useId();
   // Kept as text, so a field can be empty while someone is typing.
-  const [texts, setTexts] = useState<Record<Field, string>>({
-    work: String(initial.plannedWorkMinutes),
-    break: String(initial.plannedBreakMinutes),
-    longBreak: String(initial.plannedLongBreakMinutes ?? USUAL_LONG_BREAK),
-  });
+  const [texts, setTexts] = useState(toTexts(initial));
   const [hasLong, setHasLong] = useState(initial.plannedLongBreakMinutes !== null);
   const [showErrors, setShowErrors] = useState(false);
 
@@ -51,7 +53,12 @@ export function useLengthFields(initial: FocusLengths) {
     setShowErrors(false);
   }
 
-  return { id, texts, hasLong, setHasLong, fields, isValid, showErrors, change, read };
+  function fill(lengths: FocusLengths) {
+    setTexts(toTexts(lengths));
+    setHasLong(lengths.plannedLongBreakMinutes !== null);
+  }
+
+  return { id, texts, hasLong, setHasLong, fields, isValid, showErrors, change, read, fill };
 }
 
 export function FocusLengthFields({

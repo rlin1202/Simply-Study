@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { userProfiles } from "@/db/schema";
-import type { FocusLengths } from "@/lib/focus/lengths";
+import { defaultLengths, type FocusLengths } from "@/lib/focus/lengths";
 
 export type Profile = typeof userProfiles.$inferSelect;
 export type NewProfile = Pick<Profile, "role" | "timezone">;
@@ -43,14 +43,25 @@ export async function updateTimezone(userId: string, timezone: string): Promise<
   await db.update(userProfiles).set({ timezone }).where(eq(userProfiles.userId, userId));
 }
 
-/** One O(log n) update. Sessions keep the lengths that they started with. */
-export async function updateFocusLengths(userId: string, lengths: FocusLengths): Promise<void> {
-  await db
+/**
+ * Changes only the lengths in `lengths`, so a form in an old tab can't undo what another one saved.
+ * Returns all three as they are now. One O(log n) update. Sessions keep what they started with.
+ */
+export async function updateFocusLengths(
+  userId: string,
+  lengths: Partial<FocusLengths>,
+): Promise<FocusLengths> {
+  const [saved] = await db
     .update(userProfiles)
     .set({
+      // Changes nothing, but an update without any column is an error.
+      userId,
+      // Drizzle leaves out what is undefined.
       focusWorkMinutes: lengths.plannedWorkMinutes,
       focusBreakMinutes: lengths.plannedBreakMinutes,
       focusLongBreakMinutes: lengths.plannedLongBreakMinutes,
     })
-    .where(eq(userProfiles.userId, userId));
+    .where(eq(userProfiles.userId, userId))
+    .returning();
+  return defaultLengths(saved);
 }
