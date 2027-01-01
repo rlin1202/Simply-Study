@@ -1,6 +1,12 @@
 /** Turns timer values into what the Focus screen shows and what screen readers announce. */
 
+import { truncate } from "@/lib/ics/text";
+
+import { getPhaseTiming, type FocusClock } from "./timer";
+
 const MINUTE = 60_000;
+/** Notifications show about two lines. */
+const MAX_TASK_TITLE = 80;
 
 /** "24:59". Rounds up, so the display reaches 00:00 only when the time is really over. */
 export function formatRemaining(remainingMs: number): string {
@@ -8,6 +14,35 @@ export function formatRemaining(remainingMs: number): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
 }
+
+/**
+ * What the browser's tab shows, such as "24 min left · Work". In minutes, because a browser may wake
+ * a tab in the background only once a minute, and seconds would stand still there.
+ */
+export function tabTitle(session: FocusClock, now: Date): string {
+  const { phase, remainingMs } = getPhaseTiming(session, now);
+  const isBreak = phase === "break";
+  if (session.status === "paused") return `Paused · ${isBreak ? "Break" : "Work"}`;
+  const minutes = Math.ceil((remainingMs ?? 0) / MINUTE);
+  return isBreak ? `Break time · ${minutes} min` : `${minutes} min left · Work`;
+}
+
+/** The notification for the end of a phase. */
+export function phaseEndText(
+  session: FocusClock,
+  taskTitle: string | null,
+): { title: string; body: string } {
+  const on = taskTitle ? ` on ${truncate(taskTitle, MAX_TASK_TITLE)}` : "";
+  if (session.currentPhase === "break") {
+    return { title: "Your break is over", body: `The next work phase${on} starts now.` };
+  }
+  return {
+    title: "Time for a break",
+    body: `You worked ${minutesText(session.plannedWorkMinutes ?? 0)}${on}.`,
+  };
+}
+
+const minutesText = (minutes: number) => `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 
 /** The last thing that happened to the timer, and how much time was left at that moment. */
 export type TimerEvent = { label: string; remainingMs: number };

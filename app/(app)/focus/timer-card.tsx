@@ -1,18 +1,26 @@
 import { BookOpenIcon, CoffeeIcon, PauseIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { ActiveFocusSession } from "@/db/queries/focus";
-import { formatRemaining } from "@/lib/focus/display";
+import { formatRemaining, tabTitle } from "@/lib/focus/display";
+import { alertPhaseEnd } from "@/lib/focus/phase-alert";
 import { getPhaseTiming } from "@/lib/focus/timer";
 
 import { EndSessionDialog } from "./end-session-dialog";
 import { PauseButton } from "./pause-button";
 import type { useFocusSession } from "./use-focus-session";
-import { useNow } from "./use-now";
+import { useNow, useWakeUps } from "./use-now";
+import { useTabTitle } from "./use-tab-title";
 
 const RETRY_MS = 3_000;
+
+function phaseEnd(session: ActiveFocusSession): number | null {
+  const { remainingMs } = getPhaseTiming(session, session.phaseStartedAt ?? new Date());
+  if (remainingMs === null || !session.phaseStartedAt) return null;
+  return session.phaseStartedAt.getTime() + remainingMs;
+}
 
 /**
  * The countdown and its buttons: side by side on a small screen, stacked on a large one.
@@ -21,6 +29,7 @@ const RETRY_MS = 3_000;
  */
 export function TimerCard({
   session,
+  taskTitle,
   focus,
   view,
   timeRef,
@@ -29,6 +38,7 @@ export function TimerCard({
   children,
 }: {
   session: ActiveFocusSession;
+  taskTitle: string | null;
   focus: ReturnType<typeof useFocusSession>;
   /** The illustration at the top of the card. */
   view: React.ReactNode;
@@ -45,10 +55,17 @@ export function TimerCard({
   const isBreak = session.currentPhase === "break";
   const PhaseIcon = isBreak ? CoffeeIcon : BookOpenIcon;
 
+  const isCounting = !isPaused && !isReturning;
+  useTabTitle(now && !isReturning ? tabTitle(session, now) : null);
+  useWakeUps(isCounting ? phaseEnd(session) : null);
+
   // Nothing moves on while "Resume or end?" is open: the student has not said they are back.
-  const shouldComplete = Boolean(timing?.isComplete) && !isPaused && !isReturning;
+  const shouldComplete = Boolean(timing?.isComplete) && isCounting;
+  const tell = useEffectEvent(() => alertPhaseEnd(session, taskTitle, new Date()));
   useEffect(() => {
     if (!shouldComplete) return;
+    // Before the server is asked, so it also comes without a connection.
+    tell();
     let retry: ReturnType<typeof setTimeout> | undefined;
     let isCancelled = false;
     const attempt = async () => {

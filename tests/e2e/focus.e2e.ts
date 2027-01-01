@@ -203,3 +203,80 @@ test("signing out in another tab does not take the scratchpad away", async ({
   ]);
   await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
 });
+
+test("the tab shows the time left, and its own title again afterwards", async ({ userPage: page }) => {
+  await page.clock.install();
+  await startSession(page);
+  await expect(page).toHaveTitle("25 min left · Work");
+  await page.clock.fastForward("03:00");
+  await expect(page).toHaveTitle("22 min left · Work");
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page).toHaveTitle("Paused · Work");
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page).toHaveTitle("22 min left · Work");
+
+  await page.getByRole("link", { name: "Leave focus" }).click();
+  await expect(page).toHaveTitle(/^(Home \| )?Simply Study$/);
+  await page.goBack();
+  await expect(page.getByText("Resume or end?")).toBeVisible();
+  await expect(page).toHaveTitle("Focus | Simply Study");
+
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page).toHaveTitle("22 min left · Work");
+  await page.getByRole("button", { name: "End session" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  await expect(page).toHaveTitle("Focus | Simply Study");
+});
+
+test("the end of a phase comes with a chime and a notification", async ({
+  userPage: page,
+  user,
+  pool,
+  context,
+}) => {
+  await context.grantPermissions(["notifications"]);
+  await page.addInitScript(() => {
+    const notes: number[] = [];
+    Object.assign(window, { notes });
+    // Headless browsers have no speakers, but they do run the sound.
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      if (this.context.state === "running") notes.push(Math.round(this.frequency.value));
+      start.call(this, when);
+    };
+    // A browser wakes the clock of a tab in the background only once a minute. This one never does,
+    // so only the worker can notice the end in time.
+    const every = window.setInterval;
+    window.setInterval = ((work: TimerHandler, ms?: number) =>
+      ms === 250 ? 0 : every(work, ms)) as typeof window.setInterval;
+    // The student is in another window.
+    document.hasFocus = () => false;
+    // The small browser that tests use says "denied" and shows nothing, whatever is allowed.
+    Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    const shown: object[] = [];
+    Object.assign(window, { shown });
+    ServiceWorkerRegistration.prototype.showNotification = async function (title, options) {
+      shown.push({ title, body: options?.body, silent: options?.silent, by: this.active?.state });
+    };
+  });
+  await page.goto("/focus");
+  await page.getByRole("checkbox", { name: "Show a notification" }).click();
+  await expect(page.getByRole("checkbox", { name: "Show a notification" })).toBeChecked();
+  await page.getByRole("button", { name: "Start focusing" }).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+
+  await pool.query(
+    `UPDATE focus_sessions SET phase_started_at = now() - interval '24 minutes 54 seconds' WHERE user_id = $1`,
+    [user.id],
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page.getByRole("heading", { name: "Break" })).toBeVisible({ timeout: 15_000 });
+  const seen = (name: string) =>
+    page.evaluate((key) => (window as unknown as Record<string, unknown>)[key], name);
+  await expect.poll(() => seen("shown")).toEqual([
+    { title: "Time for a break", body: "You worked 25 minutes.", silent: true, by: "activated" },
+  ]);
+  expect(await seen("notes")).toEqual([659, 523]);
+});

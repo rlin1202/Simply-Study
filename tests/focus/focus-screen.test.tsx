@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/app/(app)/focus/actions";
 import { FocusScreen } from "@/app/(app)/focus/focus-screen";
 import { APP_UPDATED } from "@/lib/action-error";
+import { alertPhaseEnd } from "@/lib/focus/phase-alert";
 import type { ActiveFocusSession } from "@/db/queries/focus";
 
 vi.mock("@/app/(app)/focus/actions", () => ({
@@ -19,6 +20,8 @@ vi.mock("@/app/(app)/focus/actions", () => ({
   createFocusNote: vi.fn(),
   saveScratchpad: vi.fn(),
 }));
+
+vi.mock("@/lib/focus/phase-alert", () => ({ alertPhaseEnd: vi.fn() }));
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", async (original) => ({
@@ -61,6 +64,7 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: START });
+  vi.mocked(alertPhaseEnd).mockReset();
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   // No layout either, so the timer never scrolls away. The browser tests cover that.
   vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
@@ -95,6 +99,30 @@ it("asks before it moves on when the phase ended on another page", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
   await pass(0);
   expect(actions.completePhase).toHaveBeenCalledTimes(1);
+});
+
+it("alerts once at the end of a phase, also while the server can't be reached", async () => {
+  vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
+  vi.mocked(actions.completePhase).mockReset().mockRejectedValue(new Error("offline"));
+  render(page("visible"));
+  fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+  await pass(25 * MINUTE - 1_000);
+  expect(alertPhaseEnd).not.toHaveBeenCalled();
+  await pass(10_000);
+  expect(vi.mocked(actions.completePhase).mock.calls.length).toBeGreaterThan(1);
+  expect(alertPhaseEnd).toHaveBeenCalledExactlyOnceWith(session, null, expect.any(Date));
+});
+
+it("does not alert for a phase that ended while the student was on another page", async () => {
+  vi.mocked(actions.startSession).mockResolvedValue({ session, started: true });
+  const { rerender } = render(page("visible"));
+  fireEvent.click(screen.getByRole("button", { name: "Start focusing" }));
+  await pass(0);
+  rerender(page("hidden"));
+  await pass(26 * MINUTE);
+  rerender(page("visible"));
+  await pass(1_000);
+  expect(alertPhaseEnd).not.toHaveBeenCalled();
 });
 
 it("also asks when the session started after the student had left", async () => {

@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { FieldError } from "@/components/field-error";
+import { FocusAlertFields } from "@/components/focus-alert-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -71,53 +72,58 @@ export function StartForm({
       {note && <ReadyToResumeCard note={note} />}
       {/* Without a set column, the longest title would decide how wide the page is. */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <Card>
-          <h2 className="text-lg font-extrabold">Start a session</h2>
-          <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-            <LinkSelect
-              id={`${id}-task`}
-              label="Task (optional)"
-              none="No task"
-              value={listed(taskOptions, taskId)}
-              options={taskOptions}
-              onChange={setTaskId}
-            />
-            <LinkSelect
-              id={`${id}-note`}
-              label="Note (optional)"
-              none="No note"
-              value={listed(noteOptions, noteId)}
-              options={noteOptions}
-              onChange={setNoteId}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <MinutesField
-                id={`${id}-work`}
-                label="Work minutes"
-                phase="work"
-                value={work}
-                onChange={(value) => change(setWork, value)}
-                isInvalid={showErrors && !workIsValid}
+        <div className="flex flex-col gap-6">
+          <Card>
+            <h2 className="text-lg font-extrabold">Start a session</h2>
+            <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+              <LinkSelect
+                id={`${id}-task`}
+                label="Task (optional)"
+                none="No task"
+                value={listed(taskOptions, taskId)}
+                options={taskOptions}
+                onChange={setTaskId}
               />
-              <MinutesField
-                id={`${id}-break`}
-                label="Break minutes"
-                phase="break"
-                value={rest}
-                onChange={(value) => change(setRest, value)}
-                isInvalid={showErrors && !breakIsValid}
+              <LinkSelect
+                id={`${id}-note`}
+                label="Note (optional)"
+                none="No note"
+                value={listed(noteOptions, noteId)}
+                options={noteOptions}
+                onChange={setNoteId}
               />
-            </div>
-            <Button type="submit" size="lg" aria-busy={isPending}>
-              {isPending ? (
-                <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />
-              ) : (
-                <PlayIcon aria-hidden />
-              )}
-              Start focusing
-            </Button>
-          </form>
-        </Card>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <MinutesField
+                  id={`${id}-work`}
+                  label="Work minutes"
+                  phase="work"
+                  value={work}
+                  onChange={(value) => change(setWork, value)}
+                  isInvalid={showErrors && !workIsValid}
+                />
+                <MinutesField
+                  id={`${id}-break`}
+                  label="Break minutes"
+                  phase="break"
+                  value={rest}
+                  onChange={(value) => change(setRest, value)}
+                  isInvalid={showErrors && !breakIsValid}
+                />
+              </div>
+              <Button type="submit" size="lg" aria-busy={isPending}>
+                {isPending ? (
+                  <LoaderCircleIcon aria-hidden className="motion-safe:animate-spin" />
+                ) : (
+                  <PlayIcon aria-hidden />
+                )}
+                Start focusing
+              </Button>
+            </form>
+          </Card>
+          <Card>
+            <FocusAlertFields />
+          </Card>
+        </div>
         <Card role="region" aria-labelledby={`${id}-week`}>
           <div className="flex flex-col gap-1">
             <h2 id={`${id}-week`} className="text-lg font-extrabold">
