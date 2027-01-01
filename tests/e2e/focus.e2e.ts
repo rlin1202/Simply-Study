@@ -179,6 +179,31 @@ test("a new note beside the timer exists only once something is typed", async ({
   expect(await count()).toBe(1);
 });
 
+test("the scratchpad survives a closed tab without a connection", async ({
+  userPage: page,
+  user,
+  pool,
+  context,
+}) => {
+  await startSession(page);
+  await page.route("**/focus", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.getByRole("textbox", { name: "Scratchpad" }).fill("mean = 4.2");
+  await expect(page.getByText("Not saved yet. Retrying…")).toBeVisible();
+  await page.close();
+
+  const next = await context.newPage();
+  await next.goto("/focus");
+  await expect(next.getByRole("textbox", { name: "Scratchpad" })).toHaveValue("mean = 4.2");
+  await expect(next.getByText("With the text that wasn't saved last time.")).toBeVisible();
+  const saved = () =>
+    pool
+      .query("SELECT scratchpad_md FROM focus_sessions WHERE user_id = $1", [user.id])
+      .then(({ rows }) => rows[0].scratchpad_md);
+  await expect.poll(saved).toBe("mean = 4.2");
+});
+
 test("signing out in another tab does not take the scratchpad away", async ({
   userPage: page,
   user,

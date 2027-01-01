@@ -16,7 +16,7 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **.ics: events without a UID:** skipped, because a re-upload couldn't match them.
 - **.ics: events that repeat more than once a day:** refused on purpose, because expanding them could take too long.
 - **Notes and Journal: tables, images, quotes and code** have no button. Typed or pasted Markdown for them stays as plain text.
-- **Focus: the scratchpad in two tabs:** the last save wins, without a warning. Notes and Journal do warn.
+- **Focus: the scratchpad in two tabs:** the last save wins, without a warning, and the browser keeps only the newest unsaved text. Notes and Journal do warn.
 - **Notes can't be archived,** only deleted.
 - **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
@@ -44,7 +44,7 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **.ics: test with real exports** from Ryan's Canvas, Google and Outlook calendars. The tests use files written to match those formats.
 - **.ics: HTML descriptions** as plain text or Markdown.
 - **.ics: zipped exports,** which is how Google Calendar provides them.
-- **Focus: local backup for the scratchpad,** as in Notes. It only retries while the page is open.
+- **Focus: a scratchpad whose session ended meanwhile.** Text typed without a connection is only brought back while its session is open. After that it stays hidden in the browser for a day and is then deleted.
 - **Focus: remember the last work and break lengths.** The form always starts at 25/5.
 - **Focus: change the lengths during a session.**
 - **Focus: time left in the browser tab's title.**
