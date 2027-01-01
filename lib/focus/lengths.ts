@@ -8,6 +8,10 @@ export type FocusLengths = {
   plannedLongBreakMinutes: number | null;
 };
 
+/** Only the lengths that differ from those that a form began with. */
+export const changedLengths = (from: FocusLengths, to: FocusLengths): Partial<FocusLengths> =>
+  Object.fromEntries(Object.entries(to).filter(([name, value]) => from[name as keyof FocusLengths] !== value));
+
 /** What the student's sessions start with. */
 export const defaultLengths = (
   profile: Pick<Profile, "focusWorkMinutes" | "focusBreakMinutes" | "focusLongBreakMinutes">,

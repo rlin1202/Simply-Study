@@ -719,6 +719,7 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Count what is finished, and work out the rest.** One number, `completed_work_phases`, says whether a break is long and which dot is filled. A column for "this break is long" could disagree with it.
 - **One migration for three pieces.** Long breaks, Flowtime and the history change the same table. Each `ALTER TABLE` locks it for a moment, and the live database has to be migrated by hand, so one file is less to go wrong.
 - **NULL means "none" only where old rows need it.** A session from before has no long break and keeps its rules, without a backfill.
+- **A form that sends all its fields also sends the old ones.** With Preferences open in two tabs, saving the work length in the older one brought the old break back. The form now sends what was changed here, and shows what the server has afterwards. No version number is needed, because the fields don't depend on each other.
 
 ## 2027-01-01: Flowtime
 
