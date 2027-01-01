@@ -391,6 +391,10 @@ const WRITES: Record<string, Write> = {
     run: (caller) => focus.completeFocusPhase(caller, a.active, NOW),
     changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, actualWorkSeconds"],
   },
+  finishFocusPhase: {
+    run: (caller) => focus.finishFocusPhase(caller, a.active, NOON, NOW),
+    changes: ["~ focus_sessions running, Task 2: currentPhase, phaseStartedAt, actualWorkSeconds"],
+  },
   endFocusSession: {
     run: (caller) => focus.endFocusSession(caller, a.active, page9, NOW),
     changes: ["~ focus_sessions running, Task 2: status, currentPhase, phaseStartedAt, actualWorkSeconds, scratchpadMd, stoppingPointNote, endedAt"],

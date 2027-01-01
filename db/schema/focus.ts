@@ -37,7 +37,7 @@ export const focusSessions = pgTable(
     // explicitly for a mode with no planned length, such as flowtime.
     plannedWorkMinutes: integer("planned_work_minutes").default(25),
     plannedBreakMinutes: integer("planned_break_minutes").default(5),
-    // Time from completed phases only.
+    // A phase counts as far as it got, up to its planned length. See countedMs in lib/focus/timer.ts.
     actualWorkSeconds: integer("actual_work_seconds").notNull().default(0),
     actualBreakSeconds: integer("actual_break_seconds").notNull().default(0),
     scratchpadMd: text("scratchpad_md").notNull().default(""),

@@ -1,6 +1,13 @@
 import type { focusSessions } from "@/db/schema/focus";
 
-import { getPhaseTiming, msBetween, requireActivePhase, type FocusClock } from "./timer";
+import {
+  countedMs,
+  getPhaseTiming,
+  msBetween,
+  requireActivePhase,
+  type FocusClock,
+  type PhaseTiming,
+} from "./timer";
 
 /**
  * Moves a focus session from one state to the next. Each function returns only the columns to
@@ -28,9 +35,10 @@ function requireStatus(session: FocusClock, expected: "running" | "paused"): voi
   }
 }
 
-/** Returns both totals, with `ms` of the given phase added in whole seconds. */
-function addToTotals(session: FocusSession, phase: "work" | "break", ms: number): FocusTotals {
-  const seconds = Math.floor(ms / 1000);
+/** Returns both totals, with what counts of the current phase added in whole seconds. */
+function addToTotals(session: FocusSession, timing: PhaseTiming): FocusTotals {
+  const { phase } = timing;
+  const seconds = Math.floor(countedMs(timing) / 1000);
   return {
     actualWorkSeconds: session.actualWorkSeconds + (phase === "work" ? seconds : 0),
     actualBreakSeconds: session.actualBreakSeconds + (phase === "break" ? seconds : 0),
@@ -57,8 +65,17 @@ export function resumeSession(session: FocusSession, now: Date) {
   } as const;
 }
 
+/** Counts the current phase and starts the other one at `now`. */
+function startNextPhase(session: FocusSession, timing: PhaseTiming, now: Date) {
+  return {
+    currentPhase: timing.phase === "work" ? "break" : "work",
+    phaseStartedAt: now,
+    ...addToTotals(session, timing),
+  } as const;
+}
+
 /**
- * Counts the current phase and starts the other one at `now`.
+ * Moves on to the other phase because the time is up.
  *
  * A planned phase counts for exactly its planned length, however late this is called. Time after
  * its planned end belongs to neither phase, because nobody knows what the student was doing.
@@ -66,29 +83,29 @@ export function resumeSession(session: FocusSession, now: Date) {
  */
 export function completePhase(session: FocusSession, now: Date) {
   requireStatus(session, "running");
-  const { phase, elapsedMs, plannedMs, isComplete } = getPhaseTiming(session, now);
-  if (plannedMs !== null && !isComplete) {
-    throw new Error(`The ${phase} phase has not reached its planned length yet.`);
+  const timing = getPhaseTiming(session, now);
+  if (timing.plannedMs !== null && !timing.isComplete) {
+    throw new Error(`The ${timing.phase} phase has not reached its planned length yet.`);
   }
-  return {
-    currentPhase: phase === "work" ? "break" : "work",
-    phaseStartedAt: now,
-    ...addToTotals(session, phase, plannedMs ?? elapsedMs),
-  } as const;
+  return startNextPhase(session, timing, now);
 }
 
 /**
- * Ends the session because the student chose to. The current phase counts if it is complete.
- * A planned phase that was cut short does not, because the totals cover completed phases only.
+ * Moves on to the other phase because the student chose to, also before the time is up. From a
+ * paused phase the time until the pause counts, and the other phase runs.
  */
+export function finishPhase(session: FocusSession, now: Date) {
+  const timing = getPhaseTiming(session, now);
+  return { status: "running", pausedAt: null, ...startNextPhase(session, timing, now) } as const;
+}
+
+/** Ends the session because the student chose to. The current phase counts as far as it got. */
 export function endSession(session: FocusSession, now: Date) {
-  const { phase, elapsedMs, plannedMs, isComplete } = getPhaseTiming(session, now);
-  const countedMs = plannedMs === null ? elapsedMs : isComplete ? plannedMs : 0;
   return {
     status: "completed",
     endedAt: now,
     ...NO_ACTIVE_PHASE,
-    ...addToTotals(session, phase, countedMs),
+    ...addToTotals(session, getPhaseTiming(session, now)),
   } as const;
 }
 
@@ -101,8 +118,8 @@ export function endSession(session: FocusSession, now: Date) {
  * resume. A resume happens before the planned end, so it always gets its full 12 hours. Without a
  * planned length (flowtime, v3) the phase start is all the row has; an exact time needs a column.
  *
- * The unfinished phase is dropped even if its planned time has passed, because nobody was there
- * to complete it. Totals are left out, so they stay as saved.
+ * A phase that was left running is dropped even if its planned time has passed, because nobody was
+ * there to complete it. A paused one counts until the pause, because the student was there for it.
  */
 export function abandonIfStale(session: FocusSession, now: Date) {
   const { phaseStartedAt } = requireActivePhase(session);
@@ -112,5 +129,17 @@ export function abandonIfStale(session: FocusSession, now: Date) {
     return null;
   }
   // End when the timer stopped, not whenever the cleanup happened to run.
-  return { status: "abandoned", endedAt: lastRanAt, ...NO_ACTIVE_PHASE } as const;
+  return {
+    status: "abandoned",
+    endedAt: lastRanAt,
+    ...NO_ACTIVE_PHASE,
+    ...(session.pausedAt
+      ? addToTotals(session, getPhaseTiming(session, now))
+      : { actualWorkSeconds: session.actualWorkSeconds, actualBreakSeconds: session.actualBreakSeconds }),
+  } as const;
+}
+
+/** What "End session" saves: a session past the 12-hour limit is abandoned instead of completed. */
+export function closeSession(session: FocusSession, now: Date) {
+  return abandonIfStale(session, now) ?? endSession(session, now);
 }

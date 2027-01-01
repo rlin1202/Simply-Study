@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getPhaseTiming } from "@/lib/focus/timer";
+import { countedMs, getPhaseTiming } from "@/lib/focus/timer";
 
 import { at, minutes, newSession } from "./helpers";
 
@@ -58,5 +58,32 @@ describe("getPhaseTiming", () => {
 
   it.each(["completed", "abandoned"] as const)("rejects a session that is %s", (status) => {
     expect(() => getPhaseTiming(newSession({ status }), at(1))).toThrow(/no active phase/);
+  });
+});
+
+describe("countedMs", () => {
+  const counted = (now: Date, extra = {}) => countedMs(getPhaseTiming(newSession(extra), now));
+
+  it.each([
+    { name: "nothing at the start", now: at(0), expected: 0 },
+    { name: "the time that passed in a phase that was cut short", now: at(20), expected: minutes(20) },
+    { name: "the last second before the end", now: at(24, 59), expected: minutes(25) - 1000 },
+    { name: "the planned length on time", now: at(25), expected: minutes(25) },
+    { name: "no more than the planned length when late", now: at(300), expected: minutes(25) },
+  ])("counts $name", ({ now, expected }) => {
+    expect(counted(now)).toBe(expected);
+  });
+
+  it("uses the break's own length during a break", () => {
+    expect(counted(at(3), { currentPhase: "break" })).toBe(minutes(3));
+    expect(counted(at(20), { currentPhase: "break" })).toBe(minutes(5));
+  });
+
+  it("counts a paused phase until the pause", () => {
+    expect(counted(at(300), { status: "paused", pausedAt: at(10) })).toBe(minutes(10));
+  });
+
+  it("counts all of a phase without a planned length", () => {
+    expect(counted(at(200), { plannedWorkMinutes: null })).toBe(minutes(200));
   });
 });

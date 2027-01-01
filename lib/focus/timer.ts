@@ -77,3 +77,12 @@ export function getPhaseTiming(session: FocusClock, now: Date): PhaseTiming {
     isComplete: elapsedMs >= plannedMs,
   };
 }
+
+/**
+ * How much of the current phase goes into the totals when the student leaves it now: the time that
+ * passed, but never more than the planned length, because nobody knows what happened after it. A
+ * paused phase needs no case of its own, because its elapsed time stands still.
+ */
+export function countedMs({ elapsedMs, plannedMs }: PhaseTiming): number {
+  return plannedMs === null ? elapsedMs : Math.min(elapsedMs, plannedMs);
+}

@@ -7,14 +7,20 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { ActiveFocusSession } from "@/db/queries/focus";
 import { MAX_NOTE_LENGTH } from "@/lib/focus/limits";
+import { closeSession } from "@/lib/focus/transitions";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
+
+import { useNow } from "./use-now";
 
 /** The Ready-to-Resume prompt. Both notes are optional, and closing it keeps the session going. */
 export function EndSessionDialog({
+  session,
   isPending,
   onEnd,
 }: {
+  session: ActiveFocusSession;
   isPending: boolean;
   /** Resolves to what went wrong, or null. */
   onEnd: (notes: { stoppingPoint: string; nextAction: string }) => Promise<string | null>;
@@ -45,11 +51,10 @@ export function EndSessionDialog({
         variant="outline"
         size="lg"
         aria-haspopup="dialog"
-        className="max-sm:w-11 max-sm:px-0"
         onClick={() => setIsOpen(true)}
       >
         <SquareIcon aria-hidden />
-        <span className="max-sm:sr-only">End session</span>
+        End session
       </Button>
       {isOpen && (
         <FormDialog
@@ -67,6 +72,7 @@ export function EndSessionDialog({
                 {problem}
               </Alert>
             )}
+            <SavedTime session={session} />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-stopped`}>Where I stopped</Label>
               <Textarea
@@ -101,5 +107,20 @@ export function EndSessionDialog({
         </FormDialog>
       )}
     </>
+  );
+}
+
+/** What the history will show. It uses the server's own rule, so the two can't disagree. */
+function SavedTime({ session }: { session: ActiveFocusSession }) {
+  const now = useNow();
+  if (!now) return null;
+  const minutes = (seconds: number) => Math.floor(seconds / 60);
+  const total = closeSession(session, now).actualWorkSeconds;
+  const fromThisPhase = minutes(total - session.actualWorkSeconds);
+  return (
+    <p className="text-sm text-muted-foreground tabular-nums">
+      {minutes(total)} min of work will be saved
+      {fromThisPhase > 0 && session.actualWorkSeconds >= 60 && `, with the ${fromThisPhase} min of this phase`}.
+    </p>
   );
 }

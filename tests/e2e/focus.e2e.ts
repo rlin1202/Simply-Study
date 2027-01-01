@@ -42,6 +42,36 @@ test("run, pause and end a session", async ({ userPage: page }) => {
   await expect(page.getByText("Question 4b")).toBeVisible();
 });
 
+test("finish the work early, skip the break, and end", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await startSession(page);
+  await pool.query(
+    `UPDATE focus_sessions SET phase_started_at = now() - interval '10 minutes' WHERE user_id = $1`,
+    [user.id],
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Finish early" }).click();
+  await expect(page.getByRole("heading", { name: "Break" })).toBeVisible();
+  await expect(page.getByText("10 min work, 0 min break done")).toBeVisible();
+  const skip = page.getByRole("button", { name: "Back to work" });
+  await expect(skip).toBeFocused();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+
+  await skip.click();
+  await expect(page.getByRole("heading", { name: "Work" })).toBeVisible();
+  await page.getByRole("button", { name: "End session" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("10 min of work will be saved.")).toBeVisible();
+  await dialog.getByRole("button", { name: "End session" }).click();
+  await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
+  const { rows } = await pool.query(
+    `SELECT status, actual_work_seconds / 60 AS minutes FROM focus_sessions WHERE user_id = $1`,
+    [user.id],
+  );
+  expect(rows).toEqual([{ status: "completed", minutes: 10 }]);
+});
+
 test("a phase that ended while away waits for an answer", async ({ userPage: page, user, pool }) => {
   await startSession(page);
   // Moves the start back, which is the same to the timer as 25 minutes passing.

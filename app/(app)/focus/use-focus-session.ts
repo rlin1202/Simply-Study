@@ -96,6 +96,14 @@ export function useFocusSession(
     });
   };
 
+  /** Moves on before the time is up. Another tab may have been first, so the answer decides. */
+  const finishPhase = (current: ActiveFocusSession) =>
+    run(async () => {
+      if (!current.phaseStartedAt) return;
+      const next = await actions.finishPhase(current.id, current.phaseStartedAt);
+      accept(next, next ? phaseLabel(next) : "");
+    });
+
   /** Resolves to what went wrong, or null. */
   async function end(id: string, input: EndSessionInput): Promise<string | null> {
     let isSignedOut = false;
@@ -151,6 +159,7 @@ export function useFocusSession(
     start,
     pause,
     resume,
+    finishPhase,
     end,
     linkTask,
     completePhase,

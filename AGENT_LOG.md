@@ -693,6 +693,13 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A new page is easy to leave out of a table of pages.** Reminders were in the plan and the schema, but not in the design spec, which lists what each screen shows. Compare that table with the routes in `app/`, not only with what changed lately.
 - **A "never" needs its exceptions beside it.** The spec forbade anything that interrupts a focus session, while reminders show there on purpose.
 
+## 2026-12-31: Finishing a phase early
+
+- **A button that means "the next one" needs to say from where.** "Finish" in an old tab would have finished the break after the work it showed. The press sends the start of its phase, and the server compares it under the row lock. This is optimistic concurrency without a version column.
+- **Compare that start in JavaScript, not in SQL.** Postgres keeps microseconds and `Date` only milliseconds, so `WHERE phase_started_at = $1` could miss the row.
+- **What a dialog promises has to come from the rule that saves it.** The End dialog calls `closeSession`, the same function as the server.
+- **A double-click presses the button that replaces the first one.** `event.detail > 1` ignores the second half. A key press has `detail` 0, so the keyboard isn't affected.
+
 ## 2026-12-31: Back while an import is saved
 
 - **Never move the browser's history while a press of Back is on its way.** `history.forward()` right in the `popstate` of the first press met the second press, and Chrome then dropped every request the page was waiting for. Without app code: 12 of 12 answers were lost that way, and none with two presses alone, or with a forward 50 ms later. Waiting 30 ms first wasn't enough: a press in the moment the wait ended got lost, which CI found and hundreds of local runs didn't. `lib/back-step.ts` now waits for a click or a key, because someone who does that isn't pressing Back.

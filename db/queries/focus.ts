@@ -6,8 +6,9 @@ import { focusSessions, tasks } from "@/db/schema";
 import { getPhaseTiming } from "@/lib/focus/timer";
 import {
   abandonIfStale,
+  closeSession,
   completePhase,
-  endSession,
+  finishPhase,
   pauseSession,
   resumeSession,
 } from "@/lib/focus/transitions";
@@ -169,6 +170,26 @@ export function completeFocusPhase(userId: string, sessionId: string, now = new 
 }
 
 /**
+ * Moves on to the next phase before its time is up, because the student chose to.
+ *
+ * `phaseStartedAt` says which phase they saw. If another tab has moved on since then, this changes
+ * nothing, or the press would finish the phase after it. Both dates went through JavaScript, so
+ * they agree although Postgres is more exact.
+ */
+export function finishFocusPhase(
+  userId: string,
+  sessionId: string,
+  phaseStartedAt: Date,
+  now = new Date(),
+) {
+  return changeActiveSession(userId, sessionId, now, (session) =>
+    session.phaseStartedAt?.getTime() === phaseStartedAt.getTime()
+      ? finishPhase(session, now)
+      : null,
+  );
+}
+
+/**
  * Ends the session and saves what the student wrote. A session past the 12-hour limit is saved as
  * abandoned, but still keeps the notes. If it already ended in another tab, only what was written
  * here is saved. Returns false if the user has no such session.
@@ -198,7 +219,7 @@ export async function endFocusSession(
       return saved.rowCount === 1;
     }
 
-    const ended = abandonIfStale(session, now) ?? endSession(session, now);
+    const ended = closeSession(session, now);
     await tx
       .update(focusSessions)
       .set({ ...notes, ...ended })
