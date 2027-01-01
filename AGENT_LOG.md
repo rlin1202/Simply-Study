@@ -726,6 +726,7 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **The press on "End" hides what it asks about.** Every press is an activity, so at that moment the student is never away. `lib/focus/activity.ts` remembers a silence for five minutes after it ends, and doesn't report the new activity until then. A reload finds the same silence on the server.
 - **A late click must not revive an old session.** The update of `last_active_at` has the 12-hour limit in its `WHERE`. Without it, a click on a tab from yesterday would count the night.
 - **NULL has to be written out where a column has a default.** `planned_work_minutes` defaults to 25, so leaving it out would turn flowtime into a countdown. A `CHECK` refuses that now.
+- **Going back to a page runs its effects again, with the old state.** Next.js hides a page instead of removing it. An effect that fills a ref from props then throws away what the ref has learned since, so it has to check if the props are new.
 - **Fake timers run every tick.** An hour with a tick of 250 ms is 14,400 renders. Move the clock with `vi.setSystemTime` and let only the last second pass.
 
 ## 2026-12-31: Focus history
