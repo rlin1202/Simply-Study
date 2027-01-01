@@ -439,4 +439,42 @@ describe("flowtime", () => {
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("doesn't take a long note at the end for work, and still asks after Keep going", async () => {
+    await begin();
+    await jump(60 * MINUTE);
+    vi.mocked(actions.reportActivity).mockClear();
+    press("End session");
+    const write = async () => {
+      for (let minute = 0; minute < 20; minute += 4) {
+        await jump(4 * MINUTE);
+        fireEvent.keyDown(screen.getByLabelText("Where I stopped"), { key: "a" });
+      }
+    };
+    await write();
+    press("Keep going");
+    press("End session");
+    expect(screen.getByRole("radio", { name: /^Until (?!now).*Saves 0 min/ })).toHaveProperty("checked", true);
+    await write();
+    expect(actions.reportActivity).not.toHaveBeenCalled();
+    press("End session");
+    await pass(0);
+    expect(vi.mocked(actions.endSession).mock.lastCall![1]).toMatchObject({ until: START });
+  });
+
+  it("asks someone who went away with the dialog open", async () => {
+    await begin();
+    await jump(10 * MINUTE);
+    press("End session");
+    expect(screen.queryByRole("radio")).toBeNull();
+    await jump(60 * MINUTE);
+    press("End session");
+    await pass(0);
+    expect(actions.endSession).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("You were away for a while");
+    expect(screen.getByRole("radio", { name: /^Until (?!now).*Saves 10 min/ })).toHaveProperty("checked", true);
+    press("End session");
+    await pass(0);
+    expect(actions.endSession).toHaveBeenCalledOnce();
+  });
 });

@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { CircleAlertIcon, LoaderCircleIcon, SquareIcon } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
 import { Alert } from "@/components/ui/alert";
@@ -17,19 +17,20 @@ import { MAX_NOTE_LENGTH } from "@/lib/focus/limits";
 import { abandonIfStale, closeSession } from "@/lib/focus/transitions";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 
+import type { ActivityLog } from "./use-activity";
 import type { EndProblem } from "./use-focus-session";
 import { useNow } from "./use-now";
 
 /** The Ready-to-Resume prompt. Both notes are optional, and closing it keeps the session going. */
 export function EndSessionDialog({
   session,
-  awaySince,
+  activity: { awaySince, setAsking },
   isPending,
   onEnd,
 }: {
   session: ActiveFocusSession;
-  /** Since when nothing happened on the page of a flowtime session, if that was for long. */
-  awaySince: (now: number) => number | null;
+  /** Says if nothing happened on the page of a flowtime session for long. */
+  activity: ActivityLog;
   isPending: boolean;
   /** Resolves to what went wrong, or null. */
   onEnd: (input: Omit<EndSessionInput, "scratchpad">) => Promise<EndProblem | null>;
@@ -48,13 +49,20 @@ export function EndSessionDialog({
   // Next.js hides a page instead of unmounting it, so Back would otherwise leave this open.
   useLayoutEffect(() => () => setIsOpen(false), []);
 
-  /** Asks how long the student worked, if nothing happened since `since`. */
-  function ask(current: ActiveFocusSession, since: number | null, now: Date) {
+  const isAsking = isOpen && away !== null;
+  useEffect(() => {
+    setAsking(isAsking);
+    return () => setAsking(false);
+  }, [isAsking, setAsking]);
+
+  /** Asks how long the student worked, if nothing happened since `since`. Returns whether it asks. */
+  function ask(current: ActiveFocusSession, since: number | null, now: Date): boolean {
     // A break has no work to cut, and after 12 hours the app decides by itself.
     const canAsk = since !== null && current.currentPhase === "work" && !abandonIfStale(current, now);
     const next = canAsk ? { since: new Date(since), now } : null;
     setAway(next);
     setUntil(next?.since ?? null);
+    return next !== null;
   }
 
   function open() {
@@ -68,6 +76,12 @@ export function EndSessionDialog({
     // The button stays enabled, because disabling it would drop the keyboard focus.
     if (isPending) return;
     setProblem(null);
+    // They can also have gone away with this dialog open.
+    const pressedAt = new Date();
+    if (!away && ask(session, awaySince(pressedAt.getTime()), pressedAt)) {
+      setProblem("You were away for a while. Choose how long you worked, then end the session.");
+      return;
+    }
     const result = await onEnd({ stoppingPoint, nextAction, until });
     setProblem(result?.text ?? null);
     if (result?.session === undefined) return;

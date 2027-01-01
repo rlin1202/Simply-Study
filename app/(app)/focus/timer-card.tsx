@@ -57,7 +57,7 @@ export function TimerCard({
   const now = useNow();
   const timing = now && getPhaseTiming(session, now);
   const flowtime = isFlowtime(session);
-  const awaySince = useActivity(session);
+  const activity = useActivity(session);
   const isPaused = session.status === "paused";
   const isBreak = session.currentPhase === "break";
   const PhaseIcon = isBreak ? CoffeeIcon : BookOpenIcon;
@@ -118,7 +118,7 @@ export function TimerCard({
           {!isReturning && <FinishPhaseButton session={session} focus={focus} />}
           <EndSessionDialog
             session={session}
-            awaySince={awaySince}
+            activity={activity}
             isPending={focus.isPending}
             onEnd={onEnd}
           />
