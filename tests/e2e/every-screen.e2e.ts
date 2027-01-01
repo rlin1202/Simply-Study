@@ -223,6 +223,14 @@ const SCREENS: Screen[] = [
     sql: `UPDATE notes SET archived_at = now() WHERE user_id = $1`,
   },
   { route: "/journal" },
+  {
+    route: "/journal",
+    name: "a date without an entry",
+    async open(page) {
+      await page.getByLabel("Find a date").fill("2020-02-29");
+      await page.getByText("No entry on Feb 29, 2020.").waitFor();
+    },
+  },
   { route: "/journal/[entryId]", path: ({ entry }) => `/journal/${entry}` },
   { route: "/focus" },
   {

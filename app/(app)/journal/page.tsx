@@ -1,6 +1,4 @@
-import { cn } from "cn";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { CreateButton } from "@/components/editor/create-button";
@@ -9,16 +7,14 @@ import { UnsavedDrafts } from "@/components/editor/unsaved-drafts";
 import { EmptyState } from "@/components/empty-state";
 import { JournalArt } from "@/components/illustrations/section-icons";
 import { Book, BookSkeleton } from "@/components/journal/book";
+import { EntryLine } from "@/components/journal/entry-line";
 import { MoodCalendar } from "@/components/journal/mood-calendar";
-import { MoodFace } from "@/components/journal/mood-face";
 import { AppPage } from "@/components/shell/app-page";
 import { KeepPlace } from "@/components/shell/keep-place";
-import { focusRing } from "@/components/ui/styles";
-import { listBlankEntries, listJournalEntries, type JournalListItem } from "@/db/queries/journal";
+import { listBlankEntries, listJournalEntries } from "@/db/queries/journal";
 import { isNearlyFull } from "@/db/queries/storage";
 import { requireUserId } from "@/lib/auth/session";
-import { formatDay, formatLongDay, formatMonth } from "@/lib/journal/day";
-import { ENTRY_TYPE_LABELS, moodText } from "@/lib/journal/draft";
+import { formatDay, formatMonth } from "@/lib/journal/day";
 import { groupByMonth } from "@/lib/journal/month";
 
 import { createJournalEntryAction } from "./actions";
@@ -72,10 +68,10 @@ async function EntryList() {
     <Book
       className={TO_THE_EDGES}
       left={
-        <div className="md:sticky md:top-16 lg:top-6">
-          <MoodCalendar
-            entries={entries.map(({ id, entryDate, moodLevel }) => ({ id, entryDate, moodLevel }))}
-          />
+        // It scrolls by itself when a day's entries make it higher than the window. The padding leaves
+        // room for the focus rings.
+        <div className="md:sticky md:top-16 md:-m-2 md:max-h-[calc(100dvh-5rem)] md:overflow-y-auto md:p-2 lg:top-6 lg:max-h-[calc(100dvh-3rem)]">
+          <MoodCalendar entries={entries} />
         </div>
       }
       right={
@@ -103,38 +99,4 @@ async function EntryList() {
       }
     />
   );
-}
-
-function EntryLine({ entry }: { entry: JournalListItem }) {
-  return (
-    <li className="border-b border-journal-line">
-      <Link
-        href={`/journal/${entry.id}`}
-        className={cn("-mx-2 flex flex-col gap-1 rounded-md px-2 py-3 hover:bg-journal-soft", focusRing)}
-      >
-        <span className="flex min-h-6 items-center justify-between gap-2">
-          <time dateTime={entry.entryDate} className="font-extrabold">
-            {formatLongDay(entry.entryDate)}
-          </time>
-          {entry.moodLevel !== null && <MoodFace level={entry.moodLevel} />}
-        </span>
-        {entry.excerpt && (
-          <span dir="auto" className="line-clamp-2 text-sm wrap-anywhere">{entry.excerpt}</span>
-        )}
-        <span className="text-xs font-medium text-muted-foreground tabular-nums">
-          {summaryOf(entry)}
-        </span>
-      </Link>
-    </li>
-  );
-}
-
-function summaryOf({ entryNumber, entryType, moodLevel, wordCount }: JournalListItem): string {
-  const parts = [
-    `Entry #${entryNumber}`,
-    ENTRY_TYPE_LABELS[entryType],
-    `${wordCount.toLocaleString("en-US")} ${wordCount === 1 ? "word" : "words"}`,
-  ];
-  if (moodLevel !== null) parts.splice(1, 0, moodText(moodLevel));
-  return parts.join(" · ");
 }

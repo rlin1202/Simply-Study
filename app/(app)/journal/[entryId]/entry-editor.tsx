@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef } from "react";
@@ -27,13 +27,14 @@ import type { JournalDraft, JournalEntryType, OpenJournalEntry } from "@/db/quer
 import { backupKey } from "@/lib/autosave/backup-key";
 import { FIRST_SAVED } from "@/lib/autosave/types";
 import { useAutosave } from "@/lib/autosave/use-autosave";
-import { formatLongDay, formatShortDay } from "@/lib/journal/day";
+import { formatLongDay, formatMonth, formatShortDay } from "@/lib/journal/day";
 import {
   ENTRY_TYPE_LABELS,
   ENTRY_TYPES,
   journalBackupSchema,
   moodText,
 } from "@/lib/journal/draft";
+import { monthOf } from "@/lib/journal/month";
 
 import { deleteJournalEntryAction } from "../actions";
 import { JOURNAL } from "./section";
@@ -161,6 +162,15 @@ export function EntryEditor({ entry }: { entry: OpenJournalEntry }) {
                       </Link>
                     </Button>
                   )}
+                  <Button asChild variant="ghost" className="mx-auto px-2 text-journal">
+                    <Link
+                      href={`/journal?month=${monthOf(entry.entryDate)}`}
+                      title={`All of ${formatMonth(entry.entryDate)}`}
+                      aria-label={`All of ${formatMonth(entry.entryDate)}`}
+                    >
+                      <CalendarDaysIcon aria-hidden />
+                    </Link>
+                  </Button>
                   {newer && (
                     <Button asChild variant="ghost" className="-mr-2 ml-auto px-2 text-journal">
                       <Link href={`/journal/${newer.id}`}>
