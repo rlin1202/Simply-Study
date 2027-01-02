@@ -831,3 +831,8 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A list measures its options before the popover has its width.** Scrolling to the chosen one has to happen again when the width changes, with a `ResizeObserver`.
 - **A disabled button loses the keyboard focus for good,** also when what it started fails. `aria-disabled` keeps it.
 - **A test that fails once in twenty runs had found a real bug.** The date on a card came after the page, pushed the cards below down, and a click between press and release missed. The room kept for it was too narrow since New Year, when last year's dates began to show their year. The server now sends the real text, hidden.
+
+## 2027-01-02: Two first saves at the same moment
+- **`ON CONFLICT (id) DO NOTHING` can still fail** if the id is in a second unique index, here `(user_id, id)`. Postgres only waits for the index that is named. If two inserts are at the same step, the other index reports a duplicate. Without a name, all unique indexes count.
+- **How it was found:** the test "8 tries at once" failed once in CI. 2,400 tries on a test computer didn't show it, but `pgbench` with 16 connections did: 15 errors in 45,000 inserts, and none after the change.
+- Students lost nothing: autosave sent the text again. Journal entries are safe, because a lock lets one in at a time.
