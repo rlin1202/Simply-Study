@@ -93,6 +93,29 @@ test("a link is added in a dialog over the form, which Back and Escape close fir
   await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
 });
 
+// Radix hears of a new window a moment after it opens, and until then sends Escape to the one below.
+for (const [what, by] of [["link", "Escape"], ["link", "Back"], ["day", "Escape"]] as const) {
+  test(`${by} in the first moment of choosing a ${what} leaves the form open`, async ({ userPage: page }) => {
+    await openNew(page);
+    await page.evaluate((by) => {
+      const form = document.querySelector("[role=dialog]")!;
+      addEventListener("focusin", function press(event) {
+        if (form.contains(event.target as Node)) return;
+        removeEventListener("focusin", press);
+        if (by === "Back") history.back();
+        else event.target!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        document.body.dataset.pressed = by;
+      });
+    }, by);
+    const button = what === "link" ? tool(page, "Link") : dialog(page).getByRole("button", { name: /^Due date/ });
+    await button.click();
+    await expect(page.locator(`body[data-pressed=${by}]`)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    await expect(dialog(page)).toBeVisible();
+    await expect(what === "link" ? text(page) : button).toBeFocused();
+  });
+}
+
 test("the description stays as it was when only the title changes", async ({ userPage: page, pool, user }) => {
   const markdown = "* one\n\n| x | y |\n|---|---|\n![plan](https://example.org/plan.png)\n1. 1";
   await pool.query(TASK, [user.id, markdown]);

@@ -5,6 +5,8 @@ import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
+import { closeLayerAbove, hasLayerAbove } from "@/lib/layers";
+
 import { Button } from "./button";
 import { fadeMotion, modalOverlay, modalPanel } from "./styles";
 
@@ -16,8 +18,19 @@ const DialogClose = DialogPrimitive.Close;
 function DialogContent({
   className,
   children,
+  ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  const content = React.useRef<HTMLDivElement>(null);
+  const setContent = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      content.current = element;
+      if (typeof ref === "function") ref(element);
+      else if (ref) ref.current = element;
+    },
+    [ref],
+  );
+
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={cn(modalOverlay, fadeMotion)} />
@@ -25,6 +38,14 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(modalPanel, fadeMotion, className)}
         {...props}
+        ref={setContent}
+        onEscapeKeyDown={(event) => {
+          if (!hasLayerAbove(content.current)) return props.onEscapeKeyDown?.(event);
+          // For a moment after something opens above, Radix still sends Escape here. So the press is
+          // passed on, and comes back here until what is above hears it.
+          event.preventDefault();
+          setTimeout(() => closeLayerAbove(content.current));
+        }}
         onInteractOutside={(event) => {
           // A message lies above the dialog. Pressing one of its buttons must not close the dialog.
           const { target } = event.detail.originalEvent;
