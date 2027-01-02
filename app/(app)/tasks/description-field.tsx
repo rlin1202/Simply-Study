@@ -26,6 +26,8 @@ const box = cn(
   "block max-h-60 min-h-20 flex-none overflow-y-auto leading-6 [&_li+li]:mt-1 py-2 in-disabled:cursor-not-allowed in-disabled:opacity-50 has-aria-invalid:border-destructive has-[.ProseMirror:focus-visible]:outline-2 has-[.ProseMirror:focus-visible]:outline-offset-2 has-[.ProseMirror:focus-visible]:outline-ring",
 );
 
+const oneLine = "min-h-10 touch:min-h-11";
+
 /**
  * A formatted text in a form, such as the description of a task or a side of a flashcard, with the
  * editor and the buttons from Notes. They load when the first form opens, so the page doesn't carry them. Until then the text can be read but not changed. If they
@@ -38,6 +40,7 @@ export function DescriptionField({
   onChange,
   error,
   disabled,
+  hasButtons = true,
   ref,
 }: {
   label?: string;
@@ -45,6 +48,8 @@ export function DescriptionField({
   onChange: (markdown: string) => void;
   error: string | null;
   disabled: boolean;
+  /** Without them it is one line high, for a list of short texts. Typed Markdown still works. */
+  hasButtons?: boolean;
   ref: React.Ref<TextHandle>;
 }) {
   const id = useId();
@@ -100,7 +105,8 @@ export function DescriptionField({
           startsWithFocus={loaded.hadFocus}
           disabled={disabled}
           attributes={attributes}
-          className={box}
+          className={hasButtons ? box : cn(box, oneLine)}
+          hasButtons={hasButtons}
         />
       ) : isPlain ? (
         <>
@@ -109,7 +115,7 @@ export function DescriptionField({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             autoFocus={loaded.hadFocus}
-            className="max-h-60"
+            className={cn("max-h-60", !hasButtons && oneLine)}
             {...attributes}
           />
           <p id={`${id}-help`} className="text-xs text-muted-foreground">
@@ -119,7 +125,7 @@ export function DescriptionField({
       ) : (
         <div className="flex flex-col gap-1">
           {/* As high as the buttons, so that nothing moves when they come. */}
-          <div className="h-9 touch:h-11" />
+          {hasButtons && <div className="h-9 touch:h-11" />}
           <div
             ref={waiting}
             role="textbox"
@@ -128,7 +134,7 @@ export function DescriptionField({
             aria-busy
             tabIndex={0}
             {...attributes}
-            className={cn("rich-text", box, focusRing)}
+            className={cn("rich-text", box, !hasButtons && oneLine, focusRing)}
           >
             <StaticText markdown={value} />
           </div>

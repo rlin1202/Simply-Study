@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { Transaction } from "@/db/locks";
-import { calendarEvents, calendarSources, flashcardDecks, flashcards, focusSessions, journalEntries, noteFolders, notes, reminders, tags, taskDoBlocks, tasks } from "@/db/schema";
+import { calendarEvents, calendarSources, flashcardDecks, flashcards, focusSessions, journalEntries, noteFolders, notes, quizzes, reminders, tags, taskDoBlocks, tasks } from "@/db/schema";
 import { MAX_PER_USER, type Limited } from "@/lib/storage-limits";
 
 const TABLES = {
@@ -18,6 +18,7 @@ const TABLES = {
   "focus sessions": focusSessions,
   decks: flashcardDecks,
   flashcards,
+  quizzes,
 };
 
 /**

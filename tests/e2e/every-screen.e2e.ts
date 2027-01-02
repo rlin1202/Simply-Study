@@ -23,7 +23,7 @@ const DESKTOP_SIZES = [
   { width: 1280, height: 800 },
 ];
 
-type Ids = { note: string; folder: string; entry: string; deck: string };
+type Ids = { note: string; folder: string; entry: string; deck: string; quiz: string };
 type Screen = {
   /** The folder of its page in `app/`, without route groups. */
   route: string;
@@ -285,6 +285,31 @@ const SCREENS: Screen[] = [
     path: ({ deck }) => `/flashcards/${deck}/study`,
     open: (page) => page.getByRole("button", { name: "Show the back" }).click(),
   },
+  { route: "/flashcards/quizzes" },
+  {
+    route: "/flashcards/quizzes",
+    name: "form",
+    async open(page) {
+      await page.getByRole("button", { name: "New quiz" }).click();
+      await page.getByRole("combobox", { name: "Questions from" }).click();
+      await page.getByRole("option").nth(1).click();
+      await page.getByRole("combobox", { name: "Number of questions" }).waitFor();
+    },
+  },
+  {
+    route: "/flashcards/quizzes/[quizId]",
+    path: ({ quiz }) => `/flashcards/quizzes/${quiz}`,
+    open: (page) => page.getByRole("button", { name: "Show answers" }).click(),
+  },
+  {
+    route: "/flashcards/quizzes/[quizId]",
+    name: "question form",
+    path: ({ quiz }) => `/flashcards/quizzes/${quiz}`,
+    async open(page) {
+      await page.getByRole("button", { name: /^Edit / }).first().click();
+      await expect(page.getByRole("textbox", { name: "Question" })).toBeEditable();
+    },
+  },
   { route: "/focus" },
   {
     route: "/focus",
@@ -453,7 +478,18 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
      SELECT $1, $2, title, repeat(E'A line of text.\n\n', 3) || '- ' || title FROM unnest($3::text[]) title`,
     [userId, decks.rows[0].id, TITLES],
   );
-  return { note: notes.rows[0].id, folder: folders.rows[0].id, entry: entries.rows[0].id, deck: decks.rows[0].id };
+  const quizzes = await pool.query(
+    `INSERT INTO quizzes (user_id, deck_id, title) SELECT $1, $2, title FROM unnest($3::text[]) title RETURNING id`,
+    [userId, decks.rows[1].id, TITLES],
+  );
+  await pool.query(
+    `INSERT INTO quiz_questions (user_id, quiz_id, kind, question_md, position, options)
+     SELECT $1, $2, CASE n WHEN 3 THEN 'self_check' ELSE 'choice' END, title, 'V' || n,
+            (SELECT jsonb_agg(jsonb_build_object('textMd', answer, 'isCorrect', answer = title)) FROM unnest($3::text[]) answer WHERE n <> 3 OR answer = title)
+     FROM unnest($3::text[]) WITH ORDINALITY AS t (title, n)`,
+    [userId, quizzes.rows[0].id, TITLES.slice(0, 6)],
+  );
+  return { quiz: quizzes.rows[0].id, note: notes.rows[0].id, folder: folders.rows[0].id, entry: entries.rows[0].id, deck: decks.rows[0].id };
 }
 
 test("every page is on the list", () => {

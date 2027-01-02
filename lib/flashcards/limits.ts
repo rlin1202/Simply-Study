@@ -5,4 +5,9 @@ export const LIMITS = {
   side: 1_000,
   /** The page of a deck and a quiz made from it work through all of its cards. */
   cardsPerDeck: 500,
+  quizTitle: 60,
+  questionsPerQuiz: 50,
+  /** The fewest and the most options of a question. */
+  minOptions: 2,
+  maxOptions: 6,
 } as const;

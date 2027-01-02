@@ -12,6 +12,7 @@ export function DescriptionEditor({
   onChange,
   startsWithFocus,
   disabled,
+  hasButtons,
   attributes,
   className,
   ref,
@@ -21,6 +22,7 @@ export function DescriptionEditor({
   /** The student was already waiting in the field. */
   startsWithFocus: boolean;
   disabled: boolean;
+  hasButtons: boolean;
   attributes: Record<string, string>;
   /** For the box around the text. */
   className: string;
@@ -42,7 +44,7 @@ export function DescriptionEditor({
 
   return (
     <div className="flex flex-col gap-1">
-      <TextToolbar editor={editor} isInForm />
+      {hasButtons && <TextToolbar editor={editor} isInForm />}
       <TextArea editor={editor} value={value} className={className} />
     </div>
   );

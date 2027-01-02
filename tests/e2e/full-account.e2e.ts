@@ -41,11 +41,18 @@ const FILL: Record<Limited, string> = {
   flashcards: `INSERT INTO flashcards (user_id, deck_id, front_md, back_md)
     SELECT $1, (SELECT id FROM flashcard_decks WHERE user_id = $1 AND name = 'Deck ' || (n - 1) / ${LIMITS.cardsPerDeck} + 1), left(n || repeat(' **Words** of a question.', 100), ${LIMITS.side}), left(n || repeat(' *Words* of an answer.', 100), ${LIMITS.side})
     FROM generate_series(1, $2::int) n`,
+  quizzes: `INSERT INTO quizzes (user_id, title, deck_id) SELECT $1, 'Quiz ' || n, (SELECT id FROM flashcard_decks WHERE user_id = $1 AND name = 'Deck 1') FROM generate_series(1, $2::int) n`,
 };
 /** Every imported file has its own limit, and all of them count for the page. */
 const IMPORTED = `INSERT INTO calendar_events (user_id, calendar_source_id, ics_uid, title, is_all_day, starts_at, ends_at, timezone, rrule)
   SELECT $1, id, 'uid-' || n, 'Class ' || n, false, '2025-01-01T14:00Z', '2025-01-01T15:00Z', 'America/New_York', 'FREQ=DAILY'
   FROM calendar_sources, generate_series(1, $2::int) n WHERE user_id = $1 AND kind = 'ics_upload'`;
+
+/** Every quiz has all the questions and options it can have. */
+const QUESTIONS = `INSERT INTO quiz_questions (user_id, quiz_id, kind, question_md, position, options)
+  SELECT $1, id, 'choice', left(n || repeat(' **Words** of a question.', 100), ${LIMITS.side}), 'V' || n || 'V',
+    (SELECT jsonb_agg(jsonb_build_object('textMd', left(o || repeat(' Words of an option.', 100), ${LIMITS.side}), 'isCorrect', o = 1)) FROM generate_series(1, ${LIMITS.maxOptions}) o)
+  FROM quizzes, generate_series(1, ${LIMITS.questionsPerQuiz}) n WHERE user_id = $1`;
 
 /** Every task is for another date of one series, so that one series has as many as there can be. */
 const FROM_DATES = `UPDATE tasks SET due_date = NULL, due_at = at, source_event_id = series,
@@ -59,8 +66,9 @@ const FROM_DATES = `UPDATE tasks SET due_date = NULL, due_at = at, source_event_
 const IDS: Record<string, string> = {
   FOLDER: `SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1'`,
   DECK: `SELECT id FROM flashcard_decks WHERE user_id = $1 AND name = 'Deck 1'`,
+  QUIZ: `SELECT id FROM quizzes WHERE user_id = $1 AND title = 'Quiz 1'`,
 };
-const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=FOLDER", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags", "/flashcards", "/flashcards/DECK", "/flashcards/DECK/study"];
+const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=FOLDER", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags", "/flashcards", "/flashcards/DECK", "/flashcards/DECK/study", "/flashcards/quizzes", "/flashcards/quizzes/QUIZ"];
 /** Far above what a page needs, even on a busy test computer. The bugs this is for took 10 to 99 seconds. */
 const MAX_MS = 5_000;
 
@@ -69,6 +77,7 @@ test("no page takes long for a student with a full account", async ({ userPage: 
   for (const [kind, sql] of Object.entries(FILL)) await pool.query(sql, [user.id, MAX_PER_USER[kind as Limited]]);
   await pool.query(IMPORTED, [user.id, MAX_SERIES]);
   await pool.query(FROM_DATES, [user.id]);
+  await pool.query(QUESTIONS, [user.id]);
 
   let pages = PAGES;
   for (const [name, sql] of Object.entries(IDS)) {

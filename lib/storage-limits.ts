@@ -18,6 +18,7 @@ export const MAX_PER_USER = {
   "focus sessions": 10_000,
   decks: 100,
   flashcards: 5_000,
+  quizzes: 200,
 };
 
 export type Limited = keyof typeof MAX_PER_USER;

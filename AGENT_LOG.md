@@ -853,3 +853,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 
 - **Keep what is open by its id, not by its place.** With `isTurned` as a yes or no, a card that another tab deleted made the next one open with its answer.
 - **A page that Next.js keeps needs two decisions:** what goes on when the student comes back (a round in the middle), and what starts again (one that is over).
+
+## 2027-01-02: Quizzes from a deck
+
+- **A wrong option has to be wrong.** Two cards can have the same back, or the same front with two right backs. `generateQuestions` compares what a reader sees (`sameTextKey`), and its tests repeat each rule 200 times, because chance hides a mistake in a single run.
+- **Postgres gives the fields of a `jsonb` object back in another order.** A version made with `JSON.stringify` of the object would never match the one from the form, so it is made from a list of values.
+- **A hook before the second copy.** A deck and a quiz have the same header, list, deletes and focus rules. `useItemList` and `useTextForm` hold them once, so a fix reaches both.

@@ -121,6 +121,30 @@ const FORMS: Form[] = [
     button: "Add card",
   },
   {
+    file: "app/(app)/flashcards/quizzes/new-quiz-dialog.tsx",
+    path: "/flashcards/quizzes",
+    async open(page) {
+      await press("New quiz")(page);
+      await page.getByLabel("Title", { exact: true }).fill("Midterm");
+    },
+    button: "Add quiz",
+  },
+  {
+    file: "app/(app)/flashcards/quizzes/[quizId]/question-dialog.tsx",
+    path: "/flashcards/quizzes",
+    sql: `INSERT INTO quizzes (user_id, title) VALUES ($1, 'Midterm')`,
+    async open(page) {
+      if (page.url().endsWith("/quizzes")) await page.getByRole("link", { name: /^Midterm/ }).click();
+      await press("New question")(page);
+      await page.getByRole("textbox", { name: "Question" }).fill("Is 2 prime?");
+      await page.getByRole("textbox", { name: "Option 1" }).fill("Yes");
+      await page.getByRole("textbox", { name: "Option 2" }).fill("No");
+      await page.getByRole("checkbox", { name: "Option 1 is correct" }).click();
+    },
+    staysAt: /\/flashcards\/quizzes\/.+/,
+    button: "Add question",
+  },
+  {
     file: "app/(app)/settings/tags/edit-tag-dialog.tsx",
     path: "/settings/tags",
     sql: `INSERT INTO tags (user_id, name, color_token) VALUES ($1, 'Math', 'info')`,

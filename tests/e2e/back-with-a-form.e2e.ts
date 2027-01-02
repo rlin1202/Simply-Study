@@ -143,6 +143,32 @@ const FORMS: Form[] = [
     save: "Save",
   },
   {
+    file: "app/(app)/flashcards/quizzes/new-quiz-dialog.tsx",
+    name: "New quiz",
+    path: "/flashcards/quizzes",
+    open: (page) => page.getByRole("button", { name: "New quiz" }).click(),
+    field: "Title",
+    text: "Midterm",
+    save: "Add quiz",
+    leadsOn: true,
+  },
+  {
+    file: "app/(app)/flashcards/quizzes/[quizId]/question-dialog.tsx",
+    name: "Edit question",
+    path: "/flashcards/quizzes",
+    sql: `WITH quiz AS (INSERT INTO quizzes (user_id, title) VALUES ($1, 'Midterm') RETURNING id)
+      INSERT INTO quiz_questions (user_id, quiz_id, kind, question_md, position, options)
+      SELECT $1, id, 'self_check', 'Osmosis', 'V', '[{"textMd": "Water", "isCorrect": true}]' FROM quiz`,
+    async open(page) {
+      await page.goto((await page.getByRole("link", { name: /^Midterm/ }).getAttribute("href"))!);
+      await page.getByRole("button", { name: "Edit Osmosis" }).click();
+      await expect(page.getByRole("textbox", { name: "Question" })).toBeEditable();
+    },
+    field: "Question",
+    text: "Diffusion",
+    save: "Save",
+  },
+  {
     file: "components/rich-text/link-dialog.tsx",
     name: "Add link",
     path: "/journal",

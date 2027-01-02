@@ -19,6 +19,7 @@ import * as ownReminders from "@/db/queries/own-reminders";
 import * as plans from "@/db/queries/planned-work";
 import * as profiles from "@/db/queries/profiles";
 import * as morning from "@/db/queries/reminders";
+import * as quizzes from "@/db/queries/quizzes";
 import * as tags from "@/db/queries/tags";
 import * as tasks from "@/db/queries/tasks";
 import * as schema from "@/db/schema";
@@ -50,6 +51,7 @@ const reminderTimes = { isAllDay: false, startsAt: NOON, timezone: "UTC", rrule:
 const form = (title: string, extra: Partial<tasks.TaskInput> = {}): tasks.TaskInput => ({
   title, descriptionMd: "", priority: "none", dueDate: "2027-01-10", dueAt: null, tagIds: [], checklist: [], ...extra,
 });
+const ask = (questionMd: string) => ({ kind: "choice" as const, questionMd, options: [{ textMd: "Yes", isCorrect: true }, { textMd: "No", isCorrect: false }] });
 const side = (front: string) => ({ frontMd: front, backMd: "Back" });
 
 /** The same UIDs in both calendars, as when a student uploads the files of two terms or schools. */
@@ -117,8 +119,19 @@ async function fill(userId: string) {
     await flashcards.createCard(userId, deckIds[0], id, side(`Card ${n}`));
     return id;
   });
+  // Made from a deck, and with a question of its own.
+  const quizIds = await each(async (n) => {
+    const id = randomUUID();
+    await quizzes.createQuiz(userId, id, { title: `Midterm ${n}`, deckId: deckIds[1], count: 1 });
+    return id;
+  });
+  const questionIds = await each(async (n) => {
+    const id = randomUUID();
+    await quizzes.createQuestion(userId, quizIds[n - 1], id, ask(`Question ${n}`));
+    return id;
+  });
   const [quizId, lectureId] = [await eventId("Quiz 1"), lectureIds[0]];
-  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, folderIds, noteIds, entryIds, reminderIds, ended, active, deckIds, cardIds };
+  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, folderIds, noteIds, entryIds, reminderIds, ended, active, deckIds, cardIds, quizIds, questionIds };
 }
 type Account = Awaited<ReturnType<typeof fill>>;
 
@@ -162,7 +175,7 @@ async function changesOf(run: () => Promise<unknown>) {
 
   const titles = new Map<unknown, unknown>();
   for (const { row } of [...after.values(), ...before.values()]) {
-    titles.set(row.id, row.title || row.name || row.frontMd || (row.entryNumber ? `Entry ${row.entryNumber}` : row.status));
+    titles.set(row.id, row.title || row.name || row.frontMd || (row.questionMd && String(row.questionMd).replace(/Extra .*/, "from a card")) || (row.entryNumber ? `Entry ${row.entryNumber}` : row.status));
   }
   const nameOf = ({ table, row }: { table: string; row: Row }) => {
     const names = [row.id, row.taskId, row.tagId].map((id) => id && titles.get(id)).filter(Boolean);
@@ -196,6 +209,8 @@ const firstPlan = async () => (await plans.listPlannedFor(userA, a.taskIds[0]))[
 const version = async (id: string, date?: string) => (await ownEvents.getOwnEvent(userA, id, date))!.version;
 const reminderVersion = async () =>
   (await ownReminders.listReminders(userA, NOW)).find(({ id }) => id === a.reminderIds[0])!.version;
+const questionVersion = async () =>
+  (await quizzes.listQuestions(userA, a.quizIds[0])).find(({ id }) => id === a.questionIds[0])!.version;
 const cardVersion = async () =>
   (await flashcards.listCards(userA, a.deckIds[0])).find(({ id }) => id === a.cardIds[0])!.version;
 const later = { from: { dueDate: "2027-01-10", dueAt: null }, to: { dueDate: "2027-01-12", dueAt: null } };
@@ -526,6 +541,51 @@ const WRITES: Record<string, Write> = {
   deleteCard: {
     run: (caller) => flashcards.deleteCard(caller, a.cardIds[0]),
     changes: ["- flashcards Card 1"],
+  },
+  "deleteDeck, with quizzes made from it": {
+    before: () => quizzes.createQuiz(userA, randomUUID(), { title: "Other deck", deckId: a.deckIds[0], count: 1 }),
+    run: (caller) => flashcards.deleteDeck(caller, a.deckIds[1]),
+    changes: [
+      "- flashcard_decks Deck 2",
+      "- flashcards Extra 1.2",
+      "- flashcards Extra 2.2",
+      "~ quiz_questions from a card: flashcardId",
+      "~ quiz_questions from a card: flashcardId",
+      "~ quizzes Midterm 1: deckId",
+      "~ quizzes Midterm 2: deckId",
+    ],
+  },
+  createQuiz: {
+    run: (caller) => quizzes.createQuiz(caller, randomUUID(), { title: "New quiz", deckId: a.deckIds[1], count: 1 }),
+    changes: ["+ quiz_questions from a card", "+ quizzes New quiz"],
+  },
+  renameQuiz: {
+    run: (caller) => quizzes.renameQuiz(caller, a.quizIds[0], "New title"),
+    changes: ["~ quizzes Midterm 1: title"],
+  },
+  deleteQuiz: {
+    run: (caller) => quizzes.deleteQuiz(caller, a.quizIds[0]),
+    changes: [
+      "- quiz_questions Question 1",
+      "- quiz_questions from a card",
+      "- quizzes Midterm 1",
+    ],
+  },
+  createQuestion: {
+    run: (caller) => quizzes.createQuestion(caller, a.quizIds[0], randomUUID(), ask("New question")),
+    changes: ["+ quiz_questions New question"],
+  },
+  "createQuestion, the second try": {
+    run: (caller) => quizzes.createQuestion(caller, a.quizIds[0], a.questionIds[0], ask("New text")),
+    changes: ["~ quiz_questions Question 1: questionMd"],
+  },
+  updateQuestion: {
+    run: async (caller) => quizzes.updateQuestion(caller, a.questionIds[0], await questionVersion(), ask("New text")),
+    changes: ["~ quiz_questions Question 1: questionMd"],
+  },
+  deleteQuestion: {
+    run: (caller) => quizzes.deleteQuestion(caller, a.questionIds[0]),
+    changes: ["- quiz_questions Question 1"],
   },
 };
 

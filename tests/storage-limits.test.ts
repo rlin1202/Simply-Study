@@ -7,6 +7,7 @@ import {
   previewUploadAction,
 } from "@/app/(app)/calendar/actions";
 import { createCardAction, createDeckAction } from "@/app/(app)/flashcards/actions";
+import { createQuizAction } from "@/app/(app)/flashcards/quizzes/actions";
 import { endSession, startSession } from "@/app/(app)/focus/actions";
 import { createJournalEntryAction } from "@/app/(app)/journal/actions";
 import { createNoteAction } from "@/app/(app)/notes/actions";
@@ -86,6 +87,7 @@ let tagNumber = 0;
 const newFolder = () => createFolderAction(`Folder ${++tagNumber}`);
 const newTag = () => createTagAction({ name: `Tag ${++tagNumber}`, colorToken: "info" });
 const newDeck = () => createDeckAction(randomUUID(), `Deck ${++tagNumber}`);
+const newQuiz = () => createQuizAction(randomUUID(), { title: "Midterm", deckId: null, count: 1 });
 const decks = new Map<string, string>();
 async function newCard() {
   const deckId = decks.get(session.userId) ?? randomUUID();
@@ -120,6 +122,7 @@ it.each<[Limited, () => Promise<unknown>]>([
   ["focus sessions", newSession],
   ["decks", newDeck],
   ["flashcards", newCard],
+  ["quizzes", newQuiz],
   ["calendars", () => importUploadAction(upload())],
 ])("refuses more %s than the limit, counting only the user's own", async (kind, create) => {
   const refusal = expect.stringContaining(`You have reached the limit of 1 ${kind}.`);

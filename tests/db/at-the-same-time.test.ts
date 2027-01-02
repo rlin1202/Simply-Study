@@ -13,6 +13,7 @@ import { createJournalEntry, getJournalEntry, saveJournalEntry } from "@/db/quer
 import { createOwnEvent, getOwnEvent, updateOwnEvent, updateOwnOccurrence } from "@/db/queries/own-events";
 import { createReminder, finishReminder, listReminders, unfinishReminder, updateReminder } from "@/db/queries/own-reminders";
 import { changePlannedWork, listPlannedFor, planWork } from "@/db/queries/planned-work";
+import { createQuestion, createQuiz } from "@/db/queries/quizzes";
 import { createTask, moveTask } from "@/db/queries/tasks";
 import { calendarEvents, focusSessions, reminders, taskDoBlocks, tasks } from "@/db/schema";
 import { NO_REPEAT } from "@/lib/calendar/repeat";
@@ -73,7 +74,11 @@ const LOCKED: Record<Parameters<typeof lockForUser>[1], Record<string, () => Pro
     updateOwnOccurrence: () => updateOwnOccurrence(userId, randomUUID(), "", "", texts, when, "UTC"),
   },
   reminders: { createReminder: () => createReminder(userId, "Water", daily, false, NOW) },
-  flashcards: { createCard: () => createCard(userId, randomUUID(), randomUUID(), { frontMd: "Front", backMd: "Back" }) },
+  flashcards: {
+    createCard: () => createCard(userId, randomUUID(), randomUUID(), { frontMd: "Front", backMd: "Back" }),
+    createQuiz: () => createQuiz(userId, randomUUID(), { title: "Midterm", deckId: null, count: 1 }),
+    createQuestion: () => createQuestion(userId, randomUUID(), randomUUID(), { kind: "choice", questionMd: "Which?", options: [] }),
+  },
 };
 const cases = Object.entries(LOCKED).flatMap(([scope, queries]) =>
   Object.entries(queries).map(([name, run]) => ({ scope: scope as keyof typeof LOCKED, name, run })),

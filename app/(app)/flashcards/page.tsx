@@ -12,14 +12,16 @@ import { listDecks } from "@/db/queries/flashcards";
 import { requireUserId } from "@/lib/auth/session";
 import { countOf } from "@/lib/flashcards/text";
 
-import { NewDeckButton } from "./new-deck-button";
 import { CardGrid, ListSkeleton } from "./card-grid";
+import { FlashcardsTabs } from "./flashcards-tabs";
+import { NewDeckButton } from "./new-deck-button";
 
 export const metadata: Metadata = { title: "Flashcards" };
 
 export default function FlashcardsPage() {
   return (
     <AppPage title="Flashcards" action={<NewDeckButton />}>
+      <FlashcardsTabs />
       <ListErrorBoundary what="your decks">
         <Suspense fallback={<ListSkeleton label="Loading your decks" />}>
           <DeckList />

@@ -21,6 +21,7 @@ import { deleteCardAction, deleteDeckAction, renameDeckAction } from "../actions
 import { CardText } from "../card-text";
 import { ItemHeader } from "../item-header";
 import { NameDialog } from "../name-dialog";
+import { NewQuizButton } from "../quizzes/new-quiz-button";
 import { useItemList } from "../use-item-list";
 import { CardDialog } from "./card-dialog";
 
@@ -78,6 +79,7 @@ export function DeckScreen({ deck, cards }: { deck: Deck; cards: Flashcard[] }) 
                 Study
               </Link>
             </Button>
+            <NewQuizButton deck={{ ...deck, cardCount: cards.length }} />
           </div>
         )}
         {cards.length === 0 ? (
