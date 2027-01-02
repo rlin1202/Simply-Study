@@ -69,8 +69,8 @@ export function NoteSearch({ timezone, children }: { timezone: string; children:
         )}
       </search>
       {/* Always there, because screen readers miss a region that comes together with its text. */}
-      <p role="status" className="text-sm text-muted-foreground not-empty:mb-3">
-        {answer && "notes" in answer && countOf(answer.notes.length, answer.hasMore)}
+      <p role="status" className="text-sm wrap-anywhere text-muted-foreground not-empty:mb-3">
+        {answer && "notes" in answer && <Count of={answer} />}
       </p>
       {!query ? (
         children
@@ -91,9 +91,15 @@ export function NoteSearch({ timezone, children }: { timezone: string; children:
   );
 }
 
-function countOf(count: number, hasMore: boolean): string {
-  if (hasMore) return `The first ${count} notes found. Add a word to find fewer.`;
-  return count === 1 ? "1 note found" : `${count} notes found`;
+/** With the words, because a screen reader says nothing when the same number stands there again. */
+function Count({ of: { query, notes, hasMore } }: { of: { query: string; notes: FoundItem[]; hasMore: boolean } }) {
+  const count = notes.length;
+  return (
+    <>
+      {hasMore ? `The first ${count} notes` : count === 1 ? "1 note" : `${count} notes`} found for “
+      <bdi>{query}</bdi>”{hasMore && ". Add a word to find fewer."}
+    </>
+  );
 }
 
 function Results({ notes, words, timezone }: { notes: FoundItem[]; words: string[]; timezone: string }) {

@@ -1,3 +1,4 @@
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import type { FoundNote, NoteSearch } from "@/db/queries/note-search";
@@ -31,12 +32,17 @@ async function ask(query: string): Promise<SearchAnswer> {
  * answer is on its way only the newest query waits, and what was typed in between is never asked.
  *
  * `answer` can still be the one of an earlier query, so the list doesn't flash with every letter.
+ * After an empty query it starts anew.
  */
 export function useNoteSearch(query: string) {
   const [answer, setAnswer] = useState<SearchAnswer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const wanted = useRef<{ query: string } | null>(null);
   const isAsking = useRef(false);
+  // The next search is a new one, and would start with this answer. Next.js also keeps this page when a
+  // note is opened from it, without the query, and coming back shows the answer at once.
+  const isOpen = usePathname() === "/notes";
+  if (isOpen && !query && answer) setAnswer(null);
 
   // Next.js hides a page that was left. Coming back runs this again, which shows what has changed.
   useEffect(() => {

@@ -5,7 +5,7 @@ test.use({ baseURL: NO_DATABASE_URL });
 
 const NO_NOTE = "00000000-0000-4000-8000-000000000000";
 
-for (const path of ["/", "/tasks", "/calendar", "/notes", `/notes/${NO_NOTE}`, "/journal", `/journal/${NO_NOTE}`, "/reminders", "/settings/account"]) {
+for (const path of ["/", "/tasks", "/calendar", "/notes", `/notes?folder=${NO_NOTE}`, `/notes/${NO_NOTE}`, "/journal", `/journal/${NO_NOTE}`, "/reminders", "/settings/account"]) {
   test(`${path} keeps its navigation while the database is down`, async ({ userPage: page }) => {
     await page.goto(path);
     // The wording differs, because some pages only lose one part.

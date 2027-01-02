@@ -75,7 +75,8 @@ export function SearchSelect({
         <PopoverContent
           align="start"
           aria-label={label}
-          className="flex w-(--radix-popover-trigger-width) flex-col gap-2 overflow-hidden"
+          // Beside a label on a phone, the button alone is too narrow for a list.
+          className="flex w-(--radix-popover-trigger-width) min-w-72 flex-col gap-2 overflow-hidden"
         >
           <SearchList
             groups={groups}
@@ -127,7 +128,12 @@ function SearchList({
   // Opens at the chosen option, and follows the arrow keys from there.
   useLayoutEffect(() => {
     const element = active === undefined ? null : document.getElementById(`${id}-${active}`);
-    element?.scrollIntoView({ block: "nearest" });
+    const show = () => element?.scrollIntoView({ block: "nearest" });
+    show();
+    // The list gets its width only after it is on the page, and long labels then take more lines.
+    const observer = new ResizeObserver(show);
+    if (list.current) observer.observe(list.current);
+    return () => observer.disconnect();
   }, [id, active]);
 
   function search(next: string) {
@@ -192,7 +198,8 @@ function SearchList({
                 onClick={() => onChoose(option.value)}
                 className={cn(
                   menuItem,
-                  "pr-8 hover:bg-accent hover:text-accent-foreground",
+                  // Room between labels, or one that takes several lines runs into the next.
+                  "py-2 pr-8 leading-snug wrap-anywhere hover:bg-accent hover:text-accent-foreground",
                   option === current &&
                     "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:-outline-offset-2",
                 )}

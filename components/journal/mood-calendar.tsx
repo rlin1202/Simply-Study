@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,9 @@ import { MoodFace } from "./mood-face";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+/** A pause this long means that a typed date is whole. Until then, its parts can be other real dates. */
+export const TYPING_PAUSE_MS = 700;
+
 /**
  * One month with a face on every day that has an entry, and under it a way to look up any day. The
  * arrows and the list of months have only months with entries, so nobody turns empty pages.
@@ -53,18 +56,34 @@ export function MoodCalendar({ entries }: { entries: JournalListItem[] }) {
   const index = chosen && months.includes(chosen) ? months.indexOf(chosen) : months.length - 1;
   const month = months[index];
 
-  // What the date field holds. Typing the year 2026 goes through 0002, which is no day to look for.
+  /** What the date field holds, and the date that was looked up. */
   const [typed, setTyped] = useState("");
-  const wanted = daySchema.safeParse(typed).data;
+  const [lookedUp, setLookedUp] = useState("");
+  // Typing the year 2026 goes through 0002, which is no day to look for.
+  const wanted = daySchema.safeParse(lookedUp).data;
   const result = useRef<HTMLDivElement>(null);
+  // A date that is picked is whole at once. Only the keyboard changes it part by part.
+  const isTyping = useRef(false);
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(pause.current), []);
 
   function showMonth(next: string) {
     setMonth(next);
-    setTyped("");
+    lookUp("");
   }
   function lookUp(day: string) {
+    clearTimeout(pause.current);
     setTyped(day);
+    setLookedUp(day);
     if (byDay.has(day)) setMonth(monthOf(day));
+  }
+  function type(day: string) {
+    if (!isTyping.current) return lookUp(day);
+    clearTimeout(pause.current);
+    setTyped(day);
+    // The result of the date before would be wrong, and an empty status isn't read out.
+    setLookedUp("");
+    if (day) pause.current = setTimeout(() => lookUp(day), TYPING_PAUSE_MS);
   }
   function showDay(day: string) {
     flushSync(() => lookUp(day));
@@ -155,7 +174,19 @@ export function MoodCalendar({ entries }: { entries: JournalListItem[] }) {
           value={typed}
           // Without it, a year could have six digits.
           max="2199-12-31"
-          onChange={(event) => lookUp(event.target.value)}
+          onKeyDown={(event) => {
+            isTyping.current = true;
+            if (event.key === "Enter") lookUp(typed);
+          }}
+          onPointerDown={() => {
+            isTyping.current = false;
+          }}
+          onChange={(event) => type(event.target.value)}
+          // Leaving the field ends the typing.
+          onBlur={() => {
+            isTyping.current = false;
+            if (typed !== lookedUp) lookUp(typed);
+          }}
           className="w-44 tabular-nums"
         />
         <Found ref={result} day={wanted} {...(wanted ? findByDay(days, wanted) : NOTHING)} />

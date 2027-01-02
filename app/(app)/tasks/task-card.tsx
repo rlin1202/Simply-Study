@@ -154,7 +154,7 @@ function CardMenu({
           <EllipsisIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" aria-labelledby={cardMenuId(task.id)}>
         <DropdownMenuItem onSelect={() => actions.onEdit(task)}>
           <PencilIcon aria-hidden />
           Edit

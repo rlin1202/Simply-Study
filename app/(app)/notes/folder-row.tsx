@@ -24,7 +24,7 @@ export function FolderRow({ folders, view }: { folders: NoteFolder[]; view: Note
   // Next.js keeps a page that you leave, so an open dialog would still be there on return.
   useLayoutEffect(() => () => setIsAdding(false), []);
 
-  // On a phone the row scrolls, and the open folder can be outside of it.
+  // The row scrolls, and the open folder can be outside of it.
   const row = useRef<HTMLUListElement>(null);
   const href = viewHref(view);
   useEffect(() => {
@@ -32,9 +32,12 @@ export function FolderRow({ folders, view }: { folders: NoteFolder[]; view: Note
     const list = row.current;
     if (!current || !list) return;
     const [link, area] = [current.getBoundingClientRect(), list.getBoundingClientRect()];
+    // Not scrollIntoView, which would also move the page.
     if (link.left < area.left || link.right > area.right) {
-      // Not scrollIntoView, which would also move the page.
       list.scrollLeft += link.left - area.left - (area.width - link.width) / 2;
+    }
+    if (link.top < area.top || link.bottom > area.bottom) {
+      list.scrollTop += link.top - area.top - (area.height - link.height) / 2;
     }
   }, [href]);
 
@@ -61,7 +64,8 @@ export function FolderRow({ folders, view }: { folders: NoteFolder[]; view: Note
   return (
     <div className="mb-4 flex items-start gap-2">
       <nav aria-label="Folders" className="min-w-0 flex-1">
-        <ul ref={row} className="flex gap-2 overflow-x-auto md:flex-wrap">
+        {/* The next line shows a little, so that it can be seen to scroll. */}
+        <ul ref={row} className="flex gap-2 overflow-x-auto md:max-h-36 md:flex-wrap md:overflow-y-auto">
           {link({ kind: "all" }, "All notes")}
           {folders.map(({ id, name }) => link({ kind: "folder", folderId: id }, name, FolderIcon))}
           {link({ kind: "archived" }, "Archived", ArchiveIcon)}

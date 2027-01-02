@@ -112,3 +112,22 @@ it("shows why a tag wasn't deleted until the next try", async () => {
   await user.click(button("Delete"));
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("gives the focus back to the button when deleting fails after a while", async () => {
+  let refuse!: () => void;
+  mocked.deleteTagAction.mockReturnValue(
+    new Promise((resolve) => (refuse = () => resolve({ ok: false, error: "It is gone." }))),
+  );
+  const user = userEvent.setup();
+  render(<TagList tags={[math]} />);
+
+  await user.click(button("Delete Math"));
+  await user.click(button("Delete"));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  // A second delete has to wait for the first.
+  await user.click(button("Delete Math"));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  refuse();
+  await screen.findByRole("alert");
+  expect(document.activeElement).toBe(button("Delete Math"));
+});

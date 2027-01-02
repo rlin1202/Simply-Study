@@ -77,8 +77,8 @@ async function EntryList() {
         className={TO_THE_EDGES}
         left={
           // It scrolls by itself when a day's entries make it higher than the window. The padding leaves
-          // room for the focus rings.
-          <div className="md:sticky md:top-16 md:-m-2 md:max-h-[calc(100dvh-5rem)] md:overflow-y-auto md:p-2 lg:top-6 lg:max-h-[calc(100dvh-3rem)]">
+          // room for the focus rings, also at the sides of an entry, which reaches 8px into it.
+          <div className="md:sticky md:top-16 md:-mx-3 md:-my-2 md:max-h-[calc(100dvh-5rem)] md:overflow-y-auto md:px-3 md:py-2 lg:top-6 lg:max-h-[calc(100dvh-3rem)]">
             <MoodCalendar entries={entries} />
           </div>
         }

@@ -19,7 +19,7 @@ export function PageFocus() {
 
 // On the page that the browser loaded, nothing had the focus, so there is nothing to give back.
 // Read before React runs, because a quick click can leave that page before its effects do.
-export const loadedPath = typeof window === "undefined" ? null : window.location.pathname;
+const loadedPath = typeof window === "undefined" ? null : window.location.pathname;
 let hasNavigated = false;
 
 /** Lets the next page take the focus although the address stays the same, as after an error. */

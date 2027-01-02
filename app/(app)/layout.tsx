@@ -10,6 +10,7 @@ import { SignOutButton } from "@/components/shell/sign-out-button";
 import { ThemeSwitcher } from "@/components/shell/theme-switcher";
 import { requireAccount } from "@/lib/auth/session";
 
+import { FocusMemoryProvider } from "./focus/focus-memory";
 import { loadReminders } from "./reminders/load";
 import { ReminderNotices } from "./reminders/reminder-notices";
 
@@ -37,7 +38,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
       {/* The bottom padding keeps the end of the page clear of the fixed bar on phones. */}
       <div className="flex min-w-0 flex-1 flex-col max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] focus-mode:pb-0">
-        {children}
+        <FocusMemoryProvider>{children}</FocusMemoryProvider>
       </div>
       <BottomNav />
     </div>

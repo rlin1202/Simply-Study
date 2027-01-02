@@ -73,6 +73,16 @@ describe("searchNotes", () => {
     expect(await titles("übung")).toEqual(["One sign", "Two signs"]);
     expect(await titles("übung".normalize("NFD"))).toEqual(["One sign", "Two signs"]);
     expect(await titles("café im")).toEqual(["One sign", "Two signs"]);
+    // Their letters from A to Z are looked for first, in any case too.
+    expect(await titles("IM ÜBUNG")).toEqual(["One sign", "Two signs"]);
+    expect(await titles("übung missing")).toEqual([]);
+    expect(await titles("ubung")).toEqual([]);
+    expect(await titles("öbung")).toEqual([]);
+    // The only two signs that become a letter from A to Z in lower case.
+    await write("Dotted I", "CAFÉ İSTANBUL");
+    await write("Kelvin", "ÜBUNG bei 300\u212A");
+    expect(await titles("café istanbul")).toEqual(["Dotted I"]);
+    expect(await titles("übung 300k")).toEqual(["Kelvin"]);
     expect(await titles("細胞")).toEqual(["Japanese"]);
     expect(await titles("κυττ")).toEqual(["Greek"]);
   });

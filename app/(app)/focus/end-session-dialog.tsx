@@ -18,6 +18,7 @@ import { MAX_NOTE_LENGTH } from "@/lib/focus/limits";
 import { abandonIfStale, closeSession } from "@/lib/focus/transitions";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 
+import { useFocusMemory } from "./focus-memory";
 import type { ActivityLog } from "./use-activity";
 import type { EndProblem } from "./use-focus-session";
 import { useNow } from "./use-now";
@@ -41,8 +42,14 @@ export function EndSessionDialog({
   const id = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [stoppingPoint, setStoppingPoint] = useState("");
-  const [nextAction, setNextAction] = useState("");
+  const memory = useFocusMemory();
+  const [kept] = useState(() => memory?.endingOf(session.id));
+  const [stoppingPoint, setStoppingPoint] = useState(kept?.stoppingPoint ?? "");
+  const [nextAction, setNextAction] = useState(kept?.nextAction ?? "");
+  useEffect(
+    () => memory?.rememberEnding(session.id, { stoppingPoint, nextAction }),
+    [memory, session.id, stoppingPoint, nextAction],
+  );
   // Decided when the dialog opens, because what is typed in it is an activity too.
   const [away, setAway] = useState<Away | null>(null);
   const [until, setUntil] = useState<Date | null>(null);

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { ActiveFocusSession, FocusPlan, ReadyToResumeNote } from "@/db/queries/focus";
 import { actionError, APP_UPDATED, isAppUpdated } from "@/lib/action-error";
@@ -10,6 +10,7 @@ import { getPhaseTiming } from "@/lib/focus/timer";
 import { keepsPromise } from "@/lib/focus/transitions";
 
 import * as actions from "./actions";
+import { useFocusMemory } from "./focus-memory";
 
 const NO_LONGER_ACTIVE =
   "That session is no longer active. It ended in another tab, or after 12 hours away.";
@@ -36,23 +37,28 @@ function phaseLabel(session: ActiveFocusSession): string {
 export function useFocusSession(
   initialSession: ActiveFocusSession | null,
   initialNote: ReadyToResumeNote | null,
-  /** When the server read that note. */
+  /** When the server read them. */
   loadedAt: number,
 ) {
-  const [session, setSession] = useState(initialSession);
-  const [note, setNote] = useState(initialNote);
+  const memory = useFocusMemory();
+  const [first] = useState(() => {
+    const sent = { loadedAt, session: initialSession, note: initialNote };
+    return memory?.newest(sent) ?? sent;
+  });
+  const [session, setSession] = useState(first.session);
+  const [note, setNote] = useState(first.note);
   /** The session that was just ended here, to write about it. */
   const [endedId, setEndedId] = useState<string | null>(null);
   // Next.js keeps this page while the student is on another one. They may have deleted the session of
   // this note from the history there, so what the server read last counts.
-  const [noteLoadedAt, setNoteLoadedAt] = useState(loadedAt);
+  const [noteLoadedAt, setNoteLoadedAt] = useState(first.loadedAt);
   if (loadedAt > noteLoadedAt) {
     setNoteLoadedAt(loadedAt);
     setEndedId(null);
     setNote(initialNote);
   }
   // A session that was already there when the student opened the page waits for "Resume or end?".
-  const [isReturning, setIsReturning] = useState(initialSession !== null);
+  const [isReturning, setIsReturning] = useState(first.session !== null);
   // Next.js hides a page that was left and keeps its state, so coming back has to ask again.
   const isShown = useRef(true);
   useLayoutEffect(() => {
@@ -66,22 +72,25 @@ export function useFocusSession(
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /** Takes over the server's answer. Null means that the session is over. */
+  useEffect(() => memory?.remember({ loadedAt: noteLoadedAt, session, note }), [memory, noteLoadedAt, session, note]);
+
   // For what has to know it before the next render.
-  const latest = useRef(initialSession);
+  const latest = useRef(first.session);
   const completing = useRef<Promise<unknown> | null>(null);
   // A message about starting belongs to that button, which can be far below the top of the page.
   const [isStarting, setIsStarting] = useState(false);
 
+  /** Takes over the server's answer. Null means that the session is over. */
   const accept = useCallback((next: ActiveFocusSession | null, label: string) => {
     latest.current = next;
+    memory?.rememberSession(next);
     setSession(next);
     setIsStarting(false);
     // An answer can arrive after the student has left the page.
     setIsReturning(!isShown.current);
     setEvent(next && timerEvent(label, next));
     setError(next ? null : NO_LONGER_ACTIVE);
-  }, []);
+  }, [memory]);
 
   /** The server noted that the student is at work, which the 12-hour rule counts from. */
   const noteActivity = useCallback((id: string, lastActiveAt: Date) => {

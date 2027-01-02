@@ -309,6 +309,20 @@ describe("the task of an entry", () => {
     expect(await saveJournalEntry(userA, created, 0, draft("New", { taskId }), DAY)).toEqual({ status: "saved", version: 2 });
   });
 
+  it("is no change by someone else if it was deleted, so the browser finds its own earlier save", async () => {
+    const [taskId, other] = [await newTask(userA), await newTask(userA)];
+    const id = randomUUID();
+    await saveJournalEntry(userA, id, 0, draft("Text", { taskId }), DAY);
+    await deleteTask(userA, taskId);
+    const lost = draft("Its answer got lost", { taskId });
+    await saveJournalEntry(userA, id, 2, lost);
+    const next = { ...lost, bodyMd: "Typed since" };
+    expect(await saveJournalEntry(userA, id, 2, next)).toEqual({ status: "conflict", version: 3, draft: lost });
+    // A task that is still there was taken away by someone.
+    const answer = await saveJournalEntry(userA, id, 2, { ...next, taskId: other });
+    expect(answer).toMatchObject({ status: "conflict", draft: { taskId: null } });
+  });
+
   it("is never one of another student", async () => {
     const theirs = await newTask(userB);
     const [created, changed] = [randomUUID(), await blankEntry(userA, DAY)];

@@ -164,9 +164,9 @@ export function EntryEditor({
                 value={draft.moodLevel}
                 onChange={(moodLevel) => saver.change({ ...draft, moodLevel })}
               />
-              {/* Side by side on a phone, so that the text begins higher up. */}
-              <div className="flex flex-col gap-5 max-md:grid max-md:grid-cols-2 max-md:gap-3">
-                <div className="flex min-w-0 flex-col gap-2">
+              {/* On a phone the labels stand beside the fields, so that the text begins higher up. */}
+              <div className="flex flex-col gap-5 max-md:grid max-md:grid-cols-[auto_1fr] max-md:items-center max-md:gap-x-3 max-md:gap-y-2">
+                <div className="flex min-w-0 flex-col gap-2 max-md:contents">
                   <Label htmlFor={`${id}-type`} className="text-muted-foreground">
                     Type
                   </Label>
@@ -188,7 +188,7 @@ export function EntryEditor({
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex min-w-0 flex-col gap-2 max-md:contents">
                   <SearchSelect
                     id={`${id}-task`}
                     label="Task"
