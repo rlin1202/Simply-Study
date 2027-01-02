@@ -23,26 +23,30 @@ const AROUND = 400;
 
 const isAtoZ = (word: string) => /^[\x01-\x7f]*$/.test(word);
 
-/**
- * The text in lower case. Postgres does that five times as fast for A to Z only, and that is enough
- * unless a word has other letters.
- */
-const lower = (text: SQL, words: string[]) =>
-  words.every(isAtoZ)
-    ? sql`lower((${text}) COLLATE "C")`
-    : sql`lower(${text})`;
+/** The only signs of other alphabets that become a letter from A to Z in lower case: "İ", and the one for Kelvin. */
+const BECOME_A_TO_Z = [["i", "\u0130"], ["k", "\u212a"]] as const;
 
 /**
- * The longest piece of a word that every match has to have in the quick lower case too, like "bung" of
- * "übung". "i" and "k" aren't in it, because the quick one leaves "İ" and the Kelvin sign as they are.
+ * The text in lower case. Postgres does that five times as fast for A to Z only, and that is enough
+ * unless a word has other letters, or the text has a sign that becomes a letter of a word.
  */
+function lower(text: SQL, words: string[]): SQL {
+  if (!words.every(isAtoZ)) return sql`lower(${text})`;
+  const quick = sql`lower((${text}) COLLATE "C")`;
+  const signs = BECOME_A_TO_Z.filter(([letter]) => words.some((word) => word.toLowerCase().includes(letter)));
+  if (signs.length === 0) return quick;
+  const hasSign = signs.map(([, sign]) => sql`strpos(${text}, ${sign}) > 0`);
+  return sql`CASE WHEN ${sql.join(hasSign, sql` OR `)} THEN lower(${text}) ELSE ${quick} END`;
+}
+
+/** The longest piece of a word without other letters, like "bung" of "übung". Both forms of "ü" leave it as it is. */
 const plainPart = (word: string) =>
-  word.split(/[^\x01-\x7f]|[ik]/i).reduce((longest, part) => (part.length > longest.length ? part : longest), "");
+  word.split(/[^\x01-\x7f]+/).reduce((longest, part) => (part.length > longest.length ? part : longest), "");
 
 /** Where a word starts in a text that is already in lower case, or null. "é" can be one sign or two. */
 function placeOf(word: string, text: SQL): SQL {
   const places = [...new Set([word, word.normalize("NFD")])].map(
-    (form) => sql`nullif(strpos(${text}, ${lower(sql`${form}::text`, [word])}), 0)`,
+    (form) => sql`nullif(strpos(${text}, lower(${form}::text)), 0)`,
   );
   return sql`least(${sql.join(places, sql`, `)})`;
 }
@@ -75,8 +79,10 @@ export async function searchNotes(
   // OFFSET 0 keeps Postgres from working out the lower case again for every word.
   const columns = sql`${notes.id}, ${notes.title}, ${notes.lastEditedAt}`;
   const whole = sql`${notes.title} || E'\\n' || ${notes.bodyMd}`;
-  const textsWith = (signs: string[]) =>
-    sql`(SELECT ${columns}, ${lower(whole, signs)} AS text FROM ${notes} WHERE ${notesOf(userId)} OFFSET 0) AS ${notes}`;
+  const textsWith = (parts: string[]) => sql`(
+      SELECT ${columns}, ${lower(sql`text`, parts)} AS text
+      FROM (SELECT ${columns}, ${whole} AS text FROM ${notes} WHERE ${notesOf(userId)} OFFSET 0) AS ${notes} OFFSET 0
+    ) AS ${notes}`;
   // If a word has other letters, its letters from A to Z are looked for first. Most notes drop out
   // there, and only the rest need the slow lower case. COLLATE, because the text only knew A to Z.
   const plainParts = words.map(plainPart).filter(Boolean);
