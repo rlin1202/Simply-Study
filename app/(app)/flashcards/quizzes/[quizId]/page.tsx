@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
-import { hasOpenAttempt } from "@/db/queries/quiz-attempts";
+import { hasOpenAttempt, listResults } from "@/db/queries/quiz-attempts";
 import { listQuestions } from "@/db/queries/quizzes";
+import { requireProfile } from "@/lib/auth/session";
 
 import { findQuiz, loadQuiz } from "./load-quiz";
 import { QuizScreen } from "./quiz-screen";
@@ -16,9 +17,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** loading.tsx is the Suspense boundary around this page. */
 export default async function QuizPage({ params }: Props) {
   const { userId, quiz } = await loadQuiz((await params).quizId);
-  const [questions, isStarted] = await Promise.all([
+  const [questions, isStarted, results, { timezone }] = await Promise.all([
     listQuestions(userId, quiz.id),
     hasOpenAttempt(userId, quiz.id),
+    listResults(userId, quiz.id),
+    requireProfile(),
   ]);
-  return <QuizScreen key={quiz.id} quiz={quiz} questions={questions} isStarted={isStarted} />;
+  const time = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  return (
+    <QuizScreen
+      key={quiz.id}
+      quiz={quiz}
+      questions={questions}
+      isStarted={isStarted}
+      results={results.map(({ finishedAt, ...result }) => ({ ...result, when: time.format(finishedAt) }))}
+    />
+  );
 }

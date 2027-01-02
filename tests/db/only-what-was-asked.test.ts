@@ -626,6 +626,14 @@ const WRITES: Record<string, Write> = {
       "~ quiz_attempts of Midterm 1: finishedAt, correctCount",
     ],
   },
+  deleteAttempt: {
+    run: (caller) => attempts.deleteAttempt(caller, a.attemptIds[0]),
+    changes: [
+      "- quiz_attempt_responses Question 1",
+      "- quiz_attempt_responses from a card",
+      "- quiz_attempts of Midterm 1",
+    ],
+  },
   finishAttempt: {
     run: (caller) => attempts.finishAttempt(caller, a.attemptIds[0], NOW),
     changes: ["~ quiz_attempts of Midterm 1: finishedAt, correctCount"],

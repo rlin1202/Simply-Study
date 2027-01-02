@@ -705,9 +705,10 @@ The Focus part was released on 2027-01-01, with migration 0012. Those are the it
   - *Chosen by Claude:* the front always comes first. *Trade-off:* practicing the other way around, as with words of a language, needs a second deck.
 - **Quizzes from a deck, and questions of your own (built).** A quiz is a list of questions that can be edited afterwards, or written by hand from the start.
   - *Chosen by Claude:* the front of a card asks, its back is the right option, and three backs from the same deck are the wrong ones. *Trade-off:* in a deck with mixed subjects a wrong option can be easy to spot, but the app needs no AI, and nothing leaves it.
-  - *Chosen by Claude:* a wrong option never says the same as the right one, in other words "thymine" and "**Thymine**" count as one answer, and it never comes from a card with the same front. *Trade-off:* two backs that mean the same in other words, such as "H2O" and "water", can still stand side by side.
+  - *Chosen by Claude:* a wrong option never says the same as the right one, so "thymine" and "**Thymine**." count as one answer, and it never comes from a card with the same front. *Trade-off:* two backs that mean the same in other words, such as "H2O" and "water", can still stand side by side.
   - *Chosen by Claude:* with fewer than three wrong answers, the student thinks of the answer, looks at it and says whether they knew it. *Trade-off:* a small deck gives no options to choose from, but also none that are silly.
   - *Chosen by Claude:* the questions are copies. Changing a card later doesn't change a quiz. *Trade-off:* a typo has to be corrected twice, but a question that was edited by hand is never overwritten.
+  - *Chosen by Claude:* two options written by hand may be as close as "AA" and "Aa", and only the same text twice is refused. *Trade-off:* the app doesn't notice "Yes" beside "yes".
   - *Chosen by Claude:* a question has two to six options, and one or more of them are right. *Trade-off:* no texts to type in as an answer, which the app could not grade fairly.
   - *Chosen by Claude:* the page of a quiz hides the answers until "Show answers" is pressed. *Trade-off:* checking a new quiz takes one more click. The answers are in the page's data, so someone who looks there can cheat themselves.
   - *Chosen by Claude:* new questions go to the end and can't be moved, because every attempt mixes them. *Trade-off:* questions that build on each other don't work.
@@ -720,6 +721,10 @@ The Focus part was released on 2027-01-01, with migration 0012. Those are the it
   - *Chosen by Claude:* a quiz that isn't finished goes on, also on another device, and the button says "Continue quiz". *Trade-off:* to start over, the open one has to be finished first.
   - *Chosen by Claude:* no clock and no grades. The percentage is rounded down, so only a perfect result says 100%. *Trade-off:* no practice under time pressure. Focus mode has a timer.
   - *Chosen by Claude:* the newest 20 results of a quiz are kept, 200 in all quizzes together. *Trade-off:* the oldest one is deleted without a question when a new one starts.
+- **Past results (built).** The page of a quiz lists them with score and date, each opens with its answers, and the list of quizzes shows the last one.
+  - *Chosen by Claude:* they stand above the questions, the newest five first and then "Show all". *Trade-off:* the questions start further down.
+  - *Chosen by Claude:* a percentage and no chart. *Trade-off:* progress has to be read from the list, but the quizzes of most students have only a few results.
+  - *Chosen by Claude:* one result can be deleted after a question, and can't be brought back. *Trade-off:* as with cards.
 
 ### Taken Out of v3 on 2026-12-30
 

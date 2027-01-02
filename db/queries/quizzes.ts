@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, max, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, max, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
-import { flashcardDecks, flashcards, quizQuestions, quizzes } from "@/db/schema";
+import { flashcardDecks, flashcards, quizAttempts, quizQuestions, quizzes } from "@/db/schema";
 import { versionOf } from "@/db/version";
 import { generateQuestions } from "@/lib/flashcards/generate";
 import type { QuestionInput } from "@/lib/flashcards/input";
@@ -12,7 +12,11 @@ import { keyBetween } from "@/lib/tasks/position";
 import { isFull } from "./storage";
 
 export type Quiz = { id: string; title: string; deckName: string | null };
-export type QuizWithCount = Quiz & { questionCount: number };
+export type QuizWithCount = Quiz & {
+  questionCount: number;
+  /** The newest result, or null while there is none. */
+  lastResult: { correctCount: number; questionCount: number } | null;
+};
 export type Question = QuestionInput & {
   id: string;
   /** Changes with the question. `updateQuestion` compares it. */
@@ -26,12 +30,25 @@ const inOwnDeck = and(
 
 /** The student's quizzes, the newest first. O(questions), which has a limit, and read from an index. */
 export async function listQuizzes(userId: string): Promise<QuizWithCount[]> {
-  return db
+  const last = db
+    .selectDistinctOn([quizAttempts.quizId], {
+      userId: quizAttempts.userId,
+      quizId: quizAttempts.quizId,
+      correctCount: quizAttempts.correctCount,
+      questionCount: quizAttempts.questionCount,
+    })
+    .from(quizAttempts)
+    .where(and(eq(quizAttempts.userId, userId), isNotNull(quizAttempts.finishedAt)))
+    .orderBy(quizAttempts.quizId, desc(quizAttempts.finishedAt), desc(quizAttempts.id))
+    .as("last");
+  const rows = await db
     .select({
       id: quizzes.id,
       title: quizzes.title,
       deckName: flashcardDecks.name,
       questionCount: count(quizQuestions.id),
+      lastCorrect: last.correctCount,
+      lastOf: last.questionCount,
     })
     .from(quizzes)
     .leftJoin(flashcardDecks, inOwnDeck)
@@ -40,8 +57,13 @@ export async function listQuizzes(userId: string): Promise<QuizWithCount[]> {
       and(eq(quizQuestions.userId, quizzes.userId), eq(quizQuestions.quizId, quizzes.id)),
     )
     .where(eq(quizzes.userId, userId))
-    .groupBy(quizzes.id, flashcardDecks.id)
+    .leftJoin(last, and(eq(last.userId, quizzes.userId), eq(last.quizId, quizzes.id)))
+    .groupBy(quizzes.id, flashcardDecks.id, last.correctCount, last.questionCount)
     .orderBy(desc(quizzes.createdAt), desc(quizzes.id));
+  return rows.map(({ lastCorrect, lastOf, ...quiz }) => ({
+    ...quiz,
+    lastResult: lastCorrect === null || lastOf === null ? null : { correctCount: lastCorrect, questionCount: lastOf },
+  }));
 }
 
 export async function getQuiz(userId: string, quizId: string): Promise<Quiz | null> {

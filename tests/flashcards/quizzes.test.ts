@@ -74,8 +74,8 @@ describe("a quiz", () => {
     const deck = await newDeck(2);
     const [fromDeck, empty] = [await newQuiz("From a deck", deck), await newQuiz("By hand")];
     expect(await listQuizzes(userA)).toEqual([
-      { id: empty, title: "By hand", deckName: null, questionCount: 0 },
-      { id: fromDeck, title: "From a deck", deckName: expect.stringMatching(/^Deck/), questionCount: 2 },
+      { id: empty, title: "By hand", deckName: null, questionCount: 0, lastResult: null },
+      { id: fromDeck, title: "From a deck", deckName: expect.stringMatching(/^Deck/), questionCount: 2, lastResult: null },
     ]);
     await deleteDeck(userA, deck);
     expect(await getQuiz(userA, fromDeck)).toEqual({ id: fromDeck, title: "From a deck", deckName: null });

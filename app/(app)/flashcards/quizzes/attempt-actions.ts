@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { answerQuestion, finishAttempt, startAttempt } from "@/db/queries/quiz-attempts";
+import { answerQuestion, deleteAttempt, finishAttempt, startAttempt } from "@/db/queries/quiz-attempts";
 import { getUserId } from "@/lib/auth/session";
 import type { AttemptQuestion } from "@/lib/flashcards/attempt";
 import { idSchema } from "@/lib/flashcards/input";
@@ -66,6 +66,16 @@ export async function finishAttemptAction(attemptId: unknown): Promise<Result> {
   const id = idSchema.safeParse(attemptId);
   if (!id.success) return fail(ATTEMPT_GONE);
   if ((await finishAttempt(userId, id.data, new Date())) === "missing") return fail(ATTEMPT_GONE);
+  refresh();
+  return DONE;
+}
+
+/** One that is gone already counts as deleted, because the student has what they asked for. */
+export async function deleteAttemptAction(attemptId: unknown): Promise<Result> {
+  const userId = await getUserId();
+  if (!userId) return fail(SIGNED_OUT);
+  const id = idSchema.safeParse(attemptId);
+  if (id.success) await deleteAttempt(userId, id.data);
   refresh();
   return DONE;
 }

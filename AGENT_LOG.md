@@ -865,3 +865,8 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **The page that arrives after the last answer can hide what it was about.** Saving the last answer also ends the quiz, and the refreshed page would have jumped to the result before the student saw how the answer was graded. The screen waits until the student asks for the result.
 - **Check what the page contains, not only what it shows.** A test reads the HTML of an open question and looks for the word that would give the right option away.
 - **Count after taking the lock.** Two last answers at once would each see the other as missing, and the quiz would never end. Both lock the attempt first.
+
+## 2027-01-02: Past results
+
+- **The newest row per group needs `DISTINCT ON`, joined as a table of its own.** Joining attempts directly to the list of quizzes would have multiplied the number of questions.
+- **A date for the student is made on the server with the timezone of the profile.** The browser gets a text, so both always show the same.

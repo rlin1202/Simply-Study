@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
@@ -14,6 +14,8 @@ export type Attempt = {
   correctCount: number | null;
   questions: AttemptQuestion[];
 };
+/** The score of a finished attempt. */
+export type Result = { id: string; finishedAt: Date; correctCount: number; questionCount: number };
 /** What the student says: the places of the options, or whether they knew it. */
 export type GivenAnswer = { chosen: number[] } | { knewIt: boolean };
 
@@ -116,6 +118,27 @@ export async function getAttempt(
 /** Whether there is an attempt at this quiz that isn't finished. */
 export async function hasOpenAttempt(userId: string, quizId: string): Promise<boolean> {
   return (await db.$count(quizAttempts, and(ofQuiz(userId, quizId), isNull(quizAttempts.finishedAt)))) > 0;
+}
+
+/** The finished attempts at a quiz, the newest first. There are never more than `attemptsPerQuiz`. */
+export async function listResults(userId: string, quizId: string): Promise<Result[]> {
+  const rows = await db
+    .select({
+      id: quizAttempts.id,
+      finishedAt: quizAttempts.finishedAt,
+      correctCount: quizAttempts.correctCount,
+      questionCount: quizAttempts.questionCount,
+    })
+    .from(quizAttempts)
+    .where(and(ofQuiz(userId, quizId), isNotNull(quizAttempts.finishedAt)))
+    .orderBy(desc(quizAttempts.finishedAt), desc(quizAttempts.id));
+  return rows.map((row) => ({ ...row, finishedAt: row.finishedAt!, correctCount: row.correctCount! }));
+}
+
+/** Deletes an attempt with its answers. */
+export async function deleteAttempt(userId: string, attemptId: string): Promise<boolean> {
+  const { rowCount } = await db.delete(quizAttempts).where(ownAttempt(userId, attemptId));
+  return rowCount === 1;
 }
 
 /**

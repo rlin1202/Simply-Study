@@ -294,6 +294,49 @@ test("a result that is gone says so, and a quiz that is gone can't start", async
   await expect(page.getByRole("main").getByRole("alert")).toContainText("This quiz is no longer there");
 });
 
+test("past results are listed with date and score, can be opened again and deleted", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  const { rows } = await pool.query(QUIZ, [user.id]);
+  const quiz = rows[0].quiz_id;
+  // 20:30 on New Year's Eve in New York, and the next year on the server.
+  await pool.query("UPDATE user_profiles SET timezone = 'America/New_York' WHERE user_id = $1", [user.id]);
+  await pool.query(
+    `INSERT INTO quiz_attempts (user_id, quiz_id, started_at, finished_at, question_count, correct_count)
+     VALUES ($1, $2, '2026-01-01T01:00:00Z', '2026-01-01T01:30:00Z', 3, 2)`,
+    [user.id, quiz],
+  );
+  await page.goto(`/flashcards/quizzes/${quiz}`);
+  const results = page.getByRole("region", { name: "Your results" });
+  await expect(results.getByRole("link")).toHaveText("2 of 3 right (66%) Dec 31, 2025, 8:30 PM");
+
+  await button(page, "Start quiz").click();
+  await button(page, "Finish now").click();
+  await expect(page.getByRole("heading", { name: "0 of 3 right" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to Midterm" }).click();
+  await expect(results.getByRole("link")).toHaveCount(2);
+  await expect(results.getByRole("link").first()).toContainText("0 of 3 right (0%)");
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("link", { name: "All quizzes" }).click();
+  await expect(page.getByRole("link", { name: /^Midterm/ })).toContainText("Last result: 0%");
+  await page.getByRole("link", { name: /^Midterm/ }).click();
+  await results.getByRole("link").first().click();
+  await expect(page.getByRole("heading", { name: "0 of 3 right" })).toBeVisible();
+  await page.goBack();
+
+  for (const left of [1, 0]) {
+    await results.getByRole("button", { name: /^Delete/ }).first().click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(results.getByRole("link")).toHaveCount(left);
+  }
+  await expect(button(page, "Start quiz")).toBeFocused();
+  await page.getByRole("link", { name: "All quizzes" }).click();
+  await expect(page.getByRole("link", { name: /^Midterm/ })).not.toContainText("Last result");
+});
+
 test("a quiz with a long title fits on a small phone, and two quick taps don't grade an answer", async ({ userPage: page, user, pool }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const { rows } = await pool.query(QUIZ, [user.id]);

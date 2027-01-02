@@ -12,6 +12,7 @@ import { focusRing } from "@/components/ui/styles";
 import { listDecks } from "@/db/queries/flashcards";
 import { listQuizzes } from "@/db/queries/quizzes";
 import { requireUserId } from "@/lib/auth/session";
+import { percentText } from "@/lib/flashcards/attempt";
 import { countOf } from "@/lib/flashcards/text";
 
 import { CardGrid, ListSkeleton } from "../card-grid";
@@ -60,7 +61,7 @@ async function QuizList() {
       </h2>
       <KeepPlace />
       <CardGrid>
-        {quizzes.map(({ id, title, deckName, questionCount }) => (
+        {quizzes.map(({ id, title, deckName, questionCount, lastResult }) => (
           <li key={id} className="min-w-0">
             <Link
               href={`/flashcards/quizzes/${id}`}
@@ -72,6 +73,11 @@ async function QuizList() {
               <div className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
                 {deckName && deckName !== title && <p className="wrap-anywhere">From {deckName}</p>}
                 <p className="tabular-nums">{countOf(questionCount, "question")}</p>
+                {lastResult && (
+                  <p className="tabular-nums">
+                    Last result: {percentText(lastResult.correctCount, lastResult.questionCount)}
+                  </p>
+                )}
               </div>
             </Link>
           </li>

@@ -333,7 +333,7 @@ const SCREENS: Screen[] = [
             UPDATE quiz_attempt_responses SET chosen = ARRAY[position], is_correct = position = 0, answered_at = now()
             WHERE user_id = $1 AND position < 3
           )
-          UPDATE quiz_attempts SET finished_at = now(), correct_count = 1 WHERE user_id = $1`,
+          UPDATE quiz_attempts SET finished_at = now(), correct_count = 1 WHERE user_id = $1 AND finished_at IS NULL`,
   },
   { route: "/focus" },
   {
@@ -516,6 +516,12 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
   );
   const attempts = await pool.query(
     `INSERT INTO quiz_attempts (user_id, quiz_id, question_count) VALUES ($1, $2, 6) RETURNING id`,
+    [userId, quizzes.rows[0].id],
+  );
+  // Older results, for the lists. Without answers, because no test opens them.
+  await pool.query(
+    `INSERT INTO quiz_attempts (user_id, quiz_id, question_count, finished_at, correct_count)
+     SELECT $1, $2, 50, now() - n * interval '1 day', 50 - n FROM generate_series(0, 6) n`,
     [userId, quizzes.rows[0].id],
   );
   await pool.query(

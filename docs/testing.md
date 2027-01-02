@@ -172,3 +172,11 @@ On 2027-01-01 three testers tried everything new since the last release, all of 
 - **What the checks had missed:** the keyboard focus after something failed or was undone away from the list, answers that got lost after the server had done the work, and a page that Next.js builds again from old data on the way back. `tests/e2e/focus-back.e2e.ts` and `tests/e2e/undo-delete.e2e.ts` go through these now, and `tests/lint/menu-names.test.ts` checks the name of every menu.
 - **Codex found one that the testers had missed:** the answer to a save closed a form that had been opened again meanwhile. It was the same in every form in a dialog, so `forms-while-saving.e2e.ts` now opens each of them again while it saves.
 - **Not tried:** a real phone, a screen reader, Safari and Firefox.
+
+### The round for flashcards and quizzes
+
+On 2027-01-02, before the pull requests were opened, three testers tried all of 3.2 and a reviewer read its code. They reported about 30 different findings. None lets a student see what belongs to another. Nearly all were fixed, most with a test that failed before, and the rest is in `missing_and_nice_to_have.md`.
+
+- **What the checks had missed:** a long name on a small screen, a text longer than the screen (is its start in view after a press?), a key that is held, the second time a form opens, and a page that is shown again after Back. Each test had used short texts, single presses and the first visit.
+- **A click while the app waits for an answer** did nothing until the answer came, and then the app opened its own page. `leave-while-waiting.e2e.ts` covers what ends by opening another page. Add a new action of that kind to its list.
+- **Not tried:** a real phone, a screen reader, Safari and Firefox.

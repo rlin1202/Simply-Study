@@ -22,19 +22,23 @@ import { useItemList } from "../../use-item-list";
 import { deleteQuestionAction, deleteQuizAction, renameQuizAction } from "../actions";
 import { StartButton } from "../start-button";
 import { QuestionDialog } from "./question-dialog";
+import { ResultList, type PastResult } from "./result-list";
 
 export function QuizScreen({
   quiz,
   questions,
   isStarted,
+  results,
 }: {
   quiz: Quiz;
   questions: Question[];
   /** Whether there is an attempt to go on with. */
   isStarted: boolean;
+  results: PastResult[];
 }) {
   const id = useId();
   const newButton = `${id}-new`;
+  const startButton = `${id}-start`;
   const items = useItemList<Question>({
     names: { all: "Quiz", item: "Question" },
     length: questions.length,
@@ -62,7 +66,7 @@ export function QuizScreen({
         />
         <div className="flex flex-wrap gap-2">
           {(questions.length > 0 || isStarted) && (
-            <StartButton quizId={quiz.id} label={isStarted ? "Continue quiz" : "Start quiz"} />
+            <StartButton id={startButton} quizId={quiz.id} label={isStarted ? "Continue quiz" : "Start quiz"} />
           )}
           <Button
             id={newButton}
@@ -74,6 +78,7 @@ export function QuizScreen({
             New question
           </Button>
         </div>
+        <ResultList quizId={quiz.id} results={results} buttons={[startButton, newButton]} />
         {questions.length === 0 ? (
           <EmptyState
             icon={FlashcardsArt}

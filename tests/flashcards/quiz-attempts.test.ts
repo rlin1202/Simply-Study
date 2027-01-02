@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   answerQuestionAction,
+  deleteAttemptAction,
   finishAttemptAction,
   startAttemptAction,
 } from "@/app/(app)/flashcards/quizzes/attempt-actions";
 import { db } from "@/db";
-import { getAttempt, hasOpenAttempt } from "@/db/queries/quiz-attempts";
-import { createQuestion, createQuiz, deleteQuestion, listQuestions, updateQuestion } from "@/db/queries/quizzes";
+import { finishAttempt, getAttempt, hasOpenAttempt, listResults } from "@/db/queries/quiz-attempts";
+import { createQuestion, createQuiz, deleteQuestion, listQuestions, listQuizzes, updateQuestion } from "@/db/queries/quizzes";
 import { quizAttemptResponses, quizAttempts, quizzes } from "@/db/schema";
 import { LIMITS } from "@/lib/flashcards/limits";
 
@@ -251,6 +252,45 @@ describe("the end", () => {
   });
 });
 
+describe("past results", () => {
+  const at = (day: number, correctCount: number | null, quizId = quiz) => ({
+    userId: userA,
+    quizId,
+    startedAt: new Date(Date.UTC(2026, 0, 1)),
+    finishedAt: correctCount === null ? null : new Date(Date.UTC(2026, 0, day)),
+    questionCount: 4,
+    correctCount,
+  });
+  const lastResults = async () => Object.fromEntries((await listQuizzes(userA)).map(({ id, lastResult, questionCount }) => [id, [lastResult, questionCount]]));
+
+  it("are listed with the newest first, without the open one and those of other quizzes", async () => {
+    const [other, never] = [await newQuiz(), await newQuiz()];
+    await db.insert(quizAttempts).values([at(3, 1), at(9, 2), at(5, 4), at(0, null), at(7, 3, other), at(0, null, never)]);
+    expect((await listResults(userA, quiz)).map(({ finishedAt, correctCount }) => [finishedAt.getUTCDate(), correctCount])).toEqual([
+      [9, 2],
+      [5, 4],
+      [3, 1],
+    ]);
+    // The list of quizzes shows the newest one, and results don't change the number of questions.
+    expect(await lastResults()).toEqual({
+      [quiz]: [{ correctCount: 2, questionCount: 4 }, 3],
+      [other]: [{ correctCount: 3, questionCount: 4 }, 3],
+      [never]: [null, 3],
+    });
+  });
+
+  it("are deleted one by one with their answers, and a second time changes nothing", async () => {
+    const id = await start();
+    await finishAttemptAction(id);
+    const next = await start();
+    for (let time = 0; time < 2; time++) expect(await deleteAttemptAction(id)).toEqual({ ok: true, data: undefined });
+    expect(await getAttempt(userA, quiz, id)).toBeNull();
+    expect(await db.$count(quizAttemptResponses, eq(quizAttemptResponses.attemptId, id))).toBe(0);
+    expect((await load(next)).questions).toHaveLength(3);
+    expect(await finishAttemptAction(id)).toEqual(refused("no longer there"));
+  });
+});
+
 describe("who is asking", () => {
   it("is never someone without a session", async () => {
     const id = await start();
@@ -258,6 +298,7 @@ describe("who is asking", () => {
     expect(await startAttemptAction(quiz)).toEqual(refused("signed out"));
     expect(await answerQuestionAction(id, 0, { chosen: [0] })).toEqual(refused("signed out"));
     expect(await finishAttemptAction(id)).toEqual(refused("signed out"));
+    expect(await deleteAttemptAction(id)).toEqual(refused("signed out"));
   });
 
   it("can't see, answer or end the attempt of another student", async () => {
@@ -272,7 +313,10 @@ describe("who is asking", () => {
       expect(await answerQuestionAction(id, position, { knewIt: true })).toEqual(refused("no longer there"));
     }
     expect(await finishAttemptAction(id)).toEqual(refused("no longer there"));
+    await deleteAttemptAction(id);
     expect(await load(id)).toEqual(before);
+    await finishAttempt(userA, id, new Date());
+    expect(await listResults(userB, quiz)).toEqual([]);
   });
 
   it("finds an attempt only under its own quiz", async () => {
