@@ -27,6 +27,8 @@ function createFocusMemory() {
   let ending: (EndingNotes & { sessionId: string }) | null = null;
   return {
     remember(state: FocusState) {
+      // A newer answer has the scratchpad as well, maybe with what another tab wrote since.
+      if (latest && state.loadedAt > latest.loadedAt) scratchpad = null;
       latest = state;
     },
     /** An answer can arrive while the page is hidden, where React waits with everything else. */

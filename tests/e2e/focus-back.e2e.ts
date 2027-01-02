@@ -80,3 +80,24 @@ test("a session that was started, its scratchpad and its last notes are there af
   await endButton(page).click();
   await expect(page.getByLabel("Where I stopped")).toHaveValue("Page 4");
 });
+
+test("the scratchpad of another tab stays after several pages, once this tab has shown it", async ({ userPage: page, user, pool }) => {
+  await page.goto("/focus");
+  await startButton(page).click();
+  const scratchpad = page.getByRole("textbox", { name: "Scratchpad" });
+  await scratchpad.fill("mean = 4.2");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Leave focus" }).click();
+  await goFarAndBack(page);
+  await pool.query("UPDATE focus_sessions SET scratchpad_md = 'from the other tab' WHERE user_id = $1", [user.id]);
+  await page.getByRole("link", { name: "Focus", exact: true }).first().click();
+  await expect(scratchpad).toHaveValue("from the other tab");
+
+  await page.getByRole("link", { name: "Leave focus" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await goFarAndBack(page);
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await page.goBack();
+  await expect(scratchpad).toHaveValue("from the other tab");
+});
