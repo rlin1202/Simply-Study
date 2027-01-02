@@ -105,6 +105,31 @@ for (const { path, name, newOne, noneYet, insert, link, focused, table } of SECT
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   });
 
+  test(`${path}: Undo whose answer got lost works the second time, also for text that wasn't saved`, async ({ userPage: page, user, pool }) => {
+    await pool.query(insert, [user.id]);
+    await page.goto(path);
+    await page.getByRole("link", { name: link }).click();
+    await expect(text(page)).toBeEditable();
+    await page.route("**/api/**", (route) => route.abort());
+    await text(page).fill("Written on the train");
+    await expect(page.getByText("Saved locally")).toBeVisible();
+    await deleteOpen(page);
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    // The server gets it, and then the connection drops.
+    await page.route("**/*", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await route.fetch();
+      await route.abort();
+    });
+    await undo(page, `${name} deleted`).click();
+    await expect(page.getByText("Check your connection")).toBeVisible();
+    await page.unrouteAll({ behavior: "wait" });
+    await undo(page, "is still deleted").click();
+    await expect(page.getByText(`${name} restored`)).toBeVisible();
+    await page.getByRole("link", { name: link }).first().click();
+    await expect(text(page)).toHaveText("Written on the train");
+  });
+
   // A prefetch of the list removes nothing, because it never reaches the database: prefetch.e2e.ts.
   test(`${path}: opening the list removes what was deleted more than a day ago`, async ({ userPage: page, user, pool }) => {
     await pool.query(insert, [user.id]);

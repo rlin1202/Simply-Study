@@ -241,12 +241,15 @@ export async function deleteNote(userId: string, noteId: string): Promise<boolea
   return result.rowCount === 1;
 }
 
-/** Brings a deleted note back where it was. Returns false if it isn't there any more. */
+/**
+ * Brings a deleted note back where it was. Returns false if it isn't there any more. One that is back
+ * already counts as restored, because the answer to the first try can get lost.
+ */
 export async function restoreNote(userId: string, noteId: string): Promise<boolean> {
   const result = await db
     .update(notes)
     .set({ deletedAt: null })
-    .where(and(eq(notes.userId, userId), eq(notes.id, noteId), isNotNull(notes.deletedAt)));
+    .where(and(eq(notes.userId, userId), eq(notes.id, noteId)));
   return result.rowCount === 1;
 }
 

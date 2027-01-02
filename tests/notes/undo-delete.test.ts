@@ -90,7 +90,8 @@ describe.each(KINDS)("deleted $kind", ({ kind, table, save, get, list, remove, r
 
     expect(await restore(id)).toBe("restored");
     expect({ ...(await row(id)), updatedAt: null }).toEqual({ ...before, updatedAt: null });
-    expect(await restore(id)).toBe("gone");
+    // The answer to the first Undo can get lost, and the student presses it again.
+    expect(await restore(id)).toBe("restored");
   });
 
   it("are not brought back by a save that arrives late", async () => {

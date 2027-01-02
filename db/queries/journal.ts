@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNotNull, isNull, lt, not, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, not, sql } from "drizzle-orm";
 import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
@@ -240,18 +240,12 @@ export async function deleteJournalEntry(userId: string, entryId: string): Promi
   return result.rowCount === 1;
 }
 
-/** Brings a deleted entry back with its number. Returns false if it isn't there any more. */
+/** Brings a deleted entry back with its number. Works like restoreNote. */
 export async function restoreJournalEntry(userId: string, entryId: string): Promise<boolean> {
   const result = await db
     .update(journalEntries)
     .set({ deletedAt: null })
-    .where(
-      and(
-        eq(journalEntries.userId, userId),
-        eq(journalEntries.id, entryId),
-        isNotNull(journalEntries.deletedAt),
-      ),
-    );
+    .where(and(eq(journalEntries.userId, userId), eq(journalEntries.id, entryId)));
   return result.rowCount === 1;
 }
 
