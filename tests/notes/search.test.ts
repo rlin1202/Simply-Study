@@ -83,6 +83,8 @@ describe("searchNotes", () => {
     await write("Kelvin", "ÜBUNG bei 300\u212A");
     expect(await titles("café istanbul")).toEqual(["Dotted I"]);
     expect(await titles("übung 300k")).toEqual(["Kelvin"]);
+    expect(await titles("istanbul")).toEqual(["Dotted I"]);
+    expect(await titles("300K")).toEqual(["Kelvin"]);
     expect(await titles("細胞")).toEqual(["Japanese"]);
     expect(await titles("κυττ")).toEqual(["Greek"]);
   });
