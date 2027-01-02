@@ -698,6 +698,11 @@ The Focus part was released on 2027-01-01, with migration 0012. Those are the it
   - *Chosen by Claude:* a card changed in another tab since the form was opened isn't overwritten. The form says so and keeps what was typed. *Trade-off:* the student copies the text by hand.
   - *Chosen by Claude:* a deck shows its newest 50 cards and then "Show all". *Trade-off:* one more click in a long deck, but the page stays quick on a phone.
   - *Chosen by Claude:* at most 100 decks, 500 cards in a deck and 5,000 cards in total. Studying and quizzes load a whole deck, so a deck needs a limit of its own. *Trade-off:* a very long list of words has to be split.
+- **Study a deck (built).** One card at a time, first the front and then the back, in the order in which the cards were written or shuffled.
+  - *Chosen by Claude:* nothing is saved, neither how often nor how well. *Trade-off:* the app can't say which cards to repeat. Ratings and a schedule come together in v4, because one without the other helps little.
+  - *Chosen by Claude:* a round that was left in the middle goes on there, until the page is loaded again. *Trade-off:* it isn't there on another device.
+  - *Chosen by Claude:* a button turns the card, a click on the card too, and the arrow keys go through the deck. The card turns without an animation. *Trade-off:* it looks plainer than in other apps, but is calm and works with reduced motion and a screen reader.
+  - *Chosen by Claude:* the front always comes first. *Trade-off:* practicing the other way around, as with words of a language, needs a second deck.
 
 ### Taken Out of v3 on 2026-12-30
 

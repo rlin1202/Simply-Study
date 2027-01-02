@@ -150,6 +150,60 @@ test("the address of a deck that is gone says so", async ({ userPage: page }) =>
   }
 });
 
+test("study a deck with the keyboard, leave it in the middle, and go to the end", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  const { rows } = await pool.query(DECK, [user.id, "Biology"]);
+  await pool.query(CARDS, [user.id, rows[0].id, 3]);
+  await page.goto(`/flashcards/${rows[0].id}`);
+  await page.getByRole("link", { name: "Study" }).click();
+  await expect(page).toHaveTitle("Study Biology | Simply Study");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Front 1");
+  await expectAccessible(page);
+
+  const turn = button(page, "Show the back");
+  await turn.press("Enter");
+  await expect(main).toContainText("Back 1");
+  await expect(button(page, "Show the front")).toBeFocused();
+  await expectAccessible(page);
+  await page.keyboard.press("ArrowRight");
+  await expect(main).toContainText("Front 2");
+  await expect(main).not.toContainText("Back 2");
+  // A click anywhere on the card turns it too.
+  await main.getByText("Front 2").click();
+  await expect(main).toContainText("Back 2");
+
+  // A typo is corrected, and the round goes on where it was.
+  await page.getByRole("link", { name: "Back to Biology" }).click();
+  await button(page, "Edit Front 2").click();
+  await side(page, "Front").fill("Question 2");
+  await button(page, "Save").click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("link", { name: "Study" }).click();
+  await expect(main).toContainText("Card 2 of 3");
+
+  await button(page, "Next card").click();
+  await button(page, "Finish").click();
+  await expect(page.getByText("You went through 3 cards.")).toBeVisible();
+  await expect(button(page, "Study again")).toBeFocused();
+  await expectAccessible(page);
+  await page.getByRole("link", { name: "Open the deck" }).click();
+  await page.getByRole("link", { name: "Study" }).click();
+  await expect(main).toContainText("Card 1 of 3");
+});
+
+test("studying an empty or a missing deck says what to do", async ({ userPage: page, user, pool }) => {
+  const { rows } = await pool.query(DECK, [user.id, "Biology"]);
+  await page.goto(`/flashcards/${rows[0].id}/study`);
+  await page.getByRole("link", { name: "Open the deck" }).click();
+  await expect(page.getByRole("heading", { name: "No cards in this deck yet" })).toBeVisible();
+  await page.goto("/flashcards/not-an-id/study");
+  await expect(page.getByRole("heading", { name: "This deck isn't here" })).toBeVisible();
+});
+
 test("Back from a new deck leads to the list, with the deck in it", async ({ userPage: page }) => {
   await page.goto("/flashcards");
   // A slow answer once left the steps of the form in the history.
@@ -188,5 +242,9 @@ test("a long name and text in two directions fit on a small phone", async ({ use
   ]);
   await page.goto(`/flashcards/${rows[0].id}`);
   await expect(cards(page).getByText("العاصمة؟")).toHaveCSS("unicode-bidi", "plaintext");
+  await expectNoSidewaysScroll(page);
+  await page.goto(`/flashcards/${rows[0].id}/study`);
+  await expect(button(page, "Show the back")).toBeVisible();
+  await expect(page.getByRole("link", { name: `Back to ${name.slice(0, 60)}` })).toBeVisible();
   await expectNoSidewaysScroll(page);
 });

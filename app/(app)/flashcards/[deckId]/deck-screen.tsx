@@ -1,6 +1,7 @@
 "use client";
 
-import { PencilIcon, PlusIcon } from "lucide-react";
+import { GraduationCapIcon, PencilIcon, PlusIcon } from "lucide-react";
+import Link from "next/link";
 import { useId, useRef } from "react";
 
 import { FormError } from "@/components/auth/form-parts";
@@ -69,6 +70,16 @@ export function DeckScreen({ deck, cards }: { deck: Deck; cards: Flashcard[] }) 
           onRename={() => items.open({ form: "name" })}
           onDelete={items.removeAll}
         />
+        {cards.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <Link href={`/flashcards/${deck.id}/study`}>
+                <GraduationCapIcon aria-hidden />
+                Study
+              </Link>
+            </Button>
+          </div>
+        )}
         {cards.length === 0 ? (
           <EmptyState
             icon={FlashcardsArt}

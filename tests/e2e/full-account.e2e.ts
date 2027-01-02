@@ -60,7 +60,7 @@ const IDS: Record<string, string> = {
   FOLDER: `SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1'`,
   DECK: `SELECT id FROM flashcard_decks WHERE user_id = $1 AND name = 'Deck 1'`,
 };
-const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=FOLDER", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags", "/flashcards", "/flashcards/DECK"];
+const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=FOLDER", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags", "/flashcards", "/flashcards/DECK", "/flashcards/DECK/study"];
 /** Far above what a page needs, even on a busy test computer. The bugs this is for took 10 to 99 seconds. */
 const MAX_MS = 5_000;
 

@@ -848,3 +848,8 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **An id from the form makes "try again" safe.** When only the answer got lost, the second try finds its own row and saves the newer text. So the limits are checked after that, or the last card that fits could not be sent again.
 - **State set after an `await` inside a transition shows at once, while `isPending` is still true.** The next card's field was still disabled when it should have got the focus. What waits for the end of saving belongs in the effect that watches `isSaving`.
 - **A field with formatting is no input element,** so `toHaveValue` can't read it. `typedIn` in `tests/e2e/test.ts` reads both kinds.
+
+## 2027-01-02: Studying a deck
+
+- **Keep what is open by its id, not by its place.** With `isTurned` as a yes or no, a card that another tab deleted made the next one open with its answer.
+- **A page that Next.js keeps needs two decisions:** what goes on when the student comes back (a round in the middle), and what starts again (one that is over).

@@ -278,6 +278,13 @@ const SCREENS: Screen[] = [
       await expect(page.getByRole("textbox", { name: "Front" })).toBeEditable();
     },
   },
+  { route: "/flashcards/[deckId]/study", path: ({ deck }) => `/flashcards/${deck}/study` },
+  {
+    route: "/flashcards/[deckId]/study",
+    name: "back of a card",
+    path: ({ deck }) => `/flashcards/${deck}/study`,
+    open: (page) => page.getByRole("button", { name: "Show the back" }).click(),
+  },
   { route: "/focus" },
   {
     route: "/focus",
