@@ -194,16 +194,20 @@ export class Autosaver<Draft> {
     const putBack = () => {
       this.#isDeleting = false;
       this.#isDiscarded = false;
-      this.#update({ ...before, status: wasMissing ? "saving" : before.status, isDeletedHere: false });
-      if (!hasUnsaved) return;
+      // The editor can stay on screen for a moment, so its text may be newer than at the delete.
+      const { draft } = this.#state;
+      const hasTyped = !this.#options.isSame(draft, before.draft);
+      const status = wasMissing || (hasTyped && !hasUnsaved) ? "saving" : before.status;
+      this.#update({ status, theirs: before.theirs, isDeletedHere: false });
+      if (status === "saved") return;
       if (this.#hasOtherBackup()) {
         // Another tab keeps its text in the usual place. This one waits beside it until the server has it.
-        this.#writeBesideBackup(before.draft);
+        this.#writeBesideBackup(draft);
         this.flush();
         return;
       }
       // For a page that isn't kept. Opening the text again saves it, as after a reload.
-      this.#writeBackup(before.draft);
+      this.#writeBackup(draft);
       if (this.#isActive) this.flush();
     };
     return { hasUnsaved, putBack };

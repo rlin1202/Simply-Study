@@ -498,6 +498,38 @@ describe("leaving", () => {
     expect(storage.getItem(besideKey(KEY))).toBe(theirs);
   });
 
+  it.each([
+    ["with text that wasn't saved", "a"],
+    ["with everything saved", ""],
+  ])("keeps what was typed between the delete and Undo, %s before", async (_, before) => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change(before);
+    const { putBack } = await saver.delete(async () => {});
+    saver.change("typed after the delete");
+    putBack();
+    expect(saver.getState()).toMatchObject({ status: "saving", draft: "typed after the delete" });
+    expect(readBackup(storage)).toEqual({ version: 1, draft: "typed after the delete" });
+    expect(calls).toMatchObject([{ version: 1, draft: "typed after the delete" }]);
+    await calls[0].answer({ status: "saved", version: 2 });
+    expect(saver.getState()).toMatchObject({ status: "saved", draft: "typed after the delete" });
+    expect(readBackup(storage)).toBeNull();
+  });
+
+  it("still asks which version to keep after Undo, with what was typed after the delete", async () => {
+    const { saver, calls } = setup();
+    saver.start();
+    saver.change("a");
+    await pause();
+    await calls[0].answer({ status: "conflict", version: 2, draft: "theirs" });
+    const { putBack } = await saver.delete(async () => {});
+    saver.change("ab");
+    putBack();
+    expect(saver.getState()).toMatchObject({ status: "conflict", draft: "ab", theirs: { version: 2, draft: "theirs" } });
+    saver.resolve("mine");
+    expect(calls[1]).toMatchObject({ version: 2, draft: "ab" });
+  });
+
   it("saves again after Undo if it had already heard that the text is gone", async () => {
     const { saver, calls } = setup({ version: 2 });
     saver.start();
