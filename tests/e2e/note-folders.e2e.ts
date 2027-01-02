@@ -115,6 +115,8 @@ test("an archived note says so, can be changed, and comes back", { tag: "@phone"
   await text(page).fill("Typed just before");
   await choose(page, "Cells", "Archive");
   await expect(notice).toBeVisible();
+  // Next.js takes the title away for a moment while it loads the page again.
+  await expect(page).toHaveTitle(/Cells/);
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);
   await expect(saved(page)).toBeVisible();

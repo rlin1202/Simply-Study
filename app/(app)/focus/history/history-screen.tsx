@@ -297,8 +297,9 @@ function SessionRow({
   ].filter(({ text }) => text);
   return (
     <li className="flex flex-col gap-2 border-t border-border py-3">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      {/* On a phone the title has the whole width. The study time and the buttons share the line below. */}
+      <div className="flex flex-wrap items-center gap-x-3 sm:flex-nowrap sm:items-start">
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
           <h4 dir="auto" className="text-base font-bold wrap-anywhere">
             {title}
           </h4>
@@ -309,7 +310,7 @@ function SessionRow({
         </div>
         <p className="shrink-0 text-sm font-bold tabular-nums">{studyTimeText(workSeconds)}</p>
         {/* The two buttons stand closer together than the texts. */}
-        <div className="-my-1.5 flex">
+        <div className="ml-auto flex max-sm:-mb-1.5 sm:-my-1.5 sm:ml-0">
           <AboutSession session={session} name={`${title}, ${time}`} />
           <DeleteButton
             id={deleteId}
