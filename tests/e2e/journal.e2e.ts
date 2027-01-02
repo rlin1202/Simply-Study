@@ -275,3 +275,76 @@ test("the edge of the page shows that the text has the focus", async ({
   await expect.poll(edge).not.toBe(calm);
   expect(await edge()).not.toBeNull();
 });
+
+test("write about a focus session after it ends, and find the entry from the history", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await pool.query(
+    `WITH task AS (INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V') RETURNING id)
+     INSERT INTO focus_sessions (user_id, task_id, mode, status, current_phase, phase_started_at, started_at)
+     SELECT $1, id, 'pomodoro', 'running', 'work', now() - interval '20 minutes', now() - interval '20 minutes' FROM task`,
+    [user.id],
+  );
+  await page.goto("/focus");
+  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "End session" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End session" }).click();
+  await expect(page.getByText("Your session is saved.")).toBeVisible();
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("button", { name: "Write about this session" }).click();
+
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Type" })).toHaveText("Session reflection");
+  await expect(page.getByRole("button", { name: "Task Essay" })).toBeVisible();
+  const session = page.getByRole("link", { name: /· 20 min$/ });
+  await expect(session).toBeVisible();
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+  // Typed without a connection. After a reload, the first save still knows the session.
+  await page.route("**/api/journal/**", (route) => route.abort());
+  await text.fill("The second argument was hard");
+  await expect(page.getByText("Saved locally — retrying")).toBeVisible();
+  await page.goto("/journal");
+  await page.unroute("**/api/journal/**");
+  await page.getByRole("link", { name: "Open and save it" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Entry #1" })).toBeVisible();
+  await expect(text).toHaveText("The second argument was hard");
+
+  await session.click();
+  await expect(page).toHaveURL(/\/focus\/history\?week=/);
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("link", { name: /^Open journal entry: Essay, / }).click();
+  await expect(text).toHaveText("The second argument was hard");
+});
+
+test("choose the task of an entry, and keep writing after it was deleted", async ({ userPage: page, user, pool }) => {
+  await addEntries(pool, user.id, [["2030-01-15", null]]);
+  await pool.query(
+    `INSERT INTO tasks (user_id, title, position, status, archived_at)
+     VALUES ($1, 'Essay', 'V', 'todo', NULL), ($1, 'Lab report', 'W', 'todo', NULL), ($1, 'Archived', 'X', 'todo', now())`,
+    [user.id],
+  );
+  const saved = () =>
+    pool
+      .query(`SELECT title, body_md FROM journal_entries e LEFT JOIN tasks t ON t.id = e.task_id WHERE e.user_id = $1`, [user.id])
+      .then(({ rows }) => rows);
+  await page.goto("/journal");
+  await page.getByRole("link", { name: /Entry #1/ }).click();
+  await page.getByRole("button", { name: "Task No task" }).click();
+  await expect(page.getByRole("option")).toHaveText(["No task", "Essay", "Lab report"]);
+  await page.getByRole("combobox", { name: "Search tasks" }).fill("lab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Task Lab report" })).toBeFocused();
+  await expect.poll(saved).toEqual([{ title: "Lab report", body_md: "Text of 1" }]);
+
+  await pool.query(`DELETE FROM tasks WHERE user_id = $1 AND title = 'Lab report'`, [user.id]);
+  await page.getByLabel("Text", { exact: true }).fill("Without it");
+  await expect.poll(saved).toEqual([{ title: null, body_md: "Without it" }]);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Task No task" })).toBeVisible();
+});

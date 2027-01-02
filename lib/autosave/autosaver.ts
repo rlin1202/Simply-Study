@@ -49,6 +49,8 @@ export type AutosaverOptions<Draft> = {
   day?: string;
   /** The folder in which a new note was started. Kept for the same reason. */
   folder?: string;
+  /** The focus session that a new entry is about, for the same reason. */
+  session?: string;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   /** Rejects if the answer is unknown, for example when offline. */
   save: (baseVersion: number, draft: Draft) => Promise<SaveAnswer<Draft>>;
@@ -369,8 +371,8 @@ export class Autosaver<Draft> {
 
   /** Never replaces the text of another tab: if there is some, this one goes to the next free place. */
   #writeBackup(draft: Draft): void {
-    const { owner, day, folder, storage, storageKey } = this.#options;
-    const backup = JSON.stringify({ version: this.#version, draft, owner, day, folder });
+    const { owner, day, folder, session, storage, storageKey } = this.#options;
+    const backup = JSON.stringify({ version: this.#version, draft, owner, day, folder, session });
     let hasBackup = false;
     try {
       const place = [this.#place, ...backupPlaces(storageKey)].find((key) => {

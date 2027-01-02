@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircleIcon, PlusIcon } from "lucide-react";
+import { LoaderCircleIcon, type LucideIcon, PlusIcon } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import { useId, useLayoutEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -30,10 +30,16 @@ const NO_ANSWER = {
 export function CreateButton({
   action,
   label,
+  icon,
+  iconLabel,
   variant,
 }: {
   action: () => Promise<string>;
   label: string;
+  /** Instead of the plus. */
+  icon?: LucideIcon;
+  /** For a small button that shows only its icon: what makes its name different from the others. */
+  iconLabel?: string;
   variant?: "default" | "outline";
 }) {
   const id = useId();
@@ -54,7 +60,7 @@ export function CreateButton({
   return (
     <>
       <form action={create}>
-        <SubmitButton id={id} label={label} variant={variant} />
+        <SubmitButton id={id} label={label} icon={icon} iconLabel={iconLabel} variant={variant} />
       </form>
       {/* A dialog, because the button is often in the page's header, which has no room for text. */}
       {refusal && (
@@ -83,14 +89,34 @@ export function CreateButton({
 function SubmitButton({
   id,
   label,
+  icon = PlusIcon,
+  iconLabel,
   variant,
 }: {
   id: string;
   label: string;
+  icon?: LucideIcon;
+  iconLabel?: string;
   variant?: "default" | "outline";
 }) {
   const { pending } = useFormStatus();
-  const Icon = pending ? LoaderCircleIcon : PlusIcon;
+  const Icon = pending ? LoaderCircleIcon : icon;
+  if (iconLabel) {
+    return (
+      <Button
+        id={id}
+        type="submit"
+        variant="ghost"
+        size="icon"
+        title={label}
+        aria-label={`${label}: ${iconLabel}`}
+        disabled={pending}
+        aria-busy={pending}
+      >
+        <Icon aria-hidden className={pending ? "motion-safe:animate-spin" : undefined} />
+      </Button>
+    );
+  }
   return (
     <Button id={id} type="submit" variant={variant} disabled={pending} aria-busy={pending}>
       <Icon aria-hidden className={pending ? "motion-safe:animate-spin" : undefined} />

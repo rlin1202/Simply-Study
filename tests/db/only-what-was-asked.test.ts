@@ -383,6 +383,10 @@ const WRITES: Record<string, Write> = {
     run: (caller) => journal.saveJournalEntry(caller, a.entryIds[0], 1, { bodyMd: "Text", entryType: "freeform", moodLevel: 3 }),
     changes: ["~ journal_entries Entry 1: moodLevel, bodyMd, contentVersion, wordCount"],
   },
+  "saveJournalEntry, about a task": {
+    run: (caller) => journal.saveJournalEntry(caller, a.entryIds[0], 1, { bodyMd: "", entryType: "freeform", moodLevel: null, taskId: a.taskIds[0] }),
+    changes: ["~ journal_entries Entry 1: taskId, contentVersion"],
+  },
   deleteJournalEntry: {
     run: (caller) => journal.deleteJournalEntry(caller, a.entryIds[0]),
     changes: ["~ journal_entries Entry 1: deletedAt"],

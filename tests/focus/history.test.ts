@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { deleteFocusSession, getStudyTime, listFocusHistory, type HistorySession } from "@/db/queries/focus-history";
 import { createTask, deleteTask } from "@/db/queries/tasks";
-import { focusSessions } from "@/db/schema";
+import { focusSessions, journalEntries } from "@/db/schema";
 import { barLabel, buildHistory, stepWeek, studyTimeText, weekOf, weekTitle } from "@/lib/focus/history";
 import { MAX_WEEK_SESSIONS } from "@/lib/focus/limits";
 
@@ -52,6 +52,7 @@ const session = (startedAt: string, minutes: number, task: string | null = null)
   workSeconds: minutes * 60,
   stoppingPointNote: null,
   nextActionNote: null,
+  entryId: null,
 });
 
 describe("buildHistory", () => {
@@ -129,6 +130,17 @@ describe("in the database", () => {
     expect((await listFocusHistory(userA, week, NEW_YORK)).hasEarlier).toBe(false);
     await db.insert(focusSessions).values(ended(userA, "2027-03-08T04:59Z"));
     expect((await listFocusHistory(userA, week, NEW_YORK)).hasEarlier).toBe(true);
+  });
+
+  it("knows the newest entry about each session", async () => {
+    const [first, second] = [randomUUID(), randomUUID()];
+    await db.insert(focusSessions).values([ended(userA, "2027-03-10T12:00Z", { id: first }), ended(userA, "2027-03-09T12:00Z", { id: second })]);
+    const entry = async (number: number, focusSessionId: string | null) =>
+      (await db.insert(journalEntries).values({ userId: userA, entryNumber: number, entryDate: "2027-03-10", focusSessionId }).returning())[0].id;
+    await entry(1, first);
+    const newest = await entry(2, first);
+    await entry(3, null);
+    expect((await listFocusHistory(userA, week, NEW_YORK)).sessions.map(({ id, entryId }) => [id, entryId])).toEqual([[first, newest], [second, null]]);
   });
 
   it("stops at a limit, and says so", async () => {

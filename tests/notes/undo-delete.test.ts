@@ -8,6 +8,7 @@ import { restoreJournalEntryAction } from "@/app/(app)/journal/restore-action";
 import { deleteNoteAction } from "@/app/(app)/notes/actions";
 import { restoreNoteAction } from "@/app/(app)/notes/organize-actions";
 import { db } from "@/db";
+import { listFocusHistory } from "@/db/queries/focus-history";
 import * as journal from "@/db/queries/journal";
 import { createNoteFolder, listNoteFolders } from "@/db/queries/note-folders";
 import * as notes from "@/db/queries/notes";
@@ -195,7 +196,7 @@ it("a deleted entry keeps its number, and the next one gets another", async () =
 
 describe("no query shows a deleted one", () => {
   /** What each query returns for an account where everything was deleted. A new query needs a line here. */
-  const READS: Record<string, { run: (ids: { note: string; blank: string; entry: string; folder: string }) => Promise<unknown>; empty: unknown }> = {
+  const READS: Record<string, { run: (ids: { note: string; blank: string; entry: string; folder: string; session: string }) => Promise<unknown>; empty: unknown }> = {
     listNotes: { run: () => notes.listNotes(userA, undefined, true), empty: [] },
     listNotesIn: {
       run: async ({ folder }) => [
@@ -216,16 +217,31 @@ describe("no query shows a deleted one", () => {
     listJournalEntries: { run: () => journal.listJournalEntries(userA, undefined, true), empty: [] },
     getJournalEntry: { run: ({ entry }) => journal.getJournalEntry(userA, entry), empty: null },
     newJournalEntry: { run: async () => (await journal.newJournalEntry(userA, randomUUID(), DAY)).older, empty: null },
+    findEntryAbout: { run: ({ session }) => journal.findEntryAbout(userA, session), empty: null },
+    listFocusHistory: {
+      run: async () =>
+        (await listFocusHistory(userA, { from: DAY, to: DAY }, "UTC")).sessions.map(({ entryId }) => entryId),
+      empty: [null],
+    },
     listBlankEntries: { run: () => journal.listBlankEntries(userA), empty: [] },
   };
+  /** Queries of other files that also read notes or entries. */
+  const ELSEWHERE = ["listNoteFolders", "listFocusHistory"];
   /** These are tested above. */
   const WRITES = ["saveNote", "deleteNote", "restoreNote", "createJournalEntry", "saveJournalEntry", "deleteJournalEntry", "restoreJournalEntry"];
 
   it.each(Object.entries(READS))("%s", async (_, { run, empty }) => {
     const folder = (await createNoteFolder(userA, "Biology"))!.id;
-    const ids = { note: randomUUID(), entry: randomUUID(), blank: await blankNote(userA), folder };
+    const [{ id: session }] = await db
+      .insert(schema.focusSessions)
+      .values({
+        userId: userA, mode: "pomodoro", status: "completed",
+        startedAt: new Date(`${DAY}T10:00:00Z`), endedAt: new Date(`${DAY}T11:00:00Z`),
+      })
+      .returning({ id: schema.focusSessions.id });
+    const ids = { note: randomUUID(), entry: randomUUID(), blank: await blankNote(userA), folder, session };
     await notes.saveNote(userA, ids.note, 0, note("Cells"), folder);
-    await journal.saveJournalEntry(userA, ids.entry, 0, entry("Text"), DAY);
+    await journal.saveJournalEntry(userA, ids.entry, 0, entry("Text"), DAY, session);
     const blankOne = await blankEntry(userA, DAY);
     // Before the delete it has something to show, or this would prove nothing.
     expect(await run(ids)).not.toEqual(empty);
@@ -239,7 +255,7 @@ describe("no query shows a deleted one", () => {
     const names = ["notes", "journal"].flatMap((file) =>
       [...readFileSync(`db/queries/${file}.ts`, "utf8").matchAll(/^export async function (\w+)/gm)].map(([, name]) => name),
     );
-    expect(names.sort()).toEqual([...Object.keys(READS).filter((name) => name !== "listNoteFolders"), ...WRITES].sort());
+    expect(names.sort()).toEqual([...Object.keys(READS).filter((name) => !ELSEWHERE.includes(name)), ...WRITES].sort());
   });
 
   it("an entry leads past a deleted one to the next", async () => {

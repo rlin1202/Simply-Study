@@ -808,3 +808,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Lower case was the slow part,** not the searching: 1.3 seconds of 200 MB per `lower()`, and `ILIKE` does it again for every word. `COLLATE "C"` only knows A to Z and takes 0.4, so it is used unless a word has other letters. `OFFSET 0` in the inner query keeps Postgres from repeating it.
 - **Stopping a request doesn't stop its query.** So the browser sends one search at a time instead of aborting, and `SET LOCAL statement_timeout` ends a slow one. `SET` without `LOCAL` would stay on a pooled connection.
 - **The address and the field:** the field is ahead of the address while typing. The hook remembers what it wrote itself, or its own older query would overwrite newer letters.
+
+## 2027-01-01: Linking a journal entry to a task or focus session
+
+- **A link must never cost the text.** A foreign key refuses the whole save when its target was just deleted. `(SELECT id … FOR KEY SHARE)` inside the save turns a missing target into `NULL`, and makes a delete at the same moment wait.
+- **A new field in an autosaved draft meets old tabs and old backups,** which don't know it. Missing means "leave it as it is", and only `null` clears it.
+- **What the first save needs has to be in the backup too.** The session is kept there beside the day, or a draft that comes back after a reload would lose its link.

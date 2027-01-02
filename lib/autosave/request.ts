@@ -26,6 +26,8 @@ export async function readAutosave<Draft>(
       day: daySchema.optional(),
       /** Only the first save of a note needs it. Text is never refused because of a wrong one. */
       folder: z.uuid().optional().catch(undefined),
+      /** The focus session that a new journal entry is about. Only its first save needs it. */
+      session: z.uuid().optional().catch(undefined),
     })
     .refine(({ baseVersion, owner }) => baseVersion !== NOT_CREATED || owner !== undefined);
   // Broken JSON becomes undefined, which the schema refuses like any other wrong value.

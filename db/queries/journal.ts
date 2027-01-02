@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, gt, isNull, lt, not, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, not, notInArray, sql, type SQL } from "drizzle-orm";
 import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
-import { journalEntries } from "@/db/schema";
+import { focusSessions, journalEntries, tasks } from "@/db/schema";
 import { FIRST_SAVED, NOT_CREATED, type SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
 
@@ -23,25 +23,55 @@ export type JournalListItem = Pick<
 // Twice what an excerpt shows, for the Markdown that is removed from it.
 const EXCERPT_SOURCE_LENGTH = 280;
 /** What autosave writes. The type and the mood travel with the text, so one version covers all. */
-export type JournalDraft = Pick<JournalEntry, "bodyMd" | "entryType" | "moodLevel">;
+export type JournalDraft = Pick<JournalEntry, "bodyMd" | "entryType" | "moodLevel"> & {
+  /** The task it is about. Undefined from a tab from before entries had one, which then stays as it is. */
+  taskId?: string | null;
+};
+/** The focus session that an entry is about. */
+export type EntrySession = { id: string; startedAt: Date; workSeconds: number };
 export type OpenJournalEntry = Pick<JournalEntry, "id" | "entryDate"> & {
   owner: string;
   /** Null until the first save, which gives the entry its number. */
   entryNumber: number | null;
   version: number;
   draft: JournalDraft;
+  focusSession: EntrySession | null;
   /** The entries written just before and just after this one, to turn the page. */
   older: JournalNeighbor | null;
   newer: JournalNeighbor | null;
 };
 export type JournalNeighbor = Pick<JournalEntry, "id" | "entryDate">;
 
+const sessionColumns = {
+  id: focusSessions.id,
+  startedAt: focusSessions.startedAt,
+  workSeconds: focusSessions.actualWorkSeconds,
+};
+
+/*
+ * The id, or NULL if the student has no such task or session, for example because it was deleted while
+ * they were writing. So the foreign key never refuses a save, and an id of another student links to
+ * nothing. KEY SHARE makes a delete at the same moment wait for the save. It is a part of the save's own
+ * statement, so an autosave still needs only one.
+ */
+const ownTaskId = (userId: string, id: string | null): SQL | null =>
+  id === null
+    ? null
+    : sql`(SELECT ${tasks.id} FROM ${tasks} WHERE ${tasks.userId} = ${userId} AND ${tasks.id} = ${id} FOR KEY SHARE)`;
+const ownSessionId = (userId: string, id: string | null): SQL | null =>
+  id === null
+    ? null
+    : sql`(SELECT ${focusSessions.id} FROM ${focusSessions} WHERE ${focusSessions.userId} = ${userId} AND ${focusSessions.id} = ${id} FOR KEY SHARE)`;
+
+const hasTask = async (userId: string, taskId: string | null) =>
+  taskId !== null && (await db.$count(tasks, and(eq(tasks.userId, userId), eq(tasks.id, taskId)))) > 0;
+
 /** Opened with "New entry" when that still created one at once, and nothing was ever saved in it. */
 const blank = (entries: Record<"contentVersion" | "bodyMd" | "moodLevel", AnyPgColumn>) =>
   and(eq(entries.contentVersion, 1), eq(entries.bodyMd, ""), isNull(entries.moodLevel))!;
 
 /** The user's entries without the deleted ones. Every query starts from this, or from ownEntry. */
-const entriesOf = (userId: string, entries: Record<"userId" | "deletedAt", AnyPgColumn> = journalEntries) =>
+export const entriesOf = (userId: string, entries: Record<"userId" | "deletedAt", AnyPgColumn> = journalEntries) =>
   and(eq(entries.userId, userId), isNull(entries.deletedAt));
 
 /**
@@ -108,35 +138,71 @@ export async function getJournalEntry(
       bodyMd: journalEntries.bodyMd,
       entryType: journalEntries.entryType,
       moodLevel: journalEntries.moodLevel,
+      taskId: journalEntries.taskId,
+      focusSession: sessionColumns,
     })
     .from(journalEntries)
+    .leftJoin(
+      focusSessions,
+      and(eq(focusSessions.userId, userId), eq(focusSessions.id, journalEntries.focusSessionId)),
+    )
     .leftJoinLateral(older, sql`true`)
     .leftJoinLateral(newer, sql`true`)
     .where(ownEntry(userId, entryId));
   if (!entry) return null;
-  const { bodyMd, entryType, moodLevel, ...rest } = entry;
-  return { ...rest, owner: userId, draft: { bodyMd, entryType, moodLevel } };
+  const { bodyMd, entryType, moodLevel, taskId, ...rest } = entry;
+  return { ...rest, owner: userId, draft: { bodyMd, entryType, moodLevel, taskId } };
 }
 
-/** An entry to write in that isn't in the database, after the newest one. The first save creates it. */
+/** The newest entry about a focus session, or null. O(log n) by the index on the session. */
+export async function findEntryAbout(userId: string, sessionId: string): Promise<string | null> {
+  const [entry] = await db
+    .select({ id: journalEntries.id })
+    .from(journalEntries)
+    .where(and(entriesOf(userId), eq(journalEntries.focusSessionId, sessionId)))
+    .orderBy(desc(journalEntries.entryNumber))
+    .limit(1);
+  return entry?.id ?? null;
+}
+
+/**
+ * An entry to write in that isn't in the database, after the newest one. The first save creates it.
+ * With `sessionId` it is about that focus session and its task, if the session is over and still there.
+ */
 export async function newJournalEntry(
   userId: string,
   entryId: string,
   entryDate: string,
+  sessionId: string | null = null,
 ): Promise<OpenJournalEntry> {
-  const [older] = await db
-    .select({ id: journalEntries.id, entryDate: journalEntries.entryDate })
-    .from(journalEntries)
-    .where(and(entriesOf(userId), not(blank(journalEntries))))
-    .orderBy(desc(journalEntries.entryNumber))
-    .limit(1);
+  const [[older], [session]] = await Promise.all([
+    db
+      .select({ id: journalEntries.id, entryDate: journalEntries.entryDate })
+      .from(journalEntries)
+      .where(and(entriesOf(userId), not(blank(journalEntries))))
+      .orderBy(desc(journalEntries.entryNumber))
+      .limit(1),
+    sessionId === null
+      ? []
+      : db
+          .select({ ...sessionColumns, taskId: focusSessions.taskId })
+          .from(focusSessions)
+          .where(
+            and(
+              eq(focusSessions.userId, userId),
+              eq(focusSessions.id, sessionId),
+              notInArray(focusSessions.status, ["running", "paused"]),
+            ),
+          ),
+  ]);
   return {
     id: entryId,
     owner: userId,
     entryNumber: null,
     entryDate,
     version: NOT_CREATED,
-    draft: { bodyMd: "", entryType: "freeform", moodLevel: null },
+    draft: { bodyMd: "", entryType: session ? "session_reflection" : "freeform", moodLevel: null, taskId: session?.taskId ?? null },
+    focusSession: session ? { id: session.id, startedAt: session.startedAt, workSeconds: session.workSeconds } : null,
     older: older ?? null,
     newer: null,
   };
@@ -165,7 +231,8 @@ export async function createJournalEntry(
   userId: string,
   entryId: string,
   entryDate: string,
-  draft: JournalDraft,
+  { taskId, ...draft }: JournalDraft,
+  sessionId: string | null = null,
 ) {
   return db.transaction(async (tx) => {
     await lockForUser(tx, "journal", userId);
@@ -183,6 +250,8 @@ export async function createJournalEntry(
         contentVersion: FIRST_SAVED,
         wordCount: countWords(draft.bodyMd),
         ...draft,
+        taskId: ownTaskId(userId, taskId ?? null),
+        focusSessionId: ownSessionId(userId, sessionId),
       })
       .onConflictDoNothing({ target: journalEntries.id })
       .returning({ version: journalEntries.contentVersion });
@@ -192,20 +261,21 @@ export async function createJournalEntry(
 
 /**
  * Saves the entry if nobody has changed it since `baseVersion`, or creates it with the day `entryDate`
- * if that is NOT_CREATED. Works like saveNote.
+ * if that is NOT_CREATED. Works like saveNote. Only the first save takes `sessionId`.
  */
 export async function saveJournalEntry(
   userId: string,
   entryId: string,
   baseVersion: number,
-  { bodyMd, entryType, moodLevel }: JournalDraft,
+  { bodyMd, entryType, moodLevel, taskId }: JournalDraft,
   entryDate?: string,
+  sessionId: string | null = null,
 ): Promise<SaveResult<JournalDraft>> {
-  const draft = { bodyMd, entryType, moodLevel };
+  const draft = { bodyMd, entryType, moodLevel, taskId };
   if (baseVersion === NOT_CREATED) {
     if (entryDate && !(await getJournalEntry(userId, entryId))) {
       if (await isFull(userId, "journal entries")) return { status: "full" };
-      const created = await createJournalEntry(userId, entryId, entryDate, draft);
+      const created = await createJournalEntry(userId, entryId, entryDate, draft, sessionId);
       if (created) {
         await makeRoom(userId, "journal entries");
         return { status: "saved", ...created };
@@ -215,7 +285,11 @@ export async function saveJournalEntry(
     const [saved] = await db
       .update(journalEntries)
       .set({
-        ...draft,
+        bodyMd,
+        entryType,
+        moodLevel,
+        // Drizzle leaves out what is undefined.
+        taskId: taskId === undefined ? undefined : ownTaskId(userId, taskId),
         wordCount: countWords(bodyMd),
         contentVersion: sql`${journalEntries.contentVersion} + 1`,
       })
@@ -229,7 +303,10 @@ export async function saveJournalEntry(
   const { version, draft: theirs } = current;
   // The same content is already there: an earlier try was saved, but its answer never arrived.
   const isSame =
-    theirs.bodyMd === bodyMd && theirs.entryType === entryType && theirs.moodLevel === moodLevel;
+    theirs.bodyMd === bodyMd &&
+    theirs.entryType === entryType &&
+    theirs.moodLevel === moodLevel &&
+    (taskId === undefined || theirs.taskId === taskId || (theirs.taskId === null && !(await hasTask(userId, taskId))));
   return isSame ? { status: "saved", version } : { status: "conflict", version, draft: theirs };
 }
 

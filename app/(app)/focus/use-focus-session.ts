@@ -41,11 +41,14 @@ export function useFocusSession(
 ) {
   const [session, setSession] = useState(initialSession);
   const [note, setNote] = useState(initialNote);
+  /** The session that was just ended here, to write about it. */
+  const [endedId, setEndedId] = useState<string | null>(null);
   // Next.js keeps this page while the student is on another one. They may have deleted the session of
   // this note from the history there, so what the server read last counts.
   const [noteLoadedAt, setNoteLoadedAt] = useState(loadedAt);
   if (loadedAt > noteLoadedAt) {
     setNoteLoadedAt(loadedAt);
+    setEndedId(null);
     setNote(initialNote);
   }
   // A session that was already there when the student opened the page waits for "Resume or end?".
@@ -168,6 +171,7 @@ export function useFocusSession(
       accept(null, "");
       if (!ended) return;
       setError(null);
+      setEndedId(id);
       if (notes.stoppingPointNote || notes.nextActionNote) setNote(notes);
     }, "The session couldn't be saved. Check your connection and try again.");
     if (changed !== undefined) return { text: CHANGED, session: changed };
@@ -213,6 +217,7 @@ export function useFocusSession(
   return {
     session,
     note,
+    endedId,
     isReturning,
     event,
     isPending,
