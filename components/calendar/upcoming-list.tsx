@@ -2,12 +2,13 @@
 
 import { ClockIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { insetFocusRing } from "@/components/ui/styles";
 import type { UpcomingDay } from "@/lib/calendar/upcoming";
+import { useShowAll } from "@/lib/hooks/use-show-all";
 
 import { UpcomingDayCard, upcomingDayName, upcomingDayTarget } from "./upcoming-day";
 
@@ -34,14 +35,12 @@ export function UpcomingList({
 }) {
   const headingId = useId();
   const list = useRef<HTMLOListElement>(null);
-  const [showsAll, setShowsAll] = useState(false);
+  // The keyboard continues at the first new day.
+  const [showsAll, showAll] = useShowAll(() =>
+    list.current?.querySelectorAll<HTMLElement>("h3 > *")[FIRST_DAYS]?.focus(),
+  );
   const shown = showsAll ? days : days.slice(0, FIRST_DAYS);
   const hiddenCount = days.length - shown.length;
-
-  // The button goes away once it is pressed, so the keyboard continues at the first new day.
-  useEffect(() => {
-    if (showsAll) list.current?.querySelectorAll<HTMLElement>("h3 > *")[FIRST_DAYS]?.focus();
-  }, [showsAll]);
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted p-2">
@@ -85,7 +84,7 @@ export function UpcomingList({
         </ol>
       )}
       {hiddenCount > 0 && (
-        <Button variant="outline" onClick={() => setShowsAll(true)}>
+        <Button variant="outline" onClick={showAll}>
           Show {hiddenCount} more {hiddenCount === 1 ? "day" : "days"}
         </Button>
       )}

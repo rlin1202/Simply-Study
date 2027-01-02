@@ -21,6 +21,7 @@ import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { dayIn } from "@/lib/journal/day";
 import { useNow } from "@/lib/hooks/use-now";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
+import { useShowAll } from "@/lib/hooks/use-show-all";
 import {
   applyChange,
   COLUMNS,
@@ -553,13 +554,9 @@ function Column({
   dropAfterId: string | null | undefined;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const [showsAll, setShowsAll] = useState(false);
+  // The first card takes over the keyboard focus.
+  const [showsAll, showAll] = useShowAll(() => list.current?.querySelector<HTMLElement>("button")?.focus());
   const shown = status === "done" && !showsAll ? newestFinished(tasks) : tasks;
-
-  // "Show all" is gone after it was pressed, so the first card takes over the keyboard focus.
-  useEffect(() => {
-    if (showsAll) list.current?.querySelector<HTMLElement>("button")?.focus();
-  }, [showsAll]);
   const headingId = `column-${status}`;
 
   function targetAt(y: number): Move {
@@ -611,7 +608,7 @@ function Column({
       {shown.length < tasks.length && (
         <div className="flex flex-wrap items-center justify-between gap-x-2 pl-2 text-xs font-medium text-muted-foreground">
           Newest {shown.length} shown
-          <Button variant="ghost" onClick={() => setShowsAll(true)}>
+          <Button variant="ghost" onClick={showAll}>
             Show all
           </Button>
         </div>
