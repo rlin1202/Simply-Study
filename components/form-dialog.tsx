@@ -22,21 +22,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { addBackStep } from "@/lib/back-step";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
-
-const OPEN_LAYERS = '[data-slot$="-content"][data-state="open"]';
-
-/** Closes what is open over the form, such as its date picker. Returns whether there was anything. */
-function closeLayerAbove(form: Element | null): boolean {
-  // Each layer is added at the end of the page, so what comes after the form is above it.
-  const isAbove = (layer: Element) =>
-    form !== null && Boolean(form.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING);
-  if (![...document.querySelectorAll(OPEN_LAYERS)].some(isAbove)) return false;
-  // Radix knows which one is on top, and closes that on Escape.
-  (document.activeElement ?? document.body).dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-  );
-  return true;
-}
+import { closeLayerAbove } from "@/lib/layers";
 
 const TYPED = {
   title: "Discard your changes?",

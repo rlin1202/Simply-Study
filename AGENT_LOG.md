@@ -831,3 +831,8 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A list measures its options before the popover has its width.** Scrolling to the chosen one has to happen again when the width changes, with a `ResizeObserver`.
 - **A disabled button loses the keyboard focus for good,** also when what it started fails. `aria-disabled` keeps it.
 - **A test that fails once in twenty runs had found a real bug.** The date on a card came after the page, pushed the cards below down, and a click between press and release missed. The room kept for it was too narrow since New Year, when last year's dates began to show their year. The server now sends the real text, hidden.
+
+## 2027-01-02: Closing the upper of two windows
+
+- **Radix hears of a new layer a moment after it opens.** Until then it still sends Escape to the one below, so Escape, or our Back that sends one, closed the whole task form instead of the link dialog over it. `DialogContent` now passes such a press on until the upper layer hears it.
+- **A test that failed once in 70 runs had found a real bug again.** The new test presses at the first `focusin` of the upper layer, so it hits that moment every time.
