@@ -42,15 +42,20 @@ export function FolderHeading({ id, folder }: { id: string; folder: NoteFolderWi
 
   function remove() {
     setError(null);
+    const refuse = (problem: string) => {
+      if (isOpen()) setError(problem);
+      // The student has left, so the message goes where it can be seen.
+      else toast.error(problem);
+    };
     startDeleting(async () => {
       try {
         const result = await deleteFolderAction(folder.id);
-        if (!result.ok) return setError(result.error);
+        if (!result.ok) return refuse(result.error);
         toast.success("Folder deleted");
         // A student who has gone to another page meanwhile stays there.
         if (isOpen()) router.replace("/notes");
       } catch (reason) {
-        setError(actionError(reason, "The folder wasn't deleted. Check your connection and try again."));
+        refuse(actionError(reason, "The folder wasn't deleted. Check your connection and try again."));
       }
     });
   }
