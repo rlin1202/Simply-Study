@@ -58,6 +58,7 @@ export function FormDialog({
   isLocked = false,
   question = TYPED,
   titleRef,
+  focusFirst,
   onClose,
   returnFocus,
   children,
@@ -71,12 +72,16 @@ export function FormDialog({
   question?: { title: string; text: string; keep: string };
   /** For a form with steps, where the button that had the focus can be gone. */
   titleRef?: React.Ref<HTMLHeadingElement>;
+  /** For a form whose first button isn't where the student starts, such as one above a text. */
+  focusFirst?: () => void;
   onClose: () => void;
   /** Called after closing. */
   returnFocus: (event: Event) => void;
   children: React.ReactNode;
 }) {
   const [isConfirming, setIsConfirming] = useState(false);
+  // Saving to go on with an empty form can end while the question is open. Nothing is left to ask.
+  if (isConfirming && !isDirty) setIsConfirming(false);
   const lastFocused = useRef<Element | null>(null);
   useLeaveWarning(isDirty);
 
@@ -115,7 +120,15 @@ export function FormDialog({
         open
         onOpenChange={close}
       >
-        <DialogContent ref={content} onCloseAutoFocus={returnFocus}>
+        <DialogContent
+          ref={content}
+          onOpenAutoFocus={(event) => {
+            if (!focusFirst) return;
+            event.preventDefault();
+            focusFirst();
+          }}
+          onCloseAutoFocus={returnFocus}
+        >
           <DialogHeader>
             <DialogTitle ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
               {title}

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 
-import { chooseNew, expect, test } from "./test";
+import { chooseNew, expect, test, typedIn } from "./test";
 
 /**
  * On a phone, Back is the usual way to close something. It left the page, and what was typed in the
@@ -20,8 +20,12 @@ type Form = {
   field: string;
   text: string;
   save: string;
+  /** Saving opens another page, which is one more step. */
+  leadsOn?: boolean;
 };
 
+const DECK = `WITH deck AS (INSERT INTO flashcard_decks (user_id, name) VALUES ($1, 'Biology') RETURNING id)
+  INSERT INTO flashcards (user_id, deck_id, front_md, back_md) SELECT $1, id, 'Mitochondria', 'Make ATP' FROM deck`;
 const TASK = `INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V')`;
 
 const FORMS: Form[] = [
@@ -99,6 +103,46 @@ const FORMS: Form[] = [
     save: "Save",
   },
   {
+    file: "app/(app)/flashcards/name-dialog.tsx",
+    name: "New deck",
+    path: "/flashcards",
+    async open(page) {
+      await page.getByRole("button", { name: "New deck" }).first().click();
+    },
+    field: "Name",
+    text: "Biology",
+    save: "Add deck",
+    leadsOn: true,
+  },
+  {
+    file: "app/(app)/flashcards/name-dialog.tsx",
+    name: "Rename deck",
+    path: "/flashcards",
+    sql: DECK,
+    async open(page) {
+      // As below, not with a click.
+      await page.goto((await page.getByRole("link", { name: /^Biology/ }).getAttribute("href"))!);
+      await page.getByRole("button", { name: "Rename Biology" }).click();
+    },
+    field: "Name",
+    text: "Botany",
+    save: "Save",
+  },
+  {
+    file: "app/(app)/flashcards/[deckId]/card-dialog.tsx",
+    name: "Edit card",
+    path: "/flashcards",
+    sql: DECK,
+    async open(page) {
+      await page.goto((await page.getByRole("link", { name: /^Biology/ }).getAttribute("href"))!);
+      await page.getByRole("button", { name: "Edit Mitochondria" }).click();
+      await expect(page.getByRole("textbox", { name: "Front" })).toBeEditable();
+    },
+    field: "Front",
+    text: "Ribosomes",
+    save: "Save",
+  },
+  {
     file: "components/rich-text/link-dialog.tsx",
     name: "Add link",
     path: "/journal",
@@ -128,7 +172,7 @@ test("every form in a dialog is on the list", () => {
       readdirSync(folder, { recursive: true, encoding: "utf8" }).map((file) => `${folder}/${file}`),
     )
     .filter((file) => file.endsWith(".tsx") && readFileSync(file, "utf8").includes("<FormDialog"));
-  expect(files.sort()).toEqual([...FORMS.map(({ file }) => file), ...OTHERS].sort());
+  expect(files.sort()).toEqual([...new Set(FORMS.map(({ file }) => file)), ...OTHERS].sort());
 });
 
 test("no form is in a dialog without this protection", () => {
@@ -167,7 +211,7 @@ async function pressBackTwice(page: Page) {
 
 const question = (page: Page) => page.getByRole("alertdialog", { name: "Discard your changes?" });
 
-for (const { name, path, sql, open, field, text, save } of FORMS) {
+for (const { name, path, sql, open, field, text, save, leadsOn = false } of FORMS) {
   test.describe(name, { tag: "@phone" }, () => {
     test.beforeEach(async ({ userPage: page, user, pool }) => {
       await pool.query(TASK, [user.id]);
@@ -189,10 +233,10 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
       // Back closes what is on top, however often it is pressed.
       await page.goBack();
       await expect(question(page)).toBeHidden();
-      await expect(input(page)).toHaveValue(text);
+      await expect.poll(() => typedIn(input(page))).toBe(text);
       await page.goBack();
       await question(page).getByRole("button", { name: "Keep editing" }).click();
-      await expect(input(page)).toHaveValue(text);
+      await expect.poll(() => typedIn(input(page))).toBe(text);
       expect(page.url()).toBe(address);
 
       await page.goBack();
@@ -204,7 +248,7 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
     test("two quick presses of Back keep what was typed", async ({ userPage: page }) => {
       await input(page).fill(text);
       await pressBackTwice(page);
-      await expect(input(page)).toHaveValue(text);
+      await expect.poll(() => typedIn(input(page))).toBe(text);
     });
 
     test("Back closes an untouched form, and the next one leaves", async ({ userPage: page }) => {
@@ -218,11 +262,13 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
     });
 
     test("saving leaves no extra step behind", async ({ userPage: page }) => {
+      const address = page.url();
       await input(page).fill(text);
       // The form has three steps, and the one that is added below takes the place of the first.
       const steps = (await page.evaluate(() => history.length)) - 2;
       await form(page).getByRole("button", { name: save, exact: true }).click();
       await expect(form(page)).toBeHidden();
+      if (leadsOn) await expect(page).not.toHaveURL(address);
       // The steps are taken away a moment after the form. Until then this only looks: a step that is
       // added while the browser is on its way back would change where it ends up.
       await expect.poll(() => page.evaluate(() => "formStep" in (history.state ?? {}))).toBe(false);
@@ -230,7 +276,7 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
         history.pushState(null, "");
         return history.length;
       });
-      expect(length).toBe(steps);
+      expect(length).toBe(leadsOn ? steps + 1 : steps);
     });
 
     test("a reload asks first", async ({ userPage: page }) => {
@@ -244,7 +290,7 @@ for (const { name, path, sql, open, field, text, save } of FORMS) {
       expect(dialog.type()).toBe("beforeunload");
       await dialog.dismiss();
       await reload;
-      await expect(input(page)).toHaveValue(text);
+      await expect.poll(() => typedIn(input(page))).toBe(text);
     });
   });
 }

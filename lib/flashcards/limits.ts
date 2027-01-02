@@ -1,0 +1,8 @@
+/** Apart from the schemas, so that a form can use them without sending zod to the browser. */
+export const LIMITS = {
+  deckName: 60,
+  /** One side of a card. A question and each of its options can be as long, because they are made of it. */
+  side: 1_000,
+  /** The page of a deck and a quiz made from it work through all of its cards. */
+  cardsPerDeck: 500,
+} as const;

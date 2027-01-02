@@ -10,6 +10,12 @@ const remove = (name: string | RegExp) => async (page: Page) => {
 /** What ends by opening another page. A student who has gone somewhere else by then must stay there. */
 const ACTIONS: { name: string; sql: string; path: (id: string) => string; press: (page: Page) => Promise<void> }[] = [
   {
+    name: "a deck is being deleted",
+    sql: `INSERT INTO flashcard_decks (user_id, name) VALUES ($1, 'Biology') RETURNING id`,
+    path: (id) => `/flashcards/${id}`,
+    press: remove("Delete Biology"),
+  },
+  {
     name: "a folder is being deleted",
     sql: `INSERT INTO note_folders (user_id, name) VALUES ($1, 'Biology') RETURNING id`,
     path: (id) => `/notes?folder=${id}`,

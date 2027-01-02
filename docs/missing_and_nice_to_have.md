@@ -24,6 +24,9 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 - **Notes: two folders whose names begin the same** can look the same in the row above the cards. The heading and the list to move to show the whole name.
 - **Formatting buttons at 320 pixels** are 39 pixels wide instead of 44, so that all of them fit. On a phone on its side, the last one is on a second line.
 - **Journal: the view of a task doesn't list the entries about it,** and the session of an entry can't be changed or taken off.
+- **Flashcards: Undo after deleting a card or a deck.** It asks first, and then they are gone.
+- **Flashcards: pictures on cards.** The app has nowhere to store files.
+- **Flashcards aren't on the landing page,** which still shows the tools of version 2.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
 - **Calendar: tasks for all dates of a repeating event at once.** Each date has its own "Add to tasks".
 - **Calendar: the focus after "Add to tasks" on an imported event** goes to the heading of the day, which can be out of view on a long day. The page doesn't move, but the next Tab scrolls up.
@@ -52,6 +55,8 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 - **Focus: the scratchpad of a past session.** It stays saved, but the history shows only the two notes from the end.
 - **Focus: correct the display when the device's clock is wrong.** Saved times of a countdown are right either way. With a clock that is more than 15 minutes slow, a flowtime session that is never ended can lose its last stretch, and "How long did you work?" can come too early or be refused once.
 - **A click on another page waits** while something is being saved or deleted. React holds it back until the answer is there. Deleting a folder no longer does that (`use-background-action.ts`).
+- **Flashcards: many cards at once,** pasted from a list or a file, and exporting them.
+- **Flashcards: move a card to another deck,** and search in a deck.
 - **Search** by words in the journal. Notes have it since 3.1.
 - **Notes: search without accents,** so that "cafe" finds "café".
 - **The app in other languages.** A large change: the text is in about 140 files, and dates are always in US English.

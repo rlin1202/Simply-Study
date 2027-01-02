@@ -1,3 +1,4 @@
+import { LIMITS } from "@/lib/flashcards/limits";
 import { MAX_SERIES } from "@/lib/ics/limits";
 import { MAX_PER_USER, type Limited } from "@/lib/storage-limits";
 import { MAX_BODY_LENGTH } from "@/lib/text/schema";
@@ -35,6 +36,11 @@ const FILL: Record<Limited, string> = {
   "focus sessions": `INSERT INTO focus_sessions (user_id, task_id, mode, status, started_at, ended_at, actual_work_seconds, stopping_point_note)
     SELECT $1, (SELECT id FROM tasks WHERE user_id = $1 LIMIT 1), 'pomodoro', 'completed', now() - n * interval '20 seconds', now(), 1500, 'Page ' || n
     FROM generate_series(1, $2::int) n`,
+  decks: `INSERT INTO flashcard_decks (user_id, name) SELECT $1, 'Deck ' || n FROM generate_series(1, $2::int) n`,
+  // Full decks, with texts as long as they can be.
+  flashcards: `INSERT INTO flashcards (user_id, deck_id, front_md, back_md)
+    SELECT $1, (SELECT id FROM flashcard_decks WHERE user_id = $1 AND name = 'Deck ' || (n - 1) / ${LIMITS.cardsPerDeck} + 1), left(n || repeat(' **Words** of a question.', 100), ${LIMITS.side}), left(n || repeat(' *Words* of an answer.', 100), ${LIMITS.side})
+    FROM generate_series(1, $2::int) n`,
 };
 /** Every imported file has its own limit, and all of them count for the page. */
 const IMPORTED = `INSERT INTO calendar_events (user_id, calendar_source_id, ics_uid, title, is_all_day, starts_at, ends_at, timezone, rrule)
@@ -49,9 +55,12 @@ const FROM_DATES = `UPDATE tasks SET due_date = NULL, due_at = at, source_event_
      FROM tasks WHERE user_id = $1) dates
   WHERE id = task`;
 
-/** What `ID` in an address stands for. */
-const FOLDER = `SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1'`;
-const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=ID", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags"];
+/** What a word in capitals stands for in an address. */
+const IDS: Record<string, string> = {
+  FOLDER: `SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1'`,
+  DECK: `SELECT id FROM flashcard_decks WHERE user_id = $1 AND name = 'Deck 1'`,
+};
+const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=FOLDER", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags", "/flashcards", "/flashcards/DECK"];
 /** Far above what a page needs, even on a busy test computer. The bugs this is for took 10 to 99 seconds. */
 const MAX_MS = 5_000;
 
@@ -61,8 +70,11 @@ test("no page takes long for a student with a full account", async ({ userPage: 
   await pool.query(IMPORTED, [user.id, MAX_SERIES]);
   await pool.query(FROM_DATES, [user.id]);
 
-  const { rows } = await pool.query(FOLDER, [user.id]);
-  const pages = PAGES.map((path) => path.replace("ID", rows[0].id));
+  let pages = PAGES;
+  for (const [name, sql] of Object.entries(IDS)) {
+    const { rows } = await pool.query(sql, [user.id]);
+    pages = pages.map((path) => path.replace(name, rows[0].id));
+  }
 
   const slow: string[] = [];
   for (const path of pages) {

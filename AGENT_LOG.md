@@ -836,8 +836,15 @@ These rules were only in private notes. The reasons are in the comments of each 
 
 - **An action in `useTransition` holds back every click on a link** until its answer is there, because React commits such transitions together. An action that ends by opening a page then opened it although the student had clicked somewhere else. `useBackgroundAction` runs it outside of a transition, and `useIsOpen` says whether its page is still open.
 - **Effects run again when Next.js shows a page a second time.** "Focus the first new item once all are shown" then jumped there after every Back. `useShowAll` only does it after the press.
+
 ## 2027-01-02: The tables of flashcards and quizzes
 
 - **Say in the schema what the browser must never see.** `options` holds the right answers, so its comment and the docs say that it goes out without them until the student has answered.
 - **A copy makes ids unnecessary.** The options of an answer never change, so their places name them. An id given in the order of the card would even have told which one is right.
 - **An index for every link that is cleared.** Postgres looks for the rows that point at a deleted one, and without an index it reads the whole table each time.
+
+## 2027-01-02: Decks and cards
+
+- **An id from the form makes "try again" safe.** When only the answer got lost, the second try finds its own row and saves the newer text. So the limits are checked after that, or the last card that fits could not be sent again.
+- **State set after an `await` inside a transition shows at once, while `isPending` is still true.** The next card's field was still disabled when it should have got the focus. What waits for the end of saving belongs in the effect that watches `isSaving`.
+- **A field with formatting is no input element,** so `toHaveValue` can't read it. `typedIn` in `tests/e2e/test.ts` reads both kinds.

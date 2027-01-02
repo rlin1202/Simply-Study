@@ -27,18 +27,20 @@ const box = cn(
 );
 
 /**
- * The description of a task, with the editor and the buttons from Notes. They load when the first form
- * opens, so the board doesn't carry them. Until then the text can be read but not changed. If they
+ * A formatted text in a form, such as the description of a task or a side of a flashcard, with the
+ * editor and the buttons from Notes. They load when the first form opens, so the page doesn't carry them. Until then the text can be read but not changed. If they
  * can't load, a plain field takes their place for as long as the form is open, because changing it
  * under someone who writes would move their cursor.
  */
 export function DescriptionField({
+  label = "Description",
   value,
   onChange,
   error,
   disabled,
   ref,
 }: {
+  label?: string;
   value: string;
   onChange: (markdown: string) => void;
   error: string | null;
@@ -87,7 +89,7 @@ export function DescriptionField({
       {/* A <label> works only for a real form field. This one names the text, and a click leads to it. */}
       <Label asChild>
         <span id={`${id}-label`} onClick={focus} className="self-start">
-          Description
+          {label}
         </span>
       </Label>
       {loaded?.Editor ? (

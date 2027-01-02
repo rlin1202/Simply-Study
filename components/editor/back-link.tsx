@@ -30,7 +30,7 @@ function stepsBackTo(href: string): number | null {
  */
 export function BackLink({ href, name }: { href: string; name: string }) {
   return (
-    <Button variant="ghost" asChild className="px-2">
+    <Button variant="ghost" asChild className="max-w-full min-w-0 shrink px-2">
       <Link
         href={href}
         onClick={(event) => {
@@ -44,7 +44,7 @@ export function BackLink({ href, name }: { href: string; name: string }) {
       >
         <ArrowLeftIcon aria-hidden />
         {/* On a phone the arrow is enough when the bar has to say that something isn't saved. */}
-        <span className="max-sm:group-has-[[data-save-details]]/bar:sr-only">
+        <span className="min-w-0 truncate max-sm:group-has-[[data-save-details]]/bar:sr-only">
           <span className="sr-only">Back to </span>
           {name}
         </span>

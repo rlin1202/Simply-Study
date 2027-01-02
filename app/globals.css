@@ -287,8 +287,9 @@ html:not(.dark) [data-scene="afternoon"] {
       font-variant-ligatures: none;
     }
 
-    /* Each starts on the side of its first letter. In a list, the list decides. */
-    :is(p, h2, h3, h4):not(li *) { unicode-bidi: plaintext; }
+    /* Each starts on the side of its first letter. In a list of this text, the list decides. The text
+       itself can stand in a list of the page, such as the cards of a deck. */
+    :is(p, h2, h3, h4):not(.rich-text li *) { unicode-bidi: plaintext; }
 
     h2 { @apply text-xl font-extrabold; }
     h3 { @apply text-lg font-extrabold; }

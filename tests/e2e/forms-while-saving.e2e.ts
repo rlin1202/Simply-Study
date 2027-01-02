@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 
-import { chooseNew, expect, test } from "./test";
+import { chooseNew, expect, test, typedIn } from "./test";
 
 /**
  * A form sends what was in it when the student pressed Save, and then closes. On a slow connection
@@ -17,6 +17,8 @@ type Form = {
   sql?: string;
   open: (page: Page) => Promise<void>;
   button: string;
+  /** Where the form is, if `open` leaves the page at `path`. */
+  staysAt?: RegExp;
   /** For a form in a dialog: why it is left out of the last test, which opens it again while it saves. */
   notAgain?: string;
   /** What is saved, if that isn't the whole form. */
@@ -25,6 +27,7 @@ type Form = {
 
 const press = (name: string | RegExp) => (page: Page) => page.getByRole("button", { name }).first().click();
 const CALENDAR = `INSERT INTO calendar_sources (user_id, name, kind, color_token) VALUES ($1, 'Canvas', 'ics_upload', 'info')`;
+const DECK = `INSERT INTO flashcard_decks (user_id, name) VALUES ($1, 'Biology')`;
 const TASK = `INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V')`;
 
 const FORMS: Form[] = [
@@ -94,6 +97,28 @@ const FORMS: Form[] = [
       await page.getByLabel("Name", { exact: true }).fill("Biology");
     },
     button: "Add folder",
+  },
+  {
+    file: "app/(app)/flashcards/name-dialog.tsx",
+    path: "/flashcards",
+    async open(page) {
+      await press("New deck")(page);
+      await page.getByLabel("Name", { exact: true }).fill("Chemistry");
+    },
+    button: "Add deck",
+  },
+  {
+    file: "app/(app)/flashcards/[deckId]/card-dialog.tsx",
+    path: "/flashcards",
+    sql: DECK,
+    async open(page) {
+      if (page.url().endsWith("/flashcards")) await page.getByRole("link", { name: /^Biology/ }).click();
+      await press("New card")(page);
+      await page.getByRole("textbox", { name: "Front" }).fill("Mitochondria");
+      await page.getByRole("textbox", { name: "Back" }).fill("Make ATP");
+    },
+    staysAt: /\/flashcards\/.+/,
+    button: "Add card",
   },
   {
     file: "app/(app)/settings/tags/edit-tag-dialog.tsx",
@@ -195,7 +220,7 @@ for (const { file, name, path, sql, open, button, part = (form: Locator) => form
   });
 }
 
-for (const { file, path, sql, open, button } of FORMS.filter((form) => inDialog(form) && !form.notAgain)) {
+for (const { file, path, sql, open, button, staysAt = new RegExp(`${path}$`) } of FORMS.filter((form) => inDialog(form) && !form.notAgain)) {
   test(`${file.split("/").at(-1)} stays open when it was opened again before the first save ended`, async ({
     userPage: page,
     user,
@@ -226,7 +251,7 @@ for (const { file, path, sql, open, button } of FORMS.filter((form) => inDialog(
     answer.resolve();
     // The message comes at the moment in which the form would close.
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
-    await expect(field).toHaveValue("Typed later");
-    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect.poll(() => typedIn(field)).toBe("Typed later");
+    await expect(page).toHaveURL(staysAt);
   });
 }

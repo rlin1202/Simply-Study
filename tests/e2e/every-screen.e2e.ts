@@ -23,7 +23,7 @@ const DESKTOP_SIZES = [
   { width: 1280, height: 800 },
 ];
 
-type Ids = { note: string; folder: string; entry: string };
+type Ids = { note: string; folder: string; entry: string; deck: string };
 type Screen = {
   /** The folder of its page in `app/`, without route groups. */
   route: string;
@@ -267,6 +267,17 @@ const SCREENS: Screen[] = [
             task_id = (SELECT id FROM tasks WHERE user_id = $1 ORDER BY length(title) DESC LIMIT 1)
           WHERE user_id = $1`,
   },
+  { route: "/flashcards" },
+  { route: "/flashcards/[deckId]", path: ({ deck }) => `/flashcards/${deck}` },
+  {
+    route: "/flashcards/[deckId]",
+    name: "card form",
+    path: ({ deck }) => `/flashcards/${deck}`,
+    async open(page) {
+      await page.getByRole("button", { name: /^Edit / }).first().click();
+      await expect(page.getByRole("textbox", { name: "Front" })).toBeEditable();
+    },
+  },
   { route: "/focus" },
   {
     route: "/focus",
@@ -426,7 +437,16 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
      FROM generate_series(1, 8) n RETURNING id`,
     [userId],
   );
-  return { note: notes.rows[0].id, folder: folders.rows[0].id, entry: entries.rows[0].id };
+  const decks = await pool.query(
+    `INSERT INTO flashcard_decks (user_id, name) SELECT $1, name FROM unnest($2::text[]) name RETURNING id`,
+    [userId, TITLES],
+  );
+  await pool.query(
+    `INSERT INTO flashcards (user_id, deck_id, front_md, back_md)
+     SELECT $1, $2, title, repeat(E'A line of text.\n\n', 3) || '- ' || title FROM unnest($3::text[]) title`,
+    [userId, decks.rows[0].id, TITLES],
+  );
+  return { note: notes.rows[0].id, folder: folders.rows[0].id, entry: entries.rows[0].id, deck: decks.rows[0].id };
 }
 
 test("every page is on the list", () => {

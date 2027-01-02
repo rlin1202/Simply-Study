@@ -114,3 +114,13 @@ export const FocusArt: SectionIcon = ({ className }) => (
     <FocusShapes />
   </Drawing>
 );
+
+/** Two cards, one behind the other. */
+export const FlashcardsArt: SectionIcon = ({ className }) => (
+  <Drawing className={className}>
+    <rect x="9" y="3" width="19" height="15" rx="3.5" transform="rotate(9 18 10)" className="fill-art-pink-dark" />
+    <rect x="3" y="11" width="23" height="17" rx="3.5" className="fill-art-pink" />
+    <rect x="6" y="14" width="17" height="11" rx="1.5" className="fill-art-pink-light" />
+    <path d="M10 18h9M10 21.5h5" strokeWidth="2.2" className="stroke-art-pink-dark" />
+  </Drawing>
+);

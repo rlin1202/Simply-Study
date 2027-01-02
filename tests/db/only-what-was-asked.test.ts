@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { getTableColumns, getTableName, inArray, is, sql, type Column } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
@@ -7,6 +8,7 @@ import { db } from "@/db";
 import * as calendar from "@/db/queries/calendar";
 import * as imports from "@/db/queries/calendar-import";
 import * as deleted from "@/db/queries/deleted";
+import * as flashcards from "@/db/queries/flashcards";
 import * as focus from "@/db/queries/focus";
 import * as focusHistory from "@/db/queries/focus-history";
 import * as journal from "@/db/queries/journal";
@@ -48,6 +50,7 @@ const reminderTimes = { isAllDay: false, startsAt: NOON, timezone: "UTC", rrule:
 const form = (title: string, extra: Partial<tasks.TaskInput> = {}): tasks.TaskInput => ({
   title, descriptionMd: "", priority: "none", dueDate: "2027-01-10", dueAt: null, tagIds: [], checklist: [], ...extra,
 });
+const side = (front: string) => ({ frontMd: front, backMd: "Back" });
 
 /** The same UIDs in both calendars, as when a student uploads the files of two terms or schools. */
 const file = (n: number, day = "20270110") =>
@@ -102,8 +105,20 @@ async function fill(userId: string) {
     if (n === 1) await focus.endFocusSession(userId, session.id, { stoppingPointNote: "Page 4", nextActionNote: null, scratchpadMd: "" }, NOON);
     return session.id;
   });
+  const deckIds = await each(async (n) => {
+    const id = randomUUID();
+    await flashcards.createDeck(userId, id, `Deck ${n}`);
+    return id;
+  });
+  const cardIds = await each(async (n) => {
+    // Both decks have cards besides the one that is changed.
+    for (const deck of [0, 1]) await flashcards.createCard(userId, deckIds[deck], randomUUID(), side(`Extra ${n}.${deck + 1}`));
+    const id = randomUUID();
+    await flashcards.createCard(userId, deckIds[0], id, side(`Card ${n}`));
+    return id;
+  });
   const [quizId, lectureId] = [await eventId("Quiz 1"), lectureIds[0]];
-  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, folderIds, noteIds, entryIds, reminderIds, ended, active };
+  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, folderIds, noteIds, entryIds, reminderIds, ended, active, deckIds, cardIds };
 }
 type Account = Awaited<ReturnType<typeof fill>>;
 
@@ -147,7 +162,7 @@ async function changesOf(run: () => Promise<unknown>) {
 
   const titles = new Map<unknown, unknown>();
   for (const { row } of [...after.values(), ...before.values()]) {
-    titles.set(row.id, row.title || row.name || (row.entryNumber ? `Entry ${row.entryNumber}` : row.status));
+    titles.set(row.id, row.title || row.name || row.frontMd || (row.entryNumber ? `Entry ${row.entryNumber}` : row.status));
   }
   const nameOf = ({ table, row }: { table: string; row: Row }) => {
     const names = [row.id, row.taskId, row.tagId].map((id) => id && titles.get(id)).filter(Boolean);
@@ -181,6 +196,8 @@ const firstPlan = async () => (await plans.listPlannedFor(userA, a.taskIds[0]))[
 const version = async (id: string, date?: string) => (await ownEvents.getOwnEvent(userA, id, date))!.version;
 const reminderVersion = async () =>
   (await ownReminders.listReminders(userA, NOW)).find(({ id }) => id === a.reminderIds[0])!.version;
+const cardVersion = async () =>
+  (await flashcards.listCards(userA, a.deckIds[0])).find(({ id }) => id === a.cardIds[0])!.version;
 const later = { from: { dueDate: "2027-01-10", dueAt: null }, to: { dueDate: "2027-01-12", dueAt: null } };
 const upload = (caller: string, newer: ReturnType<typeof file>, ...uids: string[]) =>
   imports.updateCalendar(caller, a.calendarIds[0], newer, { update: new Set(uids), restore: new Set() }, NOW);
@@ -480,6 +497,36 @@ const WRITES: Record<string, Write> = {
     run: (caller) => focus.linkFocusTask(caller, a.active, a.taskIds[0]),
     changes: ["~ focus_sessions running, Task 2: taskId"],
   },
+  renameDeck: {
+    run: (caller) => flashcards.renameDeck(caller, a.deckIds[0], "New name"),
+    changes: ["~ flashcard_decks Deck 1: name"],
+  },
+  deleteDeck: {
+    run: (caller) => flashcards.deleteDeck(caller, a.deckIds[0]),
+    changes: [
+      "- flashcard_decks Deck 1",
+      "- flashcards Card 1",
+      "- flashcards Card 2",
+      "- flashcards Extra 1.1",
+      "- flashcards Extra 2.1",
+    ],
+  },
+  createCard: {
+    run: (caller) => flashcards.createCard(caller, a.deckIds[0], randomUUID(), side("New card")),
+    changes: ["+ flashcards New card"],
+  },
+  "createCard, the second try": {
+    run: (caller) => flashcards.createCard(caller, a.deckIds[0], a.cardIds[0], side("New text")),
+    changes: ["~ flashcards Card 1: frontMd"],
+  },
+  updateCard: {
+    run: async (caller) => flashcards.updateCard(caller, a.cardIds[0], await cardVersion(), side("New text")),
+    changes: ["~ flashcards Card 1: frontMd"],
+  },
+  deleteCard: {
+    run: (caller) => flashcards.deleteCard(caller, a.cardIds[0]),
+    changes: ["- flashcards Card 1"],
+  },
 };
 
 it.each(Object.entries(WRITES))("%s changes only what it was asked to, and nothing for User B", async (_, write) => {
@@ -529,6 +576,7 @@ const EXCEPTIONS: Record<string, string> = {
   createTask: "only adds",
   createTag: "only adds",
   createNoteFolder: "only adds",
+  createDeck: "only adds, or renames through renameDeck",
   createJournalEntry: "only adds",
   removeOldDeleted: "above",
   makeRoom: "tests/notes/undo-delete.test.ts",

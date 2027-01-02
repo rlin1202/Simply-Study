@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { Pool } from "pg";
 
 import { TIMEZONE_COOKIE } from "../../lib/auth/timezone";
@@ -121,6 +121,10 @@ export async function expectNoSidewaysScroll(page: Page) {
   );
   expect(overflow).toBe(0);
 }
+
+/** What is typed in a field, also in one with formatting, which is no input element. */
+export const typedIn = (field: Locator) =>
+  field.evaluate((element) => ("value" in element ? element.value : element.textContent));
 
 /**
  * Lets the server be reached again, but holds every answer until the returned function is called.

@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
 import { createTaskFromEvent, deleteEvent, deleteOccurrence } from "@/db/queries/calendar";
 import { importNewCalendar, updateCalendar } from "@/db/queries/calendar-import";
+import { createCard } from "@/db/queries/flashcards";
 import { endFocusSession, startFocusSession } from "@/db/queries/focus";
 import { createJournalEntry, getJournalEntry, saveJournalEntry } from "@/db/queries/journal";
 import { createOwnEvent, getOwnEvent, updateOwnEvent, updateOwnOccurrence } from "@/db/queries/own-events";
@@ -72,6 +73,7 @@ const LOCKED: Record<Parameters<typeof lockForUser>[1], Record<string, () => Pro
     updateOwnOccurrence: () => updateOwnOccurrence(userId, randomUUID(), "", "", texts, when, "UTC"),
   },
   reminders: { createReminder: () => createReminder(userId, "Water", daily, false, NOW) },
+  flashcards: { createCard: () => createCard(userId, randomUUID(), randomUUID(), { frontMd: "Front", backMd: "Back" }) },
 };
 const cases = Object.entries(LOCKED).flatMap(([scope, queries]) =>
   Object.entries(queries).map(([name, run]) => ({ scope: scope as keyof typeof LOCKED, name, run })),

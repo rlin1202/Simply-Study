@@ -689,6 +689,15 @@ The Focus part was released on 2027-01-01, with migration 0012. Those are the it
 - *Chosen by Claude:* an attempt copies its questions when it starts, so editing a quiz never changes an old result, and a student keeps at most 200 attempts. *Trade-off:* the copies take space, so the oldest results are deleted.
 - *Why last:* they are almost an app of their own, with six of version 3's nine new tables, and nothing else in version 3 needs them.
 - *Trade-off:* the app stays a planner without a way to practice for longer. Ryan left the place to Claude on 2026-12-30, and they stay last. They can still move earlier, because they depend on nothing in 3.0 or 3.1. The scheduling of cards in v4 needs them first.
+- **Decks and cards (built).** "Flashcards" is a section of its own, with a list of decks and a page for each deck.
+  - *Chosen by Claude:* it is in the side menu and not in the phone's bottom bar, as Ryan decided for new sections. *Trade-off:* one more tap on a phone.
+  - *Chosen by Claude:* a card belongs to one deck, and a deck has no folder or tag. *Trade-off:* the same card can't be in two decks, but deleting a deck is easy to understand.
+  - *Chosen by Claude:* both sides take the formatting of task descriptions, up to 1,000 characters, and no pictures. *Trade-off:* a diagram has to be a link, because the app has nowhere to store files.
+  - *Chosen by Claude:* "Add and write another" keeps the form open, because cards are written many at a time. *Trade-off:* the form has two buttons that save.
+  - *Chosen by Claude:* deleting a card or a deck asks first and can't be undone. *Trade-off:* unlike notes, but a card is short, and Undo would need deleted cards to be kept, counted and cleaned up.
+  - *Chosen by Claude:* a card changed in another tab since the form was opened isn't overwritten. The form says so and keeps what was typed. *Trade-off:* the student copies the text by hand.
+  - *Chosen by Claude:* a deck shows its newest 50 cards and then "Show all". *Trade-off:* one more click in a long deck, but the page stays quick on a phone.
+  - *Chosen by Claude:* at most 100 decks, 500 cards in a deck and 5,000 cards in total. Studying and quizzes load a whole deck, so a deck needs a limit of its own. *Trade-off:* a very long list of words has to be split.
 
 ### Taken Out of v3 on 2026-12-30
 

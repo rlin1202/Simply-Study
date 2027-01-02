@@ -6,6 +6,7 @@ import {
   importUploadAction,
   previewUploadAction,
 } from "@/app/(app)/calendar/actions";
+import { createCardAction, createDeckAction } from "@/app/(app)/flashcards/actions";
 import { endSession, startSession } from "@/app/(app)/focus/actions";
 import { createJournalEntryAction } from "@/app/(app)/journal/actions";
 import { createNoteAction } from "@/app/(app)/notes/actions";
@@ -13,6 +14,7 @@ import { createFolderAction } from "@/app/(app)/notes/organize-actions";
 import { createReminderAction } from "@/app/(app)/reminders/actions";
 import { createTagAction, createTaskAction } from "@/app/(app)/tasks/actions";
 import { deleteEvent } from "@/db/queries/calendar";
+import { createDeck } from "@/db/queries/flashcards";
 import { saveJournalEntry } from "@/db/queries/journal";
 import { saveNote } from "@/db/queries/notes";
 import { isFull } from "@/db/queries/storage";
@@ -83,6 +85,14 @@ const ENTRY = { bodyMd: "Text", entryType: "freeform", moodLevel: null } as cons
 let tagNumber = 0;
 const newFolder = () => createFolderAction(`Folder ${++tagNumber}`);
 const newTag = () => createTagAction({ name: `Tag ${++tagNumber}`, colorToken: "info" });
+const newDeck = () => createDeckAction(randomUUID(), `Deck ${++tagNumber}`);
+const decks = new Map<string, string>();
+async function newCard() {
+  const deckId = decks.get(session.userId) ?? randomUUID();
+  decks.set(session.userId, deckId);
+  await createDeck(session.userId, deckId, "Biology");
+  return createCardAction(deckId, randomUUID(), { frontMd: "Front", backMd: "Back" });
+}
 
 async function newSession() {
   const result = await startSession({ taskId: null, isFlowtime: true });
@@ -108,6 +118,8 @@ it.each<[Limited, () => Promise<unknown>]>([
   ["journal entries", newEntry],
   ["reminders", newReminder],
   ["focus sessions", newSession],
+  ["decks", newDeck],
+  ["flashcards", newCard],
   ["calendars", () => importUploadAction(upload())],
 ])("refuses more %s than the limit, counting only the user's own", async (kind, create) => {
   const refusal = expect.stringContaining(`You have reached the limit of 1 ${kind}.`);
