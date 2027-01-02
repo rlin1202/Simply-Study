@@ -54,6 +54,7 @@ export function useScratchpad(sessionId: string, initialText: string) {
   useEffect(() => {
     if (hasLooked.current) return;
     hasLooked.current = true;
+    memory?.rememberScratchpad(sessionId, initialText);
     const restored = backup.restore();
     if (restored === initialText) return;
     // Runs before anything can be typed.
@@ -63,7 +64,7 @@ export function useScratchpad(sessionId: string, initialText: string) {
       backup.write(restored);
       saver.change(restored);
     });
-  }, [backup, saver, initialText]);
+  }, [backup, saver, memory, sessionId, initialText]);
 
   // Next.js hides a page that was left and shows it again later, so this can run more than once.
   useEffect(() => {

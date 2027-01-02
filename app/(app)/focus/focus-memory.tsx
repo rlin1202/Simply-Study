@@ -27,15 +27,16 @@ function createFocusMemory() {
   let ending: (EndingNotes & { sessionId: string }) | null = null;
   return {
     remember(state: FocusState) {
-      // A newer answer has the scratchpad as well, maybe with what another tab wrote since.
-      if (latest && state.loadedAt > latest.loadedAt) scratchpad = null;
       latest = state;
     },
     /** An answer can arrive while the page is hidden, where React waits with everything else. */
     rememberSession(session: ActiveFocusSession | null) {
       if (latest) latest = { ...latest, session };
     },
-    /** The server has this text now. */
+    /**
+     * The text that the field started with, or that was saved from it. An answer that arrives while the
+     * field is there doesn't change what it shows, so it doesn't count here either.
+     */
     rememberScratchpad(sessionId: string, text: string) {
       scratchpad = { sessionId, text };
     },
