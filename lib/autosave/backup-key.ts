@@ -7,6 +7,12 @@ export type DocumentKind = keyof typeof PREFIXES;
 /** Where this browser keeps what was typed until the server has it. */
 export const backupKey = (kind: DocumentKind, id: string) => PREFIXES[kind] + id;
 
+/**
+ * Where text waits that Undo brought back while another tab kept its own under `key`.
+ * It starts differently, so a list of all notes in this browser doesn't take it for one more.
+ */
+export const besideKey = (key: string) => `beside:${key}`;
+
 /** What the Autosaver writes there. An older version of the app can have written it, or anyone. */
 const backupSchema = z.object({
   version: z.number(),

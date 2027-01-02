@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Autosaver, SAVE_DELAY_MS } from "@/lib/autosave/autosaver";
+import { besideKey } from "@/lib/autosave/backup-key";
 import type { SaveAnswer } from "@/lib/autosave/types";
 
 const KEY = "draft:1";
@@ -446,6 +447,55 @@ describe("leaving", () => {
     expect(calls).toMatchObject([{ version: 1, draft: "mine" }]);
     await calls[0].answer({ status: "saved", version: 2 });
     expect(storage.getItem(KEY)).toBe(theirs);
+    expect(storage.getItem(besideKey(KEY))).toBeNull();
+  });
+
+  it.each(["no answer", "conflict", "signed-out"] as const)(
+    "keeps both texts if that save ends with %s, and asks about the second one after a reload",
+    async (problem) => {
+      const { saver, calls, storage } = setup();
+      saver.start();
+      saver.change("mine");
+      const { putBack } = await saver.delete(async () => {});
+      saver.stop();
+      storage.setItem(KEY, JSON.stringify({ version: 1, draft: "theirs" }));
+      putBack();
+      if (problem === "no answer") await calls[0].fail();
+      else if (problem === "conflict") await calls[0].answer({ status: "conflict", version: 2, draft: "newer" });
+      else await calls[0].answer({ status: problem });
+      expect(saver.getState().hasBackup).toBe(true);
+
+      const reloaded = setup({ storage });
+      reloaded.saver.start();
+      expect(reloaded.calls).toMatchObject([{ version: 1, draft: "theirs" }]);
+      await reloaded.calls[0].answer({ status: "saved", version: 3 });
+
+      const again = setup({ version: 3, draft: "theirs", storage });
+      again.saver.start();
+      expect(again.saver.getState()).toMatchObject({
+        status: "conflict",
+        draft: "mine",
+        theirs: { version: 3, draft: "theirs" },
+      });
+      again.saver.resolve("mine");
+      await again.calls[0].answer({ status: "saved", version: 4 });
+      expect(storage.getItem(KEY)).toBeNull();
+      expect(storage.getItem(besideKey(KEY))).toBeNull();
+    },
+  );
+
+  it("doesn't show such a text to another student, whose own typing is still kept", async () => {
+    const storage = fakeStorage();
+    const theirs = JSON.stringify({ version: 1, draft: "private", owner: "grace" });
+    storage.setItem(besideKey(KEY), theirs);
+    const { saver, calls } = setup({ storage });
+    saver.start();
+    expect(saver.getState()).toMatchObject({ status: "saved", draft: "" });
+    saver.change("a");
+    expect(readBackup(storage)).toEqual({ version: 1, draft: "a" });
+    await pause();
+    await calls[0].answer({ status: "saved", version: 2 });
+    expect(storage.getItem(besideKey(KEY))).toBe(theirs);
   });
 
   it("saves again after Undo if it had already heard that the text is gone", async () => {

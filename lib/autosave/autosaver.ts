@@ -1,4 +1,4 @@
-import { readBackup } from "./backup-key";
+import { besideKey, readBackup } from "./backup-key";
 import { NOT_CREATED, type SaveAnswer, type Versioned } from "./types";
 
 export const SAVE_DELAY_MS = 800;
@@ -79,6 +79,8 @@ export class Autosaver<Draft> {
   /** The latest drafts whose answers never came, oldest first. The server may have any of them. */
   #unanswered: Draft[] = [];
   #backup: string | null = null;
+  /** The text that Undo brought back while another tab kept its own in the usual place. */
+  #besideBackup: string | null = null;
   #hasStarted = false;
   #isActive = false;
   #isDiscarded = false;
@@ -195,8 +197,8 @@ export class Autosaver<Draft> {
       this.#update({ ...before, status: wasMissing ? "saving" : before.status, isDeletedHere: false });
       if (!hasUnsaved) return;
       if (this.#hasOtherBackup()) {
-        // Another tab keeps its text in the same place. Both stay if this one goes to the server.
-        this.#update({ hasBackup: false });
+        // Another tab keeps its text in the usual place. This one waits beside it until the server has it.
+        this.#writeBesideBackup(before.draft);
         this.flush();
         return;
       }
@@ -327,13 +329,17 @@ export class Autosaver<Draft> {
     const { storage, storageKey, owner, initial, parseDraft, isSame } = this.#options;
     try {
       this.#backup = storage.getItem(storageKey);
+      // One at a time. Once the usual one is saved, the next visit finds the other and asks which to keep.
+      if (this.#backup === null) this.#besideBackup = storage.getItem(besideKey(storageKey));
     } catch {
       // Unreadable storage is the same as no backup.
     }
-    const stored = readBackup(this.#backup);
+    const stored = readBackup(this.#backup ?? this.#besideBackup);
     // Older backups name no owner. Those belong to a text that the server gives to its owner only.
     if (stored?.owner !== undefined && stored.owner !== owner) {
-      this.#isStorageTaken = true;
+      // Only the usual place is needed for typing. The other one just stays as it is.
+      this.#isStorageTaken = this.#backup !== null;
+      this.#besideBackup = null;
       return;
     }
     // An empty draft is valid too: the student may have cleared the text.
@@ -352,9 +358,13 @@ export class Autosaver<Draft> {
     }
   }
 
-  #writeBackup(draft: Draft): void {
+  #toBackup(draft: Draft): string {
     const { owner, day, folder } = this.#options;
-    const backup = JSON.stringify({ version: this.#version, draft, owner, day, folder });
+    return JSON.stringify({ version: this.#version, draft, owner, day, folder });
+  }
+
+  #writeBackup(draft: Draft): void {
+    const backup = this.#toBackup(draft);
     let hasBackup = false;
     try {
       if (!this.#isStorageTaken) {
@@ -368,6 +378,18 @@ export class Autosaver<Draft> {
     if (hasBackup !== this.#state.hasBackup) this.#update({ hasBackup });
   }
 
+  #writeBesideBackup(draft: Draft): void {
+    const backup = this.#toBackup(draft);
+    let hasBackup = true;
+    try {
+      this.#options.storage.setItem(besideKey(this.#options.storageKey), backup);
+      this.#besideBackup = backup;
+    } catch {
+      hasBackup = false;
+    }
+    this.#update({ hasBackup });
+  }
+
   /** Whether another tab has put its own text where this one keeps its backup. */
   #hasOtherBackup(): boolean {
     try {
@@ -378,12 +400,13 @@ export class Autosaver<Draft> {
     }
   }
 
-  /** Leaves the backup alone if another tab has replaced it with its own. */
+  /** Leaves a backup alone if another tab has replaced it with its own. */
   #removeBackup(): void {
-    if (this.#isStorageTaken) return;
     const { storage, storageKey } = this.#options;
+    const beside = besideKey(storageKey);
     try {
-      if (storage.getItem(storageKey) === this.#backup) storage.removeItem(storageKey);
+      if (this.#besideBackup !== null && storage.getItem(beside) === this.#besideBackup) storage.removeItem(beside);
+      if (!this.#isStorageTaken && storage.getItem(storageKey) === this.#backup) storage.removeItem(storageKey);
     } catch {
       // Nothing to clean up if storage is not available.
     }
