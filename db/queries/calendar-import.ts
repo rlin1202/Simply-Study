@@ -43,7 +43,8 @@ export async function importNewCalendar(
     const [created] = await tx
       .insert(calendarSources)
       .values({ ...calendar, userId, kind: "ics_upload" })
-      .onConflictDoNothing({ target: calendarSources.id })
+      // Without a target, see createNote.
+      .onConflictDoNothing()
       .returning({ id: calendarSources.id });
     if (!created) return null;
     await saveEvents(tx, userId, created.id, events);

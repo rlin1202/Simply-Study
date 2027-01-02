@@ -177,7 +177,9 @@ async function createNote(
     const [created] = await db
       .insert(notes)
       .values({ id: noteId, userId, folderId, contentVersion: FIRST_SAVED, ...contentOf(draft) })
-      .onConflictDoNothing({ target: notes.id })
+      // Without a target. The id is in two unique indexes, and with only one named here, two tries at the
+      // same moment can fail at the other.
+      .onConflictDoNothing()
       .returning({ version: notes.contentVersion });
     return created ?? null;
   } catch (error) {
