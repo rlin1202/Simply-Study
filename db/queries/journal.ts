@@ -205,9 +205,11 @@ export async function saveJournalEntry(
   if (baseVersion === NOT_CREATED) {
     if (entryDate && !(await getJournalEntry(userId, entryId))) {
       if (await isFull(userId, "journal entries")) return { status: "full" };
-      await makeRoom(userId, "journal entries", entryId);
       const created = await createJournalEntry(userId, entryId, entryDate, draft);
-      if (created) return { status: "saved", ...created };
+      if (created) {
+        await makeRoom(userId, "journal entries");
+        return { status: "saved", ...created };
+      }
     }
   } else {
     const [saved] = await db

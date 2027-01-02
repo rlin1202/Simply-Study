@@ -169,15 +169,19 @@ describe.each(KINDS)("deleted $kind", ({ kind, table, save, get, list, remove, r
 });
 
 it.each(KINDS)("a first save that arrives after the delete takes nobody's place on a full account ($kind)", async ({ kind, table, save, remove, restore }) => {
-  MAX_PER_USER[kind] = 1;
-  const id = randomUUID();
-  await save(userA, id, 0, "Written first");
-  await remove(id);
-  const [before] = await db.select().from(table).where(eq(table.id, id));
+  MAX_PER_USER[kind] = 2;
+  const [id, other] = [randomUUID(), randomUUID()];
+  for (const one of [id, other]) {
+    await save(userA, one, 0, "Written first");
+    await remove(one);
+  }
+  const rows = () => db.select().from(table).where(eq(table.userId, userA)).orderBy(table.id);
+  const before = await rows();
   expect(await save(userA, id, 0, "Late")).toEqual({ status: "missing" });
+  expect(await rows()).toEqual(before);
   expect(await restore(id)).toBe("restored");
-  const [after] = await db.select().from(table).where(eq(table.id, id));
-  expect({ ...after, updatedAt: null }).toEqual({ ...before, deletedAt: null, updatedAt: null });
+  // The other one wasn't removed for a save that was refused.
+  expect(await restore(other)).toBe("restored");
 });
 
 it("a deleted entry keeps its number, and the next one gets another", async () => {

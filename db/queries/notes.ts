@@ -209,9 +209,11 @@ export async function saveNote(
   if (baseVersion === NOT_CREATED) {
     if (!(await getNote(userId, noteId))) {
       if (await isFull(userId, "notes")) return { status: "full" };
-      await makeRoom(userId, "notes", noteId);
       const created = await createNote(userId, noteId, draft, folderId);
-      if (created) return { status: "saved", ...created };
+      if (created) {
+        await makeRoom(userId, "notes");
+        return { status: "saved", ...created };
+      }
     }
   } else {
     const [saved] = await db
