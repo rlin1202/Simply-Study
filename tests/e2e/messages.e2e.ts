@@ -76,7 +76,8 @@ test("a message over an open dialog can be used, and presses nothing behind it",
   await dialog.getByLabel("Where I stopped").fill("Question 4");
 
   await message.getByRole("button", { name: /Done/, includeHidden: true }).click();
-  await expect(message.filter({ hasText: "Done: Pay rent" })).toBeVisible();
+  // The reminder itself is still fading out then, and its button says the same.
+  await expect(page.locator("[data-sonner-toast][data-type=success]").filter({ hasText: "Done: Pay rent" })).toBeVisible();
   await expect(dialog.getByLabel("Where I stopped")).toHaveValue("Question 4");
   const saved = async () => {
     const { rows } = await pool.query(
