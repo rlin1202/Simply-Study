@@ -3,6 +3,7 @@
 import { LoaderCircleIcon, PlayIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { actionError } from "@/lib/action-error";
@@ -31,14 +32,19 @@ export function StartButton({
   function start() {
     if (isStarting) return;
     setError(null);
+    const refuse = (problem: string) => {
+      if (isOpen()) setError(problem);
+      // The student has left, so the message goes where it can be seen.
+      else toast.error(problem);
+    };
     startStarting(async () => {
       try {
         const result = await startAttemptAction(quizId);
-        if (!result.ok) return setError(result.error);
+        if (!result.ok) return refuse(result.error);
         // A student who has gone to another page meanwhile stays there.
         if (isOpen()) router.push(`/flashcards/quizzes/${quizId}/attempts/${result.data.attemptId}`);
       } catch (reason) {
-        setError(actionError(reason, "The quiz didn't start. Check your connection and try again."));
+        refuse(actionError(reason, "The quiz didn't start. Check your connection and try again."));
       }
     });
   }

@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity } from "react";
+import { toast } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { StartButton } from "@/app/(app)/flashcards/quizzes/start-button";
@@ -39,4 +40,17 @@ it("doesn't pull back a student who has gone to another page", async () => {
   rerender(page("hidden"));
   await act(async () => resolve({ ok: true, data: { attemptId: "attempt" } }));
   expect(push).not.toHaveBeenCalled();
+});
+
+it("says it where the student is now when the quiz didn't start", async () => {
+  const { promise, reject } = Promise.withResolvers();
+  start.mockReturnValue(promise);
+  const said = vi.spyOn(toast, "error");
+  const { rerender } = render(page("visible"));
+  await userEvent.click(button());
+  rerender(page("hidden"));
+  await act(async () => reject(new TypeError("Failed to fetch")));
+  expect(said).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("The quiz didn't start."));
+  rerender(page("visible"));
+  expect(screen.queryByRole("alert")).toBeNull();
 });
