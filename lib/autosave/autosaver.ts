@@ -28,6 +28,8 @@ export type AutosaveState<Draft> = {
   theirs: Versioned<Draft> | null;
   /** False if the browser refused to keep a copy, for example because its storage is full. */
   hasBackup: boolean;
+  /** The status is "missing" because this page has just deleted it. That is no news, so nothing warns. */
+  isDeletedHere: boolean;
 };
 
 export type UndoDelete = {
@@ -93,6 +95,7 @@ export class Autosaver<Draft> {
       status: "saved",
       theirs: null,
       hasBackup: true,
+      isDeletedHere: false,
     };
   }
 
@@ -107,6 +110,8 @@ export class Autosaver<Draft> {
   /** The editor is on screen. The first call looks for text that was never saved. */
   start(): void {
     this.#isActive = true;
+    // Back to the page of a text that was deleted. Typing there saves nothing, so now it has to say so.
+    if (this.#state.isDeletedHere) this.#update({ isDeletedHere: false });
     if (!this.#hasStarted) {
       this.#hasStarted = true;
       this.#restoreBackup();
@@ -130,7 +135,7 @@ export class Autosaver<Draft> {
     this.#writeBackup(draft);
     const { status } = this.#state;
     if (status === "conflict" || status === "missing") {
-      this.#update({ draft });
+      this.#update({ draft, isDeletedHere: false });
       return;
     }
     // Keep showing a problem until a save works, so the message does not flicker.
@@ -180,13 +185,21 @@ export class Autosaver<Draft> {
     this.#clearTimer();
     const before = this.#state;
     const hasUnsaved = before.status !== "saved";
+    // "missing" comes from a save after a delete whose answer got lost, or after one in another tab.
+    const wasMissing = before.status === "missing";
     this.#removeBackup();
-    this.#update({ status: "missing", theirs: null });
+    this.#update({ status: "missing", theirs: null, isDeletedHere: true });
     const putBack = () => {
       this.#isDeleting = false;
       this.#isDiscarded = false;
-      this.#update(before);
+      this.#update({ ...before, status: wasMissing ? "saving" : before.status, isDeletedHere: false });
       if (!hasUnsaved) return;
+      if (this.#hasOtherBackup()) {
+        // Another tab keeps its text in the same place. Both stay if this one goes to the server.
+        this.#update({ hasBackup: false });
+        this.flush();
+        return;
+      }
       // For a page that isn't kept. Opening the text again saves it, as after a reload.
       this.#writeBackup(before.draft);
       if (this.#isActive) this.flush();
@@ -353,6 +366,16 @@ export class Autosaver<Draft> {
       // The storage is full or blocked.
     }
     if (hasBackup !== this.#state.hasBackup) this.#update({ hasBackup });
+  }
+
+  /** Whether another tab has put its own text where this one keeps its backup. */
+  #hasOtherBackup(): boolean {
+    try {
+      const stored = this.#options.storage.getItem(this.#options.storageKey);
+      return stored !== null && stored !== this.#backup;
+    } catch {
+      return false;
+    }
   }
 
   /** Leaves the backup alone if another tab has replaced it with its own. */

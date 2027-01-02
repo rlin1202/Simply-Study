@@ -152,6 +152,59 @@ for (const { path, name, newOne, noneYet, insert, link, focused, table } of SECT
     await expect(page.getByRole("link", { name: link })).toBeVisible();
   });
 
+  test(`${path}: deleting an open one never says that another tab did it`, async ({ userPage: page, user, pool }) => {
+    const { rows } = await pool.query(`${insert} RETURNING id`, [user.id]);
+    await page.goto(`${path}/${rows[0].id}`);
+    await expect(text(page)).toBeEditable();
+    // The list takes its time, so the page of the deleted one stays for a while.
+    let showList = () => {};
+    const isShown = new Promise<void>((resolve) => (showList = resolve));
+    await page.route((url) => url.pathname === path, async (route) => {
+      await isShown;
+      await route.continue();
+    });
+    await deleteOpen(page);
+    await expect(page.getByText(`${name} deleted`)).toBeVisible();
+    await expect(text(page)).toBeVisible();
+    await expect(page.getByText("was deleted")).toHaveCount(0);
+    await expect(page.getByText("Not saved")).toHaveCount(0);
+    showList();
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+  });
+
+  test(`${path}: unsaved text comes back and is saved after a delete whose answer got lost`, async ({ userPage: page, user, pool }) => {
+    await pool.query(insert, [user.id]);
+    await page.goto(path);
+    await page.getByRole("link", { name: link }).click();
+    await expect(text(page)).toBeEditable();
+    await page.route("**/api/**", (route) => route.abort());
+    await text(page).fill("Written on the train");
+    await expect(page.getByText("Saved locally")).toBeVisible();
+    await page.unroute("**/api/**");
+    await page.route("**/*", async (route) => {
+      if (route.request().method() !== "POST" || route.request().url().includes("/api/")) return route.continue();
+      await route.fetch();
+      await route.abort();
+    });
+    // The editor goes on after the failed delete, and its save hears that the text is gone.
+    const refused = page.waitForResponse((response) => response.url().includes("/api/"));
+    await deleteOpen(page);
+    await refused;
+    const question = page.getByRole("alertdialog");
+    await expect(question).toContainText("Try again.");
+    await page.unrouteAll({ behavior: "wait" });
+    await question.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    await undo(page, `${name} deleted`).click();
+    await expect(page.getByText(`${name} restored`)).toBeVisible();
+    await page.getByRole("link", { name: link }).first().click();
+    await expect(text(page)).toHaveText("Written on the train");
+    await text(page).fill("And at home");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    const { rows } = await pool.query(`SELECT body_md FROM ${table} WHERE user_id = $1`, [user.id]);
+    expect(rows).toEqual([{ body_md: "And at home" }]);
+  });
+
   // A prefetch of the list removes nothing, because it never reaches the database: prefetch.e2e.ts.
   test(`${path}: opening the list removes what was deleted more than a day ago`, async ({ userPage: page, user, pool }) => {
     await pool.query(insert, [user.id]);

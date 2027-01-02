@@ -34,14 +34,14 @@ export function SaveProblem<Draft>({
   /** The message itself, for the button in StatusBar that leads to it. */
   ref: React.Ref<HTMLDivElement>;
 }) {
-  const { status, theirs, hasBackup, draft } = state;
+  const { status, theirs, hasBackup, draft, isDeletedHere } = state;
   const whereItIs = hasBackup
     ? "Your changes are kept in this browser."
     : "This browser could not keep a copy, so leave this page open.";
 
   // Saving can succeed at any moment, and the message then disappears with whatever had the focus.
   const hadFocus = useRef(false);
-  const isShown = status !== "saved" && status !== "saving";
+  const isShown = status !== "saved" && status !== "saving" && !isDeletedHere;
   useEffect(() => {
     if (isShown || !hadFocus.current) return;
     hadFocus.current = false;
@@ -62,6 +62,8 @@ export function SaveProblem<Draft>({
     textRef.current?.focus();
   }
 
+  // The list is on its way, with a message that offers Undo.
+  if (isDeletedHere) return null;
   switch (status) {
     case "saved":
     case "saving":

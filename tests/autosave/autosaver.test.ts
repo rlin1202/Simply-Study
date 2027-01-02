@@ -432,6 +432,52 @@ describe("leaving", () => {
     expect(calls).toMatchObject([{ version: 1, draft: "a" }]);
   });
 
+  it("doesn't overwrite the text of another tab on Undo, and saves its own instead", async () => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change("mine");
+    const { putBack } = await saver.delete(async () => {});
+    saver.stop();
+    const theirs = JSON.stringify({ version: 1, draft: "typed in the other tab" });
+    storage.setItem(KEY, theirs);
+
+    putBack();
+    expect(storage.getItem(KEY)).toBe(theirs);
+    expect(calls).toMatchObject([{ version: 1, draft: "mine" }]);
+    await calls[0].answer({ status: "saved", version: 2 });
+    expect(storage.getItem(KEY)).toBe(theirs);
+  });
+
+  it("saves again after Undo if it had already heard that the text is gone", async () => {
+    const { saver, calls } = setup({ version: 2 });
+    saver.start();
+    saver.change("a");
+    await saver.delete(() => Promise.reject(new Error("offline"))).catch(() => {});
+    await calls[0].answer({ status: "missing" });
+    const { putBack } = await saver.delete(async () => {});
+    putBack();
+    expect(calls[1]).toMatchObject({ version: 2, draft: "a" });
+    await calls[1].answer({ status: "saved", version: 3 });
+    expect(saver.getState()).toMatchObject({ status: "saved", draft: "a" });
+  });
+
+  it("tells a delete on this page from one somewhere else, until someone comes back or types", async () => {
+    const { saver, calls } = setup();
+    saver.start();
+    await saver.delete(async () => {});
+    expect(saver.getState()).toMatchObject({ status: "missing", isDeletedHere: true });
+    saver.stop();
+    saver.start();
+    expect(saver.getState()).toMatchObject({ status: "missing", isDeletedHere: false });
+
+    const typing = setup();
+    typing.saver.start();
+    await typing.saver.delete(async () => {});
+    typing.saver.change("a");
+    expect(typing.saver.getState()).toMatchObject({ status: "missing", isDeletedHere: false });
+    expect(calls).toHaveLength(0);
+  });
+
   it("does not remove a backup that another tab has written since", async () => {
     const { saver, calls, storage } = setup();
     saver.start();

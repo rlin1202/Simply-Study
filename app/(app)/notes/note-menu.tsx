@@ -161,7 +161,7 @@ export function NoteMenu({
             <EllipsisIcon aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" aria-labelledby={id}>
           {/* A pin counts for nothing among archived notes. */}
           {!isArchived && (
             <DropdownMenuItem
