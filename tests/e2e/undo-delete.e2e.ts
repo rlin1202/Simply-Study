@@ -130,6 +130,28 @@ for (const { path, name, newOne, noneYet, insert, link, focused, table } of SECT
     await expect(text(page)).toHaveText("Written on the train");
   });
 
+  test(`${path}: a delete whose answer got lost can still be undone after the second try`, async ({ userPage: page, user, pool }) => {
+    await pool.query(insert, [user.id]);
+    await page.goto(path);
+    await page.getByRole("link", { name: link }).click();
+    await expect(text(page)).toBeVisible();
+    // The server gets it, and then the connection drops.
+    await page.route("**/*", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await route.fetch();
+      await route.abort();
+    });
+    await deleteOpen(page);
+    const question = page.getByRole("alertdialog");
+    await expect(question).toContainText("Try again.");
+    await page.unroute("**/*");
+    await question.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("heading", { name: noneYet })).toBeVisible();
+    await undo(page, `${name} deleted`).click();
+    await expect(page.getByText(`${name} restored`)).toBeVisible();
+    await expect(page.getByRole("link", { name: link })).toBeVisible();
+  });
+
   // A prefetch of the list removes nothing, because it never reaches the database: prefetch.e2e.ts.
   test(`${path}: opening the list removes what was deleted more than a day ago`, async ({ userPage: page, user, pool }) => {
     await pool.query(insert, [user.id]);

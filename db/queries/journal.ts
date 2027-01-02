@@ -205,7 +205,7 @@ export async function saveJournalEntry(
   if (baseVersion === NOT_CREATED) {
     if (entryDate && !(await getJournalEntry(userId, entryId))) {
       if (await isFull(userId, "journal entries")) return { status: "full" };
-      await makeRoom(userId, "journal entries");
+      await makeRoom(userId, "journal entries", entryId);
       const created = await createJournalEntry(userId, entryId, entryDate, draft);
       if (created) return { status: "saved", ...created };
     }
@@ -231,12 +231,12 @@ export async function saveJournalEntry(
   return isSame ? { status: "saved", version } : { status: "conflict", version, draft: theirs };
 }
 
-/** Undo can bring it back for a day, see deleted.ts. Returns false if the user has no such entry. */
+/** Undo can bring it back for a day. Works like deleteNote. */
 export async function deleteJournalEntry(userId: string, entryId: string): Promise<boolean> {
   const result = await db
     .update(journalEntries)
-    .set({ deletedAt: new Date() })
-    .where(ownEntry(userId, entryId));
+    .set({ deletedAt: sql`coalesce(${journalEntries.deletedAt}, now())` })
+    .where(and(eq(journalEntries.userId, userId), eq(journalEntries.id, entryId)));
   return result.rowCount === 1;
 }
 

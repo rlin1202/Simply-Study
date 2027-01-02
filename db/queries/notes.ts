@@ -209,7 +209,7 @@ export async function saveNote(
   if (baseVersion === NOT_CREATED) {
     if (!(await getNote(userId, noteId))) {
       if (await isFull(userId, "notes")) return { status: "full" };
-      await makeRoom(userId, "notes");
+      await makeRoom(userId, "notes", noteId);
       const created = await createNote(userId, noteId, draft, folderId);
       if (created) return { status: "saved", ...created };
     }
@@ -235,9 +235,15 @@ export async function saveNote(
   return { status: "conflict", version: current.version, draft: current.draft };
 }
 
-/** Undo can bring it back for a day, see deleted.ts. Returns false if the user has no such note. */
+/**
+ * Undo can bring it back for a day, see deleted.ts. Returns false if there is nothing to bring back. One
+ * that is deleted already counts as deleted, because the answer to the first try can get lost.
+ */
 export async function deleteNote(userId: string, noteId: string): Promise<boolean> {
-  const result = await db.update(notes).set({ deletedAt: new Date() }).where(ownNote(userId, noteId));
+  const result = await db
+    .update(notes)
+    .set({ deletedAt: sql`coalesce(${notes.deletedAt}, now())` })
+    .where(and(eq(notes.userId, userId), eq(notes.id, noteId)));
   return result.rowCount === 1;
 }
 

@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { and, eq, isNotNull, lt, ne } from "drizzle-orm";
 
 import { db } from "@/db";
 import { journalEntries, notes } from "@/db/schema";
@@ -29,10 +29,13 @@ export async function removeOldDeleted(userId: string, kind: Undoable, now = new
  * Call this before creating one. Deleted rows take room in the database, so they count for the limit.
  * On an account without room they are removed now, or deleting one would not make room for another.
  * Undo then comes too late, and says so.
+ *
+ * `newId` itself stays if it is a deleted one. A first save that arrives after its delete would else
+ * remove the row that refuses it, and take its place.
  */
-export async function makeRoom(userId: string, kind: Undoable): Promise<void> {
+export async function makeRoom(userId: string, kind: Undoable, newId: string): Promise<void> {
   const table = TABLES[kind];
   const isOwn = eq(table.userId, userId);
   if ((await db.$count(table, isOwn)) < MAX_PER_USER[kind]) return;
-  await db.delete(table).where(and(isOwn, isNotNull(table.deletedAt)));
+  await db.delete(table).where(and(isOwn, isNotNull(table.deletedAt), ne(table.id, newId)));
 }

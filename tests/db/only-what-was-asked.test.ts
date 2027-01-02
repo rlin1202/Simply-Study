@@ -479,7 +479,7 @@ it("only the student's own rows that were deleted more than a day ago are remove
 
   const hours = (n: number) => new Date(Date.now() + n * 60 * 60 * 1000);
   expect(await changesOf(() => deleted.removeOldDeleted(userA, "notes", hours(23)))).toEqual([]);
-  expect(await changesOf(() => deleted.makeRoom(userA, "notes"))).toEqual([]);
+  expect(await changesOf(() => deleted.makeRoom(userA, "notes", a.noteIds[0]))).toEqual([]);
   expect(await changesOf(() => deleted.removeOldDeleted(userA, "notes", hours(25)))).toEqual(["- notes Note 1"]);
   expect(await changesOf(() => deleted.removeOldDeleted(userA, "journal entries", hours(25)))).toEqual([
     "- journal_entries Entry 2",

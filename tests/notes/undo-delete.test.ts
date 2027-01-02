@@ -85,8 +85,12 @@ describe.each(KINDS)("deleted $kind", ({ kind, table, save, get, list, remove, r
     expect(await remove(id)).toBe(true);
     expect(await get(userA, id)).toBeNull();
     expect(await list(userA)).toEqual([]);
-    // Another tab that deletes it again has nothing to undo.
-    expect(await remove(id)).toBe(false);
+    // The answer to the first delete can get lost. The second one still has something to undo, and the
+    // day until the row is removed doesn't start again.
+    const since = (await row(id)).deletedAt;
+    expect(await remove(id)).toBe(true);
+    expect((await row(id)).deletedAt).toEqual(since);
+    expect(await remove(randomUUID())).toBe(false);
 
     expect(await restore(id)).toBe("restored");
     expect({ ...(await row(id)), updatedAt: null }).toEqual({ ...before, updatedAt: null });
@@ -162,6 +166,18 @@ describe.each(KINDS)("deleted $kind", ({ kind, table, save, get, list, remove, r
     expect(await db.$count(table, eq(table.userId, userA))).toBe(2);
     expect(await row(theirs)).toBeDefined();
   });
+});
+
+it.each(KINDS)("a first save that arrives after the delete takes nobody's place on a full account ($kind)", async ({ kind, table, save, remove, restore }) => {
+  MAX_PER_USER[kind] = 1;
+  const id = randomUUID();
+  await save(userA, id, 0, "Written first");
+  await remove(id);
+  const [before] = await db.select().from(table).where(eq(table.id, id));
+  expect(await save(userA, id, 0, "Late")).toEqual({ status: "missing" });
+  expect(await restore(id)).toBe("restored");
+  const [after] = await db.select().from(table).where(eq(table.id, id));
+  expect({ ...after, updatedAt: null }).toEqual({ ...before, deletedAt: null, updatedAt: null });
 });
 
 it("a deleted entry keeps its number, and the next one gets another", async () => {
