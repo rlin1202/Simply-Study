@@ -16,8 +16,6 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   // No retries: a test that passes only sometimes should fail loudly.
   retries: 0,
-  // GitHub's computers have four cores, and the default is half of them. The whole check may take 20 minutes.
-  workers: process.env.CI ? 3 : undefined,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     baseURL: BASE_URL,
