@@ -1,12 +1,14 @@
 "use client";
 
 import { cn } from "cn";
-import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, HistoryIcon } from "lucide-react";
+import { BookOpenTextIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, HistoryIcon, NotebookPenIcon } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { DeleteButton } from "@/components/delete-button";
+import { CreateButton } from "@/components/editor/create-button";
 import { EmptyState } from "@/components/empty-state";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -32,6 +34,7 @@ import { focusFirst } from "@/lib/focus-first";
 import { useFocusFallback } from "@/lib/hooks/use-focus-fallback";
 import { formatLongDay } from "@/lib/journal/day";
 
+import { writeAboutSessionAction } from "../../journal/actions";
 import { deleteSession } from "../actions";
 
 const SESSIONS_ID = "history-sessions";
@@ -245,6 +248,27 @@ const ByTask = ({ tasks }: { tasks: TaskTime[] }) => (
   </section>
 );
 
+/** Opens the journal entry about a session, or a new one. */
+function AboutSession({ session, name }: { session: HistorySession; name: string }) {
+  if (!session.entryId) {
+    return (
+      <CreateButton
+        action={() => writeAboutSessionAction(session.id)}
+        label="Write about this session"
+        iconLabel={name}
+        icon={NotebookPenIcon}
+      />
+    );
+  }
+  return (
+    <Button variant="ghost" size="icon" asChild>
+      <Link href={`/journal/${session.entryId}`} title="Open journal entry" aria-label={`Open journal entry: ${name}`}>
+        <BookOpenTextIcon aria-hidden />
+      </Link>
+    </Button>
+  );
+}
+
 function SessionRow({
   session,
   timeZone,
@@ -273,8 +297,9 @@ function SessionRow({
   ].filter(({ text }) => text);
   return (
     <li className="flex flex-col gap-2 border-t border-border py-3">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      {/* On a phone the title has the whole width. The study time and the buttons share the line below. */}
+      <div className="flex flex-wrap items-center gap-x-3 sm:flex-nowrap sm:items-start">
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
           <h4 dir="auto" className="text-base font-bold wrap-anywhere">
             {title}
           </h4>
@@ -284,15 +309,18 @@ function SessionRow({
           </p>
         </div>
         <p className="shrink-0 text-sm font-bold tabular-nums">{studyTimeText(workSeconds)}</p>
-        <DeleteButton
-          id={deleteId}
-          name={`session: ${title}, ${time}`}
-          question="Delete this session?"
-          explanation={`${studyTimeText(workSeconds)} on “${title}” (${time}) and its notes will be deleted. This can't be undone.`}
-          className="-my-1.5"
-          disabled={false}
-          onConfirm={onDelete}
-        />
+        {/* The two buttons stand closer together than the texts. */}
+        <div className="ml-auto flex max-sm:-mb-1.5 sm:-my-1.5 sm:ml-0">
+          <AboutSession session={session} name={`${title}, ${time}`} />
+          <DeleteButton
+            id={deleteId}
+            name={`session: ${title}, ${time}`}
+            question="Delete this session?"
+            explanation={`${studyTimeText(workSeconds)} on “${title}” (${time}) and its notes will be deleted. ${session.entryId ? "Your journal entry about it stays. " : ""}This can't be undone.`}
+            disabled={false}
+            onConfirm={onDelete}
+          />
+        </div>
       </div>
       {notes.length > 0 && (
         <dl className="flex flex-col gap-1 text-sm">

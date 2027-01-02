@@ -16,10 +16,13 @@ export async function sendAutosave<Draft>(
   url: string,
   baseVersion: number,
   draft: Draft,
-  /** Whose text it is, and the day of a journal entry. */
-  { owner, day }: { owner: string; day?: string },
+  /** Whose text it is, and what a new one needs: its day and focus session, or its folder. */
+  context: { owner: string; day?: string; folder?: string; session?: string },
 ): Promise<SaveAnswer<Draft>> {
-  const body = new TextEncoder().encode(JSON.stringify({ baseVersion, draft, owner, day }));
+  const { owner, day, folder, session } = context;
+  const body = new TextEncoder().encode(
+    JSON.stringify({ baseVersion, draft, owner, day, folder, session }),
+  );
   const response = await fetch(url, {
     method: "PUT",
     headers: { "content-type": "application/json" },

@@ -1,6 +1,6 @@
 # Missing features and nice-to-haves
 
-What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
+What the app can't do yet, as of the release of 2027-01-01, and ideas for later. `scope_release_plan.md` says what goes into each version. Of the rest:
 
 - **Later, if it comes up:** extra dates, "this and all later" changes, custom time zones and week-number rules in .ics files, zipped exports, merging note versions, paging, wrong device clocks, changing the account's email, a password form in Settings (Better Auth's `/change-password` is switched off until then, and must send the "Your password was changed" email), the theme in Settings, refusing leaked passwords, and a bot check on sign-up (sooner if spam accounts appear).
 - **Not planned:** inviting people, "blocked by" links between tasks, checking off steps on the card (the view of a task does it), events without a UID, events that repeat more than once a day, days past 31 of one long repeating event, the end of a series longer than ten years, and changing focus lengths during a session.
@@ -8,19 +8,25 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 ## Missing today
 
 - **Gmail is a stopgap for sending:** about 500 emails a day, and Google may block sign-ins from a server. Move to Resend with a domain before real users depend on it.
-- **Markdown in task descriptions:** the view of a task shows it formatted, but the form has no buttons for it and shows the signs.
+- **Task descriptions: indenting a list.** Tab leads to the next field there. Typed Markdown with an indent from before stays.
 - **.ics: the room of a class (`LOCATION`):** left out of the import without a word, and an own event has no field for a place.
 - **.ics: extra dates (`RDATE`):** the event is imported without them and the gap is reported.
 - **.ics: "this and all later occurrences" changes:** skipped and reported.
 - **.ics: custom time zones:** zones that only the file defines are skipped and reported. IANA and common Windows names work.
 - **.ics: events without a UID:** skipped, because a re-upload couldn't match them.
 - **.ics: events that repeat more than once a day:** refused on purpose, because expanding them could take too long.
-- **Notes and Journal: tables, images, quotes and code** have no button. Typed or pasted Markdown for them stays as plain text.
+- **Notes, Journal and task descriptions: tables, images, quotes and code** have no button. Typed or pasted Markdown for them stays as plain text.
 - **Focus: the scratchpad in two tabs:** the last save wins, without a warning, and the browser keeps only the newest unsaved text. Notes and Journal do warn.
-- **Notes can't be archived,** only deleted.
-- **Journal: linking an entry** to a task or focus session. The columns exist, but nothing in the app sets them.
+- **Focus: larger text on a phone.** With the browser's text at 200%, the three buttons of the timer overlap.
+- **Focus: the four dots in high contrast** are hard to see. The text beside them says which work phase it is.
+- **Notes: moving or archiving several at once.** Each one has its own menu.
+- **Notes: folders in another order.** They are sorted by name.
+- **Notes: two folders whose names begin the same** can look the same in the row above the cards. The heading and the list to move to show the whole name.
+- **Formatting buttons at 320 pixels** are 39 pixels wide instead of 44, so that all of them fit. On a phone on its side, the last one is on a second line.
+- **Journal: the view of a task doesn't list the entries about it,** and the session of an entry can't be changed or taken off.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
-- **Calendar: repeating events can't become tasks.** Only an event that happens once can.
+- **Calendar: tasks for all dates of a repeating event at once.** Each date has its own "Add to tasks".
+- **Calendar: the focus after "Add to tasks" on an imported event** goes to the heading of the day, which can be out of view on a long day. The page doesn't move, but the next Tab scrolls up.
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.
@@ -29,7 +35,6 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **Translation by the browser:** pages keep working, but some text stays in English, and so does what is written in a note.
 - **Saving on a bad connection (found by a tester):** if the answer gets lost after the server has saved, trying again adds a new event or planned time twice. An imported calendar no longer has this problem, because the browser picks its id. The same would work here, without another column. "Discard" while something is being saved closes the form, but doesn't take the save back.
 - **Selecting in the search for a timezone:** in Chrome, a drag to the left out of its list selects the wrong half of what was typed. The keyboard and a double click work.
-- **A message over an open form on phones:** the short messages at the bottom can cover the last button of a dialog until they close.
 
 ## Nice to have
 
@@ -46,12 +51,12 @@ What the app can't do yet, as of the patch of 2026-12-31, and ideas for later. `
 - **Focus: change the lengths during a session.**
 - **Focus: the scratchpad of a past session.** It stays saved, but the history shows only the two notes from the end.
 - **Focus: correct the display when the device's clock is wrong.** Saved times of a countdown are right either way. With a clock that is more than 15 minutes slow, a flowtime session that is never ended can lose its last stretch, and "How long did you work?" can come too early or be refused once.
-- **Search** by words in notes, and perhaps in the journal.
-- **Journal: jump to a date far back.** The month in the book goes one month at a time. Planned for v3.1.
+- **Search** by words in the journal. Notes have it since 3.1.
+- **Notes: search without accents,** so that "cafe" finds "café".
 - **The app in other languages.** A large change: the text is in about 140 files, and dates are always in US English.
 - **Reminders: notifications on the device,** also when the app is closed.
 - **Reminders: a button to be reminded again in ten minutes.**
-- **Undo** after deleting a note or entry.
+- **Recently deleted:** a place to find notes and entries after the 10 seconds of Undo. Their rows stay for a day, but nothing shows them.
 - **Merge two versions** of a note after a conflict, instead of choosing one.
 - **Paging** for very long lists of notes or entries.
 - **Calendar: jump to the first imported event** after an import.

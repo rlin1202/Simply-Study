@@ -5,6 +5,7 @@ import {
   calendarSources,
   focusSessions,
   journalEntries,
+  noteFolders,
   notes,
   reminders,
   tags,
@@ -37,6 +38,7 @@ export const SEEDED_TABLES = {
   taskSubtasks,
   taskTags,
   taskDoBlocks,
+  noteFolders,
   notes,
   focusSessions,
   journalEntries,
@@ -132,6 +134,9 @@ function mayasRows(now: Date): StudentRows {
   const lab = timed(mondayAgo(4) + 1, "13:00", "15:00");
   /** The lecture on this Wednesday, as the series names it. */
   const movedLecture = at(mondayAgo(0) + 2, "10:00").toISOString();
+  /** Both have a task for next week, and the lecture is then hidden on that day. */
+  const nextLecture = at(mondayAgo(-1) + 4, "10:00");
+  const nextSwimming = at(mondayAgo(-1) + 3, "07:30");
 
   return {
     tags: [
@@ -232,6 +237,21 @@ function mayasRows(now: Date): StudentRows {
         sourceEventId: id("event/problem-set"),
       },
       {
+        id: id("task/lecture"),
+        title: "Biology lecture",
+        descriptionMd: "Bring the lab notebook.",
+        dueAt: nextLecture,
+        sourceEventId: id("event/lecture"),
+        sourceOccurrenceKey: nextLecture.toISOString(),
+      },
+      {
+        id: id("task/swimming"),
+        title: "Swimming",
+        dueAt: nextSwimming,
+        sourceEventId: id("event/swimming"),
+        sourceOccurrenceKey: nextSwimming.toISOString(),
+      },
+      {
         id: id("task/essay"),
         title: "Outline the essay about how the printing press changed who could read, write and disagree in Europe",
         status: "in_progress",
@@ -283,9 +303,15 @@ function mayasRows(now: Date): StudentRows {
       { id: id("block/essay-2"), taskId: id("task/essay"), startsAt: at(5, "09:00"), endsAt: at(5, "11:00") },
     ],
 
+    noteFolders: [
+      { id: id("folder/biology"), name: "Biology" },
+      { id: id("folder/history"), name: "History" },
+      { id: id("folder/empty"), name: "Summer reading" },
+    ],
     notes: [
       {
         id: id("note/photosynthesis"),
+        folderId: id("folder/biology"),
         ...page(
           "Photosynthesis",
           "# The two stages\n\n1. **Light reactions** in the thylakoid\n2. **Calvin cycle** in the stroma\n\n## To remember\n\n- Water is split, and *oxygen* is left over\n- The Calvin cycle needs ATP and NADPH\n\nMore in [the textbook](https://example.com/textbook).",
@@ -294,12 +320,14 @@ function mayasRows(now: Date): StudentRows {
       },
       {
         id: id("note/derivatives"),
+        pinnedAt: at(-2, "08:00"),
         ...page("Derivative rules", "- Product rule: (fg)' = f'g + fg'\n- Chain rule: f(g(x))' = f'(g(x)) · g'(x)"),
         lastEditedAt: at(-3, "11:00"),
       },
       { id: id("note/untitled"), ...page("", "Ask about the exam date"), lastEditedAt: at(-5, "09:15") },
       {
         id: id("note/long"),
+        folderId: id("folder/history"),
         ...page(
           "History lectures",
           Array.from(
@@ -309,6 +337,8 @@ function mayasRows(now: Date): StudentRows {
         ),
         lastEditedAt: at(-8, "14:00"),
       },
+      // In no list, and removed when Maya opens her notes a day later.
+      { id: id("note/deleted"), ...page("Deleted today", "Nobody should see this."), lastEditedAt: at(-2, "10:00"), deletedAt: now },
       { id: id("note/archived"), ...page("Packing list", "- Charger\n- Notebook"), lastEditedAt: at(-40, "10:00"), archivedAt: at(-39, "10:00") },
     ],
 
@@ -413,7 +443,8 @@ function bensRows(now: Date): StudentRows {
     taskSubtasks: inOrder([{ id: id("step/1"), taskId: id("task/today"), title: "Ben's first slide" }]),
     taskTags: [{ taskId: id("task/today"), tagId: id("tag/chemistry") }],
     taskDoBlocks: [{ id: id("block/1"), taskId: id("task/today"), startsAt: at(0, "15:00"), endsAt: at(0, "16:00") }],
-    notes: [{ id: id("note/1"), ...page("Ben's note", "Only Ben may read this."), lastEditedAt: at(-1, "10:00") }],
+    noteFolders: [{ id: id("folder/1"), name: "Ben's folder" }],
+    notes: [{ id: id("note/1"), folderId: id("folder/1"), ...page("Ben's note", "Only Ben may read this."), lastEditedAt: at(-1, "10:00") }],
     focusSessions: [
       {
         id: id("focus/1"),

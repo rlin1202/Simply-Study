@@ -150,3 +150,26 @@ test("a card can still be dragged by its title", async ({ userPage: page, user, 
   await expect(page.getByRole("region", { name: "Complete" }).getByText("Essay")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("cards stay where they are when their dates appear", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await addTasks(pool, user.id);
+  // On a line of its own beside the checklist and the priority, because its year is shown.
+  await pool.query(`UPDATE tasks SET due_date = '2020-12-29' WHERE user_id = $1 AND title = 'Essay'`, [user.id]);
+  await pool.query(
+    `WITH books AS (INSERT INTO tasks (user_id, title, position, status, due_date) VALUES ($1, 'Books', 'P', 'todo', '2099-12-29'))
+     INSERT INTO tasks (user_id, title, position, status) VALUES ($1, 'Last', 'X', 'todo')`,
+    [user.id],
+  );
+  let load = () => {};
+  const mayLoad = new Promise<void>((resolve) => (load = resolve));
+  await page.route("**/_next/static/**/*.js", async (route) => (await mayLoad, await route.continue()));
+  await page.goto("/tasks", { waitUntil: "commit" });
+  const last = page.getByRole("link", { name: "Last" });
+  await expect(last).toBeVisible();
+  await expect(page.getByText("Past due ·")).not.toBeVisible();
+  const before = await last.boundingBox();
+  load();
+  await expect(page.getByText("Past due · Dec 29, 2020")).toBeVisible();
+  await expect(page.getByText("Due Dec 29, 2099")).toBeVisible();
+  expect(await last.boundingBox()).toEqual(before);
+});

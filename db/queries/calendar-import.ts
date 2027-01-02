@@ -3,12 +3,13 @@ import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
 import { lockForUser, type Transaction } from "@/db/locks";
-import { calendarEvents, calendarSources, tasks } from "@/db/schema";
+import { calendarEvents, calendarSources } from "@/db/schema";
 import { groupChanges, isSelected, type IcsSelection } from "@/lib/ics/changes";
 import { movedKey } from "@/lib/calendar/repeat";
 import { compareIcsEvents, type ExistingIcsEvent } from "@/lib/ics/compare";
-import { movedTaskDue } from "@/lib/ics/linked-task";
-import type { EventTiming, IcsEvent, ParsedIcsFile } from "@/lib/ics/types";
+import type { IcsEvent, ParsedIcsFile } from "@/lib/ics/types";
+
+import { withLinkedTasks } from "./linked-tasks";
 
 export type UploadedCalendar = Pick<
   typeof calendarSources.$inferSelect,
@@ -86,35 +87,32 @@ export async function updateCalendar(
     const saved = changes.flatMap((change) => change.saved);
     const removedIds = changes.flatMap((change) => change.removed.map(({ id }) => id));
 
-    // Really deleted, unlike in `deleteEvent`: if the school adds one back, it should show up.
-    // Its task stays, and the foreign key clears the link.
-    if (removedIds.length > 0) {
-      // Deleting a series also deletes its changed occurrences. Unlink them first, because the
-      // file can still have one. Those that it no longer has are in the list themselves.
-      await tx
-        .update(calendarEvents)
-        .set({ masterEventId: null })
-        .where(
-          and(eq(calendarEvents.userId, userId), inArray(calendarEvents.masterEventId, removedIds)),
-        );
-      await tx
-        .delete(calendarEvents)
-        .where(and(eq(calendarEvents.userId, userId), inArray(calendarEvents.id, removedIds)));
-    }
-    await saveEvents(
-      tx,
-      userId,
-      calendarId,
-      saved.map(({ after }) => after),
-    );
-    for (const { before, after } of saved) {
-      if (before) await moveDeletedDates(tx, userId, before, after, existing, file.events);
-    }
-    await moveLinkedTasks(
-      tx,
-      userId,
-      saved.flatMap(({ before, after }) => (before ? [{ id: before.id, before, after }] : [])),
-    );
+    await withLinkedTasks(tx, userId, { calendarId }, async () => {
+      // Really deleted, unlike in `deleteEvent`: if the school adds one back, it should show up.
+      // Its task stays, and the foreign key clears the link.
+      if (removedIds.length > 0) {
+        // Deleting a series also deletes its changed occurrences. Unlink them first, because the
+        // file can still have one. Those that it no longer has are in the list themselves.
+        await tx
+          .update(calendarEvents)
+          .set({ masterEventId: null })
+          .where(
+            and(eq(calendarEvents.userId, userId), inArray(calendarEvents.masterEventId, removedIds)),
+          );
+        await tx
+          .delete(calendarEvents)
+          .where(and(eq(calendarEvents.userId, userId), inArray(calendarEvents.id, removedIds)));
+      }
+      await saveEvents(
+        tx,
+        userId,
+        calendarId,
+        saved.map(({ after }) => after),
+      );
+      for (const { before, after } of saved) {
+        if (before) await moveDeletedDates(tx, userId, before, after, existing, file.events);
+      }
+    });
     return true;
   });
 }
@@ -308,36 +306,5 @@ async function upsertEvents(tx: Transaction, rows: NewEvent[]) {
           deletedAt: null,
         },
       });
-  }
-}
-
-/** Moves the tasks made from these events along with them, unless the user gave a task another date. */
-export async function moveLinkedTasks(
-  tx: Transaction,
-  userId: string,
-  moves: { id: string; before: EventTiming; after: EventTiming }[],
-) {
-  if (moves.length === 0) return;
-  const byEvent = new Map(moves.map((move) => [move.id, move]));
-
-  // The row lock keeps an edit in another tab from being overwritten.
-  const linked = await tx
-    .select({
-      id: tasks.id,
-      sourceEventId: tasks.sourceEventId,
-      dueDate: tasks.dueDate,
-      dueAt: tasks.dueAt,
-    })
-    .from(tasks)
-    .where(and(eq(tasks.userId, userId), inArray(tasks.sourceEventId, [...byEvent.keys()])))
-    .for("update");
-  for (const { id, sourceEventId, ...due } of linked) {
-    const move = sourceEventId && byEvent.get(sourceEventId);
-    const moved = move && movedTaskDue(due, move.before, move.after);
-    if (!moved) continue;
-    await tx
-      .update(tasks)
-      .set(moved)
-      .where(and(eq(tasks.userId, userId), eq(tasks.id, id)));
   }
 }

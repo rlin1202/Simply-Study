@@ -218,7 +218,8 @@ for (const { path, back, newOne, noneYet, insert, old, table, fill, blank } of S
     await expect(question.getByRole("button", { name: "Delete" })).toHaveAttribute("aria-busy", "true");
     arrive();
     await expect(page.getByText(noneYet)).toBeVisible();
-    const { rows } = await pool.query(`SELECT 1 FROM ${table} WHERE user_id = $1`, [user.id]);
+    // The row stays for a day, so that Undo can bring the text back.
+    const { rows } = await pool.query(`SELECT 1 FROM ${table} WHERE user_id = $1 AND deleted_at IS NULL`, [user.id]);
     expect(rows).toEqual([]);
   });
 }

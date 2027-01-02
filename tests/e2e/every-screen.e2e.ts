@@ -23,7 +23,7 @@ const DESKTOP_SIZES = [
   { width: 1280, height: 800 },
 ];
 
-type Ids = { note: string; entry: string };
+type Ids = { note: string; folder: string; entry: string };
 type Screen = {
   /** The folder of its page in `app/`, without route groups. */
   route: string;
@@ -68,6 +68,16 @@ const SCREENS: Screen[] = [
       await page.getByRole("button", { name: /Due date/ }).click();
       await page.keyboard.press("Enter");
       await page.getByLabel("Time (optional)").waitFor();
+    },
+  },
+  {
+    route: "/tasks",
+    name: "task form with a formatted description",
+    sql: `UPDATE tasks SET description_md = E'# Sources\\n- [ ] Ask the library\\n- [x] Read chapter 7\\n\\nhttps://example.org/a-very-long-address' WHERE user_id = $1`,
+    async open(page) {
+      await page.getByRole("link", { name: /Read chapter 7/ }).filter({ visible: true }).first().click();
+      await page.getByRole("button", { name: "Edit" }).click();
+      await page.getByRole("textbox", { name: "Description" }).and(page.locator("[contenteditable=true]")).click();
     },
   },
   {
@@ -120,6 +130,17 @@ const SCREENS: Screen[] = [
   { route: "/calendar", path: () => "/calendar?date=2030-01-15" },
   { route: "/calendar", name: "week", path: () => "/calendar?date=2030-01-15&view=week" },
   { route: "/calendar", name: "day", path: () => "/calendar?date=2030-01-15&view=day" },
+  {
+    route: "/calendar",
+    name: "a date of a repeating event with a task",
+    path: () => "/calendar?date=2030-01-15",
+    sql: `WITH series AS (UPDATE calendar_events SET rrule = 'FREQ=WEEKLY' WHERE user_id = $1 RETURNING id, title)
+          INSERT INTO tasks (user_id, title, position, due_date, source_event_id, source_occurrence_key)
+          SELECT $1, title, 'V' || row_number() OVER () || 'V', '2030-01-20', id, '2030-01-15' FROM series`,
+    async open(page) {
+      await page.getByRole("link", { name: /^In your tasks: / }).first().waitFor();
+    },
+  },
   {
     route: "/calendar",
     name: "event form",
@@ -181,9 +202,71 @@ const SCREENS: Screen[] = [
     },
   },
   { route: "/notes" },
+  { route: "/notes", name: "folder", path: ({ folder }) => `/notes?folder=${folder}` },
+  {
+    route: "/notes",
+    name: "new folder",
+    async open(page) {
+      await page.getByRole("button", { name: "New folder" }).click();
+      await page.getByLabel("Name", { exact: true }).waitFor();
+    },
+  },
+  {
+    route: "/notes",
+    name: "move a note",
+    async open(page) {
+      await page.getByRole("button", { name: /^Actions for/ }).first().click();
+      await page.getByRole("menuitem", { name: "Move to folder" }).click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+  {
+    route: "/notes",
+    name: "archived",
+    path: () => "/notes?view=archived",
+    sql: `UPDATE notes SET archived_at = now() WHERE user_id = $1`,
+  },
+  {
+    route: "/notes",
+    name: "search",
+    path: () => "/notes?q=e",
+    sql: `UPDATE notes SET archived_at = now() WHERE user_id = $1`,
+    open: (page) => page.getByRole("region", { name: "Notes found" }).waitFor(),
+  },
+  {
+    route: "/notes",
+    name: "nothing found",
+    path: () => "/notes?q=missing%20words",
+    open: (page) => page.getByRole("heading", { name: "No notes found" }).waitFor(),
+  },
   { route: "/notes/[noteId]", path: ({ note }) => `/notes/${note}` },
+  {
+    route: "/notes/[noteId]",
+    name: "archived",
+    path: ({ note }) => `/notes/${note}`,
+    sql: `UPDATE notes SET archived_at = now() WHERE user_id = $1`,
+  },
   { route: "/journal" },
+  {
+    route: "/journal",
+    name: "a date without an entry",
+    async open(page) {
+      await page.getByLabel("Find a date").fill("2020-02-29");
+      await page.getByText("No entry on Feb 29, 2020.").waitFor();
+    },
+  },
   { route: "/journal/[entryId]", path: ({ entry }) => `/journal/${entry}` },
+  {
+    route: "/journal/[entryId]",
+    name: "about a session and a long task",
+    path: ({ entry }) => `/journal/${entry}`,
+    sql: `WITH session AS (
+            INSERT INTO focus_sessions (user_id, mode, status, actual_work_seconds) VALUES ($1, 'custom', 'completed', 36000) RETURNING id
+          )
+          UPDATE journal_entries SET focus_session_id = (SELECT id FROM session),
+            task_id = (SELECT id FROM tasks WHERE user_id = $1 ORDER BY length(title) DESC LIMIT 1)
+          WHERE user_id = $1`,
+  },
   { route: "/focus" },
   {
     route: "/focus",
@@ -327,11 +410,15 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
      FROM unnest($2::text[]) WITH ORDINALITY AS t (title, n)`,
     [userId, TITLES],
   );
+  const folders = await pool.query(
+    `INSERT INTO note_folders (user_id, name) SELECT $1, name FROM unnest($2::text[]) name RETURNING id`,
+    [userId, TAGS],
+  );
   const notes = await pool.query(
-    `INSERT INTO notes (user_id, title, body_md, excerpt, content_version)
-     SELECT $1, title, repeat(E'A line of text.\n', 60), 'A line of text.', 2
-     FROM unnest($2::text[]) title RETURNING id`,
-    [userId, TITLES],
+    `INSERT INTO notes (user_id, title, body_md, excerpt, content_version, folder_id, pinned_at)
+     SELECT $1, title, repeat(E'A line of text.\n', 60), 'A line of text.', 2, $3, CASE n WHEN 3 THEN now() END
+     FROM unnest($2::text[]) WITH ORDINALITY AS t (title, n) RETURNING id`,
+    [userId, TITLES, folders.rows[0].id],
   );
   const entries = await pool.query(
     `INSERT INTO journal_entries (user_id, entry_number, entry_date, body_md, content_version)
@@ -339,7 +426,7 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
      FROM generate_series(1, 8) n RETURNING id`,
     [userId],
   );
-  return { note: notes.rows[0].id, entry: entries.rows[0].id };
+  return { note: notes.rows[0].id, folder: folders.rows[0].id, entry: entries.rows[0].id };
 }
 
 test("every page is on the list", () => {

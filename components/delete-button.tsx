@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { Trash2Icon } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 
@@ -33,6 +34,7 @@ export function DeleteButton({
   name: string;
   question: string;
   explanation: string;
+  /** It keeps the keyboard focus, which comes back here when the question closes. */
   disabled: boolean;
   className?: string;
   confirmLabel?: string;
@@ -45,15 +47,15 @@ export function DeleteButton({
   useLayoutEffect(() => () => setIsOpen(false), []);
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
+    <AlertDialog open={isOpen} onOpenChange={(next) => setIsOpen(next && !disabled)}>
       <AlertDialogTrigger asChild>
         <Button
           id={id}
           variant="ghost"
           size="icon"
           aria-label={`Delete ${name}`}
-          className={className}
-          disabled={disabled}
+          className={cn("aria-disabled:cursor-default aria-disabled:opacity-50", className)}
+          aria-disabled={disabled || undefined}
         >
           <Trash2Icon aria-hidden />
         </Button>

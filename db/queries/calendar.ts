@@ -1,10 +1,10 @@
-import { and, asc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { lockForUser } from "@/db/locks";
 import { calendarEvents, calendarSources, tasks } from "@/db/schema";
 import { toDayNumber, toWallTime } from "@/lib/calendar/days";
-import type { DayRange, MonthEvent } from "@/lib/calendar/month";
+import { isHiddenBy, type DateTask, type DayRange, type LinkedTask, type MonthEvent } from "@/lib/calendar/month";
 import { MAX_LOOKBACK_DAYS } from "@/lib/calendar/occurrences";
 import { findOccurrence } from "@/lib/calendar/repeat";
 import { dueFromEvent } from "@/lib/ics/linked-task";
@@ -23,14 +23,12 @@ export type CalendarMonthEvent = MonthEvent &
   Pick<EventRow, "title" | "description" | "url"> & {
     calendarName: string;
     colorToken: string;
-    /** Whether "Add to tasks" may be offered. Version 1 leaves out everything that repeats. */
-    canBecomeTask: boolean;
     /** The series that this is, or that it is a changed date of. Null for a one-time event. */
     seriesId: string | null;
     /** Made in the app, so it can be edited. Imported events are read-only. */
     isOwn: boolean;
-    /** A task made from this event, if the event is still shown. See `listMonthEvents`. */
-    linkedTask: { id: string; isArchived: boolean } | null;
+    /** The task made from this event. Null for a series, whose dates have them: see `dateTasks`. */
+    linkedTask: LinkedTask | null;
   };
 
 export type CalendarTask = Pick<Task, "id" | "title" | "status" | "dueDate" | "dueAt">;
@@ -47,6 +45,8 @@ const MAX_ROWS = 10_000;
  * An imported event is hidden only while a task made from it is on the board with the same deadline.
  * Once the student gives the task another date, the event shows the original one again. An event made
  * in the app is never hidden: it has an end, which a task doesn't, and could no longer be edited.
+ *
+ * For a series this is decided for each date on its own, by `placeEvents`, which knows the dates.
  */
 export async function listMonthEvents(
   userId: string,
@@ -58,7 +58,6 @@ export async function listMonthEvents(
     eq(calendarEvents.userId, userId),
     isNull(calendarEvents.deletedAt),
     eq(calendarSources.isVisible, true),
-    not(sql`${and(isNotNull(calendarEvents.icsUid), isNotNull(tasks.id), isNull(tasks.archivedAt), hasSameDue)}`),
   );
   const isInRange = or(
     and(
@@ -82,7 +81,7 @@ export async function listMonthEvents(
     ),
   );
 
-  const [rows, replaced] = await Promise.all([
+  const [rows, replaced, linked] = await Promise.all([
     db
       .select({
         id: calendarEvents.id,
@@ -97,11 +96,9 @@ export async function listMonthEvents(
         exdates: calendarEvents.exdates,
         calendarName: calendarSources.name,
         colorToken: calendarSources.colorToken,
-        canBecomeTask: sql<boolean>`${isOneTime}`,
         masterEventId: calendarEvents.masterEventId,
+        recurrenceId: calendarEvents.recurrenceId,
         isOwn: sql<boolean>`${isOwnEvent}`,
-        taskId: tasks.id,
-        taskArchivedAt: tasks.archivedAt,
       })
       .from(calendarEvents)
       .innerJoin(
@@ -111,10 +108,6 @@ export async function listMonthEvents(
           eq(calendarSources.id, calendarEvents.calendarSourceId),
         ),
       )
-      .leftJoin(
-        tasks,
-        and(eq(tasks.userId, calendarEvents.userId), eq(tasks.sourceEventId, calendarEvents.id)),
-      )
       .where(and(isShown, isInRange))
       // More than a page shows, so only very full calendars notice.
       .limit(MAX_ROWS),
@@ -123,6 +116,7 @@ export async function listMonthEvents(
       .select({ seriesId: calendarEvents.masterEventId, key: calendarEvents.recurrenceId })
       .from(calendarEvents)
       .where(and(eq(calendarEvents.userId, userId), isNotNull(calendarEvents.masterEventId))),
+    listLinkedTasks(userId),
   ]);
 
   const replacedBySeries = new Map<string | null, string[]>();
@@ -131,15 +125,45 @@ export async function listMonthEvents(
     if (keys) keys.push(key);
     else replacedBySeries.set(seriesId, [key]);
   }
-  return rows.map(({ taskId, taskArchivedAt, description, masterEventId, ...row }) => ({
-    ...asTimed(row),
-    description: description && truncate(description, DESCRIPTION_PREVIEW_LENGTH),
-    endsOnClock: row.isOwn,
-    seriesId: row.rrule === null ? masterEventId : row.id,
-    replacedKeys: replacedBySeries.get(row.id) ?? [],
-    // A series can have a task from when it happened once. That task is for the first date only.
-    linkedTask: taskId === null || row.rrule !== null ? null : { id: taskId, isArchived: taskArchivedAt !== null },
-  }));
+  return rows.flatMap(({ description, masterEventId, recurrenceId, ...row }) => {
+    const event = {
+      ...asTimed(row),
+      description: description && truncate(description, DESCRIPTION_PREVIEW_LENGTH),
+      endsOnClock: row.isOwn,
+      replacedKeys: replacedBySeries.get(row.id) ?? [],
+    };
+    const ofSource = linked.get(masterEventId ?? row.id);
+    if (row.rrule !== null) return { ...event, seriesId: row.id, linkedTask: null, dateTasks: ofSource };
+    const task = ofSource?.get(recurrenceId);
+    if (task && isHiddenBy(task, event, row.isOwn)) return [];
+    return { ...event, seriesId: masterEventId, linkedTask: task ? { id: task.id, isArchived: task.isArchived } : null };
+  });
+}
+
+/**
+ * The tasks made from events, by event and date. It is not a join, because with a full account
+ * Postgres sometimes compared every event with every task. O(the user's tasks made from events).
+ */
+async function listLinkedTasks(userId: string): Promise<Map<string, Map<string, DateTask>>> {
+  const rows = await db
+    .select({
+      sourceId: tasks.sourceEventId,
+      key: tasks.sourceOccurrenceKey,
+      id: tasks.id,
+      archivedAt: tasks.archivedAt,
+      dueDate: tasks.dueDate,
+      dueAt: tasks.dueAt,
+    })
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), isNotNull(tasks.sourceEventId)));
+  const linked = new Map<string, Map<string, DateTask>>();
+  for (const { sourceId, key, id, archivedAt, ...due } of rows) {
+    const task = { id, isArchived: archivedAt !== null, due };
+    const ofSource = linked.get(sourceId!);
+    if (ofSource) ofSource.set(key, task);
+    else linked.set(sourceId!, new Map([[key, task]]));
+  }
+  return linked;
 }
 
 /** The user's unarchived tasks that are due on these days, all-day ones first. */
@@ -193,47 +217,80 @@ export async function listOpenTasksDueBy(
 }
 
 /**
- * Makes a task from a one-time event, due when the event starts. The lock makes two clicks wait
- * for each other, so the second finds the first one's task.
+ * Makes a task from an event, due when the event starts. For a series, `occurrence` says from which of
+ * its dates. A changed date has an id of its own, and its task belongs to the series all the same.
+ *
+ * The lock on "tasks" makes two clicks wait for each other, so the second finds the first one's task.
+ * The one on "calendar" waits for an upload or an edit, which moves only the tasks it can see.
  */
 export async function createTaskFromEvent(
   userId: string,
   eventId: string,
+  occurrence = "",
 ): Promise<"created" | "exists" | "unavailable" | "full"> {
   return db.transaction(async (tx) => {
+    await lockForUser(tx, "calendar", userId);
     await lockForUser(tx, "tasks", userId);
 
-    // The row lock keeps the event from being deleted or moved by an upload until the task is in.
+    // The row lock keeps the event from being deleted with its calendar until the task is in.
     const [row] = await tx
       .select({
         title: calendarEvents.title,
         description: calendarEvents.description,
         url: calendarEvents.url,
         ...timingColumns,
+        rrule: calendarEvents.rrule,
+        rruleUntilAt: calendarEvents.rruleUntilAt,
+        exdates: calendarEvents.exdates,
+        masterEventId: calendarEvents.masterEventId,
+        recurrenceId: calendarEvents.recurrenceId,
       })
       .from(calendarEvents)
-      .where(and(ownEvent(userId, eventId), isNull(calendarEvents.deletedAt), isOneTime))
+      .where(and(ownEvent(userId, eventId), isNull(calendarEvents.deletedAt)))
       .for("share");
     if (!row) return "unavailable";
+    const event = asTimed(row);
+    const { rrule } = row;
+    const timing = rrule === null ? event : findOccurrence({ ...event, rrule }, occurrence)?.timing;
+    // A date of an event that no longer repeats isn't there anymore either.
+    if (!timing || (rrule === null && occurrence !== "")) return "unavailable";
+    const source = {
+      sourceEventId: row.masterEventId ?? eventId,
+      sourceOccurrenceKey: rrule === null ? row.recurrenceId : occurrence,
+    };
 
     const [existing] = await tx
       .select({ id: tasks.id })
       .from(tasks)
-      .where(and(eq(tasks.userId, userId), eq(tasks.sourceEventId, eventId)));
+      .where(
+        and(
+          eq(tasks.userId, userId),
+          eq(tasks.sourceEventId, source.sourceEventId),
+          eq(tasks.sourceOccurrenceKey, source.sourceOccurrenceKey),
+        ),
+      );
     if (existing) return "exists";
+    if (rrule !== null) {
+      // Another tab changed or deleted just this date, so the one that was clicked is out of date.
+      const isReplaced = and(
+        eq(calendarEvents.userId, userId),
+        eq(calendarEvents.masterEventId, eventId),
+        eq(calendarEvents.recurrenceId, occurrence),
+      );
+      if ((await tx.$count(calendarEvents, isReplaced)) > 0) return "unavailable";
+    }
     if (await isFull(userId, "tasks", tx)) return "full";
 
-    const event = asTimed(row);
     // Many calendars write the address into the description too.
     const links = splitAtAddresses(event.description ?? "").map(({ href }) => href);
     const url = event.url && links.includes(event.url) ? null : event.url;
     const description = [event.description, url].filter(Boolean).join("\n\n");
     await insertTask(tx, userId, {
-      sourceEventId: eventId,
+      ...source,
       title: truncate(event.title, LIMITS.title),
       descriptionMd: truncate(description, LIMITS.description),
       priority: "none",
-      ...dueFromEvent(event),
+      ...dueFromEvent(timing),
       tagIds: [],
       checklist: [],
     });
@@ -322,21 +379,8 @@ export const calendarTaskOrder = [sql`${tasks.dueAt} ASC NULLS FIRST`, asc(tasks
 const ownEvent = (userId: string, eventId: string) =>
   and(eq(calendarEvents.userId, userId), eq(calendarEvents.id, eventId));
 
-// The same rule as `dueFromEvent`: due on the day it starts, or at the moment it starts. A plain `=`
-// gives NULL for the empty one of the two, and NOT NULL is not true, so the event would vanish.
-const hasSameDue = and(
-  sql`${tasks.dueDate} IS NOT DISTINCT FROM ${calendarEvents.startDate}`,
-  sql`${tasks.dueAt} IS NOT DISTINCT FROM ${calendarEvents.startsAt}`,
-);
-
 /** Only events from a file have a UID. */
 export const isOwnEvent = isNull(calendarEvents.icsUid);
-
-const isOneTime = and(
-  isNull(calendarEvents.rrule),
-  eq(calendarEvents.recurrenceId, ""),
-  isNull(calendarEvents.masterEventId),
-);
 
 export const timingColumns = {
   isAllDay: calendarEvents.isAllDay,

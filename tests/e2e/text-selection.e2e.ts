@@ -18,7 +18,7 @@ const ENTRY = `INSERT INTO journal_entries (user_id, entry_number, entry_date, b
   VALUES ($1, 1, '2027-01-01', E'${TEXT}\\n- ${ITEM}', 2) RETURNING id`;
 
 /** Every place with an editor for formatted text. */
-const PLACES: Record<string, { sql: string; open: (page: Page, id: string) => Promise<unknown> }> = {
+const PLACES: Record<string, { sql: string; label?: string; open: (page: Page, id: string) => Promise<unknown> }> = {
   "a note": { sql: NOTE, open: (page, id) => page.goto(`/notes/${id}`) },
   "a journal entry": { sql: ENTRY, open: (page, id) => page.goto(`/journal/${id}`) },
   "a note beside the timer": {
@@ -30,9 +30,18 @@ const PLACES: Record<string, { sql: string; open: (page: Page, id: string) => Pr
       await page.getByRole("button", { name: "Start focusing" }).click();
     },
   },
+  "the description of a task": {
+    sql: `INSERT INTO tasks (user_id, title, position, description_md) VALUES ($1, 'Parts', 'V', E'${TEXT}\\n- ${ITEM}') RETURNING id`,
+    label: "Description",
+    async open(page) {
+      await page.goto("/tasks");
+      await page.getByRole("link", { name: "Parts" }).filter({ visible: true }).click();
+      await page.getByRole("button", { name: "Edit" }).click();
+    },
+  },
 };
 
-for (const [place, { sql, open }] of Object.entries(PLACES)) {
+for (const [place, { sql, open, label = "Text" }] of Object.entries(PLACES)) {
   test(`a drag out of the text selects the whole line in ${place}`, async ({
     userPage: page,
     pool,
@@ -40,7 +49,7 @@ for (const [place, { sql, open }] of Object.entries(PLACES)) {
   }) => {
     const { rows } = await pool.query(sql, [user.id]);
     await open(page, rows[0].id);
-    const text = page.getByLabel("Text", { exact: true });
+    const text = page.getByRole("textbox", { name: label, exact: true });
     await expect(text).toBeEditable();
     const box = (await text.boundingBox())!;
     const lineOf = (words: string) =>

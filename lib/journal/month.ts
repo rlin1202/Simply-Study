@@ -25,3 +25,18 @@ export function groupByMonth<Entry extends { entryDate: string }>(entries: Entry
   }
   return months;
 }
+
+/**
+ * The entries on a day, or the last one before it and the first one after it. `days` are the days with
+ * entries, sorted, each with its entries from newest to oldest. A binary search, so O(log days).
+ */
+export function findByDay<Entry>(days: [day: string, entries: Entry[]][], day: string) {
+  let [low, high] = [0, days.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (days[middle][0] < day) low = middle + 1;
+    else high = middle;
+  }
+  if (days[low]?.[0] === day) return { entries: days[low][1], before: undefined, after: undefined };
+  return { entries: [], before: days[low - 1]?.[1][0], after: days[low]?.[1].at(-1) };
+}

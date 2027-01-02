@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { backupKey, type DocumentKind, readBackup } from "@/lib/autosave/backup-key";
+import { backupKey, backupPlaces, type DocumentKind, readBackup, usualPlace } from "@/lib/autosave/backup-key";
 import { NOT_CREATED } from "@/lib/autosave/types";
 
 const HREFS: Record<DocumentKind, string> = { note: "/notes", "journal entry": "/journal" };
@@ -19,15 +19,19 @@ function subscribe(onChange: () => void) {
 /** The address of a text that only this browser has, or null. O(keys in this browser's storage). */
 function findDraft(kind: DocumentKind, blank: { id: string }[], owner: string): string | null {
   try {
-    const old = blank.find(({ id }) => localStorage.getItem(backupKey(kind, id)) !== null);
+    const old = blank.find(({ id }) => backupPlaces(backupKey(kind, id)).some((place) => localStorage.getItem(place) !== null));
     if (old) return `${HREFS[kind]}/${old.id}`;
 
     const prefix = backupKey(kind, "");
-    for (const key of Object.keys(localStorage)) {
+    for (const place of Object.keys(localStorage)) {
+      const key = usualPlace(place);
       if (!key.startsWith(prefix)) continue;
-      const backup = readBackup(localStorage.getItem(key));
+      const backup = readBackup(localStorage.getItem(place));
       if (backup?.version !== NOT_CREATED || backup.owner !== owner) continue;
-      return `${HREFS[kind]}/${key.slice(prefix.length)}?new=${backup.day ?? ""}`;
+      const extra = (["folder", "session"] as const)
+        .map((name) => (backup[name] ? `&${name}=${encodeURIComponent(backup[name])}` : ""))
+        .join("");
+      return `${HREFS[kind]}/${key.slice(prefix.length)}?new=${backup.day ?? ""}${extra}`;
     }
   } catch {
     // The browser blocks its storage, so there is nothing in it either.

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
-import { getNote, newNote } from "@/db/queries/notes";
+import { listNoteFolders } from "@/db/queries/note-folders";
+import { getNote, getNotePlace, newNote } from "@/db/queries/notes";
 import { requireUserId } from "@/lib/auth/session";
 import { noteIdSchema } from "@/lib/notes/draft";
 
@@ -36,5 +37,19 @@ export default async function NotePage(props: Props) {
   const note = await load(props);
   if (!note) notFound();
 
-  return <NoteEditor key={note.id} note={note} />;
+  const [place, folders, { folder }] = await Promise.all([
+    getNotePlace(note.owner, note.id),
+    listNoteFolders(note.owner),
+    props.searchParams,
+  ]);
+  // Where "New note" was pressed, until the first save has put it there.
+  const target = folders.find(({ id }) => id === folder)?.id ?? null;
+  return (
+    <NoteEditor
+      key={note.id}
+      note={note}
+      place={place ?? { folderId: target, isPinned: false, isArchived: false }}
+      folders={folders.map(({ id, name }) => ({ id, name }))}
+    />
+  );
 }

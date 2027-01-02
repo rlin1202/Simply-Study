@@ -46,7 +46,7 @@
   - Note in UI: raw Canvas `.ics` feeds can lag up to 24h and omit ungraded To-Do items.
 - **Notes (Minimal):** Flat notes, stored as Markdown and written with formatting buttons (headings, bold, italic, underline, lists, checklists, links), with debounced autosave ("Saving…" / "Saved") and `localStorage` backup (`content_version` optimistic concurrency).
 - **Journal (Minimal):** Auto-dated, auto-numbered entries (`Entry #1, #2, …`), total count via `COUNT(*)`, optional `entry_type` and `1–5` mood tag, reusing Notes' autosave + `localStorage` backup.
-- **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). A running session is a distraction-free mode without the app's navigation: the timer, an optional task, an optional page from Notes that can be edited, and the scratchpad. Tasks due within 7 days show before starting and on breaks, and stay behind a button during work. Returning to an active session prompts **"Resume or end?"**. "Finish early" and "Back to work" move on before the time is up. A phase counts as far as it got, up to its planned length, and the End dialog says how much is saved. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`): a phase that was left running is discarded, and a paused one counts until the pause.
+- **Focus / Study Session:** Modifiable Pomodoro timer, in-session scratchpad, Ready-to-Resume exit prompt (*Where did you stop?* + *Exact next step?*). A running session is a distraction-free mode without the app's navigation: the timer, an optional task, an optional page from Notes that can be edited, and the scratchpad. Tasks due within 7 days show before starting and on breaks, and stay behind a button during work. Returning to an active session prompts **"Resume or end?"**. "Finish early" and "Back to work" move on before the time is up. A phase counts as far as it got, up to its planned length, and the End dialog says how much is saved. 12-hour rule is strictly automatic stale-session cleanup (`abandoned`): a phase that was left running is discarded, and a paused one counts until the pause. Since the Focus part of 3.1 there are also Flowtime, long breaks, an alert at the end of a phase and a history by week.
 
 ---
 
@@ -382,13 +382,22 @@ Ryan: "color for tags should be custom colors", with "a color graph that we comm
 
 ---
 
-## v3 — Refined Core (3.0 Released)
+## v3 — Refined Core (3.0 and the Focus Part of 3.1 Released)
 
 Split on 2026-12-30 into three releases, because the list had grown too long for one. Ryan agreed to the split, the cuts below and what comes first. Items marked *(placed by Claude)* weren't discussed one by one. On 2026-12-30 Ryan left the open choices to Claude, as long as each is written down with its trade-offs.
 
 *Trade-off:* something useful arrives sooner and each release is easier to test, but every release costs its own tester round and migration, and flashcards come later.
 
-The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 exist already, those of 3.1 and 3.2 come with their release.
+The tables of all three releases, why they look like that and what each choice costs are in `database_schema_reference.md`, "Version 3 Schema Plan". The tables of 3.0 and the Focus columns of 3.1 exist already. The rest comes with its release.
+
+**What comes next** (Ryan, 2027-01-01):
+
+1. **The rest of v3.1,** Notes and Journal.
+2. **v3.2,** flashcards and quizzes, which completes version 3.
+3. **A round of improving the workflow,** meaning how the app is planned, built, reviewed and tested. What it contains isn't decided yet. Ryan wants it because Claude's doubled usage over the holidays is ending. *Trade-off:* nothing new for students during that time, but version 4 should then take less usage.
+4. **v4.**
+
+*Trade-off:* Notes and Journal first finishes 3.1 and brings search and folders sooner, but flashcards and the workflow round come later.
 
 ### v3.0 — Planning Your Day (Released on 2026-12-30)
 
@@ -410,7 +419,7 @@ The tables of all three releases, why they look like that and what each choice c
     - *A series keeps the timezone it was added in,* and its form shows times in that zone. *Trade-off:* after a move, the form says "Times are in America/New York", which is one more thing to read. Otherwise, saving a new title would move every class.
     - *The weekday of the first date can't be turned off.* *Trade-off:* a series can't begin on a day it doesn't repeat on. Files may do that, and it surprises people.
     - *Months without the day are left out,* such as February for the 31st, as RFC 5545 has it. *Trade-off:* "the last day of each month" can't be asked for.
-    - *A repeating event can't become a task yet.* That comes with 3.1.
+    - *A repeating event couldn't become a task* in 3.0. Since 3.1, each of its dates can.
 - **Week and day views (built)** next to the month. The view is in the address, so a reload and a bookmark keep it.
   - *Why here:* a month shows which day something is on, but not which hours are free.
   - *Trade-off:* a grid of hours is a new layout that also has to work on a phone, with the keyboard, and with events that overlap.
@@ -555,8 +564,8 @@ Released on 2026-12-31, without a migration. Three testers looked for UI, langua
   - *Only the app's name isn't translated.* *Trade-off:* automatic translation still picks odd words, such as "magazine" for Journal. Only an interface in that language would fix that.
   - *Tried by Ryan with a real translator before the release.* Notes saved and Focus didn't crash, but not all text was translated. The tests copy how Chrome, Firefox and Safari change a page, and only the one for Chrome runs in a real browser.
 
-### Patch — Selecting Text With the Mouse
-Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "ntel". Two testers then looked at every screen with text. The fixes were chosen by Claude.
+### Patch — Selecting Text With the Mouse (Released)
+Released on 2027-01-01, together with the Focus part of 3.1. Reported by Ryan the same day: dragging over "Intel" in a note selected only "ntel". Two testers then looked at every screen with text. The fixes were chosen by Claude.
 
 - **A drag to the left out of a line missed a narrow first letter,** such as "I" or "l", in Notes, in the Journal and in a note beside the timer. ProseMirror, the library under the editor, reads a pointer outside the text as 3px inside its edge, and that is already past the middle of such a letter. The editor is now 2px wider on each side, and nothing moves. *Trade-off:* it relies on a number inside the library. `text-selection.e2e.ts` notices when that changes.
   - *12px were tried first.* A drag could then start beside the text too, but one to the right out of an item of a list selected nothing. A tester found that.
@@ -565,7 +574,8 @@ Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "n
 - **Not fixed: the search for a timezone does the same to the left.** Radix places lists like that with a `transform`, and the app can't change that. It is in `missing_and_nice_to_have.md`.
 - **Text never got highlighted by itself while typing.** The testers typed with pauses for saving, after a double click, after the formatting buttons and after coming back to the window. *Not tried:* Safari, Firefox, and extensions such as Grammarly.
 
-### v3.1 — Focus, Notes and Journal
+### v3.1 — Focus, Notes and Journal (Focus Released)
+The Focus part was released on 2027-01-01, with migration 0012. Those are the items marked "built". The others, from "Notes" on, are built and come with the next release, with migrations 0013 to 0016. Only searching the Journal by words stays an optional extra.
 
 - **Alert when a phase ends,** and the time left in the tab's title **(built).** *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
   - *Chosen by Claude:* a soft chime is on from the start, and notifications are off until the student turns them on. *Trade-off:* the first chime can surprise someone in a library, but an alert that nobody finds would be no alert.
@@ -581,7 +591,7 @@ Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "n
   - *Two presses of Enter within half a second finish one phase.* *Trade-off:* someone who means both has to wait that long.
   - *"How long did you work?" uses the account's timezone,* like the history. *Trade-off:* it can differ from the clock of the device.
   - *New lengths from Preferences replace what was typed in the start form,* if the student left it open meanwhile. *Trade-off:* typed lengths that were never used are lost.
-  - *A tap on a message works while a dialog is open.* It went through to what was behind it, and could end a session. *Trade-off:* none. The message can still cover a button for a moment.
+  - *A tap on a message works while a dialog is open.* It went through to what was behind it, and could end a session. *Trade-off:* since then the message also held off taps on a dialog's last button under it, such as `Save`, for up to a minute on a phone. Fixed the same day, after the release: a dialog and the menu get room at their end while a message is open. *Trade-off:* a short dialog looks emptier and moves a little when the message goes.
   - *Left as they are:* text at 200% on a phone makes the three timer buttons overlap, and in high contrast only the text says which work phase it is, not the dots.
 - **Session history** with notes and total study time, and the study time of a task in its view **(built).** *Trade-off:* sessions from before partial work counted show less time than was really worked.
   - *Chosen by Ryan (2026-12-31):* one week at a time, with a bar for each day, the total and the time of each task. No total of all time. *Trade-off:* finding an old session means going back week by week.
@@ -612,16 +622,66 @@ Reported by Ryan on 2027-01-01: dragging over "Intel" in a note selected only "n
   - *Backup of the scratchpad (built), chosen by Claude:* if the text changed here and on another device, both texts stay, one below the other. *Trade-off:* the student has to tidy up, but nothing is lost. Notes ask instead, which is too much for quick thoughts.
   - *Chosen by Claude:* it compares texts and needs no version number in the database. *Trade-off:* it can show a passage twice when the answer to a save got lost and the text was then changed in the middle.
 - **Notes** *(placed by Claude)*: flat folders (no nesting), pinning, archiving, search by words, and undo after deleting. *Trade-off:* 3.0 is already full, so search comes later than it could.
-- **Journal: find an entry by date** (Ryan, 2026-12-30). The Journal is one book, so it gets no folders. Those are for Notes only.
-  - *Already built:* the open book has a month with every day that has an entry marked, and a click opens it. The arrows skip months without entries.
-  - *Missing:* a quick way to a date far back, because the arrows go one month at a time. Choosing a month and year above the days, or typing a date, would do it. The month could also be opened from an entry, not only from the list.
-  - *Why in 3.1 (placed by Claude):* a focus session can link to an entry in the same release, and with the month already there it isn't urgent. It needs no new table: the list already loads every entry's date.
-  - *To settle, a day with several entries:* today a click opens the newest. *Suggested:* show that day's entries to choose from. *Trade-off:* one more click on those days, but no entry stays hidden behind another.
-  - *To settle, a day without one:* today it can't be clicked. *Suggested:* a typed date without an entry says so and offers the nearest one before and after. *Trade-off:* it can't offer to write one for that day, because entries get today's date by themselves.
-- **Journal: link an entry to a task or focus session, and undo after deleting** *(placed by Claude)*. *Trade-off:* the columns for the link exist, but the page of an entry gets one more thing to fill in.
+  - **Folders, pinning and archiving (built),** with migrations 0013 and 0014. A row above the cards leads to all notes, each folder and the archive, and each has its own address. The menu on a card and in an open note pins, moves and archives.
+  - *Chosen by Claude:* a note is in one folder or in none, and a student can have 50. *Trade-off:* a note that fits two subjects has to choose, but it is always clear where it is, and the row of folders stays usable.
+  - *Chosen by Claude:* on larger screens the row of folders shows about three lines and then scrolls, and each folder is cut to one line there. Its heading and the list "Move to a folder" show the whole name. *Trade-off:* with many folders, a distant one takes scrolling, but the notes stay close.
+  - *Chosen by Claude:* opening a folder changes the title of the page, such as "Notes in Biology", and a screen reader hears it. *Trade-off:* the title comes a moment after the page, because it waits for the folders.
+  - *Chosen by Claude:* deleting a folder keeps its notes, without a folder. *Trade-off:* clearing out an old term means deleting its notes one by one, but one press never deletes a term.
+  - *Chosen by Claude:* "New note" inside a folder puts the note there. If the folder is deleted before the first save, the note is saved without one. *Trade-off:* it is then only under "All notes", but its text isn't refused because of a folder.
+  - *Chosen by Claude:* pinning, moving and archiving aren't edits. The date on the card stays, and an open note goes on saving. *Trade-off:* a note that was just moved isn't at the top of its folder.
+  - *Chosen by Claude:* archived notes are only under "Archived", not in their folder, on Home or in the list for a focus session. They can still be edited, and say that they are archived. *Trade-off:* a folder can look emptier than it is, so the question before deleting it counts them too.
+  - *Chosen by Claude:* an archived note keeps its folder and its pin for when it comes back. *Trade-off:* an old pin can bring it to the top again.
+  - *Chosen by Claude:* archiving has Undo in a message, and the other two are changed back in the same menu. *Trade-off:* a wrong move takes two more clicks.
+  - **Undo after deleting (built),** for notes and journal entries, with migration 0015. Deleting still asks first, and the message on the list then offers Undo for 10 seconds.
+  - *Chosen by Claude:* the row of a deleted one stays for a day. It is really removed when the student opens that list on a later day. *Trade-off:* no job has to run, but a student who never opens the list again keeps the row until the account is deleted.
+  - *Chosen by Claude:* deleted rows take room in the database, so they count for the limit. On an account that is full without them, the first save of a new one removes all of the student's deleted ones of that kind first. *Trade-off:* deleting makes room at once, but Undo can then come too late. It says so.
+  - *Chosen by Claude:* a deleted journal entry keeps its number until it is really gone. *Trade-off:* the next entry leaves a gap in the numbers, as after every delete before.
+  - *Chosen by Claude:* a save that arrives after the delete never brings the text back, also from a copy of the tab that didn't know of the first save. It is told that the note was deleted and can copy its text. *Trade-off:* before, such a copy created the note again.
+  - *Chosen by Claude:* Undo also brings back text that wasn't saved yet, from this browser. *Trade-off:* the list shows the last saved text until the note is opened.
+  - *Chosen by Claude:* a tab never writes its copy over the unsaved text of another tab. Each keeps its own in this browser, up to four of one note, and opening the note after a reload asks which one to keep. Undo relies on this too. *Trade-off:* only one text is looked at per visit, so a reload can show the text of the other tab first.
+  - *Chosen by Claude:* Undo is also offered if the answer to the first delete got lost, or if another tab deleted the same one just before. *Trade-off:* in rare cases it is really gone by then, and only pressing Undo says so.
+  - *Chosen by Claude:* the time of every message stops while the keyboard focus is in it. If it closes then, the focus goes to where it was before, or to the page. *Trade-off:* a message stays until the focus leaves it, and this relies on how Sonner notices the mouse, because it has no option for it.
+  - **Search by words (built),** without a migration. A field above the cards finds the notes that have every word in the title or the text, in any case and also inside longer words. Each result shows the words around the first match, the folder and "Archived".
+  - *Chosen by Claude:* it always covers all notes, also the archived ones and those of other folders. The folders are hidden while something is in the field. *Trade-off:* a search can't be kept to one folder, but a note isn't missed because it was put away.
+  - *Chosen by Claude:* the number of results names the words, as in "2 notes found for “cell”". *Trade-off:* it repeats the field above, but a screen reader would say nothing when two searches find the same number.
+  - *Chosen by Claude:* Undo during a search gives the keyboard focus back to what had it before the message, because the note that comes back isn't on the page. *Trade-off:* the focus isn't on that note as it is in the list.
+  - *Chosen by Claude:* no index. The database reads all of the student's text, which takes 0.5 to 0.9 seconds for 1,000 notes of 200,000 characters on a test computer, and up to 2 seconds if a word has letters other than A to Z. For such a word, its letters from A to Z are looked for first, so "übung" takes the long time only if most notes have "bung". 200 notes of two pages take a few milliseconds. *Trade-off:* an index on parts of words would be faster on a full account, but it takes a lot of the 500 MB of the free database and makes every autosave slower.
+  - *Chosen by Claude:* a search ends after 3 seconds and says so. The browser asks after a pause of 0.3 seconds, and only one at a time: while an answer is on its way, just the newest words wait. *Trade-off:* with a very full account the result for the last letter can come a moment later.
+  - *Chosen by Claude:* notes with all words in the title come first, then the last edited, and the list ends after 50. *Trade-off:* no ranking by how often a word is in a note, but the order is easy to understand.
+  - *Chosen by Claude:* the results are links without the menu of the cards. *Trade-off:* pinning or moving a note that was found takes opening it.
+  - *Known limits:* an accent counts, so "cafe" doesn't find "café". The text is searched as it is stored, so a word with formatting in the middle of it isn't found, and the address of a link is.
+- **Journal: find an entry by date** (Ryan, 2026-12-30) **(built).** The Journal is one book, so it gets no folders. Those are for Notes only. Every date is already loaded with the list, so this needs no query and no migration: a binary search finds the entries around a day in O(log days).
+  - *Chosen by Claude:* the name of the month is now a list of all months with entries, by year. *Trade-off:* a month without entries can't be opened, but nobody turns empty pages. With entries in only one month it stays plain text.
+  - *Chosen by Claude:* "Find a date" below the month is the browser's own date field. It can be typed in, and phones open their own picker. *Trade-off:* it looks a little different in each browser and follows the device's order of day and month, unlike the month that the task form opens.
+  - *Chosen by Claude:* a typed date is looked up after a pause of 0.7 seconds, on Enter or when the field is left, because half of it can be another real date. A picked one is looked up at once. *Trade-off:* the keyboard waits a moment, but a screen reader hears one result instead of three.
+  - *Chosen by Claude, a day with several entries:* a click shows them below the month to choose from, the newest first, and the keyboard focus goes there. Until now it opened the newest. *Trade-off:* one more click on those days, but no entry stays hidden behind another.
+  - *Chosen by Claude, a day without one:* the page says so and lists the nearest entry before and after. In the month such a day still can't be clicked. *Trade-off:* it can't offer to write one for that day, because entries get today's date by themselves.
+  - *Chosen by Claude:* the month is in the address, and a small calendar between "older" and "newer" leads from an entry to its month. *Trade-off:* it isn't there on phones, where the list is one tap away, but shows the newest month.
+- **Journal: link an entry to a task or focus session** *(placed by Claude)* **(built).** The columns were there since v1, so this needs no migration. *Trade-off:* the page of an entry has one more thing that can be filled in.
+  - *Chosen by Claude:* the task is a list next to the type, and is saved with the text. It offers the open tasks and the one that is chosen already, as in Focus. *Trade-off:* a finished task can only be reached by starting from a session with it.
+  - *Chosen by Claude:* on a phone, type and task are below each other, each beside its label. *Trade-off:* the text begins about 30px lower, but a task can be read before it is chosen.
+  - *Chosen by Claude, a focus session isn't picked from a list:* "Write about this session" opens the entry, after a session ends and in the history. The entry starts as a session reflection with the session's task. *Trade-off:* an entry that exists already can't get a session, and the link can't be taken off, but the page needs no second list with hundreds of times in it.
+  - *Chosen by Claude, one entry for each session:* if there is one, the button opens it. *Trade-off:* a second thought goes into the same entry. Two tabs that open a new one at the same moment can still make two, and then the history leads to the newest.
+  - *Chosen by Claude:* the offer after a session goes away when the Focus page loads again. *Trade-off:* it can be missed, but the history has the same button.
+  - *Chosen by Claude:* the tab remembers what happened to the session since the Focus page loaded, because Next.js can build that page again from old data on the way back. *Trade-off:* a change in another tab only shows after "Resume" or a reload, as before.
+  - *Chosen by Claude:* the entry names its session and leads to that week in the history. The view of a task doesn't list its entries. *Trade-off:* from a task, nothing shows that something was written about it.
+  - *Chosen by Claude:* an entry always outlives its task and session. If one is deleted while the student writes, the save goes through without the link. *Trade-off:* nothing says that the link is gone.
+- **Journal: undo after deleting** *(placed by Claude)* **(built),** together with Notes above.
 - **Optional extra: search the Journal by words,** with the search from Notes. Ryan only asked for dates. *Trade-off:* little extra work once Notes has it, but one more control in a book that is meant to be calm.
-- **Formatting buttons for task descriptions** *(placed by Claude)*. The view of a task already shows the formatting, and the editor from Notes can be reused. *Trade-off:* the task form gets heavier to load.
-- **Tasks from repeating events** *(placed by Claude)*. *Trade-off:* it lifts a rule from v1 and must decide which date the task belongs to, so it waits until repeating events can be edited.
+- **Formatting buttons for task descriptions** *(placed by Claude)* **(built).** The view of a task already showed the formatting, and the editor from Notes is reused. *Trade-off:* the task form gets heavier to load.
+  - *Chosen by Claude:* the editor loads when the first form opens, not with the board. Until then the description can be read but not changed. *Trade-off:* on a slow connection, the description has to be waited for while the other fields work already.
+  - *Chosen by Claude:* if it can't load within six seconds, a plain field that takes Markdown stands there until the form closes. *Trade-off:* the buttons don't come back in that form, but nobody loses their cursor in the middle of a word.
+  - *Chosen by Claude:* opening and saving a task leaves its description exactly as it was. Once the text is changed, all of it is written anew, for example with `-` in place of `*` for a list. *Trade-off:* the Markdown can look different from what was typed years ago, but shows the same.
+  - *Chosen by Claude:* Tab always leaves the description, also in a list, because Escape closes the form and can't free the keyboard as in Notes. *Trade-off:* a list can't be indented here. One that is indented already stays so.
+  - *Chosen by Claude:* on phones the seven buttons stand above the text and not over the keyboard, because the form scrolls by itself there. *Trade-off:* in a long form they can be out of view while someone writes.
+- **Tasks from repeating events** *(placed by Claude)* **(built).** "Add to tasks" is now on every date of a repeating event, own or imported. *Trade-off:* it lifts a rule from v1.
+  - *Chosen by Claude:* a task belongs to one date of the event, and every date can have one. *Trade-off:* a task for each class has to be added one by one, but nobody gets 30 tasks with one click.
+  - *Chosen by Claude:* only the date whose task has the same deadline is hidden, and only for imported events, as with those that come once. *Trade-off:* the class is then in the calendar as a task, without its end.
+  - *Chosen by Claude:* a changed date keeps its task, and the task moves along unless the student gave it another date. *Trade-off:* none that was found.
+  - *Chosen by Claude:* when the whole event moves, each task goes to the date on the same day, or else as many days later as the event moved, up to six. A class that only starts on a later one of its days has not moved, and the task of a date that it lost stays where it is. *Trade-off:* after a larger move the tasks stay where they are, because the event is then likely a new plan, such as another term.
+  - *Chosen by Claude:* after "Add to tasks" or "Restore task", the keyboard focus is on "In your tasks" in the same place. If the task replaces an imported event, the focus goes to the heading of the day, but the page doesn't scroll there. *Trade-off:* on a long day that heading is out of view, and the next Tab scrolls up.
+  - *Chosen by Claude:* a task whose date was deleted or canceled stays, as do all of them when the event or the calendar is deleted. *Trade-off:* the student has to delete tasks that are no longer needed, but never loses one.
+  - *Chosen by Claude:* a task made before its event began to repeat now belongs to the first date. *Trade-off:* in an imported calendar that date is hidden from then on, while the task has the same deadline.
 
 ### v3.2 — Flashcards & Quizzes
 

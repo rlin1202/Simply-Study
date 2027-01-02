@@ -76,7 +76,8 @@ test("a message over an open dialog can be used, and presses nothing behind it",
   await dialog.getByLabel("Where I stopped").fill("Question 4");
 
   await message.getByRole("button", { name: /Done/, includeHidden: true }).click();
-  await expect(message.filter({ hasText: "Done: Pay rent" })).toBeVisible();
+  // The reminder itself is still fading out then, and its button says the same.
+  await expect(page.locator("[data-sonner-toast][data-type=success]").filter({ hasText: "Done: Pay rent" })).toBeVisible();
   await expect(dialog.getByLabel("Where I stopped")).toHaveValue("Question 4");
   const saved = async () => {
     const { rows } = await pool.query(
@@ -87,4 +88,44 @@ test("a message over an open dialog can be used, and presses nothing behind it",
     return rows;
   };
   await expect.poll(saved).toEqual([{ status: "running", done: true }]);
+});
+
+test("a message never covers the last button of a dialog", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await pool.query(
+    `INSERT INTO reminders (user_id, title, starts_at, timezone, done_until)
+     VALUES ($1, 'Pay rent', now() - interval '1 minute', 'UTC', now() - interval '1 hour')`,
+    [user.id],
+  );
+  await pool.query(`INSERT INTO tasks (user_id, title, position) VALUES ($1, 'Essay', 'V')`, [user.id]);
+  await page.goto("/tasks");
+  await expect(page.locator("[data-sonner-toast]")).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  const question = page.getByRole("alertdialog");
+  // A phone, a small one, one on its side, and a tablet, where the message has the width of a phone.
+  for (const [width, height] of [[412, 839], [320, 568], [780, 360], [1024, 600]]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("button", { name: "New task" }).first().click();
+    // A trial checks that nothing else would get the click.
+    await dialog.getByRole("button", { name: "Add task" }).click({ trial: true });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Essay" }).click();
+    await dialog.getByRole("button", { name: "Edit" }).click({ trial: true });
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await question.getByRole("button", { name: "Delete" }).click({ trial: true });
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(question).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    // From 1024px the menu is always beside the page.
+    if (width >= 1024) continue;
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await dialog.getByRole("button", { name: "Sign out" }).click({ trial: true });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+  // It was there the whole time.
+  await expect(page.locator("[data-sonner-toast]")).toBeVisible();
 });

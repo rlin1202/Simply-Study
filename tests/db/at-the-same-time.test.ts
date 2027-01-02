@@ -8,7 +8,7 @@ import { lockForUser } from "@/db/locks";
 import { createTaskFromEvent, deleteEvent, deleteOccurrence } from "@/db/queries/calendar";
 import { importNewCalendar, updateCalendar } from "@/db/queries/calendar-import";
 import { endFocusSession, startFocusSession } from "@/db/queries/focus";
-import { createJournalEntry } from "@/db/queries/journal";
+import { createJournalEntry, getJournalEntry, saveJournalEntry } from "@/db/queries/journal";
 import { createOwnEvent, getOwnEvent, updateOwnEvent, updateOwnOccurrence } from "@/db/queries/own-events";
 import { createReminder, finishReminder, listReminders, unfinishReminder, updateReminder } from "@/db/queries/own-reminders";
 import { changePlannedWork, listPlannedFor, planWork } from "@/db/queries/planned-work";
@@ -64,6 +64,7 @@ const LOCKED: Record<Parameters<typeof lockForUser>[1], Record<string, () => Pro
   },
   journal: { createJournalEntry: () => createJournalEntry(userId, randomUUID(), "2027-01-04", { bodyMd: "Text", entryType: "freeform", moodLevel: null }) },
   calendar: {
+    createTaskFromEvent: () => createTaskFromEvent(userId, randomUUID()),
     updateCalendar: () => updateCalendar(userId, randomUUID(), file, { update: new Set(), restore: new Set() }),
     deleteEvent: () => deleteEvent(userId, randomUUID()),
     deleteOccurrence: () => deleteOccurrence(userId, randomUUID(), "2027-01-07T10:00:00.000Z"),
@@ -196,5 +197,35 @@ describe("while another tab", () => {
       () => updateOwnEvent(userId, id, version, texts, when, NO_REPEAT, "UTC"),
     );
     expect(saved).toBe("changed");
+  });
+});
+
+describe("a journal entry whose task or session is deleted at the same moment", () => {
+  const draft = { bodyMd: "Text", entryType: "freeform" as const, moodLevel: null };
+
+  it("is saved without the task", async () => {
+    const taskId = await newTask();
+    const id = randomUUID();
+    await saveJournalEntry(userId, id, 0, { ...draft, taskId }, "2027-01-04");
+    const answer = await collide(
+      (tx) => tx.delete(tasks).where(eq(tasks.id, taskId)),
+      () => saveJournalEntry(userId, id, 2, { ...draft, bodyMd: "More", taskId }),
+    );
+    expect(answer).toEqual({ status: "saved", version: 3 });
+    expect((await getJournalEntry(userId, id))?.draft).toEqual({ ...draft, bodyMd: "More", taskId: null });
+  });
+
+  it("is created without the session", async () => {
+    const [{ id: sessionId }] = await db
+      .insert(focusSessions)
+      .values({ userId, mode: "pomodoro", status: "completed" })
+      .returning({ id: focusSessions.id });
+    const id = randomUUID();
+    const answer = await collide(
+      (tx) => tx.delete(focusSessions).where(eq(focusSessions.id, sessionId)),
+      () => saveJournalEntry(userId, id, 0, draft, "2027-01-04", sessionId),
+    );
+    expect(answer).toEqual({ status: "saved", version: 2 });
+    expect((await getJournalEntry(userId, id))?.focusSession).toBeNull();
   });
 });

@@ -20,6 +20,7 @@ import {
 import type { UploadedCalendar } from "@/db/queries/calendar-import";
 import { actionError } from "@/lib/action-error";
 import { changedFields } from "@/lib/changed-fields";
+import { useIsOpen } from "@/lib/hooks/use-is-open";
 import { MAX_CALENDAR_NAME_LENGTH } from "@/lib/ics/limits";
 import { CALENDAR_COLORS, TAG_COLOR_NAMES, toTagColor } from "@/lib/tasks/tag-colors";
 
@@ -43,6 +44,13 @@ export function EditCalendarDialog({
   const [color, setColor] = useState(opened.colorToken);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const isOpen = useIsOpen();
+
+  function refuse(problem: string) {
+    if (isOpen()) setError(problem);
+    // The dialog was closed, so the message goes where it can be seen.
+    else toast.error(`Not saved: ${name.trim() || "your calendar"}. ${problem}`);
+  }
 
   function save(event: React.FormEvent) {
     event.preventDefault();
@@ -53,11 +61,12 @@ export function EditCalendarDialog({
         const result = await editCalendarAction(calendar.id, changedFields(opened, { name, colorToken: color }));
         if (result.ok) {
           toast.success("Calendar saved");
-          return onClose();
+          if (isOpen()) onClose();
+          return;
         }
-        setError(result.error);
+        refuse(result.error);
       } catch (reason) {
-        setError(actionError(reason, UNREACHABLE));
+        refuse(actionError(reason, UNREACHABLE));
       }
       document.getElementById(`${id}-name`)?.focus();
     });

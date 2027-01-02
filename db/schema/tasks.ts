@@ -33,7 +33,10 @@ export const tasks = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** The event it was made from. For one date of a repeating event, the whole series. */
     sourceEventId: uuid("source_event_id"),
+    /** Which date of the series, as in `recurrence_id`. Empty for an event that happens once. */
+    sourceOccurrenceKey: text("source_occurrence_key").notNull().default(""),
     title: text("title").notNull(),
     descriptionMd: text("description_md").notNull().default(""),
     status: text("status", { enum: TASK_STATUSES }).notNull().default("todo"),
@@ -56,7 +59,7 @@ export const tasks = pgTable(
       foreignColumns: [calendarEvents.userId, calendarEvents.id],
     }).onDelete("restrict"),
     uniqueIndex("tasks_source_event_unique")
-      .on(t.userId, t.sourceEventId)
+      .on(t.userId, t.sourceEventId, t.sourceOccurrenceKey)
       .where(sql`${t.sourceEventId} IS NOT NULL`),
     check("tasks_status_check", isOneOf(t.status, TASK_STATUSES)),
     check("tasks_priority_check", isOneOf(t.priority, TASK_PRIORITIES)),

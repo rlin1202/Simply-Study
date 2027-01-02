@@ -6,14 +6,18 @@ import { createScratchpadBackup, type ScratchpadBackup } from "@/lib/focus/scrat
 import { createScratchpadSaver, type SaveState } from "@/lib/focus/scratchpad-saver";
 
 import { saveScratchpad } from "./actions";
+import { useFocusMemory, type FocusMemory } from "./focus-memory";
 
 /** Tells an update of the app, which only a reload can solve, apart from a lost connection. */
-async function save(sessionId: string, text: string, backup: ScratchpadBackup) {
+async function save(sessionId: string, text: string, backup: ScratchpadBackup, memory: FocusMemory | null) {
   // The field takes no more than that, but two texts that were put together can be longer.
   if (text.length > MAX_SCRATCHPAD_LENGTH) return "too-long";
   try {
     const answer = await saveScratchpad(sessionId, text);
-    if (answer === "saved") backup.saved(text);
+    if (answer === "saved") {
+      backup.saved(text);
+      memory?.rememberScratchpad(sessionId, text);
+    }
     if (answer === "ended") backup.remove();
     return answer;
   } catch (error) {
@@ -27,6 +31,7 @@ async function save(sessionId: string, text: string, backup: ScratchpadBackup) {
  * has the text, this browser keeps it too.
  */
 export function useScratchpad(sessionId: string, initialText: string) {
+  const memory = useFocusMemory();
   const [text, setTextState] = useState(initialText);
   const [state, setState] = useState<SaveState>("idle");
   const [isRestored, setIsRestored] = useState(false);
@@ -34,7 +39,7 @@ export function useScratchpad(sessionId: string, initialText: string) {
   // Created once: the panel gets a new key, and so new state, for each session.
   const [backup] = useState(() => createScratchpadBackup(sessionId, initialText));
   const [saver] = useState(() =>
-    createScratchpadSaver({ save: (value) => save(sessionId, value, backup), onState: setState }),
+    createScratchpadSaver({ save: (value) => save(sessionId, value, backup, memory), onState: setState }),
   );
 
   function setText(next: string) {
@@ -49,6 +54,7 @@ export function useScratchpad(sessionId: string, initialText: string) {
   useEffect(() => {
     if (hasLooked.current) return;
     hasLooked.current = true;
+    memory?.rememberScratchpad(sessionId, initialText);
     const restored = backup.restore();
     if (restored === initialText) return;
     // Runs before anything can be typed.
@@ -58,7 +64,7 @@ export function useScratchpad(sessionId: string, initialText: string) {
       backup.write(restored);
       saver.change(restored);
     });
-  }, [backup, saver, initialText]);
+  }, [backup, saver, memory, sessionId, initialText]);
 
   // Next.js hides a page that was left and shows it again later, so this can run more than once.
   useEffect(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import {
   AlertDialog,
@@ -43,6 +43,9 @@ const TYPED = {
   text: "What you typed has not been saved.",
   keep: "Keep editing",
 };
+
+/** Whether this is inside an open form, such as the link dialog of a task's description. */
+const IsInForm = createContext(false);
 
 /**
  * An open dialog with a form. It asks before it throws away what was typed, also on the browser's
@@ -102,7 +105,9 @@ export function FormDialog({
       return closeLayerAbove(content.current) || close();
     };
   });
-  useEffect(() => addBackStep(() => onBack.current()), []);
+  // There is one step for all open forms. The lowest has it, and closes those above it first.
+  const isAboveForm = useContext(IsInForm);
+  useEffect(() => (isAboveForm ? undefined : addBackStep(() => onBack.current())), [isAboveForm]);
 
   return (
     <>
@@ -117,7 +122,7 @@ export function FormDialog({
             </DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          {children}
+          <IsInForm value>{children}</IsInForm>
         </DialogContent>
       </Dialog>
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>

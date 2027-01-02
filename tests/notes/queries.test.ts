@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { db } from "@/db";
+import { removeOldDeleted } from "@/db/queries/deleted";
 import {
   deleteNote,
   getNote,
@@ -199,11 +200,15 @@ describe("the first save", () => {
     expect(await getNote(userA, id)).toBeNull();
   });
 
-  // Its text is saved nowhere else, so refusing it would lose what the student has just typed.
-  it("keeps new text from a copy of the tab, also if the note was deleted meanwhile", async () => {
+  // A copy of the tab never heard of the first save. While Undo is possible it is told that the note
+  // was deleted, and can copy its text. After that, its text is saved nowhere else, so it is taken.
+  it("keeps new text from a copy of the tab once the note is really gone", async () => {
     const id = randomUUID();
     await saveNote(userA, id, 0, before);
     await deleteNote(userA, id);
+    expect(await saveNote(userA, id, 0, draft("Typed in the copy"))).toEqual({ status: "missing" });
+    expect(await getNote(userA, id)).toBeNull();
+    await removeOldDeleted(userA, "notes", new Date(Date.now() + 25 * 60 * 60 * 1000));
     expect(await saveNote(userA, id, 0, draft("Typed in the copy"))).toEqual({ status: "saved", version: 2 });
     expect((await getNote(userA, id))?.draft).toEqual(draft("Typed in the copy"));
   });

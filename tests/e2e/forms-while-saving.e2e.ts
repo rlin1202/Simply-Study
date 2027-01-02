@@ -17,6 +17,8 @@ type Form = {
   sql?: string;
   open: (page: Page) => Promise<void>;
   button: string;
+  /** For a form in a dialog: why it is left out of the last test, which opens it again while it saves. */
+  notAgain?: string;
   /** What is saved, if that isn't the whole form. */
   part?: (form: Locator) => Locator;
 };
@@ -32,6 +34,7 @@ const FORMS: Form[] = [
     async open(page) {
       await press("New task")(page);
       await page.getByLabel("Title", { exact: true }).fill("Essay");
+      await expect(page.getByRole("textbox", { name: "Description" })).toBeEditable();
     },
     button: "Add task",
   },
@@ -55,6 +58,7 @@ const FORMS: Form[] = [
       await page.getByRole("link", { name: "Essay" }).filter({ visible: true }).click();
       await press("Plan time")(page);
     },
+    notAgain: "the task has to load first, and that waits for the save",
     button: "Plan time",
   },
   {
@@ -81,6 +85,15 @@ const FORMS: Form[] = [
       await page.getByLabel("Remind me to").fill("Call home");
     },
     button: "Add reminder",
+  },
+  {
+    file: "app/(app)/notes/folder-dialog.tsx",
+    path: "/notes",
+    async open(page) {
+      await press("New folder")(page);
+      await page.getByLabel("Name", { exact: true }).fill("Biology");
+    },
+    button: "Add folder",
   },
   {
     file: "app/(app)/settings/tags/edit-tag-dialog.tsx",
@@ -111,8 +124,13 @@ const FORMS: Form[] = [
           VALUES ($1, 'pomodoro', 'running', 'work', now())`,
     open: press("End session"),
     button: "End session",
+    notAgain: "there is one session, and its dialog still waits for the same save",
   },
 ];
+
+/** Forms in a dialog that closes itself once it is saved. */
+const inDialog = ({ file, part }: Form) =>
+  !part && /FormDialog|task-form|event-form|reminder-form/.test(file + readFileSync(file, "utf8"));
 
 /** Forms that may stay open for changes, and why nothing is lost. */
 const EXCEPTIONS: Record<string, string> = {
@@ -143,7 +161,7 @@ test("every form is on the list", () => {
 /** The names of the fields that a student could still change. */
 const openFields = (form: Locator) =>
   form.evaluate((element) =>
-    [...element.querySelectorAll<HTMLInputElement>("input, textarea, [role=combobox], [role=checkbox]")]
+    [...element.querySelectorAll<HTMLInputElement>("input, textarea, [role=combobox], [role=checkbox], [contenteditable=true]")]
       // Radix keeps a hidden copy of its fields for forms without JavaScript.
       .filter((field) => field.ariaHidden !== "true" && field.checkVisibility())
       .filter((field) => !field.matches(":disabled, [aria-disabled=true]") && !field.readOnly)
@@ -174,5 +192,41 @@ for (const { file, name, path, sql, open, button, part = (form: Locator) => form
     await sent;
     await expect.poll(() => openFields(form)).toEqual([]);
     answer.resolve();
+  });
+}
+
+for (const { file, path, sql, open, button } of FORMS.filter((form) => inDialog(form) && !form.notAgain)) {
+  test(`${file.split("/").at(-1)} stays open when it was opened again before the first save ended`, async ({
+    userPage: page,
+    user,
+    pool,
+  }) => {
+    if (sql) await pool.query(sql, [user.id]);
+    await page.goto(path);
+    await open(page);
+    const answer = Promise.withResolvers<void>();
+    await page.route("**", async (route) => {
+      if (route.request().method() === "POST") await answer.promise;
+      await route.continue();
+    });
+    const dialog = page.getByRole("dialog");
+    const sent = page.waitForRequest((request) => request.method() === "POST");
+    await dialog.getByRole("button", { name: button, exact: true }).click();
+    await sent;
+
+    await dialog.getByRole("button", { name: "Close" }).click();
+    const discard = page.getByRole("button", { name: "Discard" });
+    await expect(discard.or(page.locator("body:not(:has([role=dialog]))")).first()).toBeVisible();
+    if (await discard.isVisible()) await discard.click();
+    await expect(dialog).toHaveCount(0);
+
+    await open(page);
+    const field = dialog.getByRole("textbox").first();
+    await field.fill("Typed later");
+    answer.resolve();
+    // The message comes at the moment in which the form would close.
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
+    await expect(field).toHaveValue("Typed later");
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
   });
 }

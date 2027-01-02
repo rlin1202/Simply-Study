@@ -109,7 +109,7 @@ export function PlanDialog({
       () => savePlanAction(planned ? { plannedId: planned.id } : { taskId }, { ...plan, time: typed.time }),
       () => {
         toast.success(planned ? "Planned time changed" : "Time planned");
-        onSaved(plan.day);
+        if (form.current) onSaved(plan.day);
       },
     );
   }
@@ -180,7 +180,7 @@ export function PlanDialog({
                     () => deletePlanAction(planned.id),
                     () => {
                       toast.success("Planned time removed");
-                      onSaved(null);
+                      if (form.current) onSaved(null);
                     },
                   )
                 }

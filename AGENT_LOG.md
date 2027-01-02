@@ -769,3 +769,65 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **Radix turns off the pointer for the whole page while a dialog is open.** What lies above the dialog, such as a message, has to turn it on again, or a tap goes through to what is behind it.
 - **Next.js writes the title again after every refresh.** Remembering the element isn't enough. A `MutationObserver` sees each time.
 - **`useState(props)` is old after the student has been on another page,** because Next.js keeps the page. Compare the props with the ones that filled the fields.
+
+## 2027-01-01: A message over the last button
+
+- **A test can depend on the time of day.** A reminder without a time is due at 9 AM, so its message only shows in tests that run after that. The release was checked at night, and the same test failed in the afternoon. Insert a row that is due already to see the message at any hour.
+- **Making something on top clickable takes the clicks from what is below.** Before, a tap on a message pressed what was behind it, which also hid that `Save` was covered. When a layer starts to take the pointer, check what it lies over.
+
+## 2027-01-01: Formatting buttons for task descriptions
+
+- **Tiptap's `setEditable` counts as an edit.** It sends an update, and the form then wrote the Markdown of an untouched task anew. Pass `false` as the second argument.
+- **One form over another took its Back step.** After the link dialog closed, Back no longer closed the task form, and a few more presses left the page with what was typed. Now only the lowest form has a step, and closes those above it first.
+- **Load on use needs a time limit too, not only a `catch`.** On a bad connection an `import()` neither works nor fails.
+- **The board was carrying the editor already.** Next.js loads the code of Notes ahead for the link in the menu. So the first form costs 1 KB more on most visits, and the board 2 KB.
+
+## 2027-01-01: Folders, pins and the archive in Notes
+
+- **A foreign key can fail in the middle of a save.** Another tab can delete the folder while the first save of a note is on its way. Looking first doesn't help, because the delete can be between the look and the insert. The save catches the error and tries again without the folder.
+- **The first save carries where the note goes.** It is in the address, the request and the backup, like the day of a journal entry.
+- **What isn't text has its own query.** Pinning must not move `content_version`, or an open editor would report a conflict with itself.
+- **A page can be scrolled before React runs.** `KeepPlace` heard of a place only through scroll events. With a menu on every card the list takes longer to start, and a quick visitor had scrolled before that. It now also remembers where the page is when it starts.
+- **An answer can come after the form is gone.** It closed whatever form was open by then. `useIsOpen` tells a form whether it is still there, and `forms-while-saving.e2e.ts` opens every form in a dialog again while it saves.
+
+
+## 2027-01-01: Finding a journal entry by its date
+
+- **Next.js shows a kept page again, with its state, also after a click on a link.** A month passed from the server as the first state was ignored the second time. With the month in the address, read by `useSearchParams`, both always agree.
+- **A date field reports half-typed years.** Typing 2026 goes through 0002, 0020 and 0202. Keep what was typed as it is, and only look for a day that `daySchema` accepts.
+- **A sticky column that can grow needs its own scrolling.** Otherwise its end stays out of view until the page ends.
+
+## 2027-01-01: Undo after deleting notes and entries
+
+- **Next.js keeps the page that was deleted.** After Undo, the same link opened the old editor, which still said that the note was deleted and saved nothing. `Autosaver.delete` now returns what Undo has to call to let it go on. Only the browser test found this.
+- **One condition for "not deleted", and a test that lists every query.** `notesOf` and `entriesOf` have it, and a new query fails the test until someone says what it returns for a deleted row.
+- **Count for the limit, but don't block with it.** `isFull` counts what the student sees. `makeRoom` keeps the number of rows under the limit, and only when a place is really needed, so opening an empty page doesn't cost the Undo.
+
+## 2027-01-01: Searching the notes
+
+- **Lower case was the slow part,** not the searching: 1.3 seconds of 200 MB per `lower()`, and `ILIKE` does it again for every word. `COLLATE "C"` only knows A to Z and takes 0.4, so it is used unless a word has other letters. `OFFSET 0` in the inner query keeps Postgres from repeating it. On GitHub a search for "übung" in a full account once took more than 3 seconds, so notes without "bung" now drop out before the slow part: 0.3 instead of 1.1 seconds. Filtering and matching in one step was slower than before when many notes stayed, because the slow part ran again for every word. "İ" and the Kelvin sign are the only signs that become a letter from A to Z ("i" and "k") in lower case, and `COLLATE "C"` doesn't know that. So for a word with one of these letters, a note that has such a sign gets the slow lower case. Looking for the signs takes 0.25 seconds each on a full account.
+- **Stopping a request doesn't stop its query.** So the browser sends one search at a time instead of aborting, and `SET LOCAL statement_timeout` ends a slow one. `SET` without `LOCAL` would stay on a pooled connection.
+- **The address and the field:** the field is ahead of the address while typing. The hook remembers what it wrote itself, or its own older query would overwrite newer letters.
+
+## 2027-01-01: Linking a journal entry to a task or focus session
+
+- **A link must never cost the text.** A foreign key refuses the whole save when its target was just deleted. `(SELECT id … FOR KEY SHARE)` inside the save turns a missing target into `NULL`, and makes a delete at the same moment wait.
+- **A new field in an autosaved draft meets old tabs and old backups,** which don't know it. Missing means "leave it as it is", and only `null` clears it.
+- **What the first save needs has to be in the backup too.** The session is kept there beside the day, or a draft that comes back after a reload would lose its link.
+
+## 2027-01-01: Tasks from repeating events
+
+- **A key that stands for a time changes with the time.** A class that moves to another hour gets new keys for all its dates, so the links of its tasks have to move too, not only their deadlines. `followDates` decides that in one place for edits and uploads.
+- **Compare before and after instead of following each write.** An upload can move the series, take away a changed date and bring another, all at once. `withLinkedTasks` reads the events before and after, and doesn't need to know what happened in between.
+- **Postgres can misjudge a join until its statistics are new.** With a full account, the calendar took 0.5 s in most runs and 15 s in others, because every event was compared with every task. Saving moved tasks did the same with a JSON list. Both now look things up by key instead, which takes the same time in every run.
+- **One green run of a test for speed proves little.** The test with the full account passed first, and then failed in two of four runs.
+- **Two planted bugs that no test could see were code that wasn't needed.** Two tasks can never swap dates, so the step that guarded against it is gone.
+
+## 2027-01-01: What the testers found in Notes and Journal
+
+- **Next.js can build a page again from what the server sent before.** Back did it after an action had led to another page, and an ended focus session looked open. What a tab has done since is kept above the pages, in `FocusMemoryProvider`.
+- **An answer can get lost after the work is done.** Deleting and restoring say "done" the second time too, as saving the same text does. Otherwise Undo disappears just when it is needed.
+- **Two days are only comparable on one clock.** A file that changes from UTC to a timezone puts an evening class on another day. `comparableDays` picks the clock for both.
+- **A list measures its options before the popover has its width.** Scrolling to the chosen one has to happen again when the width changes, with a `ResizeObserver`.
+- **A disabled button loses the keyboard focus for good,** also when what it started fails. `aria-disabled` keeps it.
+- **A test that fails once in twenty runs had found a real bug.** The date on a card came after the page, pushed the cards below down, and a click between press and release missed. The room kept for it was too narrow since New Year, when last year's dates began to show their year. The server now sends the real text, hidden.

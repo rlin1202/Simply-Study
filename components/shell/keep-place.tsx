@@ -25,6 +25,8 @@ export function KeepPlace() {
       // The next page is already open when it scrolls to its top.
       if (key && step() === key) places.set(key, window.scrollY);
     };
+    // Someone can scroll in the list that the server sent before this runs for the first time.
+    remember();
     window.addEventListener("scroll", remember, { passive: true });
     return () => window.removeEventListener("scroll", remember);
   }, []);

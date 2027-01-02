@@ -6,9 +6,11 @@ import { beforeEach, expect, it } from "vitest";
 import { db } from "@/db";
 import * as calendar from "@/db/queries/calendar";
 import * as imports from "@/db/queries/calendar-import";
+import * as deleted from "@/db/queries/deleted";
 import * as focus from "@/db/queries/focus";
 import * as focusHistory from "@/db/queries/focus-history";
 import * as journal from "@/db/queries/journal";
+import * as folders from "@/db/queries/note-folders";
 import * as notes from "@/db/queries/notes";
 import * as ownEvents from "@/db/queries/own-events";
 import * as ownReminders from "@/db/queries/own-reminders";
@@ -86,8 +88,13 @@ async function fill(userId: string) {
   const eventIds = await each((n) => ownEvents.createOwnEvent(userId, texts(`Event ${n}`), timing));
   for (const id of eventIds) await calendar.createTaskFromEvent(userId, id);
 
+  const folderIds = (await each((n) => folders.createNoteFolder(userId, `Folder ${n}`))).map((folder) => folder!.id);
+  const lectureIds = [await eventId("Lecture 1"), await eventId("Lecture 2")];
+  for (const id of [...seriesIds, ...lectureIds]) await calendar.createTaskFromEvent(userId, id, "2027-01-08T10:00:00.000Z");
+
   const noteIds = await each(() => blankNote(userId));
   for (const [index, id] of noteIds.entries()) await notes.saveNote(userId, id, 1, { title: `Note ${index + 1}`, bodyMd: "" });
+  for (const [index, id] of noteIds.entries()) await notes.organizeNote(userId, id, { folderId: folderIds[index] });
   const entryIds = await each((n) => blankEntry(userId, `2027-01-0${n}`));
   const reminderIds = (await each((n) => ownReminders.createReminder(userId, `Reminder ${n}`, reminderTimes, false, new Date("2027-01-01T00:00Z")))).map((id) => id!);
   const [ended, active] = await each(async (n) => {
@@ -95,8 +102,8 @@ async function fill(userId: string) {
     if (n === 1) await focus.endFocusSession(userId, session.id, { stoppingPointNote: "Page 4", nextActionNote: null, scratchpadMd: "" }, NOON);
     return session.id;
   });
-  const [quizId, lectureId] = [await eventId("Quiz 1"), await eventId("Lecture 1")];
-  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, noteIds, entryIds, reminderIds, ended, active };
+  const [quizId, lectureId] = [await eventId("Quiz 1"), lectureIds[0]];
+  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, folderIds, noteIds, entryIds, reminderIds, ended, active };
 }
 type Account = Awaited<ReturnType<typeof fill>>;
 
@@ -258,6 +265,17 @@ const WRITES: Record<string, Write> = {
       "~ tasks Essay 1: dueDate",
     ],
   },
+  "updateCalendar, with a series at another hour": {
+    run: (caller) => {
+      const { events, ...rest } = file(1);
+      const later = new Date("2027-01-04T12:00:00Z");
+      return upload(caller, { ...rest, events: events.map((event) => (event.rrule ? { ...event, startsAt: later, endsAt: later } as typeof event : event)) }, "lecture");
+    },
+    changes: [
+      "~ calendar_events Lecture 1: startsAt, endsAt",
+      "~ tasks Lecture 1: sourceOccurrenceKey, dueAt",
+    ],
+  },
   "updateCalendar, without an event": {
     run: (caller) => upload(caller, { ...file(1), events: [] }, "essay"),
     changes: [
@@ -270,6 +288,7 @@ const WRITES: Record<string, Write> = {
     changes: [
       "- calendar_events Lecture 1",
       "~ calendar_events Lecture 1 moved: masterEventId",
+      "~ tasks Lecture 1: sourceEventId",
     ],
   },
   setCalendarVisible: {
@@ -289,11 +308,16 @@ const WRITES: Record<string, Write> = {
       "- calendar_events Quiz 1",
       "- calendar_sources Calendar 1",
       "~ tasks Essay 1: sourceEventId",
+      "~ tasks Lecture 1: sourceEventId",
     ],
   },
   createTaskFromEvent: {
     run: (caller) => calendar.createTaskFromEvent(caller, a.quizId),
     changes: ["+ tasks Quiz 1"],
+  },
+  "createTaskFromEvent, one date of a series": {
+    run: (caller) => calendar.createTaskFromEvent(caller, a.lectureId, "2027-01-07T10:00:00.000Z"),
+    changes: ["+ tasks Lecture 1"],
   },
   deleteEvent: {
     run: (caller) => calendar.deleteEvent(caller, a.eventIds[0]),
@@ -307,6 +331,7 @@ const WRITES: Record<string, Write> = {
     changes: [
       "- calendar_events Series 1",
       "- calendar_events Series 1 moved",
+      "~ tasks Series 1: sourceEventId",
     ],
   },
   "deleteEvent, an imported series": {
@@ -334,6 +359,7 @@ const WRITES: Record<string, Write> = {
     changes: [
       "- calendar_events Series 1 moved",
       "~ calendar_events Series 1: startsAt, endsAt",
+      "~ tasks Series 1: sourceOccurrenceKey, dueAt",
     ],
   },
   updateOwnOccurrence: {
@@ -341,23 +367,56 @@ const WRITES: Record<string, Write> = {
       const date = "2027-01-08T10:00:00.000Z";
       return ownEvents.updateOwnOccurrence(caller, a.seriesIds[0], date, await version(a.seriesIds[0], date), texts("Once"), at("2027-01-08", "15:00", "16:00"), "UTC");
     },
-    changes: ["+ calendar_events Once"],
+    changes: ["+ calendar_events Once", "~ tasks Series 1: dueAt"],
   },
   saveNote: {
     run: (caller) => notes.saveNote(caller, a.noteIds[0], 2, { title: "New title", bodyMd: "Text" }),
     changes: ["~ notes Note 1: title, excerpt, bodyMd, contentVersion, wordCount, lastEditedAt"],
   },
+  organizeNote: {
+    run: (caller) => notes.organizeNote(caller, a.noteIds[0], { folderId: null, isPinned: true, isArchived: true }),
+    changes: ["~ notes Note 1: folderId, pinnedAt, archivedAt"],
+  },
+  "organizeNote, only one thing": {
+    run: (caller) => notes.organizeNote(caller, a.noteIds[0], { isPinned: true }),
+    changes: ["~ notes Note 1: pinnedAt"],
+  },
+  renameNoteFolder: {
+    run: (caller) => folders.renameNoteFolder(caller, a.folderIds[0], "New name"),
+    changes: ["~ note_folders Folder 1: name"],
+  },
+  deleteNoteFolder: {
+    run: (caller) => folders.deleteNoteFolder(caller, a.folderIds[0]),
+    changes: [
+      "- note_folders Folder 1",
+      "~ notes Note 1: folderId",
+    ],
+  },
   deleteNote: {
     run: (caller) => notes.deleteNote(caller, a.noteIds[0]),
-    changes: ["- notes Note 1"],
+    changes: ["~ notes Note 1: deletedAt"],
+  },
+  restoreNote: {
+    before: () => notes.deleteNote(userA, a.noteIds[0]),
+    run: (caller) => notes.restoreNote(caller, a.noteIds[0]),
+    changes: ["~ notes Note 1: deletedAt"],
   },
   saveJournalEntry: {
     run: (caller) => journal.saveJournalEntry(caller, a.entryIds[0], 1, { bodyMd: "Text", entryType: "freeform", moodLevel: 3 }),
     changes: ["~ journal_entries Entry 1: moodLevel, bodyMd, contentVersion, wordCount"],
   },
+  "saveJournalEntry, about a task": {
+    run: (caller) => journal.saveJournalEntry(caller, a.entryIds[0], 1, { bodyMd: "", entryType: "freeform", moodLevel: null, taskId: a.taskIds[0] }),
+    changes: ["~ journal_entries Entry 1: taskId, contentVersion"],
+  },
   deleteJournalEntry: {
     run: (caller) => journal.deleteJournalEntry(caller, a.entryIds[0]),
-    changes: ["- journal_entries Entry 1"],
+    changes: ["~ journal_entries Entry 1: deletedAt"],
+  },
+  restoreJournalEntry: {
+    before: () => journal.deleteJournalEntry(userA, a.entryIds[0]),
+    run: (caller) => journal.restoreJournalEntry(caller, a.entryIds[0]),
+    changes: ["~ journal_entries Entry 1: deletedAt"],
   },
   updateReminder: {
     run: async (caller) =>
@@ -438,6 +497,21 @@ it("a setting changes for one student", async () => {
   expect(await changesOf(() => morning.setMorningEmail(userA, false))).toEqual(["~ user_profiles: morningEmail"]);
 });
 
+it("only the student's own rows that were deleted more than a day ago are removed", async () => {
+  const theirs = async () => (await db.select().from(schema.notes).where(inArray(schema.notes.userId, [userB])))[0].id;
+  await notes.deleteNote(userA, a.noteIds[0]);
+  await notes.deleteNote(userB, await theirs());
+  await journal.deleteJournalEntry(userA, a.entryIds[1]);
+
+  const hours = (n: number) => new Date(Date.now() + n * 60 * 60 * 1000);
+  expect(await changesOf(() => deleted.removeOldDeleted(userA, "notes", hours(23)))).toEqual([]);
+  expect(await changesOf(() => deleted.makeRoom(userA, "notes"))).toEqual([]);
+  expect(await changesOf(() => deleted.removeOldDeleted(userA, "notes", hours(25)))).toEqual(["- notes Note 1"]);
+  expect(await changesOf(() => deleted.removeOldDeleted(userA, "journal entries", hours(25)))).toEqual([
+    "- journal_entries Entry 2",
+  ]);
+});
+
 /** Queries that write but take no row of a student, and where they are tested. */
 const EXCEPTIONS: Record<string, string> = {
   updateTimezone: "above",
@@ -449,12 +523,15 @@ const EXCEPTIONS: Record<string, string> = {
   claimReminderEmails: "tests/reminders/email-job.test.ts",
   releaseReminderEmails: "tests/reminders/email-job.test.ts",
   getImportedEvents: "only reads",
+  searchNotes: "only reads, in a transaction that can't write",
   getActiveFocusSession: "only ends a session that is too old, tests/focus/queries.test.ts",
-  moveLinkedTasks: "a part of updateCalendar and updateOwnEvent",
   insertTask: "only adds, a part of createTask",
   createTask: "only adds",
   createTag: "only adds",
+  createNoteFolder: "only adds",
   createJournalEntry: "only adds",
+  removeOldDeleted: "above",
+  makeRoom: "tests/notes/undo-delete.test.ts",
   createOwnEvent: "only adds",
   createReminder: "only adds",
   importNewCalendar: "only adds",

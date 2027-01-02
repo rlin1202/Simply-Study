@@ -47,7 +47,7 @@ type Step = {
   stopFollowing: () => void;
 };
 
-/** Only one form can be open at a time. */
+/** One for all open forms. A form over another has none of its own: see `FormDialog`. */
 let step: Step | null = null;
 
 /** Written into the form's steps, because they have the same address as the page's own. */

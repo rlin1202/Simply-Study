@@ -27,7 +27,7 @@ import type { CalendarMonthEvent, CalendarTask } from "@/db/queries/calendar";
 import type { Reminder } from "@/db/queries/own-reminders";
 import { actionError } from "@/lib/action-error";
 import { formatDate, formatTime, reminderTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
-import type { EventEntry } from "@/lib/calendar/month";
+import type { EventEntry, LinkedTask } from "@/lib/calendar/month";
 import { repeatText } from "@/lib/reminders/display";
 import { COLUMNS } from "@/lib/tasks/board";
 import { isOverdue } from "@/lib/tasks/deadline";
@@ -56,6 +56,9 @@ export const editReminderId = (itemKey: string) => `edit-${itemKey}`;
 /** The week and day views move the focus here, so that what can be done about the item is next. */
 export const agendaItem = (itemKey: string) => `[data-item=${JSON.stringify(itemKey)}]`;
 
+/** What can be done about the item. The focus comes here if the button that was pressed is gone. */
+const itemActions = (itemKey: string) => ({ "data-actions": itemKey });
+
 const rowTitle = (itemKey: string) => ({ "data-item": itemKey, tabIndex: -1 });
 
 export type CalendarEvent = Pick<
@@ -66,7 +69,6 @@ export type CalendarEvent = Pick<
   | "url"
   | "calendarName"
   | "colorToken"
-  | "canBecomeTask"
   | "seriesId"
   | "isOwn"
   | "linkedTask"
@@ -103,7 +105,8 @@ export function DayAgenda({
 }) {
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const shouldKeepFocus = useRef(false);
+  /** The row whose button was pressed. */
+  const pressedRow = useRef<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   // Shown here and not at the top of the page, which can be out of sight above a long week.
   const [error, setError] = useState<string | null>(null);
@@ -118,12 +121,20 @@ export function DayAgenda({
 
   // The button that was pressed can be gone once the change is in, and its focus with it.
   useEffect(() => {
-    if (!shouldKeepFocus.current || busyId !== null || savingId !== null) return;
-    shouldKeepFocus.current = false;
-    if (document.activeElement === document.body) heading.current?.focus();
-  }, [items, busyId, savingId]);
+    const row = pressedRow.current;
+    if (row === null || busyId !== null || savingId !== null) return;
+    pressedRow.current = null;
+    if (document.activeElement !== document.body) return;
+    // The message is under the heading.
+    if (shownError) return heading.current?.focus();
+    const actions = document.querySelector(`[data-actions=${JSON.stringify(row)}]`);
+    const next = actions?.querySelector<HTMLElement>("a, button");
+    if (next) next.focus();
+    // The heading can be far above. Whoever adds several classes in a row stays where they are.
+    else heading.current?.focus({ preventScroll: true });
+  }, [items, busyId, savingId, shownError]);
 
-  function run({ id }: { id: string }, action: () => Promise<ActionResult>, success: string) {
+  function run({ id, itemKey }: { id: string; itemKey: string }, action: () => Promise<ActionResult>, success: string) {
     if (busyId !== null) return;
     setError(null);
     setFinishError(null);
@@ -136,7 +147,7 @@ export function DayAgenda({
       } catch (reason) {
         setError(actionError(reason, UNREACHABLE));
       }
-      shouldKeepFocus.current = true;
+      pressedRow.current = itemKey;
       startTransition(() => setBusyId(null));
     });
   }
@@ -190,12 +201,12 @@ export function DayAgenda({
                   onDone={(button) => {
                     setError(null);
                     // The button goes away once it is done.
-                    shouldKeepFocus.current = true;
+                    pressedRow.current = item.key;
                     finish(reminder, time, button);
                   }}
                   onEdit={() => onEditReminder(reminder, item.key)}
                   onDelete={() =>
-                    run(reminder, () => deleteReminderAction(reminder.id), "Reminder deleted")
+                    run({ id: reminder.id, itemKey: item.key }, () => deleteReminderAction(reminder.id), "Reminder deleted")
                   }
                 />
               );
@@ -223,28 +234,35 @@ export function DayAgenda({
                 />
               );
             }
+            const { occurrence } = item.entry;
+            // Not the id of the event, which can have two dates on one day.
+            const row = { id: item.key, itemKey: item.key };
             return (
               <EventRow
                 key={item.key}
                 event={event}
+                linkedTask={item.entry.linkedTask ?? event.linkedTask}
                 time={timeLabel(item.entry, day, timeZone)}
                 itemKey={item.key}
                 hasPassed={hasPassed(item, now, timeZone)}
-                isBusy={busyId === event.id}
-                onAdd={() => run(event, () => createTaskFromEventAction(event.id), "Added to your tasks")}
+                isBusy={busyId === item.key}
+                onAdd={() =>
+                  occurrence
+                    ? run(row, () => createTaskFromEventAction(event.id, occurrence), "This date was added to your tasks")
+                    : run(row, () => createTaskFromEventAction(event.id), "Added to your tasks")
+                }
                 onRestore={(taskId) =>
-                  run(event, () => unarchiveTaskAction(taskId), "Task restored")
+                  run(row, () => unarchiveTaskAction(taskId), "Task restored")
                 }
                 onEdit={() => onEdit(item.entry, event)}
                 onDelete={() => {
-                  const { occurrence } = item.entry;
                   // A changed date of a series is a row of its own, and needs no key.
                   const remove = () =>
                     occurrence ? deleteEventAction(event.id, occurrence) : deleteEventAction(event.id);
-                  run(event, remove, event.seriesId ? "Date deleted" : "Event deleted");
+                  run(row, remove, event.seriesId ? "Date deleted" : "Event deleted");
                 }}
                 onDeleteSeries={(seriesId) =>
-                  run(event, () => deleteEventAction(seriesId), "Repeating event deleted")
+                  run(row, () => deleteEventAction(seriesId), "Repeating event deleted")
                 }
               />
             );
@@ -419,7 +437,7 @@ function ReminderRow({
         <BellIcon aria-hidden />
         {isDue ? "Reminder · Due" : "Reminder"}
       </Badge>
-      <div className="flex flex-wrap items-center gap-2">
+      <div {...itemActions(itemKey)} className="flex flex-wrap items-center gap-2">
         {isDue && (
           <Button
             id={doneId}
@@ -463,6 +481,7 @@ function ReminderRow({
 function EventRow({
   itemKey,
   event,
+  linkedTask,
   time,
   hasPassed,
   isBusy,
@@ -474,6 +493,8 @@ function EventRow({
 }: {
   itemKey: string;
   event: CalendarEvent;
+  /** The task made from it, or from this date of it. */
+  linkedTask: LinkedTask | null;
   time: string;
   hasPassed: boolean;
   isBusy: boolean;
@@ -483,7 +504,7 @@ function EventRow({
   onDelete: () => void;
   onDeleteSeries: (seriesId: string) => void;
 }) {
-  const { linkedTask, seriesId } = event;
+  const { seriesId } = event;
   // Not disabled, because that would take the focus from the button.
   const busy = { "aria-busy": isBusy };
   return (
@@ -522,8 +543,8 @@ function EventRow({
           <ExternalLinkIcon aria-hidden className="size-3.5" />
         </a>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        {event.canBecomeTask && !linkedTask && (
+      <div {...itemActions(itemKey)} className="flex flex-wrap items-center gap-2">
+        {!linkedTask && (
           <Button
             variant="outline"
             aria-label={`Add to tasks: ${event.title}`}
@@ -575,7 +596,7 @@ function EventRow({
             {...(seriesId
               ? {
                   question: "Delete a repeating event?",
-                  explanation: `“${event.title}” can be removed from this date only, or from every date it repeats on.${
+                  explanation: `“${event.title}” can be removed from this date only, or from every date it repeats on. Tasks you made from it stay.${
                     event.isOwn ? " This can't be undone." : ""
                   }`,
                   confirmLabel: "Delete this date",

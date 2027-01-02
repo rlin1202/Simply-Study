@@ -1,3 +1,4 @@
+import { cutOffText } from "./screen-checks";
 import { expect, expectAccessible, expectNoSidewaysScroll, test } from "./test";
 
 test("a session that ends shows in the history and its task, and can be deleted", { tag: "@phone" }, async ({
@@ -60,6 +61,25 @@ test("a session that ends shows in the history and its task, and can be deleted"
   await tabs.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByRole("button", { name: "Start focusing" })).toBeVisible();
   await expect(page.getByText("Third argument")).toBeHidden();
+});
+
+test("long titles have room beside the buttons on a phone", async ({ userPage: page, user, pool }) => {
+  const title = "Read chapter 7 on photosynthesis and make flashcards";
+  await pool.query(
+    `WITH task AS (INSERT INTO tasks (user_id, title, position) VALUES ($1, $2, 'V') RETURNING id)
+     INSERT INTO focus_sessions (user_id, task_id, mode, status, started_at, ended_at, actual_work_seconds)
+     SELECT $1, id, 'custom', 'completed', now() - interval '105 minutes', now(), 6300 FROM task`,
+    [user.id, title],
+  );
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto("/focus/history");
+    const heading = page.getByRole("heading", { name: title });
+    await expect(heading).toBeVisible();
+    expect(await cutOffText(page, [])).toEqual([]);
+    expect((await heading.boundingBox())!.width).toBeGreaterThan(200);
+    await expectNoSidewaysScroll(page);
+  }
 });
 
 test("deleting the only session leaves the focus on the page", async ({ userPage: page, user, pool }) => {

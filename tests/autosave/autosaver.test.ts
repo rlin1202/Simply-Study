@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Autosaver, SAVE_DELAY_MS } from "@/lib/autosave/autosaver";
+import { backupPlaces } from "@/lib/autosave/backup-key";
 import type { SaveAnswer } from "@/lib/autosave/types";
 
 const KEY = "draft:1";
+const BESIDE = backupPlaces(KEY)[1];
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -38,6 +40,7 @@ function setup({ version = 1, draft = "", storage = fakeStorage() } = {}) {
     storageKey: KEY,
     owner: "ada",
     day: "2026-12-31",
+    session: "s1",
     storage,
     parseDraft: (value) => (typeof value === "string" ? value : null),
     isSame: (a, b) => a === b,
@@ -55,12 +58,12 @@ function setup({ version = 1, draft = "", storage = fakeStorage() } = {}) {
 }
 
 const pause = (ms = SAVE_DELAY_MS) => vi.advanceTimersByTimeAsync(ms);
-/** Whose it is and its day are in every backup, so they are checked here. */
+/** Whose it is, its day and its focus session are in every backup, so they are checked here. */
 const readBackup = (storage: ReturnType<typeof fakeStorage>) => {
   const backup = JSON.parse(storage.getItem(KEY) ?? "null");
   if (backup === null || !("owner" in backup)) return backup;
-  const { owner, day, ...rest } = backup;
-  expect({ owner, day }).toEqual({ owner: "ada", day: "2026-12-31" });
+  const { owner, day, session, ...rest } = backup;
+  expect({ owner, day, session }).toEqual({ owner: "ada", day: "2026-12-31", session: "s1" });
   return rest;
 };
 
@@ -394,6 +397,208 @@ describe("leaving", () => {
     await expect(deleted).rejects.toThrow("offline");
     expect(calls).toMatchObject([{ version: 0, draft: "ab" }]);
     expect(readBackup(storage)).toEqual({ version: 0, draft: "ab" });
+  });
+
+  it("goes on after Undo, with what the server never got", async () => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change("a");
+    await pause();
+    await calls[0].answer({ status: "saved", version: 2 });
+    saver.change("ab");
+    const { hasUnsaved, putBack } = await saver.delete(async () => {});
+    saver.stop();
+    expect(hasUnsaved).toBe(true);
+    expect(readBackup(storage)).toBeNull();
+
+    putBack();
+    expect(readBackup(storage)).toEqual({ version: 2, draft: "ab" });
+    await pause(60_000);
+    expect(calls).toHaveLength(1);
+    // The page that Next.js kept is opened again.
+    saver.start();
+    expect(calls[1]).toMatchObject({ version: 2, draft: "ab" });
+    await calls[1].answer({ status: "saved", version: 3 });
+    expect(saver.getState()).toMatchObject({ status: "saved", draft: "ab" });
+  });
+
+  it("has nothing for Undo to put back if everything was saved, and can be typed in again", async () => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    const { hasUnsaved, putBack } = await saver.delete(async () => {});
+    putBack();
+    expect(hasUnsaved).toBe(false);
+    expect(readBackup(storage)).toBeNull();
+    expect(saver.getState().status).toBe("saved");
+    saver.change("a");
+    await pause();
+    expect(calls).toMatchObject([{ version: 1, draft: "a" }]);
+  });
+
+  it("doesn't overwrite the text of another tab on Undo, and saves its own instead", async () => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change("mine");
+    const { putBack } = await saver.delete(async () => {});
+    saver.stop();
+    const theirs = JSON.stringify({ version: 1, draft: "typed in the other tab" });
+    storage.setItem(KEY, theirs);
+
+    putBack();
+    expect(storage.getItem(KEY)).toBe(theirs);
+    expect(calls).toMatchObject([{ version: 1, draft: "mine" }]);
+    await calls[0].answer({ status: "saved", version: 2 });
+    expect(storage.getItem(KEY)).toBe(theirs);
+    expect(storage.getItem(BESIDE)).toBeNull();
+  });
+
+  it.each(["no answer", "conflict", "signed-out"] as const)(
+    "keeps both texts if that save ends with %s, and asks about the second one after a reload",
+    async (problem) => {
+      const { saver, calls, storage } = setup();
+      saver.start();
+      saver.change("mine");
+      const { putBack } = await saver.delete(async () => {});
+      saver.stop();
+      storage.setItem(KEY, JSON.stringify({ version: 1, draft: "theirs" }));
+      putBack();
+      if (problem === "no answer") await calls[0].fail();
+      else if (problem === "conflict") await calls[0].answer({ status: "conflict", version: 2, draft: "newer" });
+      else await calls[0].answer({ status: problem });
+      expect(saver.getState().hasBackup).toBe(true);
+
+      const reloaded = setup({ storage });
+      reloaded.saver.start();
+      expect(reloaded.calls).toMatchObject([{ version: 1, draft: "theirs" }]);
+      await reloaded.calls[0].answer({ status: "saved", version: 3 });
+
+      const again = setup({ version: 3, draft: "theirs", storage });
+      again.saver.start();
+      expect(again.saver.getState()).toMatchObject({
+        status: "conflict",
+        draft: "mine",
+        theirs: { version: 3, draft: "theirs" },
+      });
+      again.saver.resolve("mine");
+      await again.calls[0].answer({ status: "saved", version: 4 });
+      expect(storage.getItem(KEY)).toBeNull();
+      expect(storage.getItem(BESIDE)).toBeNull();
+    },
+  );
+
+  it("never writes over the text of another tab, also when typing goes on before that save ends", async () => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change("mine");
+    const { putBack } = await saver.delete(async () => {});
+    saver.stop();
+    const theirs = JSON.stringify({ version: 1, draft: "typed in the other tab" });
+    storage.setItem(KEY, theirs);
+    const beside = () => JSON.parse(storage.getItem(BESIDE) ?? "null");
+
+    putBack();
+    saver.start();
+    saver.change("mine, longer");
+    expect(beside()).toMatchObject({ version: 1, draft: "mine, longer" });
+    await calls[0].answer({ status: "saved", version: 2 });
+    expect(beside()).toMatchObject({ version: 2, draft: "mine, longer" });
+    await pause();
+    await calls[1].answer({ status: "conflict", version: 3, draft: "newer" });
+    saver.resolve("mine");
+    expect(beside()).toMatchObject({ version: 3, draft: "mine, longer" });
+    await calls[2].answer({ status: "saved", version: 4 });
+    expect(beside()).toBeNull();
+    saver.change("more");
+    expect(beside()).toMatchObject({ version: 4, draft: "more" });
+    expect(storage.getItem(KEY)).toBe(theirs);
+  });
+
+  it("gives every tab with unsaved text its own place, and says so when there is none left", () => {
+    const storage = fakeStorage();
+    const savers = ["a", "b", "c", "d", "e"].map((text) => {
+      const { saver } = setup({ storage });
+      return { saver, text };
+    });
+    for (const { saver } of savers) saver.start();
+    for (const { saver, text } of savers) saver.change(text);
+    expect(backupPlaces(KEY).map((place) => JSON.parse(storage.getItem(place) ?? "null").draft)).toEqual(["a", "b", "c", "d"]);
+    expect(savers.map(({ saver }) => saver.getState().hasBackup)).toEqual([true, true, true, true, false]);
+  });
+
+  it("doesn't show such a text to another student, whose own typing is still kept", async () => {
+    const storage = fakeStorage();
+    const theirs = JSON.stringify({ version: 1, draft: "private", owner: "grace" });
+    storage.setItem(BESIDE, theirs);
+    const { saver, calls } = setup({ storage });
+    saver.start();
+    expect(saver.getState()).toMatchObject({ status: "saved", draft: "" });
+    saver.change("a");
+    expect(readBackup(storage)).toEqual({ version: 1, draft: "a" });
+    await pause();
+    await calls[0].answer({ status: "saved", version: 2 });
+    expect(storage.getItem(BESIDE)).toBe(theirs);
+  });
+
+  it.each([
+    ["with text that wasn't saved", "a"],
+    ["with everything saved", ""],
+  ])("keeps what was typed between the delete and Undo, %s before", async (_, before) => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change(before);
+    const { putBack } = await saver.delete(async () => {});
+    saver.change("typed after the delete");
+    putBack();
+    expect(saver.getState()).toMatchObject({ status: "saving", draft: "typed after the delete" });
+    expect(readBackup(storage)).toEqual({ version: 1, draft: "typed after the delete" });
+    expect(calls).toMatchObject([{ version: 1, draft: "typed after the delete" }]);
+    await calls[0].answer({ status: "saved", version: 2 });
+    expect(saver.getState()).toMatchObject({ status: "saved", draft: "typed after the delete" });
+    expect(readBackup(storage)).toBeNull();
+  });
+
+  it("still asks which version to keep after Undo, with what was typed after the delete", async () => {
+    const { saver, calls } = setup();
+    saver.start();
+    saver.change("a");
+    await pause();
+    await calls[0].answer({ status: "conflict", version: 2, draft: "theirs" });
+    const { putBack } = await saver.delete(async () => {});
+    saver.change("ab");
+    putBack();
+    expect(saver.getState()).toMatchObject({ status: "conflict", draft: "ab", theirs: { version: 2, draft: "theirs" } });
+    saver.resolve("mine");
+    expect(calls[1]).toMatchObject({ version: 2, draft: "ab" });
+  });
+
+  it("saves again after Undo if it had already heard that the text is gone", async () => {
+    const { saver, calls } = setup({ version: 2 });
+    saver.start();
+    saver.change("a");
+    await saver.delete(() => Promise.reject(new Error("offline"))).catch(() => {});
+    await calls[0].answer({ status: "missing" });
+    const { putBack } = await saver.delete(async () => {});
+    putBack();
+    expect(calls[1]).toMatchObject({ version: 2, draft: "a" });
+    await calls[1].answer({ status: "saved", version: 3 });
+    expect(saver.getState()).toMatchObject({ status: "saved", draft: "a" });
+  });
+
+  it("tells a delete on this page from one somewhere else, until someone comes back or types", async () => {
+    const { saver, calls } = setup();
+    saver.start();
+    await saver.delete(async () => {});
+    expect(saver.getState()).toMatchObject({ status: "missing", isDeletedHere: true });
+    saver.stop();
+    saver.start();
+    expect(saver.getState()).toMatchObject({ status: "missing", isDeletedHere: false });
+
+    const typing = setup();
+    typing.saver.start();
+    await typing.saver.delete(async () => {});
+    typing.saver.change("a");
+    expect(typing.saver.getState()).toMatchObject({ status: "missing", isDeletedHere: false });
+    expect(calls).toHaveLength(0);
   });
 
   it("does not remove a backup that another tab has written since", async () => {

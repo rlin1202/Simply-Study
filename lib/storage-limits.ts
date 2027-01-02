@@ -6,6 +6,8 @@ export const MAX_PER_USER = {
   tasks: 5_000,
   tags: 100,
   notes: 1_000,
+  /** Low, because all of them are links above the notes. */
+  "note folders": 50,
   "journal entries": 2_000,
   calendars: 20,
   /** Those made in the app, and dates that were deleted from an imported series. A file has its own limit. */
@@ -20,6 +22,7 @@ export type Limited = keyof typeof MAX_PER_USER;
 
 const HINTS: Partial<Record<Limited, string>> = {
   tasks: "Delete some, archived ones included,",
+  notes: "Delete some, archived ones included,",
   "focus sessions": "Delete some from the history",
 };
 

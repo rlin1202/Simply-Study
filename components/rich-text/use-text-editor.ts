@@ -54,12 +54,17 @@ const ROOM = {
   right: 0,
 };
 
+/** For a small box with text inside a form. */
+const ROOM_IN_FORM = { top: 8, bottom: 8, left: 0, right: 0 };
+
 /**
  * In a list, Tab indents an item and Shift+Tab takes it out. Someone who only passes through with
  * the keyboard must not change the text that way, so Tab first does that after another key, a click
  * or a change. Escape makes the next Tab leave again.
+ *
+ * In a dialog Escape already closes it, so there Tab always leaves, as in the other fields of a form.
  */
-function tabKeys() {
+function tabKeys(isInForm: boolean) {
   let leaves = true;
   return {
     focus: (_view: EditorView, { relatedTarget }: FocusEvent) => {
@@ -76,7 +81,7 @@ function tabKeys() {
         leaves = event.key === "Escape";
         return false;
       }
-      const isInList = view.state.selection.$from.depth > 1;
+      const isInList = !isInForm && view.state.selection.$from.depth > 1;
       if (isInList && !leaves) return false;
       // On phones and in a zoomed window the buttons only show while someone writes, so they would
       // be gone before Shift+Tab gets to them.
@@ -109,6 +114,7 @@ export function useTextEditor({
   ref,
   placeholder = "",
   attributes,
+  isInForm = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -116,13 +122,15 @@ export function useTextEditor({
   placeholder?: string;
   /** For the element with the text. It needs a name for screen readers. */
   attributes: Record<string, string>;
+  /** One field of a form in a dialog, and not a page of its own. */
+  isInForm?: boolean;
 }): Editor | null {
   /** What the editor shows, to tell a change from outside from the student's own typing. */
   const shown = useRef<{ editor: Editor; value: string } | null>(null);
   const wantsFocus = useRef(false);
   const latest = useRef(onChange);
 
-  const [keys] = useState(tabKeys);
+  const [keys] = useState(() => tabKeys(isInForm));
 
   const editor = useEditor({
     extensions: extensions(placeholder),
@@ -140,12 +148,14 @@ export function useTextEditor({
       attributes: {
         role: "textbox",
         "aria-multiline": "true",
-        "aria-description": "In a list, Tab indents. Press Escape first to leave the text with Tab.",
+        ...(!isInForm && {
+          "aria-description": "In a list, Tab indents. Press Escape first to leave the text with Tab.",
+        }),
         ...attributes,
       },
       // Leaves room for the bars above and below the text.
-      scrollThreshold: ROOM,
-      scrollMargin: ROOM,
+      scrollThreshold: isInForm ? ROOM_IN_FORM : ROOM,
+      scrollMargin: isInForm ? ROOM_IN_FORM : ROOM,
       handleDOMEvents: keys,
       transformPastedHTML: readPastedHtml,
       // Plain text keeps its empty lines, and Markdown gets its formatting.

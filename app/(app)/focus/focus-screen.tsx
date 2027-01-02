@@ -1,9 +1,11 @@
 "use client";
 
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, NotebookPenIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { CreateButton } from "@/components/editor/create-button";
 import { Alert } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 import type {
   ActiveFocusSession,
   FocusTaskOption,
@@ -17,6 +19,7 @@ import { getPhaseTiming } from "@/lib/focus/timer";
 import type { WeekGroup } from "@/lib/focus/week";
 import type { PartOfDay } from "@/lib/home/greeting";
 
+import { writeAboutSessionAction } from "../journal/actions";
 import { SessionPanel } from "./session-panel";
 import { StartForm } from "./start-form";
 import { useFocusSession } from "./use-focus-session";
@@ -95,6 +98,17 @@ export function FocusScreen({
         ) : (
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
             {!focus.isStarting && alert}
+            {focus.endedId && (
+              <Card className="flex-row flex-wrap items-center justify-between">
+                <p className="font-bold">Your session is saved.</p>
+                <CreateButton
+                  action={() => writeAboutSessionAction(focus.endedId!)}
+                  label="Write about this session"
+                  icon={NotebookPenIcon}
+                  variant="outline"
+                />
+              </Card>
+            )}
             <StartForm
               problem={focus.isStarting && alert}
               note={focus.note}

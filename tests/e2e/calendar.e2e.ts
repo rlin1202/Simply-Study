@@ -62,9 +62,6 @@ test("turn an event into a task, and delete another", async ({ userPage: page, u
   await expect(list.getByText("Task · To-Do")).toBeVisible();
   await expect(list.getByRole("heading", { name: "Essay due" })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Tuesday, January 15" })).toBeFocused();
-  // An event that repeats can't become a task in version 1.
-  await expect(list.getByRole("button", { name: "Add to tasks: Lecture" })).toHaveCount(0);
-
   await list.getByRole("button", { name: "Delete Reading group" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(list.getByText("Reading group")).toHaveCount(0);
@@ -73,6 +70,67 @@ test("turn an event into a task, and delete another", async ({ userPage: page, u
   await list.getByRole("link", { name: /Open task/ }).click();
   await expect(page.getByRole("dialog", { name: "Essay due" })).toBeVisible();
 });
+
+test("turn one date of a repeating event into a task, and take it back out", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+  await addEvents(pool, user.id);
+  await page.goto("/calendar?date=2030-01-15");
+  const list = agenda(page, "Tuesday, January 15");
+  await list.getByRole("button", { name: "Add to tasks: Lecture" }).click();
+  await expect(page.getByText("This date was added to your tasks")).toBeVisible();
+  // The task takes the place of this date only.
+  await expect(list.getByRole("heading", { name: "Lecture" })).toHaveCount(1);
+  await expect(list.getByRole("link", { name: "Open task: Lecture" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tuesday, January 15" })).toBeFocused();
+  await expectAccessible(page);
+  await day(page, /January 22/).click();
+  await expect(agenda(page, "Tuesday, January 22").getByRole("button", { name: "Add to tasks: Lecture" })).toBeVisible();
+
+  // The week and the day agree with the month.
+  for (const view of ["week", "day"]) {
+    await page.goto(`/calendar?date=2030-01-15&view=${view}`);
+    await expect(page.getByRole("button", { name: /^Lecture, / })).toHaveCount(1);
+  }
+
+  await pool.query("UPDATE tasks SET due_date = '2030-01-16' WHERE user_id = $1", [user.id]);
+  await page.goto("/calendar?date=2030-01-15");
+  await expect(list.getByRole("link", { name: "In your tasks: Lecture" })).toBeVisible();
+  await pool.query("UPDATE tasks SET archived_at = now() WHERE user_id = $1", [user.id]);
+  await page.reload();
+  await list.getByRole("button", { name: "Restore task: Lecture" }).click();
+  await expect(list.getByRole("link", { name: "In your tasks: Lecture" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+});
+
+for (const kind of ["native", "ics_upload"]) {
+  test(`adding the last event of a long day to the tasks doesn't move the page (${kind})`, { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
+    await pool.query(
+      `WITH source AS (
+         INSERT INTO calendar_sources (user_id, name, kind, color_token) VALUES ($1, 'Classes', $2::text, 'info') RETURNING id
+       )
+       INSERT INTO calendar_events (user_id, calendar_source_id, ics_uid, title, description, is_all_day, starts_at, ends_at, timezone)
+       SELECT $1, id, CASE WHEN $2 = 'native' THEN NULL ELSE 'class-' || n END, 'Class ' || n, repeat('What to bring. ', 40), false,
+         '2030-01-15 15:00Z'::timestamptz + n * interval '1 hour', '2030-01-15 16:00Z'::timestamptz + n * interval '1 hour', 'UTC'
+       FROM source, generate_series(1, 6) n`,
+      [user.id, kind],
+    );
+    await page.goto("/calendar?date=2030-01-15");
+    const list = agenda(page, "Tuesday, January 15");
+    await list.getByRole("button", { name: "Add to tasks: Class 6" }).press("Enter");
+    const added = list.getByRole("link", { name: kind === "native" ? "In your tasks: Class 6" : "Open task: Class 6" });
+    await expect(added).toBeVisible();
+    await expect(list.getByRole("button", { name: "Add to tasks: Class 6" })).toHaveCount(0);
+    // An imported event makes room for its task, and the focus goes to the day.
+    await expect(kind === "native" ? added : list.getByRole("heading", { name: "Tuesday, January 15" })).toBeFocused();
+    await expect(added).toBeInViewport();
+
+    if (kind !== "native") return;
+    await pool.query("UPDATE tasks SET archived_at = now() WHERE user_id = $1", [user.id]);
+    await page.reload();
+    await list.getByRole("button", { name: "Restore task: Class 6" }).press("Enter");
+    await expect(added).toBeFocused();
+    await expect(added).toBeInViewport();
+  });
+}
 
 test("open a day from the upcoming ones", { tag: "@phone" }, async ({ userPage: page, user, pool }) => {
   // More than a month of distance in the address: the list counts from today, not from there.

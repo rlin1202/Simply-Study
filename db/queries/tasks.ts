@@ -181,12 +181,13 @@ export async function createTask(userId: string, input: TaskInput): Promise<stri
 
 /**
  * Like `createTask`, inside a transaction that already holds the user's "tasks" lock.
- * `sourceEventId` links the task to the calendar event it was made from.
+ * `sourceEventId` links the task to the calendar event it was made from, and `sourceOccurrenceKey` to
+ * one date of it.
  */
 export async function insertTask(
   tx: Transaction,
   userId: string,
-  { tagIds, checklist, ...fields }: TaskInput & { sourceEventId?: string },
+  { tagIds, checklist, ...fields }: TaskInput & { sourceEventId?: string; sourceOccurrenceKey?: string },
 ): Promise<string> {
   const first = await nextPosition(tx, userId, "todo", null);
   const [{ id }] = await tx
