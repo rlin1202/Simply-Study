@@ -4,16 +4,16 @@
 1. **Tenant Isolation:** Every user-owned root table has `user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE` and `UNIQUE (user_id, id)`. Better Auth's own tables and `user_profiles` (keyed by `user_id` itself) don't need the second. Every child/link table uses composite FKs `(user_id, parent_id) -> parent(user_id, id)`.
 2. **RLS Lockdown:** Enable `ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;` with **0 public policies** on all `public` tables.
 3. **Nullable Composite FKs:** Declare `onDelete: "restrict"` in Drizzle TS, then patch to PG15+ `ON DELETE SET NULL (<col>)` in a custom SQL migration.
-4. **Advisory Locks (MVCC Rule):** Always run `SELECT pg_advisory_xact_lock(...)` as its **own separate statement** inside a transaction *before* `SELECT MAX(...)` or recursive CTEs. In code, call `lockForUser()` from `db/locks.ts`, with the scope `tasks`, `journal`, `calendar` or `reminders`. The job that sends emails uses `lockForJob()`, one lock for all students together.
+4. **Advisory Locks (MVCC Rule):** Always run `SELECT pg_advisory_xact_lock(...)` as its **own separate statement** inside a transaction *before* `SELECT MAX(...)` or recursive CTEs. In code, call `lockForUser()` from `db/locks.ts`, with the scope `tasks`, `journal`, `calendar`, `reminders` or `flashcards`. The job that sends emails uses `lockForJob()`, one lock for all students together.
 5. **Enums & Ordering:** Use `text` + `CHECK (col IN (...))` (no `pgEnum`). Ordering uses Base-62 `position text NOT NULL` with `CHECK (length(position) > 0 AND right(position, 1) <> '0')`, sorted `ORDER BY position COLLATE "C", id ASC`.
 6. **Temporal:** `timestamptz` for instants, `date` for all-day spans/due dates, IANA strings for timezones. Never mix `timestamptz` with `is_all_day` for dates.
 7. **Pooling:** Vercel runtime uses Supabase transaction pooler (`pg.Pool max: 2`, local Docker `max: 10`). No session-level locks, `SET`, or `LISTEN/NOTIFY`.
 
 ---
 
-## Tables Today (19 Tables)
+## Tables Today (25 Tables)
 
-15 from v1, three from v3.0, which are at the end of this section, and `note_folders` from v3.1. v1.1, v2 and v2.1 added none, and the Focus part of v3.1 only added columns. The migrations are in `drizzle/`.
+15 from v1, three from v3.0, which are at the end of this section, `note_folders` from v3.1, and six from v3.2. v1.1, v2 and v2.1 added none, and the Focus part of v3.1 only added columns. The migrations are in `drizzle/`.
 
 ### Auth & Identity (6)
 | Table | Key Columns & Constraints | Notes |
@@ -59,17 +59,30 @@
 | `reminders` | `id` uuid PK, `user_id` FK (cascade), `title`, `starts_at` timestamptz, `is_all_day` boolean NOT NULL DEFAULT `false`, `timezone`, `rrule`, `rrule_until_at`, `done_until` timestamptz NOT NULL DEFAULT `now()`, `by_email` boolean NOT NULL DEFAULT `false`, `next_email_at` timestamptz (`CHECK (by_email OR next_email_at IS NULL)`), timestamps · `UNIQUE(user_id, id)` · partial index `(next_email_at) WHERE next_email_at IS NOT NULL` | Reminders that students make. With `is_all_day` only a day was chosen, and `starts_at` is 9 AM on it. The rule works like the one of an own event. The latest time after `done_until` that has come is due. `next_email_at` is worked out ahead, so that a job finds what is due without reading every rule |
 | `reminder_emails` | PK `(user_id, local_date, slot)`, `slot` text NOT NULL DEFAULT `'morning'`, `created_at` · index `(created_at)` | One row per email, saved before it goes out: the one of a morning, or one about the student's own reminders, whose `slot` is its time. Nothing points at a row, so it has no `id` |
 
+### Flashcards & Quizzes, v3.2 (6)
+| Table | Key Columns & Constraints | Notes |
+| :--- | :--- | :--- |
+| `flashcard_decks` | `id` uuid PK, `user_id` FK (cascade), `name`, timestamps · `UNIQUE(user_id, lower(name))`, `UNIQUE(user_id, id)` | The name is stored in one Unicode form (NFC), as in `tags` |
+| `flashcards` | `id` uuid PK, `user_id` FK (cascade), `deck_id` (composite FK cascade), `front_md`, `back_md`, timestamps · `UNIQUE(user_id, id)` · index `(user_id, deck_id, created_at, id)` | Markdown, as in `notes` |
+| `quizzes` | `id` uuid PK, `user_id` FK (cascade), `deck_id` (nullable FK→`flashcard_decks`, **patch `SET NULL (deck_id)`**), `title`, timestamps · `UNIQUE(user_id, id)` | `deck_id` says where it came from. A quiz can be written without a deck |
+| `quiz_questions` | `id` uuid PK, `user_id` FK (cascade), `quiz_id` (composite FK cascade), `flashcard_id` (nullable FK→`flashcards`, **patch `SET NULL (flashcard_id)`**), `kind` (`choice`\|`self_check`), `question_md`, `options` jsonb (`CHECK` a list), `position`, timestamps · `UNIQUE(user_id, id)` | `options` is a list of `{ textMd, isCorrect }`. The only option of `self_check` is its answer |
+| `quiz_attempts` | `id` uuid PK, `user_id` FK (cascade), `quiz_id` (composite FK cascade), `started_at`, `finished_at`, `question_count`, `correct_count` (`CHECK` 0 to `question_count`) · `UNIQUE(user_id, id)` · partial unique `(user_id, quiz_id) WHERE finished_at IS NULL` | `CHECK ((finished_at IS NULL) = (correct_count IS NULL))`. One open attempt per quiz |
+| `quiz_attempt_responses` | PK `(user_id, attempt_id, position)`, `attempt_id` (composite FK cascade), `question_id` (nullable FK→`quiz_questions`, **patch `SET NULL (question_id)`**), copy of the question (`kind`, `question_md`, `options`), `chosen` smallint[], `is_correct`, `answered_at` | `CHECK (num_nonnulls(chosen, is_correct, answered_at) IN (0, 3))`. `chosen` has places in the copied `options`, from 0. The page of an attempt never gets `isCorrect` before the answer |
+
 ---
 
 ## Companion SQL Checklist (Custom Migrations)
-Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate_limit`, `0008_v3_0_rls.sql` and `0010_reminders_rls.sql` for the tables of v3.0, and `0014_note_folders_rls_and_set_null.sql` for `note_folders`. A new table needs its own.
-1. Enable RLS on all 19 `public` tables (`ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;`) with 0 policies.
-2. Patch 5 nullable composite FKs to `ON DELETE SET NULL (<col>)`:
+Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate_limit`, `0008_v3_0_rls.sql` and `0010_reminders_rls.sql` for the tables of v3.0, `0014_note_folders_rls_and_set_null.sql` for `note_folders`, and `0018_flashcards_rls_and_set_null.sql` for the tables of v3.2. A new table needs its own.
+1. Enable RLS on all 25 `public` tables (`ALTER TABLE <tbl> ENABLE ROW LEVEL SECURITY;`) with 0 policies.
+2. Patch 8 nullable composite FKs to `ON DELETE SET NULL (<col>)`:
    - `tasks.source_event_id`
    - `focus_sessions.task_id`
    - `journal_entries.task_id`
    - `journal_entries.focus_session_id`
    - `notes.folder_id`
+   - `quizzes.deck_id`
+   - `quiz_questions.flashcard_id`
+   - `quiz_attempt_responses.question_id`
 
 ## CI Verification Checks (Docker Postgres)
 1. **Cross-Tenant:** User A referencing User B's parent fails with `23503`; User B cannot read/mutate User A's rows.
@@ -83,7 +96,7 @@ Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate
 
 ## Version 3 Schema Plan
 
-Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated, and so are the Focus columns (`0012`), the folders of notes (`0013`, `0014`), `deleted_at` for Undo (`0015`) and tasks from repeating events (`0016`) of 3.1. 3.2 is only written down,** and gets its migration when it is built. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
+Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated, and so are the Focus columns (`0012`), the folders of notes (`0013`, `0014`), `deleted_at` for Undo (`0015`) and tasks from repeating events (`0016`) of 3.1, and the tables of 3.2 (`0017`, `0018`).** Each got its migration when it was built. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
 
 Every new table follows the invariants at the top: `user_id`, composite foreign keys, RLS without policies. The ones named "clears the link" need the hand-written `ON DELETE SET NULL (<column>)`.
 
@@ -115,22 +128,20 @@ Filters, priority on the card, week and day views, assignments as tasks, renamin
 | ✅ `user_profiles`: default work, break and long break minutes | Preferences | Same ranges as in a session |
 | ✅ `tasks`: `source_occurrence_key` text `NOT NULL DEFAULT ''`, in the unique index with `source_event_id` | Tasks from repeating events | `source_event_id` always names the series, never a changed date, so changing that date later doesn't lose the task. The only exception is a changed date whose series is not in the file: it names itself until the series comes back. `withLinkedTasks` keeps both columns right when events change. `''` and not NULL, because NULLs count as different. No `CHECK` that ties the two together: deleting the event clears only the link, so the check would refuse the delete |
 
-### 3.2: planned (+6 tables)
+### 3.2: built (+6 tables)
 
-| Table | Columns | When something is deleted |
-| :--- | :--- | :--- |
-| `flashcard_decks` | `name` | |
-| `flashcards` | `deck_id`, `front_md`, `back_md`, timestamps | Goes with the deck |
-| `quizzes` | `deck_id` (nullable), `title`, timestamps | Without its deck it stays, clears the link |
-| `quiz_questions` | `quiz_id`, `flashcard_id` (nullable), `kind` (`choice`\|`self_check`), `question_md`, `options` jsonb, `position` | Goes with the quiz. Without its card it stays, clears the link |
-| `quiz_attempts` | `quiz_id`, `started_at`, `finished_at`, `question_count`, `correct_count` | Goes with the quiz |
-| `quiz_attempt_responses` | PK `(user_id, attempt_id, position)`, `question_id` (nullable), copy of the question (`kind`, `question_md`, `options`), `chosen_option_ids`, `is_correct`, `answered_at` | Goes with the attempt. Without its question it stays, clears the link |
+The tables are described above. They have their migration in `0017` and `0018`.
 
-- **All answers of an attempt are created when it starts,** empty, with a copy of each question. An answer is an `UPDATE ... WHERE answered_at IS NULL`, so a second press can't change the first. This also covers a question that is edited or deleted halfway, which the first plan didn't: it saved the copy with the answer, and by then the question could be gone. *Trade-off:* rows for questions that are never answered.
+- **All answers of an attempt are created when it starts,** empty, with a copy of each question. Saving one locks the attempt and then looks whether the question has an answer, so a second press can't change the first. This also covers a question that is edited or deleted halfway, which the first plan didn't: it saved the copy with the answer, and by then the question could be gone. *Trade-off:* rows for questions that are never answered.
 - **A question remembers its card.** Version 4 can then turn a missed question into a card to review. Old quizzes couldn't be linked afterwards, so the column has to be there from the start. *Trade-off:* 3.2 itself hardly uses it.
 - **One open attempt per quiz,** by a partial unique index `WHERE finished_at IS NULL`, so two tabs go on with the same one. *Trade-off:* starting over means finishing or deleting the open one.
 - **Options are JSON in the question,** because they are always read with it. *Trade-off:* the server has to check them, the database can't.
-- **Limits per student:** 100 decks, 5,000 cards, 200 quizzes, 50 questions per quiz, 20 attempts per quiz and **200 attempts in total**, the oldest deleted first. Without the total, 200 quizzes with 20 attempts would allow 200,000 copied questions. At about 1 KB each that is 200 MB of the 500 MB that everyone shares. *Trade-off:* old results disappear.
+- **An answer names places in the copied options,** not ids as first planned. The copy never changes, so a place is enough, and the browser gets nothing that could hint at the right one. *Trade-off:* the numbers mean nothing without the copy beside them.
+- **The answer of a `self_check` question is its only option,** so it needs no column of its own. *Trade-off:* code has to look at `kind` before it reads `options`.
+- **The names of decks are unique,** as those of folders and tags. Quizzes may share a title, because a second one is often made from the same deck. *Trade-off:* "Chapter 1" of two courses needs two names.
+- **Every link has an index,** also those that are cleared. Without one, deleting a deck of 500 cards would read all questions 500 times. *Trade-off:* saving is a little slower, and the indexes take space.
+- **Limits per student:** 100 decks, 5,000 cards, 500 cards per deck, 200 quizzes, 50 questions per quiz, 6 options per question, 20 attempts per quiz and **200 attempts in total**, the oldest deleted first. Without the total, 200 quizzes with 20 attempts would allow 200,000 copied questions. At about 1 KB each that is 200 MB of the 500 MB that everyone shares. *Trade-off:* old results disappear.
+- **Each side of a card, question and option has at most 1,000 characters.** Six options and a question of that length in 50 questions of 200 attempts are 70 million characters at most, and the questions of 200 quizzes as many again. That is about 140 MB for one student who fills everything, and more with letters outside of English. Usual texts are far below, and Postgres packs long ones. *Trade-off:* a long answer has to be split into two cards, which is easier to learn anyway.
 
 ### Later versions
 
@@ -140,6 +151,5 @@ Filters, priority on the card, week and day views, assignments as tasks, renamin
 
 | Version | New tables | Total |
 | :--- | :--- | :--- |
-| Today, with 3.0 and what is built of 3.1 | 4 | 19 |
-| 3.2 | 6 | 25 |
+| Today, with 3.0, 3.1 and 3.2 | 10 | 25 |
 | 4 | 4 | 29 |

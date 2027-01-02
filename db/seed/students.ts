@@ -3,10 +3,16 @@ import { createHash } from "node:crypto";
 import {
   calendarEvents,
   calendarSources,
+  flashcardDecks,
+  flashcards,
   focusSessions,
   journalEntries,
   noteFolders,
   notes,
+  quizAttemptResponses,
+  quizAttempts,
+  quizQuestions,
+  quizzes,
   reminders,
   tags,
   taskDoBlocks,
@@ -43,6 +49,12 @@ export const SEEDED_TABLES = {
   focusSessions,
   journalEntries,
   reminders,
+  flashcardDecks,
+  flashcards,
+  quizzes,
+  quizQuestions,
+  quizAttempts,
+  quizAttemptResponses,
 };
 type Tables = typeof SEEDED_TABLES;
 
@@ -115,6 +127,10 @@ function inOrder<T>(rows: T[]): (T & { position: string })[] {
 
 const text = (bodyMd: string) => ({ bodyMd, wordCount: countWords(bodyMd) });
 const page = (title: string, bodyMd: string) => ({ title, ...text(bodyMd), excerpt: excerptOf(bodyMd) });
+
+const option = (textMd: string, isCorrect = false) => ({ textMd, isCorrect });
+const choice = (questionMd: string, options: ReturnType<typeof option>[]) => ({ kind: "choice" as const, questionMd, options });
+const selfCheck = (questionMd: string, answer: string) => ({ kind: "self_check" as const, questionMd, options: [option(answer, true)] });
 
 function mayasRows(now: Date): StudentRows {
   const id = idsOf("maya");
@@ -411,7 +427,61 @@ function mayasRows(now: Date): StudentRows {
       },
       { id: id("reminder/once"), title: "Register for summer classes", startsAt: at(3, "08:00"), timezone: "America/New_York", doneUntil: now },
     ],
+    ...mayasFlashcards(id, at),
   };
+}
+
+const BIOLOGY_CARDS = [
+  ["What does a mitochondrion do?", "It turns sugar and oxygen into **ATP**, the energy a cell uses."],
+  ["What does a ribosome do?", "It builds proteins from the instructions in mRNA."],
+  ["Osmosis", "Water moving through a membrane, toward the side with more dissolved in it"],
+  ["Which base pairs with adenine in DNA?", "Thymine"],
+  ["Which base pairs with adenine in RNA?", "Uracil"],
+  ["The four phases of mitosis", "1. Prophase\n2. Metaphase\n3. Anaphase\n4. Telophase"],
+] as const;
+
+/** A deck to study and make a quiz from, one with too few cards for wrong answers, and three attempts. */
+function mayasFlashcards(id: (name: string) => string, at: (offset: number, time: string) => Date) {
+  const questions = [
+    { id: id("question/1"), flashcardId: id("card/biology/3"), ...choice("Which base pairs with adenine in DNA?", [option("Uracil"), option("Thymine", true), option("Guanine"), option("Cytosine")]) },
+    { id: id("question/2"), ...choice("Which of these have their own DNA?", [option("Mitochondria", true), option("Ribosomes"), option("The nucleus", true), option("The cell membrane")]) },
+    { id: id("question/3"), flashcardId: id("card/biology/2"), ...selfCheck("Osmosis", BIOLOGY_CARDS[2][1]) },
+  ];
+  /** What was chosen for each question, and null for one that is still open. */
+  const answers = (attempt: string, answeredAt: Date, chosen: (number[] | null)[], right: boolean[]) =>
+    questions.map(({ id: questionId, kind, questionMd, options }, position) => ({
+      attemptId: id(attempt),
+      position,
+      questionId,
+      kind,
+      questionMd,
+      options,
+      ...(chosen[position] && { chosen: chosen[position], isCorrect: right[position], answeredAt }),
+    }));
+  return {
+    flashcardDecks: [
+      { id: id("deck/biology"), name: "Biology 101: the cell", createdAt: at(-9, "16:00") },
+      { id: id("deck/spanish"), name: "Spanish verbs", createdAt: at(-3, "16:00") },
+      { id: id("deck/empty"), name: "Statistics formulas", createdAt: at(-1, "16:00") },
+    ],
+    flashcards: [
+      ...BIOLOGY_CARDS.map(([frontMd, backMd], n) => ({ id: id(`card/biology/${n}`), deckId: id("deck/biology"), frontMd, backMd, createdAt: at(-9, `16:${10 + n}`) })),
+      { id: id("card/spanish/1"), deckId: id("deck/spanish"), frontMd: "to sleep", backMd: "dormir", createdAt: at(-3, "16:05") },
+      { id: id("card/spanish/2"), deckId: id("deck/spanish"), frontMd: "to be able to", backMd: "poder", createdAt: at(-3, "16:06") },
+    ],
+    quizzes: [{ id: id("quiz/biology"), deckId: id("deck/biology"), title: "Biology 101: the cell", createdAt: at(-6, "18:00") }],
+    quizQuestions: inOrder(questions.map((question) => ({ ...question, quizId: id("quiz/biology") }))),
+    quizAttempts: [
+      { id: id("attempt/1"), quizId: id("quiz/biology"), startedAt: at(-5, "18:00"), finishedAt: at(-5, "18:06"), questionCount: 3, correctCount: 1 },
+      { id: id("attempt/2"), quizId: id("quiz/biology"), startedAt: at(-2, "19:30"), finishedAt: at(-2, "19:33"), questionCount: 3, correctCount: 3 },
+      { id: id("attempt/open"), quizId: id("quiz/biology"), startedAt: at(-1, "20:00"), questionCount: 3 },
+    ],
+    quizAttemptResponses: [
+      ...answers("attempt/1", at(-5, "18:05"), [[0], [0], []], [false, false, true]),
+      ...answers("attempt/2", at(-2, "19:32"), [[1], [0, 2], []], [true, true, true]),
+      ...answers("attempt/open", at(-1, "20:01"), [[1], null, null], [true]),
+    ],
+  } satisfies Partial<StudentRows>;
 }
 
 /** One or two of everything, with names that stand out when another student sees them. */
@@ -469,6 +539,12 @@ function bensRows(now: Date): StudentRows {
         doneUntil: at(-2, "09:00"),
       },
     ],
+    flashcardDecks: [{ id: id("deck/1"), name: "Ben's deck" }],
+    flashcards: [{ id: id("card/1"), deckId: id("deck/1"), frontMd: "Ben's question", backMd: "Ben's answer" }],
+    quizzes: [{ id: id("quiz/1"), deckId: id("deck/1"), title: "Ben's quiz" }],
+    quizQuestions: inOrder([{ id: id("question/1"), quizId: id("quiz/1"), flashcardId: id("card/1"), ...selfCheck("Ben's question", "Ben's answer") }]),
+    quizAttempts: [{ id: id("attempt/1"), quizId: id("quiz/1"), startedAt: at(-1, "15:00"), questionCount: 1 }],
+    quizAttemptResponses: [{ attemptId: id("attempt/1"), position: 0, questionId: id("question/1"), ...selfCheck("Ben's question", "Ben's answer") }],
   };
 }
 

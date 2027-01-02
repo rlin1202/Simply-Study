@@ -120,6 +120,20 @@
       "when": 1798828041914,
       "tag": "0016_tasks_from_repeating_events",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798872947741,
+      "tag": "0017_v3_2_flashcards",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798872948409,
+      "tag": "0018_flashcards_rls_and_set_null",
+      "breakpoints": true
     }
   ]
 }

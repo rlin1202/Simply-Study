@@ -24,10 +24,16 @@ const PUBLIC_TABLES = [
   "account",
   "calendar_events",
   "calendar_sources",
+  "flashcard_decks",
+  "flashcards",
   "focus_sessions",
   "journal_entries",
   "note_folders",
   "notes",
+  "quiz_attempt_responses",
+  "quiz_attempts",
+  "quiz_questions",
+  "quizzes",
   "rate_limit",
   "reminder_emails",
   "reminders",
@@ -150,7 +156,51 @@ const newJournalEntry = (userId: string, extra: Values = {}) => ({
   ...extra,
 });
 
+const newCard = (userId: string, deckId: string) => ({
+  id: randomUUID(),
+  user_id: userId,
+  deck_id: deckId,
+  front_md: "Front",
+  back_md: "Back",
+});
+
+const newQuestion = (userId: string, quizId: string, extra: Values = {}) => ({
+  id: randomUUID(),
+  user_id: userId,
+  quiz_id: quizId,
+  kind: "self_check",
+  question_md: "Question",
+  options: JSON.stringify([{ textMd: "Answer", isCorrect: true }]),
+  position: "V",
+  ...extra,
+});
+
+const newAttempt = (userId: string, quizId: string, extra: Values = {}) => ({
+  id: randomUUID(),
+  user_id: userId,
+  quiz_id: quizId,
+  question_count: 2,
+  ...extra,
+});
+/** One that can stand beside an open one. */
+const finished = { finished_at: new Date(), correct_count: 1 };
+
+const newResponse = (userId: string, attemptId: string, extra: Values = {}) => ({
+  user_id: userId,
+  attempt_id: attemptId,
+  position: 0,
+  kind: "self_check",
+  question_md: "Question",
+  options: "[]",
+  ...extra,
+});
+
 interface Workspace {
+  deckId: string;
+  cardId: string;
+  quizId: string;
+  questionId: string;
+  attemptId: string;
   folderId: string;
   sourceId: string;
   eventId: string;
@@ -167,7 +217,13 @@ async function createWorkspace(userId: string): Promise<Workspace> {
   const tagId = await insertId("tags", newTag(userId));
   const focusSessionId = await insertId("focus_sessions", newFocusSession(userId));
   const folderId = await insertId("note_folders", { user_id: userId, name: "Biology" });
-  return { sourceId, eventId, taskId, tagId, focusSessionId, folderId };
+  const deckId = await insertId("flashcard_decks", { user_id: userId, name: "Cells" });
+  const cardId = await insertId("flashcards", newCard(userId, deckId));
+  const quizId = await insertId("quizzes", { user_id: userId, title: "Cells", deck_id: deckId });
+  const questionId = await insertId("quiz_questions", newQuestion(userId, quizId, { flashcard_id: cardId }));
+  const attemptId = await insertId("quiz_attempts", newAttempt(userId, quizId, finished));
+  const study = { deckId, cardId, quizId, questionId, attemptId };
+  return { sourceId, eventId, taskId, tagId, focusSessionId, folderId, ...study };
 }
 
 beforeAll(() => {
@@ -275,6 +331,49 @@ describe("cross-tenant foreign keys", () => {
       constraint: "notes_folder_fk",
       row: (user_id, _own, target) => ({ user_id, title: "Note", folder_id: target.folderId }),
     },
+    {
+      table: "flashcards",
+      column: "deck_id",
+      constraint: "flashcards_deck_fk",
+      row: (userId, _own, target) => newCard(userId, target.deckId),
+    },
+    {
+      table: "quizzes",
+      column: "deck_id",
+      constraint: "quizzes_deck_fk",
+      row: (user_id, _own, target) => ({ user_id, title: "Quiz", deck_id: target.deckId }),
+    },
+    {
+      table: "quiz_questions",
+      column: "quiz_id",
+      constraint: "quiz_questions_quiz_fk",
+      row: (userId, _own, target) => newQuestion(userId, target.quizId),
+    },
+    {
+      table: "quiz_questions",
+      column: "flashcard_id",
+      constraint: "quiz_questions_flashcard_fk",
+      row: (userId, own, target) => newQuestion(userId, own.quizId, { flashcard_id: target.cardId }),
+    },
+    {
+      table: "quiz_attempts",
+      column: "quiz_id",
+      constraint: "quiz_attempts_quiz_fk",
+      row: (userId, _own, target) => newAttempt(userId, target.quizId),
+    },
+    {
+      table: "quiz_attempt_responses",
+      column: "attempt_id",
+      constraint: "quiz_attempt_responses_attempt_fk",
+      row: (userId, _own, target) => newResponse(userId, target.attemptId),
+    },
+    {
+      table: "quiz_attempt_responses",
+      column: "question_id",
+      constraint: "quiz_attempt_responses_question_fk",
+      row: (userId, own, target) =>
+        newResponse(userId, own.attemptId, { question_id: target.questionId }),
+    },
   ];
 
   it.each(links)("rejects another user's $table.$column", async ({ table, constraint, row }) => {
@@ -311,7 +410,7 @@ describe("deleting a user", () => {
 
   /** At least one row in every user-owned table, with every nullable pointer set. */
   async function seedEveryOwnedTable(userId: string): Promise<void> {
-    const { sourceId, eventId, tagId, folderId } = await createWorkspace(userId);
+    const { sourceId, eventId, tagId, folderId, attemptId, questionId } = await createWorkspace(userId);
     const expiresAt = new Date(Date.now() + 60_000);
 
     await insert("session", {
@@ -356,6 +455,7 @@ describe("deleting a user", () => {
       newJournalEntry(userId, { task_id: taskId, focus_session_id: focusSessionId }),
     );
     await insert("notes", { id: randomUUID(), user_id: userId, title: "Note", folder_id: folderId });
+    await insert("quiz_attempt_responses", newResponse(userId, attemptId, { question_id: questionId }));
   }
 
   it("removes every row the user owns and leaves other users alone", async () => {
@@ -407,6 +507,28 @@ describe("deleting a linked parent nulls only the pointer", () => {
     expect(await findById("notes", note.id as string)).toEqual({ ...note, folder_id: null });
   });
 
+  it("quizzes.deck_id and quiz_questions.flashcard_id", async () => {
+    const { deckId, quizId, questionId } = await createWorkspace(userA);
+    const quiz = await findById("quizzes", quizId);
+    const question = await findById("quiz_questions", questionId);
+
+    // Takes its cards along.
+    await pool.query(`DELETE FROM flashcard_decks WHERE id = $1`, [deckId]);
+
+    expect(await findById("quizzes", quizId)).toEqual({ ...quiz, deck_id: null });
+    expect(await findById("quiz_questions", questionId)).toEqual({ ...question, flashcard_id: null });
+  });
+
+  it("quiz_attempt_responses.question_id", async () => {
+    const { attemptId, questionId } = await createWorkspace(userA);
+    const response = await insert("quiz_attempt_responses", newResponse(userA, attemptId, { question_id: questionId }));
+
+    await pool.query(`DELETE FROM quiz_questions WHERE id = $1`, [questionId]);
+
+    const { rows } = await pool.query(`SELECT * FROM quiz_attempt_responses WHERE attempt_id = $1`, [attemptId]);
+    expect(rows).toEqual([{ ...response, question_id: null }]);
+  });
+
   it.each([
     { column: "task_id", parent: "tasks", key: "taskId" },
     { column: "focus_session_id", parent: "focus_sessions", key: "focusSessionId" },
@@ -427,6 +549,57 @@ describe("deleting a linked parent nulls only the pointer", () => {
       ...entry,
       [column]: null,
     });
+  });
+});
+
+describe("quiz attempts", () => {
+  it("allows one open attempt per quiz", async () => {
+    const { quizId } = await createWorkspace(userA);
+    const other = await insertId("quizzes", { user_id: userA, title: "Another" });
+    const { id } = await insert("quiz_attempts", newAttempt(userA, quizId));
+    await expect(insert("quiz_attempts", newAttempt(userA, quizId))).rejects.toMatchObject({
+      code: PG.uniqueViolation,
+      constraint: "quiz_attempts_one_open_per_quiz_unique",
+    });
+    // Controls: another quiz has its own, and finishing the first one makes room.
+    await insert("quiz_attempts", newAttempt(userA, other));
+    await pool.query(`UPDATE quiz_attempts SET finished_at = now(), correct_count = 2 WHERE id = $1`, [id]);
+    await insert("quiz_attempts", newAttempt(userA, quizId));
+  });
+
+  it.each([
+    { name: "finished without a score", constraint: "quiz_attempts_finished_check", row: { finished_at: new Date() } },
+    { name: "a score while it is open", constraint: "quiz_attempts_finished_check", row: { correct_count: 1 } },
+    { name: "more right than asked", constraint: "quiz_attempts_score_check", row: { ...finished, correct_count: 3 } },
+  ])("rejects $name", async ({ constraint, row }) => {
+    const { quizId } = await createWorkspace(userA);
+    await expect(insert("quiz_attempts", newAttempt(userA, quizId, row))).rejects.toMatchObject({
+      code: PG.checkViolation,
+      constraint,
+    });
+  });
+
+  const answer = { chosen: [1], is_correct: false, answered_at: new Date() };
+  it.each(Object.keys(answer))("rejects an answer without its %s", async (column) => {
+    const { attemptId } = await createWorkspace(userA);
+    await expect(
+      insert("quiz_attempt_responses", newResponse(userA, attemptId, { ...answer, [column]: null })),
+    ).rejects.toMatchObject({
+      code: PG.checkViolation,
+      constraint: "quiz_attempt_responses_answered_check",
+    });
+    await insert("quiz_attempt_responses", newResponse(userA, attemptId, answer));
+  });
+
+  it("rejects options that are not a list", async () => {
+    const { quizId, attemptId } = await createWorkspace(userA);
+    const options = JSON.stringify({ textMd: "Answer" });
+    await expect(insert("quiz_questions", newQuestion(userA, quizId, { options }))).rejects.toMatchObject({
+      constraint: "quiz_questions_options_check",
+    });
+    await expect(
+      insert("quiz_attempt_responses", newResponse(userA, attemptId, { options })),
+    ).rejects.toMatchObject({ constraint: "quiz_attempt_responses_options_check" });
   });
 });
 
@@ -711,7 +884,7 @@ describe("concurrent journal numbering", () => {
 });
 
 describe("row level security lockdown", () => {
-  it("is enabled on exactly the 17 public tables", async () => {
+  it("is enabled on every public table", async () => {
     const { rows } = await pool.query<{ tablename: string; rowsecurity: boolean }>(
       `SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public'`,
     );

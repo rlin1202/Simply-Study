@@ -39,7 +39,7 @@ your computer (migrations only) ------verified TLS--> Supabase pooler :5432 --> 
    ...the whole content of prod-ca-2021.crt...
    -----END CERTIFICATE-----"
    ```
-3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 19 tables (18 before version 3.1, 15 before 3.0). Check there too.
+3. Run `pnpm db:migrate:live`. Supabase's Table Editor should then show 25 tables (19 before version 3.2, 18 before 3.1, 15 before 3.0). Check there too.
    - The command reads its address only from `.env.deploy`, and refuses to run without one or with the local one.
    - If it fails, it says why: the reason the connection failed, or the message of Postgres with the statement. It never shows the password, but a message can quote a row, so look at it before you share it.
 
