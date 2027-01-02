@@ -1,0 +1,121 @@
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+
+import { db } from "@/db";
+import { noteFolders, notes } from "@/db/schema";
+import { searchWords } from "@/lib/notes/search";
+import { excerptOf } from "@/lib/text/markdown";
+
+import { notesOf, placeColumns, type NoteListItem } from "./notes";
+import { postgresCode } from "./postgres-code";
+
+export type FoundNote = NoteListItem & { folderName: string | null; isArchived: boolean };
+export type NoteSearch = { notes: FoundNote[]; hasMore: boolean };
+
+/** Nobody reads further. Another word finds the note sooner. */
+export const MAX_FOUND = 50;
+/** Reading every note of a full account takes a good second, and this also holds on a slow day. */
+const MAX_MS = 3_000;
+const QUERY_CANCELED = "57014";
+
+/** How much of the text comes along, from a little before the first word that was found. */
+const BEFORE = 40;
+const AROUND = 400;
+
+/**
+ * The text in lower case. Postgres does that five times as fast for A to Z only, and that is enough
+ * unless a word has other letters.
+ */
+const lower = (text: SQL, words: string[]) =>
+  words.every((word) => /^[\x01-\x7f]*$/.test(word))
+    ? sql`lower((${text}) COLLATE "C")`
+    : sql`lower(${text})`;
+
+/** Where a word starts in a text that is already in lower case, or null. "é" can be one sign or two. */
+function placeOf(word: string, text: SQL): SQL {
+  const places = [...new Set([word, word.normalize("NFD")])].map(
+    (form) => sql`nullif(strpos(${text}, ${lower(sql`${form}::text`, [word])}), 0)`,
+  );
+  return sql`least(${sql.join(places, sql`, `)})`;
+}
+const hasAll = (words: string[], text: SQL) =>
+  sql.join(words.map((word) => sql`${placeOf(word, text)} IS NOT NULL`), sql` AND `);
+
+/**
+ * The notes that have every word somewhere in their title or text, also as part of a longer word:
+ * first those with all of them in the title, then the last edited. Archived ones are among them.
+ * `strpos` knows no wildcards, so "%" and "_" are signs like any other.
+ * Blank notes have no words, so they never match.
+ *
+ * There is no index, so this reads all of the student's text: O(length of it × words). MAX_MS ends
+ * a search that takes too long.
+ */
+export async function searchNotes(
+  userId: string,
+  query: string,
+  maxMs = MAX_MS,
+): Promise<NoteSearch | "too-slow"> {
+  const words = searchWords(query);
+  if (words.length === 0) return { notes: [], hasMore: false };
+
+  const title = lower(sql`${notes.title}`, words);
+  const order = [
+    desc(sql`(${hasAll(words, title)})`),
+    desc(notes.lastEditedAt),
+    asc(notes.id),
+  ];
+  // OFFSET 0 keeps Postgres from working out the lower case again for every word.
+  const found = sql`(
+    SELECT id FROM (
+      SELECT ${notes.id}, ${notes.title}, ${notes.lastEditedAt},
+        ${lower(sql`${notes.title} || E'\\n' || ${notes.bodyMd}`, words)} AS text
+      FROM ${notes} WHERE ${notesOf(userId)} OFFSET 0
+    ) AS ${notes}
+    WHERE ${hasAll(words, sql`text`)}
+    ORDER BY ${sql.join(order, sql`, `)}
+    LIMIT ${MAX_FOUND + 1}
+  )`;
+  const body = lower(sql`${notes.bodyMd}`, words);
+  const first = sql`least(${sql.join(words.map((word) => placeOf(word, body)), sql`, `)})`;
+
+  try {
+    const rows = await db.transaction(async (tx) => {
+      await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${maxMs}`));
+      return tx
+        .select({
+          id: notes.id,
+          title: notes.title,
+          excerpt: notes.excerpt,
+          lastEditedAt: notes.lastEditedAt,
+          isArchived: placeColumns.isArchived,
+          folderName: noteFolders.name,
+          // Null if all of them are in the title only.
+          at: sql<number | null>`${first}`,
+          around: sql<string | null>`substr(${notes.bodyMd}, greatest(${first} - ${BEFORE}::int, 1), ${AROUND}::int)`,
+        })
+        .from(notes)
+        .leftJoin(
+          noteFolders,
+          and(eq(noteFolders.userId, notes.userId), eq(noteFolders.id, notes.folderId)),
+        )
+        .where(and(notesOf(userId), inArray(notes.id, found)))
+        .orderBy(...order);
+    }, { accessMode: "read only" });
+    return {
+      notes: rows.slice(0, MAX_FOUND).map(({ at, around, ...note }) => ({
+        ...note,
+        excerpt: around === null ? note.excerpt : excerptAround(around, at! > BEFORE + 1),
+      })),
+      hasMore: rows.length > MAX_FOUND,
+    };
+  } catch (error) {
+    if (postgresCode(error) === QUERY_CANCELED) return "too-slow";
+    throw error;
+  }
+}
+
+/** `isCut` says that the text begins before this, so the first word can be half of one. */
+function excerptAround(text: string, isCut: boolean): string {
+  if (!isCut) return excerptOf(text);
+  const before = text.slice(0, BEFORE);
+  return `…${excerptOf(text.slice(before.search(/\s/) + 1))}`;
+}

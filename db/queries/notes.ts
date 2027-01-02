@@ -22,7 +22,7 @@ const openNoteColumns = {
 };
 
 /** The user's notes without the deleted ones. Every query starts from this, or from ownNote. */
-const notesOf = (userId: string) => and(eq(notes.userId, userId), isNull(notes.deletedAt));
+export const notesOf = (userId: string) => and(eq(notes.userId, userId), isNull(notes.deletedAt));
 
 /** Opened with "New note" when that still created a note at once, and nothing was ever saved in it. */
 const isBlank = and(eq(notes.contentVersion, 1), eq(notes.title, ""), eq(notes.bodyMd, ""))!;
@@ -56,7 +56,7 @@ export type NoteCardItem = NoteListItem & NotePlace;
 /** Where a note is kept. It isn't part of the text, so it has no version and is changed by itself. */
 export type NotePlace = { folderId: string | null; isPinned: boolean; isArchived: boolean };
 
-const placeColumns = {
+export const placeColumns = {
   folderId: notes.folderId,
   isPinned: sql<boolean>`${notes.pinnedAt} IS NOT NULL`,
   isArchived: sql<boolean>`${notes.archivedAt} IS NOT NULL`,

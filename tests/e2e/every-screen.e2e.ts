@@ -215,6 +215,19 @@ const SCREENS: Screen[] = [
     path: () => "/notes?view=archived",
     sql: `UPDATE notes SET archived_at = now() WHERE user_id = $1`,
   },
+  {
+    route: "/notes",
+    name: "search",
+    path: () => "/notes?q=e",
+    sql: `UPDATE notes SET archived_at = now() WHERE user_id = $1`,
+    open: (page) => page.getByRole("region", { name: "Notes found" }).waitFor(),
+  },
+  {
+    route: "/notes",
+    name: "nothing found",
+    path: () => "/notes?q=missing%20words",
+    open: (page) => page.getByRole("heading", { name: "No notes found" }).waitFor(),
+  },
   { route: "/notes/[noteId]", path: ({ note }) => `/notes/${note}` },
   {
     route: "/notes/[noteId]",

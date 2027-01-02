@@ -22,6 +22,7 @@ import { FolderHeading } from "./folder-heading";
 import { FolderRow } from "./folder-row";
 import { NewNoteButton } from "./new-note-button";
 import { NoteMenu } from "./note-menu";
+import { NoteSearch } from "./note-search";
 import { CURRENT_VIEW_ID, readView, viewHref } from "./view";
 
 export const metadata: Metadata = { title: "Notes" };
@@ -88,59 +89,61 @@ async function NoteList({ searchParams }: Pick<Props, "searchParams">) {
   return (
     <>
       <UnsavedDrafts blank={blank} kind="note" owner={userId} />
-      <FolderRow folders={choices} view={view} />
-      <ListFocus shown={`${viewHref(view)} ${notes.length}`} fallback={CURRENT_VIEW_ID} />
-      {isMissing && (
-        <Alert className="mb-4">That folder isn&apos;t there any more. These are all your notes.</Alert>
-      )}
-      {folder && <FolderHeading key={folder.id} id={HEADING_ID} folder={folder} />}
-      {notes.length === 0 ? (
-        <EmptyState {...empty} action={canCreate && <NewNoteButton />} />
-      ) : (
-        <section key={viewHref(view)} aria-labelledby={HEADING_ID}>
-          {!folder && (
-            <h2 id={HEADING_ID} className="sr-only">
-              {view.kind === "archived" ? "Archived notes" : "All notes"}
-            </h2>
-          )}
-          <KeepPlace />
-          <DocumentGrid>
-            {notes.map(({ id, title, excerpt, lastEditedAt, ...place }) => {
-              const name = title || "Untitled note";
-              // In a folder, every card would say the same.
-              const folderName = !folder && place.folderId && names.get(place.folderId);
-              return (
-                <DocumentCard
-                  key={id}
-                  href={`/notes/${id}`}
-                  title={name}
-                  excerpt={excerpt}
-                  menu={<NoteMenu noteId={id} title={name} place={place} folders={choices} />}
-                >
-                  <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground tabular-nums">
-                    {place.isPinned && !place.isArchived && (
-                      <span className="flex items-center gap-1">
-                        <PinIcon aria-hidden className="size-3.5" />
-                        Pinned
-                      </span>
-                    )}
-                    <time dateTime={lastEditedAt.toISOString()}>{day.format(lastEditedAt)}</time>
-                    {folderName && (
-                      <span className="flex min-w-0 items-center gap-1">
-                        <FolderIcon aria-hidden className="size-3.5 shrink-0" />
-                        <span className="sr-only">In folder </span>
-                        <span dir="auto" className="truncate">
-                          {folderName}
+      <NoteSearch timezone={timezone}>
+        <FolderRow folders={choices} view={view} />
+        <ListFocus shown={`${viewHref(view)} ${notes.length}`} fallback={CURRENT_VIEW_ID} />
+        {isMissing && (
+          <Alert className="mb-4">That folder isn&apos;t there any more. These are all your notes.</Alert>
+        )}
+        {folder && <FolderHeading key={folder.id} id={HEADING_ID} folder={folder} />}
+        {notes.length === 0 ? (
+          <EmptyState {...empty} action={canCreate && <NewNoteButton />} />
+        ) : (
+          <section key={viewHref(view)} aria-labelledby={HEADING_ID}>
+            {!folder && (
+              <h2 id={HEADING_ID} className="sr-only">
+                {view.kind === "archived" ? "Archived notes" : "All notes"}
+              </h2>
+            )}
+            <KeepPlace />
+            <DocumentGrid>
+              {notes.map(({ id, title, excerpt, lastEditedAt, ...place }) => {
+                const name = title || "Untitled note";
+                // In a folder, every card would say the same.
+                const folderName = !folder && place.folderId && names.get(place.folderId);
+                return (
+                  <DocumentCard
+                    key={id}
+                    href={`/notes/${id}`}
+                    title={name}
+                    excerpt={excerpt}
+                    menu={<NoteMenu noteId={id} title={name} place={place} folders={choices} />}
+                  >
+                    <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground tabular-nums">
+                      {place.isPinned && !place.isArchived && (
+                        <span className="flex items-center gap-1">
+                          <PinIcon aria-hidden className="size-3.5" />
+                          Pinned
                         </span>
-                      </span>
-                    )}
-                  </p>
-                </DocumentCard>
-              );
-            })}
-          </DocumentGrid>
-        </section>
-      )}
+                      )}
+                      <time dateTime={lastEditedAt.toISOString()}>{day.format(lastEditedAt)}</time>
+                      {folderName && (
+                        <span className="flex min-w-0 items-center gap-1">
+                          <FolderIcon aria-hidden className="size-3.5 shrink-0" />
+                          <span className="sr-only">In folder </span>
+                          <span dir="auto" className="truncate">
+                            {folderName}
+                          </span>
+                        </span>
+                      )}
+                    </p>
+                  </DocumentCard>
+                );
+              })}
+            </DocumentGrid>
+          </section>
+        )}
+      </NoteSearch>
     </>
   );
 }
