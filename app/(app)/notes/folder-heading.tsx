@@ -2,7 +2,7 @@
 
 import { PencilIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useState, useTransition } from "react";
+import { useLayoutEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/auth/form-parts";
@@ -10,6 +10,8 @@ import { DeleteButton } from "@/components/delete-button";
 import { Button } from "@/components/ui/button";
 import type { NoteFolderWithCount } from "@/db/queries/note-folders";
 import { actionError } from "@/lib/action-error";
+import { useBackgroundAction } from "@/lib/hooks/use-background-action";
+import { useIsOpen } from "@/lib/hooks/use-is-open";
 
 import { FolderDialog } from "./folder-dialog";
 import { deleteFolderAction } from "./organize-actions";
@@ -27,7 +29,8 @@ export function FolderHeading({ id, folder }: { id: string; folder: NoteFolderWi
   const router = useRouter();
   const [isRenaming, setIsRenaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isDeleting, startDeleting] = useTransition();
+  const isOpen = useIsOpen();
+  const [isDeleting, startDeleting] = useBackgroundAction();
   // Next.js keeps a page that you leave, so an open dialog or an old error would still be there.
   useLayoutEffect(
     () => () => {
@@ -39,14 +42,20 @@ export function FolderHeading({ id, folder }: { id: string; folder: NoteFolderWi
 
   function remove() {
     setError(null);
+    const refuse = (problem: string) => {
+      if (isOpen()) setError(problem);
+      // The student has left, so the message goes where it can be seen.
+      else toast.error(problem);
+    };
     startDeleting(async () => {
       try {
         const result = await deleteFolderAction(folder.id);
-        if (!result.ok) return setError(result.error);
+        if (!result.ok) return refuse(result.error);
         toast.success("Folder deleted");
-        router.replace("/notes");
+        // A student who has gone to another page meanwhile stays there.
+        if (isOpen()) router.replace("/notes");
       } catch (reason) {
-        setError(actionError(reason, "The folder wasn't deleted. Check your connection and try again."));
+        refuse(actionError(reason, "The folder wasn't deleted. Check your connection and try again."));
       }
     });
   }

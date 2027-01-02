@@ -831,3 +831,8 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A list measures its options before the popover has its width.** Scrolling to the chosen one has to happen again when the width changes, with a `ResizeObserver`.
 - **A disabled button loses the keyboard focus for good,** also when what it started fails. `aria-disabled` keeps it.
 - **A test that fails once in twenty runs had found a real bug.** The date on a card came after the page, pushed the cards below down, and a click between press and release missed. The room kept for it was too narrow since New Year, when last year's dates began to show their year. The server now sends the real text, hidden.
+
+## 2027-01-02: Staying on the page that the student chose
+
+- **An action in `useTransition` holds back every click on a link** until its answer is there, because React commits such transitions together. An action that ends by opening a page then opened it although the student had clicked somewhere else. `useBackgroundAction` runs it outside of a transition, and `useIsOpen` says whether its page is still open.
+- **Effects run again when Next.js shows a page a second time.** "Focus the first new item once all are shown" then jumped there after every Back. `useShowAll` only does it after the press.
