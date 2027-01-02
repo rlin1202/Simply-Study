@@ -1,9 +1,29 @@
+import { cn } from "cn";
 import { CalendarIcon, ClockIcon, HourglassIcon } from "lucide-react";
+import { useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import type { BoardTask } from "@/db/queries/tasks";
 import { useNow } from "@/lib/hooks/use-now";
 import { formatDeadline, isOverdue } from "@/lib/tasks/deadline";
+
+/**
+ * Takes the room of a date in the server's HTML, or a card would grow just after the page appears and
+ * the cards below would move away from a press. The browser can see another minute than the server did,
+ * so its text may differ. It is never shown and only there until the browser has loaded.
+ */
+function DateRoom({ text, isBadge = false }: { text: string; isBadge?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      suppressHydrationWarning
+      // The icon and the gap beside it are 20px. Without a badge there is no other padding.
+      className={cn("invisible min-h-5.5", isBadge ? cn(badgeVariants(), "pl-7") : "flex items-center pl-5")}
+    >
+      {text}
+    </span>
+  );
+}
 
 export function Deadline({
   task,
@@ -15,15 +35,13 @@ export function Deadline({
   withWeekday?: boolean;
 }) {
   const now = useNow();
-  // The server can't know if it is overdue. An empty space of about the same size keeps
-  // the badges beside it on their line, and the cards below from moving later.
-  if (now === null) {
-    return (task.dueAt ?? task.dueDate) && <span aria-hidden className="h-5.5 w-32" />;
-  }
-  const label = formatDeadline(task, now, timeZone, withWeekday);
+  const [firstNow] = useState(() => Date.now());
+  const label = formatDeadline(task, now ?? firstNow, timeZone, withWeekday);
   if (label === null) return null;
 
-  if (isOverdue(task, now, timeZone)) {
+  const isLate = isOverdue(task, now ?? firstNow, timeZone);
+  if (now === null) return <DateRoom text={isLate ? `Past due · ${label}` : `Due ${label}`} isBadge={isLate} />;
+  if (isLate) {
     return (
       <Badge variant="danger">
         <ClockIcon aria-hidden />
@@ -49,11 +67,15 @@ export function NextPlanned({
   timeZone: string;
 }) {
   const now = useNow();
-  if (planned.length === 0) return null;
-  if (now === null) return <span aria-hidden className="h-5.5 w-40" />;
+  const [firstNow] = useState(() => Date.now());
   // The first ones can end while the page is open.
-  const next = planned.find(({ endsAt }) => endsAt.getTime() > now);
-  if (!next) return null;
+  const next = planned.find(({ endsAt }) => endsAt.getTime() > (now ?? firstNow));
+  // Keeps the room also if one ends between the server's HTML and the browser, so that both agree.
+  if (now === null && planned.length > 0) {
+    const { startsAt } = next ?? planned[planned.length - 1];
+    return <DateRoom text={`Planned ${formatDeadline({ dueDate: null, dueAt: startsAt }, firstNow, timeZone)}`} />;
+  }
+  if (!next || now === null) return null;
   const label = formatDeadline({ dueDate: null, dueAt: next.startsAt }, now, timeZone);
   return (
     <span className="flex min-h-5.5 items-center gap-1.5">
