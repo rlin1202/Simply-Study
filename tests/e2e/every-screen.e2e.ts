@@ -132,6 +132,17 @@ const SCREENS: Screen[] = [
   { route: "/calendar", name: "day", path: () => "/calendar?date=2030-01-15&view=day" },
   {
     route: "/calendar",
+    name: "a date of a repeating event with a task",
+    path: () => "/calendar?date=2030-01-15",
+    sql: `WITH series AS (UPDATE calendar_events SET rrule = 'FREQ=WEEKLY' WHERE user_id = $1 RETURNING id, title)
+          INSERT INTO tasks (user_id, title, position, due_date, source_event_id, source_occurrence_key)
+          SELECT $1, title, 'V' || row_number() OVER () || 'V', '2030-01-20', id, '2030-01-15' FROM series`,
+    async open(page) {
+      await page.getByRole("link", { name: /^In your tasks: / }).first().waitFor();
+    },
+  },
+  {
+    route: "/calendar",
     name: "event form",
     path: () => "/calendar?date=2030-01-15",
     async open(page) {

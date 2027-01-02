@@ -91,13 +91,14 @@ export function toRepeat(rrule: string | null): Repeat {
 
 /**
  * The date of a series that a key stands for, or null if the series has no such date. The key comes
- * from the browser, so it can be anything. O(1): it only looks at the days around the key.
+ * from the browser, so it can be anything. O(1): it only looks at the days around the key. For many keys,
+ * pass the same `zones`, which remember what they looked up.
  */
-export function findOccurrence(series: Series, key: string): Occurrence | null {
+export function findOccurrence(series: Series, key: string, zones = new TimeZones()): Occurrence | null {
   const moment = Date.parse(key);
   if (Number.isNaN(moment)) return null;
   const day = toDate(dayOfWallTime(moment));
-  const found = listOccurrences(series, new Set(), { from: day, to: day }, new TimeZones());
+  const found = listOccurrences(series, new Set(), { from: day, to: day }, zones);
   return found.find((occurrence) => occurrence.key === key) ?? null;
 }
 

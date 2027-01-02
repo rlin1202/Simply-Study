@@ -27,7 +27,7 @@ import type { CalendarMonthEvent, CalendarTask } from "@/db/queries/calendar";
 import type { Reminder } from "@/db/queries/own-reminders";
 import { actionError } from "@/lib/action-error";
 import { formatDate, formatTime, reminderTime, timeLabel, type DayItem } from "@/lib/calendar/agenda";
-import type { EventEntry } from "@/lib/calendar/month";
+import type { EventEntry, LinkedTask } from "@/lib/calendar/month";
 import { repeatText } from "@/lib/reminders/display";
 import { COLUMNS } from "@/lib/tasks/board";
 import { isOverdue } from "@/lib/tasks/deadline";
@@ -66,7 +66,6 @@ export type CalendarEvent = Pick<
   | "url"
   | "calendarName"
   | "colorToken"
-  | "canBecomeTask"
   | "seriesId"
   | "isOwn"
   | "linkedTask"
@@ -223,28 +222,35 @@ export function DayAgenda({
                 />
               );
             }
+            const { occurrence } = item.entry;
+            // Not the id of the event, which can have two dates on one day.
+            const row = { id: item.key };
             return (
               <EventRow
                 key={item.key}
                 event={event}
+                linkedTask={item.entry.linkedTask ?? event.linkedTask}
                 time={timeLabel(item.entry, day, timeZone)}
                 itemKey={item.key}
                 hasPassed={hasPassed(item, now, timeZone)}
-                isBusy={busyId === event.id}
-                onAdd={() => run(event, () => createTaskFromEventAction(event.id), "Added to your tasks")}
+                isBusy={busyId === item.key}
+                onAdd={() =>
+                  occurrence
+                    ? run(row, () => createTaskFromEventAction(event.id, occurrence), "This date was added to your tasks")
+                    : run(row, () => createTaskFromEventAction(event.id), "Added to your tasks")
+                }
                 onRestore={(taskId) =>
-                  run(event, () => unarchiveTaskAction(taskId), "Task restored")
+                  run(row, () => unarchiveTaskAction(taskId), "Task restored")
                 }
                 onEdit={() => onEdit(item.entry, event)}
                 onDelete={() => {
-                  const { occurrence } = item.entry;
                   // A changed date of a series is a row of its own, and needs no key.
                   const remove = () =>
                     occurrence ? deleteEventAction(event.id, occurrence) : deleteEventAction(event.id);
-                  run(event, remove, event.seriesId ? "Date deleted" : "Event deleted");
+                  run(row, remove, event.seriesId ? "Date deleted" : "Event deleted");
                 }}
                 onDeleteSeries={(seriesId) =>
-                  run(event, () => deleteEventAction(seriesId), "Repeating event deleted")
+                  run(row, () => deleteEventAction(seriesId), "Repeating event deleted")
                 }
               />
             );
@@ -463,6 +469,7 @@ function ReminderRow({
 function EventRow({
   itemKey,
   event,
+  linkedTask,
   time,
   hasPassed,
   isBusy,
@@ -474,6 +481,8 @@ function EventRow({
 }: {
   itemKey: string;
   event: CalendarEvent;
+  /** The task made from it, or from this date of it. */
+  linkedTask: LinkedTask | null;
   time: string;
   hasPassed: boolean;
   isBusy: boolean;
@@ -483,7 +492,7 @@ function EventRow({
   onDelete: () => void;
   onDeleteSeries: (seriesId: string) => void;
 }) {
-  const { linkedTask, seriesId } = event;
+  const { seriesId } = event;
   // Not disabled, because that would take the focus from the button.
   const busy = { "aria-busy": isBusy };
   return (
@@ -523,7 +532,7 @@ function EventRow({
         </a>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {event.canBecomeTask && !linkedTask && (
+        {!linkedTask && (
           <Button
             variant="outline"
             aria-label={`Add to tasks: ${event.title}`}
@@ -575,7 +584,7 @@ function EventRow({
             {...(seriesId
               ? {
                   question: "Delete a repeating event?",
-                  explanation: `“${event.title}” can be removed from this date only, or from every date it repeats on.${
+                  explanation: `“${event.title}” can be removed from this date only, or from every date it repeats on. Tasks you made from it stay.${
                     event.isOwn ? " This can't be undone." : ""
                   }`,
                   confirmLabel: "Delete this date",

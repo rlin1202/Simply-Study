@@ -23,7 +23,7 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 - **Notes: folders in another order.** They are sorted by name.
 - **Journal: the view of a task doesn't list the entries about it,** and the session of an entry can't be changed or taken off.
 - **Notes and Journal: unsaved text** stays unencrypted in the browser until it is saved, also after signing out.
-- **Calendar: repeating events can't become tasks.** Only an event that happens once can.
+- **Calendar: tasks for all dates of a repeating event at once.** Each date has its own "Add to tasks".
 - **Calendar: long repeating events:** one that lasts over 31 days shows only its first 31 days.
 - **Calendar: very long series:** a series with a set number of repeats that runs over ten years is shown as endless.
 - **Calendar: week-number rules** that name no weekday are reported as unsupported.

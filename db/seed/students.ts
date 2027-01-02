@@ -134,6 +134,9 @@ function mayasRows(now: Date): StudentRows {
   const lab = timed(mondayAgo(4) + 1, "13:00", "15:00");
   /** The lecture on this Wednesday, as the series names it. */
   const movedLecture = at(mondayAgo(0) + 2, "10:00").toISOString();
+  /** Both have a task for next week, and the lecture is then hidden on that day. */
+  const nextLecture = at(mondayAgo(-1) + 4, "10:00");
+  const nextSwimming = at(mondayAgo(-1) + 3, "07:30");
 
   return {
     tags: [
@@ -232,6 +235,21 @@ function mayasRows(now: Date): StudentRows {
         title: "Problem set 5 due",
         dueAt: at(4, "23:59"),
         sourceEventId: id("event/problem-set"),
+      },
+      {
+        id: id("task/lecture"),
+        title: "Biology lecture",
+        descriptionMd: "Bring the lab notebook.",
+        dueAt: nextLecture,
+        sourceEventId: id("event/lecture"),
+        sourceOccurrenceKey: nextLecture.toISOString(),
+      },
+      {
+        id: id("task/swimming"),
+        title: "Swimming",
+        dueAt: nextSwimming,
+        sourceEventId: id("event/swimming"),
+        sourceOccurrenceKey: nextSwimming.toISOString(),
       },
       {
         id: id("task/essay"),

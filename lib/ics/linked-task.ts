@@ -27,5 +27,5 @@ export function movedTaskDue(
   return next;
 }
 
-const isSameDue = (a: TaskDue, b: TaskDue): boolean =>
+export const isSameDue = (a: TaskDue, b: TaskDue): boolean =>
   a.dueDate === b.dueDate && a.dueAt?.getTime() === b.dueAt?.getTime();

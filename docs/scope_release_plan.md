@@ -419,7 +419,7 @@ The tables of all three releases, why they look like that and what each choice c
     - *A series keeps the timezone it was added in,* and its form shows times in that zone. *Trade-off:* after a move, the form says "Times are in America/New York", which is one more thing to read. Otherwise, saving a new title would move every class.
     - *The weekday of the first date can't be turned off.* *Trade-off:* a series can't begin on a day it doesn't repeat on. Files may do that, and it surprises people.
     - *Months without the day are left out,* such as February for the 31st, as RFC 5545 has it. *Trade-off:* "the last day of each month" can't be asked for.
-    - *A repeating event can't become a task yet.* That comes with 3.1.
+    - *A repeating event couldn't become a task* in 3.0. Since 3.1, each of its dates can.
 - **Week and day views (built)** next to the month. The view is in the address, so a reload and a bookmark keep it.
   - *Why here:* a month shows which day something is on, but not which hours are free.
   - *Trade-off:* a grid of hours is a new layout that also has to work on a phone, with the keyboard, and with events that overlap.
@@ -575,7 +575,7 @@ Released on 2027-01-01, together with the Focus part of 3.1. Reported by Ryan th
 - **Text never got highlighted by itself while typing.** The testers typed with pauses for saving, after a double click, after the formatting buttons and after coming back to the window. *Not tried:* Safari, Firefox, and extensions such as Grammarly.
 
 ### v3.1 — Focus, Notes and Journal (Focus Released)
-The Focus part was released on 2027-01-01, with migration 0012. Those are the items marked "built". The others, from "Notes" on, come after it: those marked "built" are finished and not released yet, and the rest is planned.
+The Focus part was released on 2027-01-01, with migration 0012. Those are the items marked "built". The others, from "Notes" on, are built and come with the next release, with migrations 0013 to 0016. Only searching the Journal by words stays an optional extra.
 
 - **Alert when a phase ends,** and the time left in the tab's title **(built).** *Trade-off:* a browser notification needs a permission, and phones may silence a page in the background, so a sound or notification can't be promised there.
   - *Chosen by Claude:* a soft chime is on from the start, and notifications are off until the student turns them on. *Trade-off:* the first chime can surprise someone in a library, but an alert that nobody finds would be no alert.
@@ -665,7 +665,13 @@ The Focus part was released on 2027-01-01, with migration 0012. Those are the it
   - *Chosen by Claude:* opening and saving a task leaves its description exactly as it was. Once the text is changed, all of it is written anew, for example with `-` in place of `*` for a list. *Trade-off:* the Markdown can look different from what was typed years ago, but shows the same.
   - *Chosen by Claude:* Tab always leaves the description, also in a list, because Escape closes the form and can't free the keyboard as in Notes. *Trade-off:* a list can't be indented here. One that is indented already stays so.
   - *Chosen by Claude:* on phones the seven buttons stand above the text and not over the keyboard, because the form scrolls by itself there. *Trade-off:* in a long form they can be out of view while someone writes.
-- **Tasks from repeating events** *(placed by Claude)*. *Trade-off:* it lifts a rule from v1 and must decide which date the task belongs to, so it waits until repeating events can be edited.
+- **Tasks from repeating events** *(placed by Claude)* **(built).** "Add to tasks" is now on every date of a repeating event, own or imported. *Trade-off:* it lifts a rule from v1.
+  - *Chosen by Claude:* a task belongs to one date of the event, and every date can have one. *Trade-off:* a task for each class has to be added one by one, but nobody gets 30 tasks with one click.
+  - *Chosen by Claude:* only the date whose task has the same deadline is hidden, and only for imported events, as with those that come once. *Trade-off:* the class is then in the calendar as a task, without its end.
+  - *Chosen by Claude:* a changed date keeps its task, and the task moves along unless the student gave it another date. *Trade-off:* none that was found.
+  - *Chosen by Claude:* when the whole event moves, each task goes to the date on the same day, or else as many days later as the event moved, up to six. *Trade-off:* after a larger move the tasks stay where they are, because the event is then likely a new plan, such as another term.
+  - *Chosen by Claude:* a task whose date was deleted or canceled stays, as do all of them when the event or the calendar is deleted. *Trade-off:* the student has to delete tasks that are no longer needed, but never loses one.
+  - *Chosen by Claude:* a task made before its event began to repeat now belongs to the first date. *Trade-off:* in an imported calendar that date is hidden from then on, while the task has the same deadline.
 
 ### v3.2 — Flashcards & Quizzes
 

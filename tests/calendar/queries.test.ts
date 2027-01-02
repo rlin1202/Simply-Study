@@ -100,7 +100,6 @@ describe("events of a month", () => {
         startsAt: new Date("2025-03-10T12:00:00Z"),
         calendarName: "Canvas",
         colorToken: "info",
-        canBecomeTask: true,
         linkedTask: null,
       }),
     ]);
@@ -244,13 +243,12 @@ describe("making a task from an event", () => {
     expect(results.sort()).toEqual(["created", "exists", "exists"]);
   });
 
-  it("refuses series, changed occurrences and deleted events", async () => {
-    const { idOf } = await insertCalendar(userA, [lecture, movedLecture, essay]);
+  it("refuses a whole series and deleted events", async () => {
+    const { idOf } = await insertCalendar(userA, [lecture, essay]);
     await deleteEvent(userA, idOf("essay"));
-    for (const id of [idOf("lecture"), idOf("lecture", "2025-03-10T14:00:00.000Z"), idOf("essay")]) {
+    for (const id of [idOf("lecture"), idOf("essay")]) {
       expect(await createTaskFromEvent(userA, id)).toBe("unavailable");
     }
-    expect((await events(userA)).map(({ canBecomeTask }) => canBecomeTask)).toEqual([false, false]);
   });
 
   it("shortens a long title to what a task allows", async () => {
