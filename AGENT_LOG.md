@@ -859,3 +859,9 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **A wrong option has to be wrong.** Two cards can have the same back, or the same front with two right backs. `generateQuestions` compares what a reader sees (`sameTextKey`), and its tests repeat each rule 200 times, because chance hides a mistake in a single run.
 - **Postgres gives the fields of a `jsonb` object back in another order.** A version made with `JSON.stringify` of the object would never match the one from the form, so it is made from a list of values.
 - **A hook before the second copy.** A deck and a quiz have the same header, list, deletes and focus rules. `useItemList` and `useTextForm` hold them once, so a fix reaches both.
+
+## 2027-01-02: Taking a quiz
+
+- **The page that arrives after the last answer can hide what it was about.** Saving the last answer also ends the quiz, and the refreshed page would have jumped to the result before the student saw how the answer was graded. The screen waits until the student asks for the result.
+- **Check what the page contains, not only what it shows.** A test reads the HTML of an open question and looks for the word that would give the right option away.
+- **Count after taking the lock.** Two last answers at once would each see the other as missing, and the quiz would never end. Both lock the attempt first.

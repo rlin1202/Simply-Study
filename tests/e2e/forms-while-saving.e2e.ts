@@ -145,6 +145,19 @@ const FORMS: Form[] = [
     button: "Add question",
   },
   {
+    file: "app/(app)/flashcards/quizzes/[quizId]/attempts/[attemptId]/question-card.tsx",
+    path: "/flashcards/quizzes",
+    sql: `WITH quiz AS (INSERT INTO quizzes (user_id, title) VALUES ($1, 'Midterm') RETURNING id)
+      INSERT INTO quiz_questions (user_id, quiz_id, kind, question_md, position, options)
+      SELECT $1, id, 'choice', 'Is 2 prime?', 'V', '[{"textMd": "Yes", "isCorrect": true}, {"textMd": "No", "isCorrect": false}]' FROM quiz`,
+    async open(page) {
+      await page.getByRole("link", { name: /^Midterm/ }).click();
+      await press("Start quiz")(page);
+      await page.getByRole("radio", { name: "Yes" }).click();
+    },
+    button: "Check answer",
+  },
+  {
     file: "app/(app)/settings/tags/edit-tag-dialog.tsx",
     path: "/settings/tags",
     sql: `INSERT INTO tags (user_id, name, color_token) VALUES ($1, 'Math', 'info')`,

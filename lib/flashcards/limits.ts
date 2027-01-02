@@ -10,4 +10,7 @@ export const LIMITS = {
   /** The fewest and the most options of a question. */
   minOptions: 2,
   maxOptions: 6,
+  /** The oldest results make room for new ones, because an attempt holds a copy of its questions. */
+  attemptsPerQuiz: 20,
+  attempts: 200,
 } as const;

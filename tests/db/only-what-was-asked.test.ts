@@ -19,6 +19,7 @@ import * as ownReminders from "@/db/queries/own-reminders";
 import * as plans from "@/db/queries/planned-work";
 import * as profiles from "@/db/queries/profiles";
 import * as morning from "@/db/queries/reminders";
+import * as attempts from "@/db/queries/quiz-attempts";
 import * as quizzes from "@/db/queries/quizzes";
 import * as tags from "@/db/queries/tags";
 import * as tasks from "@/db/queries/tasks";
@@ -130,8 +131,14 @@ async function fill(userId: string) {
     await quizzes.createQuestion(userId, quizIds[n - 1], id, ask(`Question ${n}`));
     return id;
   });
+  // Both quizzes have an attempt that isn't finished. Each has two questions.
+  const attemptIds = await each(async (n) => {
+    const attempt = await attempts.startAttempt(userId, quizIds[n - 1]);
+    if (typeof attempt === "string") throw new Error(attempt);
+    return attempt.id;
+  });
   const [quizId, lectureId] = [await eventId("Quiz 1"), lectureIds[0]];
-  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, folderIds, noteIds, entryIds, reminderIds, ended, active, deckIds, cardIds, quizIds, questionIds };
+  return { quizId, lectureId, tagIds, taskIds, archivedIds, calendarIds, seriesIds, eventIds, folderIds, noteIds, entryIds, reminderIds, ended, active, deckIds, cardIds, quizIds, questionIds, attemptIds };
 }
 type Account = Awaited<ReturnType<typeof fill>>;
 
@@ -160,12 +167,15 @@ async function everything() {
   const rows = new Map<string, { table: string; row: Row }>();
   for (const { table, name, userId } of TABLES) {
     for (const row of (await db.select().from(table).where(inArray(userId, [userA, userB]))) as Row[]) {
-      const id = row.id ?? [row.userId, row.taskId, row.tagId].join();
+      const id = row.id ?? [row.userId, row.taskId, row.tagId, row.attemptId, row.position].join();
       rows.set(`${name} ${id}`, { table: name, row });
     }
   }
   return rows;
 }
+
+/** Chance picks the cards that a quiz asks for. */
+const questionName = ({ questionMd }: Row) => questionMd && String(questionMd).replace(/Extra .*/, "from a card");
 
 /** "+" for a new row, "-" for one that is gone, and "~" with the columns that changed. */
 async function changesOf(run: () => Promise<unknown>) {
@@ -175,10 +185,12 @@ async function changesOf(run: () => Promise<unknown>) {
 
   const titles = new Map<unknown, unknown>();
   for (const { row } of [...after.values(), ...before.values()]) {
-    titles.set(row.id, row.title || row.name || row.frontMd || (row.questionMd && String(row.questionMd).replace(/Extra .*/, "from a card")) || (row.entryNumber ? `Entry ${row.entryNumber}` : row.status));
+    titles.set(row.id, row.title || row.name || row.frontMd || questionName(row) || (row.entryNumber ? `Entry ${row.entryNumber}` : row.status));
   }
   const nameOf = ({ table, row }: { table: string; row: Row }) => {
     const names = [row.id, row.taskId, row.tagId].map((id) => id && titles.get(id)).filter(Boolean);
+    if (table === "quiz_attempts") names[0] = `of ${titles.get(row.quizId)}`;
+    if (table === "quiz_attempt_responses") names.push(questionName(row));
     return [table, row.userId === userB && "of User B", names.join(", ")].filter(Boolean).join(" ");
   };
   const changes: string[] = [];
@@ -209,6 +221,9 @@ const firstPlan = async () => (await plans.listPlannedFor(userA, a.taskIds[0]))[
 const version = async (id: string, date?: string) => (await ownEvents.getOwnEvent(userA, id, date))!.version;
 const reminderVersion = async () =>
   (await ownReminders.listReminders(userA, NOW)).find(({ id }) => id === a.reminderIds[0])!.version;
+/** The questions are mixed, and there is one of each kind. */
+const placeOf = async (kind: string) =>
+  (await attempts.getAttempt(userA, a.quizIds[0], a.attemptIds[0]))!.questions.find((question) => question.kind === kind)!.position;
 const questionVersion = async () =>
   (await quizzes.listQuestions(userA, a.quizIds[0])).find(({ id }) => id === a.questionIds[0])!.version;
 const cardVersion = async () =>
@@ -566,6 +581,9 @@ const WRITES: Record<string, Write> = {
   deleteQuiz: {
     run: (caller) => quizzes.deleteQuiz(caller, a.quizIds[0]),
     changes: [
+      "- quiz_attempt_responses Question 1",
+      "- quiz_attempt_responses from a card",
+      "- quiz_attempts of Midterm 1",
       "- quiz_questions Question 1",
       "- quiz_questions from a card",
       "- quizzes Midterm 1",
@@ -585,7 +603,32 @@ const WRITES: Record<string, Write> = {
   },
   deleteQuestion: {
     run: (caller) => quizzes.deleteQuestion(caller, a.questionIds[0]),
-    changes: ["- quiz_questions Question 1"],
+    changes: ["- quiz_questions Question 1", "~ quiz_attempt_responses Question 1: questionId"],
+  },
+  startAttempt: {
+    before: () => attempts.finishAttempt(userA, a.attemptIds[0], NOW),
+    run: (caller) => attempts.startAttempt(caller, a.quizIds[0]),
+    changes: [
+      "+ quiz_attempt_responses Question 1",
+      "+ quiz_attempt_responses from a card",
+      "+ quiz_attempts of Midterm 1",
+    ],
+  },
+  answerQuestion: {
+    run: async (caller) => attempts.answerQuestion(caller, a.attemptIds[0], await placeOf("choice"), { chosen: [0] }, NOW),
+    changes: ["~ quiz_attempt_responses Question 1: chosen, isCorrect, answeredAt"],
+  },
+  "answerQuestion, the last one": {
+    before: async () => attempts.answerQuestion(userA, a.attemptIds[0], await placeOf("choice"), { chosen: [0] }, NOW),
+    run: async (caller) => attempts.answerQuestion(caller, a.attemptIds[0], await placeOf("self_check"), { knewIt: true }, NOW),
+    changes: [
+      "~ quiz_attempt_responses from a card: chosen, isCorrect, answeredAt",
+      "~ quiz_attempts of Midterm 1: finishedAt, correctCount",
+    ],
+  },
+  finishAttempt: {
+    run: (caller) => attempts.finishAttempt(caller, a.attemptIds[0], NOW),
+    changes: ["~ quiz_attempts of Midterm 1: finishedAt, correctCount"],
   },
 };
 

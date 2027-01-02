@@ -16,6 +16,14 @@ const ACTIONS: { name: string; sql: string; path: (id: string) => string; press:
     press: remove("Delete Biology"),
   },
   {
+    name: "a quiz is starting",
+    sql: `WITH quiz AS (INSERT INTO quizzes (user_id, title) VALUES ($1, 'Midterm') RETURNING id)
+      INSERT INTO quiz_questions (user_id, quiz_id, kind, question_md, position, options)
+      SELECT $1, id, 'self_check', 'Osmosis', 'V', '[{"textMd": "Water", "isCorrect": true}]' FROM quiz RETURNING quiz_id AS id`,
+    path: (id) => `/flashcards/quizzes/${id}`,
+    press: (page) => page.getByRole("button", { name: "Start quiz" }).click(),
+  },
+  {
     name: "a folder is being deleted",
     sql: `INSERT INTO note_folders (user_id, name) VALUES ($1, 'Biology') RETURNING id`,
     path: (id) => `/notes?folder=${id}`,

@@ -712,6 +712,14 @@ The Focus part was released on 2027-01-01, with migration 0012. Those are the it
   - *Chosen by Claude:* the page of a quiz hides the answers until "Show answers" is pressed. *Trade-off:* checking a new quiz takes one more click. The answers are in the page's data, so someone who looks there can cheat themselves.
   - *Chosen by Claude:* new questions go to the end and can't be moved, because every attempt mixes them. *Trade-off:* questions that build on each other don't work.
   - *Chosen by Claude:* at most 200 quizzes of 50 questions. *Trade-off:* a whole deck of 500 cards doesn't fit in one quiz.
+- **Take a quiz (built).** One question at a time, in another order every time, and then the result with every answer.
+  - *Chosen by Claude:* an answer is saved and graded at once, and can't be changed afterwards. *Trade-off:* it is practice and not an exam: no going back to think again, but the student learns from a mistake while the question is fresh, and leaving in the middle loses nothing.
+  - *Chosen by Claude:* the browser learns which options are right only after the answer, except for questions that the student checks alone. *Trade-off:* every answer needs a connection. Without one the choice stays on the page, and the button can be pressed again.
+  - *Chosen by Claude:* with several right options, all of them and no other have to be chosen, and the question says "Choose all that apply". *Trade-off:* half right counts as wrong, but the score is easy to understand.
+  - *Chosen by Claude:* a question can be skipped and comes back at the end. "Finish now" ends the quiz early, and what has no answer counts as wrong. *Trade-off:* it doesn't ask first, because the quiz can be taken again at any time.
+  - *Chosen by Claude:* a quiz that isn't finished goes on, also on another device, and the button says "Continue quiz". *Trade-off:* to start over, the open one has to be finished first.
+  - *Chosen by Claude:* no clock and no grades. The percentage is rounded down, so only a perfect result says 100%. *Trade-off:* no practice under time pressure. Focus mode has a timer.
+  - *Chosen by Claude:* the newest 20 results of a quiz are kept, 200 in all quizzes together. *Trade-off:* the oldest one is deleted without a question when a new one starts.
 
 ### Taken Out of v3 on 2026-12-30
 

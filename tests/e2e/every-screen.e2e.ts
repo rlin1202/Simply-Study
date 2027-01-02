@@ -23,7 +23,7 @@ const DESKTOP_SIZES = [
   { width: 1280, height: 800 },
 ];
 
-type Ids = { note: string; folder: string; entry: string; deck: string; quiz: string };
+type Ids = { note: string; folder: string; entry: string; deck: string; quiz: string; attempt: string };
 type Screen = {
   /** The folder of its page in `app/`, without route groups. */
   route: string;
@@ -310,6 +310,31 @@ const SCREENS: Screen[] = [
       await expect(page.getByRole("textbox", { name: "Question" })).toBeEditable();
     },
   },
+  {
+    route: "/flashcards/quizzes/[quizId]/attempts/[attemptId]",
+    path: ({ quiz, attempt }) => `/flashcards/quizzes/${quiz}/attempts/${attempt}`,
+  },
+  {
+    route: "/flashcards/quizzes/[quizId]/attempts/[attemptId]",
+    name: "graded",
+    path: ({ quiz, attempt }) => `/flashcards/quizzes/${quiz}/attempts/${attempt}`,
+    async open(page) {
+      // At the second size another question is open.
+      await page.getByRole("radio").last().click();
+      await page.getByRole("button", { name: "Check answer" }).click();
+      await page.getByRole("button", { name: /^(Next question|See your result)$/ }).waitFor();
+    },
+  },
+  {
+    route: "/flashcards/quizzes/[quizId]/attempts/[attemptId]",
+    name: "result",
+    path: ({ quiz, attempt }) => `/flashcards/quizzes/${quiz}/attempts/${attempt}`,
+    sql: `WITH answered AS (
+            UPDATE quiz_attempt_responses SET chosen = ARRAY[position], is_correct = position = 0, answered_at = now()
+            WHERE user_id = $1 AND position < 3
+          )
+          UPDATE quiz_attempts SET finished_at = now(), correct_count = 1 WHERE user_id = $1`,
+  },
   { route: "/focus" },
   {
     route: "/focus",
@@ -489,7 +514,18 @@ async function fillAccount(pool: Pool, userId: string): Promise<Ids> {
      FROM unnest($3::text[]) WITH ORDINALITY AS t (title, n)`,
     [userId, quizzes.rows[0].id, TITLES.slice(0, 6)],
   );
-  return { quiz: quizzes.rows[0].id, note: notes.rows[0].id, folder: folders.rows[0].id, entry: entries.rows[0].id, deck: decks.rows[0].id };
+  const attempts = await pool.query(
+    `INSERT INTO quiz_attempts (user_id, quiz_id, question_count) VALUES ($1, $2, 6) RETURNING id`,
+    [userId, quizzes.rows[0].id],
+  );
+  await pool.query(
+    `INSERT INTO quiz_attempt_responses (user_id, attempt_id, position, kind, question_md, options)
+     SELECT $1, $2, n - 1, 'choice', title,
+            (SELECT jsonb_agg(jsonb_build_object('textMd', answer, 'isCorrect', answer = title)) FROM unnest($3::text[]) answer)
+     FROM unnest($3::text[]) WITH ORDINALITY AS t (title, n)`,
+    [userId, attempts.rows[0].id, TITLES.slice(0, 6)],
+  );
+  return { attempt: attempts.rows[0].id, quiz: quizzes.rows[0].id, note: notes.rows[0].id, folder: folders.rows[0].id, entry: entries.rows[0].id, deck: decks.rows[0].id };
 }
 
 test("every page is on the list", () => {

@@ -57,8 +57,10 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 - **Flashcards: many cards at once,** pasted from a list or a file, and exporting them.
 - **Flashcards: study with the back first,** for words of a language.
 - **Quizzes: questions in another order,** or more questions from the deck for a quiz that is there already.
+- **Flashcards: a due reminder covers the buttons** below a card on a phone, for a minute or until it is closed. The card itself can still be tapped.
+- **A click on another page waits** while something is being saved or deleted, in the older parts of the app. React holds it back until the answer is there. Deleting a folder, a deck or a card and starting a quiz no longer do that (`use-background-action.ts`).
+- **Quizzes: take only the questions that were wrong,** planned for version 4, and a clock for practice under time pressure.
 - **Flashcards: move a card to another deck,** and search in a deck.
-- **A click on another page waits** while something is being saved or deleted. React holds it back until the answer is there. Deleting a folder no longer does that (`use-background-action.ts`).
 - **Search** by words in the journal. Notes have it since 3.1.
 - **Notes: search without accents,** so that "cafe" finds "café".
 - **The app in other languages.** A large change: the text is in about 140 files, and dates are always in US English.

@@ -20,9 +20,19 @@ import { ItemHeader } from "../../item-header";
 import { NameDialog } from "../../name-dialog";
 import { useItemList } from "../../use-item-list";
 import { deleteQuestionAction, deleteQuizAction, renameQuizAction } from "../actions";
+import { StartButton } from "../start-button";
 import { QuestionDialog } from "./question-dialog";
 
-export function QuizScreen({ quiz, questions }: { quiz: Quiz; questions: Question[] }) {
+export function QuizScreen({
+  quiz,
+  questions,
+  isStarted,
+}: {
+  quiz: Quiz;
+  questions: Question[];
+  /** Whether there is an attempt to go on with. */
+  isStarted: boolean;
+}) {
   const id = useId();
   const newButton = `${id}-new`;
   const items = useItemList<Question>({
@@ -50,16 +60,20 @@ export function QuizScreen({ quiz, questions }: { quiz: Quiz; questions: Questio
           onRename={() => items.open({ form: "name" })}
           onDelete={items.removeAll}
         />
-        <Button
-          id={newButton}
-          variant="outline"
-          aria-haspopup="dialog"
-          className="self-start"
-          onClick={() => items.open({ form: "item", item: null })}
-        >
-          <PlusIcon aria-hidden />
-          New question
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {(questions.length > 0 || isStarted) && (
+            <StartButton quizId={quiz.id} label={isStarted ? "Continue quiz" : "Start quiz"} />
+          )}
+          <Button
+            id={newButton}
+            variant="outline"
+            aria-haspopup="dialog"
+            onClick={() => items.open({ form: "item", item: null })}
+          >
+            <PlusIcon aria-hidden />
+            New question
+          </Button>
+        </div>
         {questions.length === 0 ? (
           <EmptyState
             icon={FlashcardsArt}

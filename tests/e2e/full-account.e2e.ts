@@ -54,6 +54,13 @@ const QUESTIONS = `INSERT INTO quiz_questions (user_id, quiz_id, kind, question_
     (SELECT jsonb_agg(jsonb_build_object('textMd', left(o || repeat(' Words of an option.', 100), ${LIMITS.side}), 'isCorrect', o = 1)) FROM generate_series(1, ${LIMITS.maxOptions}) o)
   FROM quizzes, generate_series(1, ${LIMITS.questionsPerQuiz}) n WHERE user_id = $1`;
 
+const ATTEMPT = `WITH attempt AS (
+    INSERT INTO quiz_attempts (user_id, quiz_id, question_count, finished_at, correct_count)
+    SELECT $1, id, ${LIMITS.questionsPerQuiz}, now(), 0 FROM quizzes WHERE user_id = $1 AND title = 'Quiz 1' RETURNING id, quiz_id
+  )
+  INSERT INTO quiz_attempt_responses (user_id, attempt_id, position, kind, question_md, options)
+  SELECT $1, attempt.id, row_number() OVER () - 1, kind, question_md, options FROM attempt JOIN quiz_questions USING (quiz_id)`;
+
 /** Every task is for another date of one series, so that one series has as many as there can be. */
 const FROM_DATES = `UPDATE tasks SET due_date = NULL, due_at = at, source_event_id = series,
     source_occurrence_key = to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
@@ -67,8 +74,9 @@ const IDS: Record<string, string> = {
   FOLDER: `SELECT id FROM note_folders WHERE user_id = $1 AND name = 'Folder 1'`,
   DECK: `SELECT id FROM flashcard_decks WHERE user_id = $1 AND name = 'Deck 1'`,
   QUIZ: `SELECT id FROM quizzes WHERE user_id = $1 AND title = 'Quiz 1'`,
+  RESULT: `SELECT id FROM quiz_attempts WHERE user_id = $1`,
 };
-const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=FOLDER", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags", "/flashcards", "/flashcards/DECK", "/flashcards/DECK/study", "/flashcards/quizzes", "/flashcards/quizzes/QUIZ"];
+const PAGES = ["/", "/tasks", "/calendar", "/calendar?view=week", "/reminders", "/notes", "/notes?view=archived", "/notes?folder=FOLDER", "/api/notes/search?q=missing", "/api/notes/search?q=%C3%BCbung+note", "/journal", "/focus", "/focus/history", "/settings/tags", "/flashcards", "/flashcards/DECK", "/flashcards/DECK/study", "/flashcards/quizzes", "/flashcards/quizzes/QUIZ", "/flashcards/quizzes/QUIZ/attempts/RESULT"];
 /** Far above what a page needs, even on a busy test computer. The bugs this is for took 10 to 99 seconds. */
 const MAX_MS = 5_000;
 
@@ -78,6 +86,7 @@ test("no page takes long for a student with a full account", async ({ userPage: 
   await pool.query(IMPORTED, [user.id, MAX_SERIES]);
   await pool.query(FROM_DATES, [user.id]);
   await pool.query(QUESTIONS, [user.id]);
+  await pool.query(ATTEMPT, [user.id]);
 
   let pages = PAGES;
   for (const [name, sql] of Object.entries(IDS)) {
