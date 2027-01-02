@@ -805,7 +805,7 @@ These rules were only in private notes. The reasons are in the comments of each 
 
 ## 2027-01-01: Searching the notes
 
-- **Lower case was the slow part,** not the searching: 1.3 seconds of 200 MB per `lower()`, and `ILIKE` does it again for every word. `COLLATE "C"` only knows A to Z and takes 0.4, so it is used unless a word has other letters. `OFFSET 0` in the inner query keeps Postgres from repeating it.
+- **Lower case was the slow part,** not the searching: 1.3 seconds of 200 MB per `lower()`, and `ILIKE` does it again for every word. `COLLATE "C"` only knows A to Z and takes 0.4, so it is used unless a word has other letters. `OFFSET 0` in the inner query keeps Postgres from repeating it. On GitHub a search for "übung" in a full account once took more than 3 seconds, so notes without "bung" now drop out before the slow part: 0.3 instead of 1.1 seconds. Filtering and matching in one step was slower than before when many notes stayed, because the slow part ran again for every word.
 - **Stopping a request doesn't stop its query.** So the browser sends one search at a time instead of aborting, and `SET LOCAL statement_timeout` ends a slow one. `SET` without `LOCAL` would stay on a pooled connection.
 - **The address and the field:** the field is ahead of the address while typing. The hook remembers what it wrote itself, or its own older query would overwrite newer letters.
 

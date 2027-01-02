@@ -249,7 +249,9 @@ test("Undo after archiving gives the focus to the open note, and leaves it alone
   await choose(page, "Cells", "Archive");
   const notice = page.getByText("This note is archived.");
   await expect(notice).toBeVisible();
-  await page.getByRole("button", { name: "Undo" }).press("Enter");
+  // The buttons for formatting have an "Undo" too, once the editor has loaded.
+  const message = page.getByRole("listitem").filter({ hasText: "Note archived" });
+  await message.getByRole("button", { name: "Undo" }).press("Enter");
   await expect(notice).toBeHidden();
   await expect(page.getByText("Note archived")).toBeHidden();
   await expect(menuOf(page, "Cells")).toBeFocused();

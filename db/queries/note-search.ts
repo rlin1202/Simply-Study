@@ -30,6 +30,10 @@ const lower = (text: SQL, words: string[]) =>
     ? sql`lower((${text}) COLLATE "C")`
     : sql`lower(${text})`;
 
+/** The longest piece of a word without other letters, like "bung" of "übung". Both forms of "ü" leave it as it is. */
+const plainPart = (word: string) =>
+  word.split(/[^\x01-\x7f]+/).reduce((longest, part) => (part.length > longest.length ? part : longest), "");
+
 /** Where a word starts in a text that is already in lower case, or null. "é" can be one sign or two. */
 function placeOf(word: string, text: SQL): SQL {
   const places = [...new Set([word, word.normalize("NFD")])].map(
@@ -64,12 +68,23 @@ export async function searchNotes(
     asc(notes.id),
   ];
   // OFFSET 0 keeps Postgres from working out the lower case again for every word.
+  const columns = sql`${notes.id}, ${notes.title}, ${notes.lastEditedAt}`;
+  const whole = sql`${notes.title} || E'\\n' || ${notes.bodyMd}`;
+  const textsWith = (signs: string[]) =>
+    sql`(SELECT ${columns}, ${lower(whole, signs)} AS text FROM ${notes} WHERE ${notesOf(userId)} OFFSET 0) AS ${notes}`;
+  // If a word has other letters, its letters from A to Z are looked for first. Most notes drop out
+  // there, and only the rest need the slow lower case. COLLATE, because the text only knew A to Z.
+  const plainParts = words.map(plainPart).filter(Boolean);
+  const isPlain = words.every((word) => plainPart(word) === word);
+  const texts =
+    isPlain || plainParts.length === 0
+      ? textsWith(words)
+      : sql`(
+          SELECT ${columns}, lower(text COLLATE "default") AS text
+          FROM ${textsWith(plainParts)} WHERE ${hasAll(plainParts, sql`text`)} OFFSET 0
+        ) AS ${notes}`;
   const found = sql`(
-    SELECT id FROM (
-      SELECT ${notes.id}, ${notes.title}, ${notes.lastEditedAt},
-        ${lower(sql`${notes.title} || E'\\n' || ${notes.bodyMd}`, words)} AS text
-      FROM ${notes} WHERE ${notesOf(userId)} OFFSET 0
-    ) AS ${notes}
+    SELECT id FROM ${texts}
     WHERE ${hasAll(words, sql`text`)}
     ORDER BY ${sql.join(order, sql`, `)}
     LIMIT ${MAX_FOUND + 1}

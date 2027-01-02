@@ -102,16 +102,16 @@ test("the scratchpad of another tab stays after several pages, once this tab has
   await expect(scratchpad).toHaveValue("from the other tab");
 });
 
-test("a saved scratchpad stays after several pages when the page got newer tasks meanwhile", async ({ userPage: page }) => {
+test("a saved scratchpad stays after several pages when the page got newer tasks meanwhile", async ({ userPage: page, user, pool }) => {
   await page.goto("/focus");
   await startButton(page).click();
   const scratchpad = page.getByRole("textbox", { name: "Scratchpad" });
   await scratchpad.fill("mean = 4.2");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   // Opening the week asks the server for the page again, which keeps what is on the screen.
-  const refreshed = page.waitForResponse((response) => response.request().headers()["rsc"] === "1" && new URL(response.url()).pathname === "/focus");
+  await pool.query("INSERT INTO tasks (user_id, title, position, due_date) VALUES ($1, 'Lab report', 'V', current_date)", [user.id]);
   await page.getByRole("button", { name: "This week" }).click();
-  await (await refreshed).finished();
+  await expect(page.getByText("Lab report")).toBeVisible();
 
   await page.getByRole("link", { name: "Leave focus" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
