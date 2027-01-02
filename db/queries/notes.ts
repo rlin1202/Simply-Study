@@ -5,6 +5,7 @@ import { notes } from "@/db/schema";
 import { FIRST_SAVED, NOT_CREATED, type SaveResult } from "@/lib/autosave/types";
 import { countWords, excerptOf } from "@/lib/text/markdown";
 
+import { makeRoom } from "./deleted";
 import { FOREIGN_KEY_VIOLATION, postgresCode } from "./postgres-code";
 import { isFull } from "./storage";
 
@@ -19,6 +20,9 @@ const openNoteColumns = {
   title: notes.title,
   bodyMd: notes.bodyMd,
 };
+
+/** The user's notes without the deleted ones. Every query starts from this, or from ownNote. */
+const notesOf = (userId: string) => and(eq(notes.userId, userId), isNull(notes.deletedAt));
 
 /** Opened with "New note" when that still created a note at once, and nothing was ever saved in it. */
 const isBlank = and(eq(notes.contentVersion, 1), eq(notes.title, ""), eq(notes.bodyMd, ""))!;
@@ -41,7 +45,7 @@ export async function listNotes(
       lastEditedAt: notes.lastEditedAt,
     })
     .from(notes)
-    .where(and(eq(notes.userId, userId), isNull(notes.archivedAt), withBlank ? undefined : not(isBlank)))
+    .where(and(notesOf(userId), isNull(notes.archivedAt), withBlank ? undefined : not(isBlank)))
     .orderBy(desc(notes.lastEditedAt), asc(notes.id));
   return limit === undefined ? query : query.limit(limit);
 }
@@ -80,7 +84,7 @@ export async function listNotesIn(
     .from(notes)
     .where(
       and(
-        eq(notes.userId, userId),
+        notesOf(userId),
         isArchived ? isNotNull(notes.archivedAt) : isNull(notes.archivedAt),
         view.kind === "folder" ? eq(notes.folderId, view.folderId) : undefined,
         withBlank ? undefined : not(isBlank),
@@ -148,7 +152,7 @@ export async function listBlankNotes(userId: string): Promise<{ id: string }[]> 
   return db
     .select({ id: notes.id })
     .from(notes)
-    .where(and(eq(notes.userId, userId), isNull(notes.archivedAt), isBlank))
+    .where(and(notesOf(userId), isNull(notes.archivedAt), isBlank))
     .orderBy(desc(notes.createdAt), asc(notes.id));
 }
 
@@ -190,10 +194,9 @@ async function createNote(
  * key lets one through, and the other gets the same answer as after a change in another tab. A save
  * that knows a later version never creates, so a deleted note doesn't come back.
  *
- * One case is left on purpose: a tab that never heard of the note's first save, such as a copy of the
- * tab, still creates it after it was deleted elsewhere. All it can send is its own text that isn't
- * saved anywhere, and "missing" would throw that away. To tell the two apart, the server would have to
- * remember every deleted id.
+ * The row of a deleted note keeps its id taken, so a tab that never heard of the note's first save,
+ * such as a copy of the tab, gets "missing" too. Once the row is really gone, such a tab creates the
+ * note again. That is left on purpose: all it can send is its own text that isn't saved anywhere.
  */
 export async function saveNote(
   userId: string,
@@ -207,7 +210,10 @@ export async function saveNote(
     if (!(await getNote(userId, noteId))) {
       if (await isFull(userId, "notes")) return { status: "full" };
       const created = await createNote(userId, noteId, draft, folderId);
-      if (created) return { status: "saved", ...created };
+      if (created) {
+        await makeRoom(userId, "notes");
+        return { status: "saved", ...created };
+      }
     }
   } else {
     const [saved] = await db
@@ -231,11 +237,28 @@ export async function saveNote(
   return { status: "conflict", version: current.version, draft: current.draft };
 }
 
-/** Deletes the note for good. Returns false if the user has no such note. */
+/**
+ * Undo can bring it back for a day, see deleted.ts. Returns false if there is nothing to bring back. One
+ * that is deleted already counts as deleted, because the answer to the first try can get lost.
+ */
 export async function deleteNote(userId: string, noteId: string): Promise<boolean> {
-  const result = await db.delete(notes).where(ownNote(userId, noteId));
+  const result = await db
+    .update(notes)
+    .set({ deletedAt: sql`coalesce(${notes.deletedAt}, now())` })
+    .where(and(eq(notes.userId, userId), eq(notes.id, noteId)));
   return result.rowCount === 1;
 }
 
-const ownNote = (userId: string, noteId: string) =>
-  and(eq(notes.userId, userId), eq(notes.id, noteId));
+/**
+ * Brings a deleted note back where it was. Returns false if it isn't there any more. One that is back
+ * already counts as restored, because the answer to the first try can get lost.
+ */
+export async function restoreNote(userId: string, noteId: string): Promise<boolean> {
+  const result = await db
+    .update(notes)
+    .set({ deletedAt: null })
+    .where(and(eq(notes.userId, userId), eq(notes.id, noteId)));
+  return result.rowCount === 1;
+}
+
+const ownNote = (userId: string, noteId: string) => and(notesOf(userId), eq(notes.id, noteId));

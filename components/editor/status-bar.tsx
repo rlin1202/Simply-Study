@@ -4,13 +4,15 @@ import type { AutosaveState } from "@/lib/autosave/autosaver";
 import { SaveStatus } from "./save-status";
 
 type SaveStateProps = {
-  state: Pick<AutosaveState<unknown>, "status" | "hasBackup">;
+  /** `isDeletedHere` only comes from an open document. */
+  state: Pick<AutosaveState<unknown>, "status" | "hasBackup"> & { isDeletedHere?: boolean };
   /** The explanation from SaveProblem, which can be far above what is on screen. */
   problemRef: React.RefObject<HTMLDivElement | null>;
 };
 
 /** Whether the text is saved, and a way to the explanation if it isn't. */
-export function SaveState({ state: { status, hasBackup }, problemRef }: SaveStateProps) {
+export function SaveState({ state: { status, hasBackup, isDeletedHere }, problemRef }: SaveStateProps) {
+  if (isDeletedHere) return null;
   const hasProblem = status !== "saved" && status !== "saving";
   return (
     <>

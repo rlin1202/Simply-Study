@@ -21,9 +21,9 @@ export async function createJournalEntryAction(): Promise<string> {
   redirect(`/journal/${randomUUID()}?new=${dayIn(timezone, new Date())}`);
 }
 
-/** Deletes an entry for good. An entry that is already gone counts as deleted. */
-export async function deleteJournalEntryAction(entryId: unknown): Promise<void> {
+/** Deletes an entry. Works like deleteNoteAction. */
+export async function deleteJournalEntryAction(entryId: unknown): Promise<boolean> {
   const userId = await requireUserId();
   const id = journalEntryIdSchema.safeParse(entryId);
-  if (id.success) await deleteJournalEntry(userId, id.data);
+  return id.success && (await deleteJournalEntry(userId, id.data));
 }

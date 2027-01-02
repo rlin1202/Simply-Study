@@ -44,8 +44,8 @@
 | Table | Key Columns & Constraints | Notes |
 | :--- | :--- | :--- |
 | `note_folders` | `id` uuid PK, `user_id` FK (cascade), `name`, timestamps · `UNIQUE(user_id, lower(name))`, `UNIQUE(user_id, id)` | Flat, at most 50 per student. The app stores the name in one Unicode form (NFC), as in `tags` |
-| `notes` | `id` uuid PK, `user_id` FK (cascade), `folder_id` (nullable FK→`note_folders`, **patch `SET NULL (folder_id)`**, partial index `(user_id, folder_id) WHERE folder_id IS NOT NULL`), `title`, `excerpt`, `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, `pinned_at`, `archived_at`, `last_edited_at`, timestamps · `UNIQUE(user_id, id)` | Markdown notes. Folder, pin and archive aren't part of the text: changing them leaves `content_version` and `last_edited_at` alone. The first save creates the row, with an `id` from the page and `content_version` 2. Rows with version 1 and no text are blank ones from before that |
-| `journal_entries` | `id` uuid PK, `user_id` FK (cascade), `UNIQUE(user_id, id)`, `entry_number` int NOT NULL (`UNIQUE(user_id, entry_number)`), `entry_date` date NOT NULL, `entry_type` (`freeform`\|`daily_checkin`\|`pre_exam_dump`\|`session_reflection`), `mood_level` smallint (`1..5` nullable), `task_id` (**patch `SET NULL (task_id)`**), `focus_session_id` (**patch `SET NULL (focus_session_id)`**), `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, timestamps | Lock with `SELECT pg_advisory_xact_lock(hashtextextended('journal:' \|\| $user_id, 0));` as a separate statement before `MAX(entry_number) + 1`. The first save creates the row and gives it its number, as in `notes`. |
+| `notes` | `id` uuid PK, `user_id` FK (cascade), `folder_id` (nullable FK→`note_folders`, **patch `SET NULL (folder_id)`**, partial index `(user_id, folder_id) WHERE folder_id IS NOT NULL`), `title`, `excerpt`, `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, `pinned_at`, `archived_at`, `last_edited_at`, `deleted_at`, timestamps · `UNIQUE(user_id, id)` | Markdown notes. Folder, pin and archive aren't part of the text: changing them leaves `content_version` and `last_edited_at` alone. A row with `deleted_at` is deleted: every query leaves it out, Undo clears it, and the list removes it after a day. It counts for the limit of 1,000, and is removed when its place is needed (`db/queries/deleted.ts`). The first save creates the row, with an `id` from the page and `content_version` 2. Rows with version 1 and no text are blank ones from before that |
+| `journal_entries` | `id` uuid PK, `user_id` FK (cascade), `UNIQUE(user_id, id)`, `entry_number` int NOT NULL (`UNIQUE(user_id, entry_number)`), `entry_date` date NOT NULL, `entry_type` (`freeform`\|`daily_checkin`\|`pre_exam_dump`\|`session_reflection`), `mood_level` smallint (`1..5` nullable), `task_id` (**patch `SET NULL (task_id)`**), `focus_session_id` (**patch `SET NULL (focus_session_id)`**), `body_md` text NOT NULL DEFAULT `''`, `content_version` int NOT NULL DEFAULT `1`, `word_count`, `deleted_at`, timestamps | Lock with `SELECT pg_advisory_xact_lock(hashtextextended('journal:' \|\| $user_id, 0));` as a separate statement before `MAX(entry_number) + 1`. The first save creates the row and gives it its number, as in `notes`. `deleted_at` works as in `notes`, but `MAX(entry_number)` includes deleted rows, or Undo could bring back a number that is taken. |
 
 ### Focus Sessions (1)
 | Table | Key Columns & Constraints | Notes |
@@ -83,7 +83,7 @@ Built in `0001_rls_and_scoped_set_null.sql`, `0004_rate_limit_rls.sql` for `rate
 
 ## Version 3 Schema Plan
 
-Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated, and so are the Focus columns (`0012`) and the folders of notes (`0013`, `0014`) of 3.1. The rest of 3.1 and 3.2 is only written down,** and gets its migration when it is built. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
+Checked on 2026-12-30 against the tables above and the plans up to v4. The SQL of 3.1, 3.2 and the parts of v4 that touch it was run once against a local copy and rolled back, with the deletes described here. **3.0 is migrated, and so are the Focus columns (`0012`), the folders of notes (`0013`, `0014`) and `deleted_at` for Undo (`0015`) of 3.1. The rest of 3.1 and 3.2 is only written down,** and gets its migration when it is built. *Trade-off:* a mistake in them shows up later, but the live database gets no tables that nothing uses, and a plan is cheaper to change than a table with data in it.
 
 Every new table follows the invariants at the top: `user_id`, composite foreign keys, RLS without policies. The ones named "clears the link" need the hand-written `ON DELETE SET NULL (<column>)`.
 
@@ -102,13 +102,13 @@ Filters, priority on the card, week and day views, assignments as tasks, renamin
 
 ### 3.1: Focus released, the rest in progress (+1 table)
 
-✅ marks what has its migration: Focus in `0012`, folders in `0013` and `0014`.
+✅ marks what has its migration: Focus in `0012`, folders in `0013` and `0014`, Undo in `0015`.
 
 | Change | For | Details |
 | :--- | :--- | :--- |
 | ✅ `note_folders`: `id`, `user_id`, `name`, unique `(user_id, lower(name))` | Flat folders | As `tags` |
 | ✅ `notes`: `folder_id`, `pinned_at` | Folders, pinning | Deleting a folder clears the link. `archived_at` exists |
-| `notes`, `journal_entries`: `deleted_at` | Undo | Every query must leave these rows out, the limit counts them, and `MAX(entry_number)` must include them, or Undo could bring back a number that is taken |
+| ✅ `notes`, `journal_entries`: `deleted_at` | Undo | Every query must leave these rows out, the limit counts them, and `MAX(entry_number)` must include them, or Undo could bring back a number that is taken |
 | ✅ `focus_sessions`: `planned_long_break_minutes` (5 to 60), `completed_work_phases` (default 0) | Long breaks | NULL means no long break, so old and running sessions keep their rules |
 | ✅ `focus_sessions`: `last_active_at` | Flowtime | NULL for the other modes |
 | ✅ `focus_sessions`: index `(user_id, started_at, id)` | History | `id` settles two sessions with the same start when paging |

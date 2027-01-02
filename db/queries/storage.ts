@@ -33,13 +33,15 @@ export async function isFull(
   on: Transaction | typeof db = db,
 ): Promise<boolean> {
   const table = TABLES[kind];
-  const isCounted =
-    kind === "events"
-      ? or(
-          isNull(calendarEvents.icsUid),
-          and(isNotNull(calendarEvents.deletedAt), ne(calendarEvents.recurrenceId, "")),
-        )
-      : undefined;
+  const isCounted = {
+    events: or(
+      isNull(calendarEvents.icsUid),
+      and(isNotNull(calendarEvents.deletedAt), ne(calendarEvents.recurrenceId, "")),
+    ),
+    // makeRoom removes the deleted ones when their place is needed.
+    notes: isNull(notes.deletedAt),
+    "journal entries": isNull(journalEntries.deletedAt),
+  }[kind as string];
   const count = await on.$count(table, and(eq(table.userId, userId), isCounted));
   return count >= MAX_PER_USER[kind];
 }
@@ -47,5 +49,5 @@ export async function isFull(
 /** Earlier than isFull, so that what a student is deleting to make room doesn't go out of sight. */
 export async function isNearlyFull(userId: string, kind: "notes" | "journal entries"): Promise<boolean> {
   const table = TABLES[kind];
-  return (await db.$count(table, eq(table.userId, userId))) >= 0.9 * MAX_PER_USER[kind];
+  return (await db.$count(table, and(eq(table.userId, userId), isNull(table.deletedAt)))) >= 0.9 * MAX_PER_USER[kind];
 }

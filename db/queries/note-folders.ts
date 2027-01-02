@@ -1,4 +1,4 @@
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { noteFolders, notes } from "@/db/schema";
@@ -20,7 +20,14 @@ export async function listNoteFolders(userId: string): Promise<NoteFolderWithCou
       .select({ ...folderColumns, noteCount: count(notes.id) })
       .from(noteFolders)
       // A left join keeps empty folders.
-      .leftJoin(notes, and(eq(notes.userId, noteFolders.userId), eq(notes.folderId, noteFolders.id)))
+      .leftJoin(
+        notes,
+        and(
+          eq(notes.userId, noteFolders.userId),
+          eq(notes.folderId, noteFolders.id),
+          isNull(notes.deletedAt),
+        ),
+      )
       .where(eq(noteFolders.userId, userId))
       .groupBy(noteFolders.id)
       .orderBy(asc(sql`lower(${noteFolders.name})`))

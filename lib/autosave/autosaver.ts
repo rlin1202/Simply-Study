@@ -1,4 +1,4 @@
-import { readBackup } from "./backup-key";
+import { backupPlaces, readBackup } from "./backup-key";
 import { NOT_CREATED, type SaveAnswer, type Versioned } from "./types";
 
 export const SAVE_DELAY_MS = 800;
@@ -28,6 +28,15 @@ export type AutosaveState<Draft> = {
   theirs: Versioned<Draft> | null;
   /** False if the browser refused to keep a copy, for example because its storage is full. */
   hasBackup: boolean;
+  /** The status is "missing" because this page has just deleted it. That is no news, so nothing warns. */
+  isDeletedHere: boolean;
+};
+
+export type UndoDelete = {
+  /** Whether there was text that the server never got. */
+  hasUnsaved: boolean;
+  /** Lets the editor go on, and puts such text back into this browser. */
+  putBack: () => void;
 };
 
 export type AutosaverOptions<Draft> = {
@@ -69,7 +78,9 @@ export class Autosaver<Draft> {
   #failures = 0;
   /** The latest drafts whose answers never came, oldest first. The server may have any of them. */
   #unanswered: Draft[] = [];
+  /** What this editor last read or wrote at `#place`. Anything else there belongs to another tab. */
   #backup: string | null = null;
+  #place: string;
   #hasStarted = false;
   #isActive = false;
   #isDiscarded = false;
@@ -80,12 +91,14 @@ export class Autosaver<Draft> {
 
   constructor(options: AutosaverOptions<Draft>) {
     this.#options = options;
+    this.#place = options.storageKey;
     this.#version = options.initial.version;
     this.#state = {
       draft: options.initial.draft,
       status: "saved",
       theirs: null,
       hasBackup: true,
+      isDeletedHere: false,
     };
   }
 
@@ -100,6 +113,8 @@ export class Autosaver<Draft> {
   /** The editor is on screen. The first call looks for text that was never saved. */
   start(): void {
     this.#isActive = true;
+    // Back to the page of a text that was deleted. Typing there saves nothing, so now it has to say so.
+    if (this.#state.isDeletedHere) this.#update({ isDeletedHere: false });
     if (!this.#hasStarted) {
       this.#hasStarted = true;
       this.#restoreBackup();
@@ -123,7 +138,7 @@ export class Autosaver<Draft> {
     this.#writeBackup(draft);
     const { status } = this.#state;
     if (status === "conflict" || status === "missing") {
-      this.#update({ draft });
+      this.#update({ draft, isDeletedHere: false });
       return;
     }
     // Keep showing a problem until a save works, so the message does not flicker.
@@ -154,8 +169,11 @@ export class Autosaver<Draft> {
   /**
    * Deletes the text with `onServer`. If that works, its backup goes too and nothing more is saved.
    * It waits for a running save first, which could otherwise create the text right after.
+   *
+   * Returns what Undo has to call once the server has the text again. Next.js can keep this editor
+   * for the next visit, and it would go on saying that the text was deleted.
    */
-  async delete(onServer: () => Promise<void>): Promise<void> {
+  async delete(onServer: () => Promise<void>): Promise<UndoDelete> {
     this.#isDeleting = true;
     this.#clearTimer();
     try {
@@ -168,8 +186,28 @@ export class Autosaver<Draft> {
     }
     this.#isDiscarded = true;
     this.#clearTimer();
+    const before = this.#state;
+    const hasUnsaved = before.status !== "saved";
+    // "missing" comes from a save after a delete whose answer got lost, or after one in another tab.
+    const wasMissing = before.status === "missing";
     this.#removeBackup();
-    this.#update({ status: "missing", theirs: null });
+    this.#update({ status: "missing", theirs: null, isDeletedHere: true });
+    const putBack = () => {
+      this.#isDeleting = false;
+      this.#isDiscarded = false;
+      // The editor can stay on screen for a moment, so its text may be newer than at the delete.
+      const { draft } = this.#state;
+      const hasTyped = !this.#options.isSame(draft, before.draft);
+      const status = wasMissing || (hasTyped && !hasUnsaved) ? "saving" : before.status;
+      this.#update({ status, theirs: before.theirs, isDeletedHere: false });
+      if (status === "saved") return;
+      // For a page that isn't kept. Opening the text again saves it, as after a reload. That visit finds
+      // the text of another tab first if there is one, so then this one goes to the server at once.
+      this.#writeBackup(draft);
+      const isFoundFirst = this.#state.hasBackup && this.#place === this.#options.storageKey;
+      if (this.#isActive || !isFoundFirst) this.flush();
+    };
+    return { hasUnsaved, putBack };
   }
 
   /** The page was loaded again. Takes newer text from the server unless there are own changes. */
@@ -288,42 +326,60 @@ export class Autosaver<Draft> {
     if (this.#timer === undefined) this.#send();
   }
 
+  /**
+   * Takes the first text that is waiting in this browser. If more than one tab left some, the next visit
+   * finds the next one, and by then the student has to choose, because the server has the first.
+   */
   #restoreBackup(): void {
     const { storage, storageKey, owner, initial, parseDraft, isSame } = this.#options;
-    try {
-      this.#backup = storage.getItem(storageKey);
-    } catch {
-      // Unreadable storage is the same as no backup.
-    }
-    const stored = readBackup(this.#backup);
-    // Older backups name no owner. Those belong to a text that the server gives to its owner only.
-    if (stored?.owner !== undefined && stored.owner !== owner) {
-      this.#isStorageTaken = true;
+    for (const place of backupPlaces(storageKey)) {
+      let text: string | null;
+      try {
+        text = storage.getItem(place);
+      } catch {
+        return; // Unreadable storage is the same as no backup.
+      }
+      if (text === null) continue;
+      const stored = readBackup(text);
+      // Older backups name no owner. Those belong to a text that the server gives to its owner only.
+      if (stored?.owner !== undefined && stored.owner !== owner) {
+        if (place !== storageKey) continue;
+        this.#isStorageTaken = true;
+        return;
+      }
+      this.#place = place;
+      this.#backup = text;
+      // An empty draft is valid too: the student may have cleared the text.
+      const draft = stored && parseDraft(stored.draft);
+      if (!stored || draft === null) continue;
+      if (isSame(draft, initial.draft)) {
+        this.#removeBackup();
+        continue;
+      }
+      if (stored.version === initial.version) {
+        this.#update({ draft, status: "saving" });
+        this.#send();
+      } else {
+        // The server moved on after this backup was made, so only the student can choose.
+        this.#update({ draft, status: "conflict", theirs: initial });
+      }
       return;
-    }
-    // An empty draft is valid too: the student may have cleared the text.
-    const draft = stored && parseDraft(stored.draft);
-    if (!stored || draft === null) return;
-    const backup = { version: stored.version, draft };
-
-    if (isSame(backup.draft, initial.draft)) {
-      this.#removeBackup();
-    } else if (backup.version === initial.version) {
-      this.#update({ draft: backup.draft, status: "saving" });
-      this.#send();
-    } else {
-      // The server moved on after this backup was made, so only the student can choose.
-      this.#update({ draft: backup.draft, status: "conflict", theirs: initial });
     }
   }
 
+  /** Never replaces the text of another tab: if there is some, this one goes to the next free place. */
   #writeBackup(draft: Draft): void {
-    const { owner, day, folder } = this.#options;
+    const { owner, day, folder, storage, storageKey } = this.#options;
     const backup = JSON.stringify({ version: this.#version, draft, owner, day, folder });
     let hasBackup = false;
     try {
-      if (!this.#isStorageTaken) {
-        this.#options.storage.setItem(this.#options.storageKey, backup);
+      const place = [this.#place, ...backupPlaces(storageKey)].find((key) => {
+        const text = storage.getItem(key);
+        return text === null || text === this.#backup;
+      });
+      if (place !== undefined && !this.#isStorageTaken) {
+        storage.setItem(place, backup);
+        this.#place = place;
         this.#backup = backup;
         hasBackup = true;
       }
@@ -338,7 +394,8 @@ export class Autosaver<Draft> {
     if (this.#isStorageTaken) return;
     const { storage, storageKey } = this.#options;
     try {
-      if (storage.getItem(storageKey) === this.#backup) storage.removeItem(storageKey);
+      if (storage.getItem(this.#place) === this.#backup) storage.removeItem(this.#place);
+      if (storage.getItem(storageKey) === null) this.#place = storageKey;
     } catch {
       // Nothing to clean up if storage is not available.
     }

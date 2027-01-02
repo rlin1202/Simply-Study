@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { focusOnReturn, stopWaiting } from "@/components/editor/list-focus";
+import { offerUndo } from "@/components/editor/undo-delete";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -35,11 +36,12 @@ import {
 import type { NoteFolder } from "@/db/queries/note-folders";
 import type { NotePlace } from "@/db/queries/notes";
 import { actionError } from "@/lib/action-error";
+import type { UndoDelete } from "@/lib/autosave/autosaver";
 import { focusFirst } from "@/lib/focus-first";
 
 import { deleteNoteAction } from "./actions";
 import { MoveDialog } from "./move-dialog";
-import { organizeNoteAction } from "./organize-actions";
+import { organizeNoteAction, restoreNoteAction } from "./organize-actions";
 import { CURRENT_VIEW_ID } from "./view";
 
 const UNDO_TIME = 10_000;
@@ -61,6 +63,27 @@ export async function restoreNote(noteId: string): Promise<string | null> {
   const problem = await organize(noteId, { isArchived: false });
   if (!problem) toast.success("Note restored");
   return problem;
+}
+
+/**
+ * Deletes the note and offers to undo it. An open editor passes `saver.delete`, so that it stops saving
+ * and Undo can start it again.
+ */
+export async function deleteNote(
+  noteId: string,
+  deleteWith: (onServer: () => Promise<void>) => Promise<UndoDelete | null>,
+) {
+  let wasSaved = false;
+  const editor = await deleteWith(async () => {
+    wasSaved = await deleteNoteAction(noteId);
+  });
+  offerUndo({
+    name: "Note",
+    wasSaved,
+    editor,
+    restore: () => restoreNoteAction(noteId),
+    focusId: noteMenuId(noteId),
+  });
 }
 
 /** Pin, move, archive and delete. */
@@ -138,7 +161,7 @@ export function NoteMenu({
             <EllipsisIcon aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" aria-labelledby={id}>
           {/* A pin counts for nothing among archived notes. */}
           {!isArchived && (
             <DropdownMenuItem
@@ -201,7 +224,7 @@ export function NoteMenu({
         onDelete={
           deleteOpenNote ??
           (async () => {
-            await deleteNoteAction(noteId);
+            await deleteNote(noteId, (onServer) => onServer().then(() => null));
             router.refresh();
           })
         }

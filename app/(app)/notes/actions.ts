@@ -22,11 +22,11 @@ export async function createNoteAction(folderId?: unknown): Promise<string> {
 }
 
 /**
- * Deletes a note for good. A note that is already gone counts as deleted, because the student
- * has what they asked for.
+ * Deletes a note, and says whether there was one that restoreNoteAction can bring back. One that is
+ * already gone counts as deleted, because the student has what they asked for.
  */
-export async function deleteNoteAction(noteId: unknown): Promise<void> {
+export async function deleteNoteAction(noteId: unknown): Promise<boolean> {
   const userId = await requireUserId();
   const id = noteIdSchema.safeParse(noteId);
-  if (id.success) await deleteNote(userId, id.data);
+  return id.success && (await deleteNote(userId, id.data));
 }
