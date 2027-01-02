@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Autosaver, SAVE_DELAY_MS } from "@/lib/autosave/autosaver";
-import { besideKey } from "@/lib/autosave/backup-key";
+import { backupPlaces } from "@/lib/autosave/backup-key";
 import type { SaveAnswer } from "@/lib/autosave/types";
 
 const KEY = "draft:1";
+const BESIDE = backupPlaces(KEY)[1];
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -447,7 +448,7 @@ describe("leaving", () => {
     expect(calls).toMatchObject([{ version: 1, draft: "mine" }]);
     await calls[0].answer({ status: "saved", version: 2 });
     expect(storage.getItem(KEY)).toBe(theirs);
-    expect(storage.getItem(besideKey(KEY))).toBeNull();
+    expect(storage.getItem(BESIDE)).toBeNull();
   });
 
   it.each(["no answer", "conflict", "signed-out"] as const)(
@@ -480,14 +481,53 @@ describe("leaving", () => {
       again.saver.resolve("mine");
       await again.calls[0].answer({ status: "saved", version: 4 });
       expect(storage.getItem(KEY)).toBeNull();
-      expect(storage.getItem(besideKey(KEY))).toBeNull();
+      expect(storage.getItem(BESIDE)).toBeNull();
     },
   );
+
+  it("never writes over the text of another tab, also when typing goes on before that save ends", async () => {
+    const { saver, calls, storage } = setup();
+    saver.start();
+    saver.change("mine");
+    const { putBack } = await saver.delete(async () => {});
+    saver.stop();
+    const theirs = JSON.stringify({ version: 1, draft: "typed in the other tab" });
+    storage.setItem(KEY, theirs);
+    const beside = () => JSON.parse(storage.getItem(BESIDE) ?? "null");
+
+    putBack();
+    saver.start();
+    saver.change("mine, longer");
+    expect(beside()).toMatchObject({ version: 1, draft: "mine, longer" });
+    await calls[0].answer({ status: "saved", version: 2 });
+    expect(beside()).toMatchObject({ version: 2, draft: "mine, longer" });
+    await pause();
+    await calls[1].answer({ status: "conflict", version: 3, draft: "newer" });
+    saver.resolve("mine");
+    expect(beside()).toMatchObject({ version: 3, draft: "mine, longer" });
+    await calls[2].answer({ status: "saved", version: 4 });
+    expect(beside()).toBeNull();
+    saver.change("more");
+    expect(beside()).toMatchObject({ version: 4, draft: "more" });
+    expect(storage.getItem(KEY)).toBe(theirs);
+  });
+
+  it("gives every tab with unsaved text its own place, and says so when there is none left", () => {
+    const storage = fakeStorage();
+    const savers = ["a", "b", "c", "d", "e"].map((text) => {
+      const { saver } = setup({ storage });
+      return { saver, text };
+    });
+    for (const { saver } of savers) saver.start();
+    for (const { saver, text } of savers) saver.change(text);
+    expect(backupPlaces(KEY).map((place) => JSON.parse(storage.getItem(place) ?? "null").draft)).toEqual(["a", "b", "c", "d"]);
+    expect(savers.map(({ saver }) => saver.getState().hasBackup)).toEqual([true, true, true, true, false]);
+  });
 
   it("doesn't show such a text to another student, whose own typing is still kept", async () => {
     const storage = fakeStorage();
     const theirs = JSON.stringify({ version: 1, draft: "private", owner: "grace" });
-    storage.setItem(besideKey(KEY), theirs);
+    storage.setItem(BESIDE, theirs);
     const { saver, calls } = setup({ storage });
     saver.start();
     expect(saver.getState()).toMatchObject({ status: "saved", draft: "" });
@@ -495,7 +535,7 @@ describe("leaving", () => {
     expect(readBackup(storage)).toEqual({ version: 1, draft: "a" });
     await pause();
     await calls[0].answer({ status: "saved", version: 2 });
-    expect(storage.getItem(besideKey(KEY))).toBe(theirs);
+    expect(storage.getItem(BESIDE)).toBe(theirs);
   });
 
   it.each([
