@@ -789,3 +789,10 @@ These rules were only in private notes. The reasons are in the comments of each 
 - **What isn't text has its own query.** Pinning must not move `content_version`, or an open editor would report a conflict with itself.
 - **A page can be scrolled before React runs.** `KeepPlace` heard of a place only through scroll events. With a menu on every card the list takes longer to start, and a quick visitor had scrolled before that. It now also remembers where the page is when it starts.
 - **An answer can come after the form is gone.** It closed whatever form was open by then. `useIsOpen` tells a form whether it is still there, and `forms-while-saving.e2e.ts` opens every form in a dialog again while it saves.
+
+
+## 2027-01-01: Finding a journal entry by its date
+
+- **Next.js shows a kept page again, with its state, also after a click on a link.** A month passed from the server as the first state was ignored the second time. With the month in the address, read by `useSearchParams`, both always agree.
+- **A date field reports half-typed years.** Typing 2026 goes through 0002, 0020 and 0202. Keep what was typed as it is, and only look for a day that `daySchema` accepts.
+- **A sticky column that can grow needs its own scrolling.** Otherwise its end stays out of view until the page ends.

@@ -49,7 +49,6 @@ What the app can't do yet, as of the release of 2027-01-01, and ideas for later.
 - **Focus: the scratchpad of a past session.** It stays saved, but the history shows only the two notes from the end.
 - **Focus: correct the display when the device's clock is wrong.** Saved times of a countdown are right either way. With a clock that is more than 15 minutes slow, a flowtime session that is never ended can lose its last stretch, and "How long did you work?" can come too early or be refused once.
 - **Search** by words in notes, and perhaps in the journal.
-- **Journal: jump to a date far back.** The month in the book goes one month at a time. Planned for v3.1.
 - **The app in other languages.** A large change: the text is in about 140 files, and dates are always in US English.
 - **Reminders: notifications on the device,** also when the app is closed.
 - **Reminders: a button to be reminded again in ten minutes.**

@@ -83,9 +83,9 @@ test("the calendar shows moods and leads to the entry of a day", { tag: "@phone"
   await page.goto("/journal");
   await expect(page.getByRole("heading", { name: "5 entries" })).toBeVisible();
   const calendar = page.getByRole("table", { name: "January 2030" });
-  await expect(calendar.getByRole("link")).toHaveCount(2);
+  await expect(calendar.getByRole("link")).toHaveCount(1);
   await expect(
-    calendar.getByRole("link", { name: "Tuesday, January 15, mood Great, newest of 3 entries" }),
+    calendar.getByRole("button", { name: "Tuesday, January 15, mood Great, 3 entries", exact: true }),
   ).toBeVisible();
   await expect(calendar.getByRole("link", { name: "Wednesday, January 2", exact: true })).toBeVisible();
   await expectAccessible(page);
@@ -97,6 +97,73 @@ test("the calendar shows moods and leads to the entry of a day", { tag: "@phone"
   await page.getByRole("table", { name: "October 2029" }).getByRole("link", { name: /mood Very low/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Entry #1 Wednesday, October 31" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Very low" })).toBeChecked();
+});
+
+test("a day with several entries lets the student choose, also with the keyboard", { tag: "@phone" }, async ({
+  userPage: page,
+  user,
+  pool,
+}) => {
+  await addEntries(pool, user.id, [["2030-01-02", null], ["2030-01-15", 3], ["2030-01-15", 5]]);
+  await page.goto("/journal");
+  const finder = page.locator("section").filter({ has: page.getByRole("table") });
+  await finder.getByRole("button", { name: "Tuesday, January 15, mood Great, 2 entries" }).press("Enter");
+  await expect(finder.getByText("2 entries on Jan 15, 2030")).toBeVisible();
+  await expect(page.getByLabel("Find a date")).toHaveValue("2030-01-15");
+  await expect(finder.getByRole("link", { name: /Entry #3/ })).toBeFocused();
+  await expect(finder.getByRole("link", { name: /Entry #2/ })).toContainText("Tuesday, January 15, 2030");
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+
+  await finder.getByRole("link", { name: /Entry #2/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Entry #2" })).toBeVisible();
+  // The other one of that day is still there to choose.
+  await page.goBack();
+  await expect(finder.getByRole("link", { name: /Entry #3/ })).toBeVisible();
+});
+
+test("find an entry by its month or by a date", async ({ userPage: page, user, pool }) => {
+  await addEntries(pool, user.id, [["2024-02-29", 2], ["2029-10-31", 1], ["2030-01-02", null], ["2030-01-15", 3]]);
+  await page.goto("/journal");
+  const finder = page.locator("section").filter({ has: page.getByRole("table") });
+  const date = page.getByLabel("Find a date");
+  const found = finder.getByRole("listitem").getByRole("link");
+
+  await page.getByRole("combobox", { name: "Month" }).click();
+  await expect(page.getByRole("option")).toHaveText(["January 2030", "October 2029", "February 2024"]);
+  await page.getByRole("option", { name: "February 2024" }).click();
+  await expect(page.getByRole("table", { name: "February 2024" })).toBeVisible();
+
+  // Typed as month, day and year, which goes through the years 2, 20 and 202.
+  await date.pressSequentially("10312029");
+  await expect(date).toHaveValue("2029-10-31");
+  await expect(finder.getByText("1 entry on Oct 31, 2029")).toBeVisible();
+  await expect(found).toHaveCount(1);
+  await expect(page.getByRole("table", { name: "October 2029" })).toBeVisible();
+  await expect(date).toBeFocused();
+
+  await date.fill("2029-12-24");
+  await expect(finder.getByText("No entry on Dec 24, 2029. The nearest ones:")).toBeVisible();
+  await expect(found).toHaveText([/Wednesday, October 31, 2029/, /Wednesday, January 2, 2030/]);
+  await date.fill("2020-01-01");
+  await expect(finder.getByText("No entry on Jan 1, 2020. The nearest one:")).toBeVisible();
+  await expect(found).toHaveText([/Thursday, February 29, 2024/]);
+  await found.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Entry #1" })).toBeVisible();
+});
+
+test("an entry leads to its month", async ({ userPage: page, user, pool }) => {
+  await addEntries(pool, user.id, [["2029-10-31", 1], ["2030-01-02", null]]);
+  await page.goto("/journal");
+  await expect(page.getByRole("table", { name: "January 2030" })).toBeVisible();
+  // The second time, the month of the page that Next.js kept is another one again.
+  for (let time = 0; time < 2; time++) {
+    await page.getByRole("link", { name: /Entry #1/ }).click();
+    await page.getByRole("link", { name: "All of October 2029" }).click();
+    await expect(page.getByRole("table", { name: "October 2029" })).toBeVisible();
+    await page.getByRole("button", { name: /^Later month/ }).click();
+    await expect(page.getByRole("table", { name: "January 2030" })).toBeVisible();
+  }
 });
 
 test("a mood can be taken back, and the keyboard keeps its place", async ({ userPage: page, user, pool }) => {

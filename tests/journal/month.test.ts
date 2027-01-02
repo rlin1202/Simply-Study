@@ -1,7 +1,7 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { formatLongDay, formatMonth, formatShortDay } from "@/lib/journal/day";
-import { groupByMonth, weeksOf } from "@/lib/journal/month";
+import { findByDay, groupByMonth, weeksOf } from "@/lib/journal/month";
 
 it.each([
   // Starts on a Sunday and has 28 days, so it needs only four weeks.
@@ -35,4 +35,34 @@ it("names days and months without shifting them to another timezone", () => {
   expect(formatShortDay("2026-12-31")).toBe("Thu, Dec 31");
   expect(formatMonth("2026-12-31")).toBe("December 2026");
   expect(formatMonth("2027-01")).toBe("January 2027");
+});
+
+describe("finding a day", () => {
+  // Two entries on the 5th. Within a day the newest comes first.
+  const days: [string, string[]][] = [
+    ["2026-12-31", ["a"]],
+    ["2027-01-05", ["c", "b"]],
+    ["2027-03-01", ["e", "d"]],
+  ];
+
+  it.each([
+    ["2026-12-31", ["a"]],
+    ["2027-01-05", ["c", "b"]],
+    ["2027-03-01", ["e", "d"]],
+  ])("has the entries of %s", (day, entries) => {
+    expect(findByDay(days, day)).toEqual({ entries });
+  });
+
+  it.each([
+    ["2026-01-01", undefined, "a"],
+    ["2027-01-04", "a", "b"],
+    ["2027-01-06", "c", "d"],
+    ["2030-01-01", "e", undefined],
+  ])("has what was written just before and after %s", (day, before, after) => {
+    expect(findByDay(days, day)).toEqual({ entries: [], before, after });
+  });
+
+  it("has nothing in an empty journal", () => {
+    expect(findByDay([], "2027-01-01")).toEqual({ entries: [] });
+  });
 });
